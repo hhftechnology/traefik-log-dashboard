@@ -34,6 +34,13 @@ interface IPWhoIsResponse {
   longitude?: number;
   lat?: number;
   lon?: number;
+  location?: {
+    country?: string;
+    country_name?: string;
+    city?: string;
+    latitude?: number;
+    longitude?: number;
+  };
 }
 
 interface LocalMMDBPayload {
@@ -431,17 +438,19 @@ function lookupWithNodeHttp(url: string, timeoutMs: number): Promise<string> {
   });
 }
 
-function parseProviderPayload(payload: IPWhoIsResponse, ipAddress: string): GeoLocationLookup {
+export function parseProviderPayload(payload: IPWhoIsResponse, ipAddress: string): GeoLocationLookup {
   if (payload.success === false || payload.status === 'fail') {
     return createUnknownLocation(ipAddress);
   }
 
-  const countryCode = getTrimmedString(payload.country_code || payload.countryCode);
-  const countryName = getTrimmedString(payload.country || payload.country_name);
+  // InternetData nests these under `location`.
+  const nested = payload.location;
+  const countryCode = getTrimmedString(payload.country_code || payload.countryCode || nested?.country);
+  const countryName = getTrimmedString(payload.country || payload.country_name || nested?.country_name);
   const country = countryCode?.toUpperCase() || countryName || UNKNOWN_COUNTRY;
-  const city = getTrimmedString(payload.city);
-  const latitude = payload.latitude ?? payload.lat;
-  const longitude = payload.longitude ?? payload.lon;
+  const city = getTrimmedString(payload.city || nested?.city);
+  const latitude = payload.latitude ?? payload.lat ?? nested?.latitude;
+  const longitude = payload.longitude ?? payload.lon ?? nested?.longitude;
 
   return {
     ipAddress,
