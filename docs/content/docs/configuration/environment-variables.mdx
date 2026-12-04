@@ -74,7 +74,7 @@ Geographic lookup is handled by the dashboard `/api/location/*` service.
 | `GEOIP_LOOKUP_ENABLED` | Enable/disable GeoIP lookup service | `true` | No |
 | `GEOIP_LOCAL_DB_PATH` | Optional local GeoLite2/MaxMind MMDB path (country or city DB) | `""` | No |
 | `GEOIP_PROVIDER_BASE_URL` | Geo provider base URL | `https://ipwho.is` | No |
-| `GEOIP_PROVIDER_URLS` | Comma-separated provider list for ordered HTTP fallback | Uses `GEOIP_PROVIDER_BASE_URL` | No |
+| `GEOIP_PROVIDER_URLS` | Comma-separated provider list for ordered HTTP fallback, each entry queried as `<base>/<ip>`. Supported: `https://ipwho.is`, `https://ip-api.com/json`, `https://api.internetdata.io` | Uses `GEOIP_PROVIDER_BASE_URL` | No |
 | `GEOIP_LOOKUP_TIMEOUT_MS` | Lookup timeout (ms) | `3500` | No |
 | `GEOIP_LOOKUP_MAX_IPS` | Max IPs per lookup request | `256` | No |
 | `GEOIP_LOOKUP_CONCURRENCY` | Parallel lookups per request | `10` | No |

@@ -8,6 +8,7 @@ import {
   markProviderSuccess,
   normalizeIPAddress,
   parseProviderBaseURLs,
+  parseProviderPayload,
 } from './location';
 
 describe('normalizeIPAddress', () => {
@@ -74,6 +75,114 @@ describe('parseProviderBaseURLs', () => {
     });
 
     expect(parsed).toEqual(['https://legacy.example']);
+  });
+});
+
+describe('parseProviderPayload', () => {
+  // Answer from https://api.internetdata.io/8.8.8.8
+  const internetDataAnswer = {
+    ip: '8.8.8.8',
+    is_bogon: false,
+    is_tor: false,
+    is_relay: false,
+    is_anycast: true,
+    location: {
+      continent: 'NA',
+      continent_name: 'North America',
+      country: 'US',
+      country_name: 'United States',
+      timezone: 'America/Los_Angeles',
+      currency_code: 'USD',
+      currency_name: 'Dollar',
+      currency_symbol: '$',
+      flag_emoji: '\u{1F1FA}\u{1F1F8}',
+      flag_unicode: 'U+1F1FA U+1F1F8',
+    },
+    tor: {},
+    relay: {},
+    asn: {
+      asn: 15169,
+      name: 'Google LLC',
+      domain: 'google.com',
+      prefix: '8.8.8.0/24',
+      country: 'US',
+      rpki_status: 'valid',
+    },
+    hostname: 'dns.google',
+  };
+
+  it('reads the country from an InternetData answer', () => {
+    expect(parseProviderPayload(internetDataAnswer, '8.8.8.8')).toEqual({
+      ipAddress: '8.8.8.8',
+      country: 'US',
+      city: undefined,
+      latitude: undefined,
+      longitude: undefined,
+    });
+  });
+
+  it('reads city and coordinates from an InternetData answer when present', () => {
+    const parsed = parseProviderPayload({
+      ...internetDataAnswer,
+      location: {
+        ...internetDataAnswer.location,
+        city: 'Mountain View',
+        latitude: 37.386,
+        longitude: -122.0838,
+      },
+    }, '8.8.8.8');
+
+    expect(parsed).toEqual({
+      ipAddress: '8.8.8.8',
+      country: 'US',
+      city: 'Mountain View',
+      latitude: 37.386,
+      longitude: -122.0838,
+    });
+  });
+
+  it('treats an empty InternetData location (a bogon) as unknown', () => {
+    const bogonAnswer = {
+      ip: '100.64.0.1',
+      is_bogon: true,
+      location: { continent: '', continent_name: '', country: '', country_name: '', timezone: '' },
+    };
+
+    expect(parseProviderPayload(bogonAnswer, '100.64.0.1').country).toBe('Unknown');
+  });
+
+  it('keeps reading ipwho.is and ip-api field names', () => {
+    expect(parseProviderPayload({
+      success: true,
+      country: 'United States',
+      country_code: 'US',
+      city: 'Mountain View',
+      latitude: 37.4,
+      longitude: -122.1,
+    }, '8.8.8.8')).toEqual({
+      ipAddress: '8.8.8.8',
+      country: 'US',
+      city: 'Mountain View',
+      latitude: 37.4,
+      longitude: -122.1,
+    });
+
+    expect(parseProviderPayload({
+      status: 'success',
+      country: 'United States',
+      countryCode: 'US',
+      city: 'Ashburn',
+      lat: 39.03,
+      lon: -77.5,
+    }, '8.8.4.4')).toEqual({
+      ipAddress: '8.8.4.4',
+      country: 'US',
+      city: 'Ashburn',
+      latitude: 39.03,
+      longitude: -77.5,
+    });
+
+    expect(parseProviderPayload({ status: 'fail' }, '8.8.8.8').country).toBe('Unknown');
   });
 });
 

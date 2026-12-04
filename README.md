@@ -184,6 +184,8 @@ Legacy fallback (still supported): `AGENT_API_URL`, `AGENT_API_TOKEN`, `AGENT_NA
 > **GeoIP mode**: The dashboard uses a hybrid resolver chain:
 > 1) Optional local MMDB (`GEOIP_LOCAL_DB_PATH`)
 > 2) HTTP provider fallback (`GEOIP_PROVIDER_URLS` / `GEOIP_PROVIDER_BASE_URL`)
+>
+> Each `GEOIP_PROVIDER_URLS` entry is a base URL queried as `<base>/<ip>`, in order. Supported entries: `https://ipwho.is`, `https://ip-api.com/json` and `https://api.internetdata.io`.
 
 Example production GeoIP configuration:
 

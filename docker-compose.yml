@@ -64,6 +64,7 @@ services:
 
       # GeoIP resolver chain (local MMDB -> HTTP providers)
       # - GEOIP_LOCAL_DB_PATH=/geoip/GeoLite2-City.mmdb
+      # Supported entries: https://ipwho.is, https://ip-api.com/json, https://api.internetdata.io
       - GEOIP_PROVIDER_URLS=https://ipwho.is,https://ip-api.com/json
       - GEOIP_UNKNOWN_CACHE_TTL_MS=300000
     depends_on:
