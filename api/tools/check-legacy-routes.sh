@@ -85,14 +85,36 @@ def read(rel):
         raise SetupError("cannot read %s: %s" % (rel, err.strerror or err))
 
 
-def blank_comments(text):
-    """Blank // and /* */ comments outside strings, keeping line numbers."""
+REGEX_BEFORE = set("(,=:[!&|?{};+-*%<>~^")
+
+
+def regex_end(text, i):
+    """End of a TS regex literal starting at the / at i, or -1 when it is not one."""
+    j, in_class = i + 1, False
+    while j < len(text) and text[j] != "\n":
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "[":
+            in_class = True
+        elif ch == "]":
+            in_class = False
+        elif ch == "/" and not in_class:
+            return j + 1
+        j += 1
+    return -1
+
+
+def blank_comments(text, lang="ts"):
+    """Blank // and /* */ comments outside strings (and TS regex literals), keeping line numbers."""
     out, i, quote, n = [], 0, None, len(text)
     while i < n:
         ch = text[i]
         if quote:
             out.append(ch)
-            if ch == "\\" and i + 1 < n:
+            raw = quote == "`" and lang == "go"
+            if ch == "\\" and not raw and i + 1 < n:
                 out.append(text[i + 1])
                 i += 1
             elif ch == quote or (ch == "\n" and quote != "`"):
@@ -107,12 +129,25 @@ def blank_comments(text):
             end = text.find("\n", i)
             i = n if end < 0 else end
             continue
+        elif ch == "/" and lang == "ts" and regex_starts(out):
+            end = regex_end(text, i)
+            if end > 0:
+                out.append(text[i:end])
+                i = end
+                continue
+            out.append(ch)
         else:
             if ch in "'\"`":
                 quote = ch
             out.append(ch)
         i += 1
     return "".join(out)
+
+
+def regex_starts(out):
+    """Whether a / after the text in out starts a regex literal rather than a division."""
+    tail = "".join(out[-12:]).rstrip()
+    return not tail or tail[-1] in REGEX_BEFORE or re.search(r"\b(return|typeof|case|in|of)$", tail) is not None
 
 
 def line_of(text, index):
@@ -255,7 +290,7 @@ def go_files(top):
 def agent_routes(unparsed):
     seen = {}
     for rel in go_files("agent"):
-        src = blank_comments(read(rel))
+        src = blank_comments(read(rel), "go")
         for m in re.finditer(r"\b(\w+)\.(Handle|HandleFunc)\s*\(", src):
             where_line = line_of(src, m.start())
             parts = split_args(call_args(src, m.end() - 1))
@@ -275,7 +310,7 @@ def agent_routes(unparsed):
 def cli_calls():
     calls = []
     for rel in go_files("cli"):
-        src = read(rel)
+        src = blank_comments(read(rel), "go")
         for m in re.finditer(r'Sprintf\(\s*"%s(/api/[^"?%]*)', src):
             calls.append((m.group(1), "%s:%d" % (rel, line_of(src, m.start()))))
     return calls
@@ -292,7 +327,7 @@ def web_calls():
             rel = os.path.relpath(os.path.join(base, name), root)
             if rel == "dashboard/src/utils/demo.ts":
                 continue
-            src = read(rel)
+            src = blank_comments(read(rel))
             for m in re.finditer(r"""['"`]((?:\$\{[^}]*\})?/api/[^'"`]*)['"`]""", src):
                 path = re.sub(r"^\$\{[^}]*\}", "", m.group(1))
                 path = path.split("?")[0]
@@ -303,7 +338,7 @@ def web_calls():
 
 
 def mobile_cases():
-    src = read(MOBILE_TESTS)
+    src = blank_comments(read(MOBILE_TESTS))
     return [m.group(2) for m in re.finditer(r"""\bit\(\s*(['"`])((?:(?!\1).)+)\1""", src)]
 
 
@@ -368,6 +403,15 @@ def main():
                 v = item.get(field)
                 if v is not None and (isinstance(v, bool) or not isinstance(v, (str, int))):
                     raise SetupError("%s[%d].%s must be a single string or number" % (section, n, field))
+    for n, e in enumerate(entries):
+        for field in ("disposition", "auth", "source"):
+            v = e.get(field)
+            if v is not None and not isinstance(v, str):
+                raise SetupError("routes[%d].%s must be a string" % (n, field))
+        for field in ("consumers", "features"):
+            v = e.get(field)
+            if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
+                raise SetupError("routes[%d].%s must be a list of strings" % (n, field))
 
     def label(e):
         return e.get("id") or "<entry without id: %s %s %s>" % (e.get("service"), e.get("method"), e.get("path"))
@@ -449,6 +493,11 @@ def main():
     web = web_calls()
     skips = {(item.get("file"), item.get("literal")) for item in skips_list}
     seen_web = {(rel, path) for path, rel, _ in web}
+    for file_, lit in sorted(skips, key=str):
+        count = sum(1 for path, rel, _ in web if (rel, path) == (file_, lit))
+        if count > 1:
+            problems.append("not_calls item %s in %s skips %d calls; list it only if every one is not a call" % (
+                lit, file_, count))
     for file_, lit in sorted(skips - seen_web, key=str):
         problems.append("not_calls item %s in %s no longer appears in the web client" % (lit, file_))
     for path, rel, where in web:
