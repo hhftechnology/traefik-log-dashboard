@@ -34,6 +34,8 @@ mkdir -p "$report_dir"
 report="$(realpath "$report_dir")/$(basename "$2")"
 cache=${TRIVY_CACHE_DIR:-${RUNNER_TEMP:-/tmp}/trivy-cache}
 mkdir -p "$cache"
+# A report left from an earlier run must not pass for this one.
+rm -f "$report"
 trivy_image='aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
 mirrors=(mirror.gcr.io/aquasec/trivy-db:2 ghcr.io/aquasecurity/trivy-db:2 mirror.gcr.io/aquasec/trivy-db:2)
 

@@ -15,6 +15,15 @@ import { readFileSync } from 'node:fs';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+// A calendar date written as YYYY-MM-DD, so that 2027-99-99 is refused.
+export function isDate(value) {
+  if (typeof value !== 'string' || !DATE.test(value)) {
+    return false;
+  }
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
 export function loadExceptions(path) {
   const data = JSON.parse(readFileSync(path, 'utf8'));
   if (!data || !Array.isArray(data.exceptions)) {
@@ -30,7 +39,7 @@ export function applyExceptions(check, findings, exceptions, today) {
   const excepted = [];
   const entries = new Map();
   for (const entry of exceptions.filter((e) => e && e.check === check)) {
-    if (typeof entry.key !== 'string' || !entry.key || !DATE.test(entry.expires ?? '')
+    if (typeof entry.key !== 'string' || !entry.key || !isDate(entry.expires)
         || typeof entry.until !== 'string' || typeof entry.approvedBy !== 'string') {
       failures.push(`malformed exception: ${JSON.stringify(entry)}`);
       continue;

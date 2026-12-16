@@ -682,8 +682,8 @@ jobs:
           done
           node scripts/ci/audit.mjs "${reports[@]}"
 
-      # go-licenses 2.0.1 is built with golang.org/x/text raised to v0.39.0,
-      # since its release requires a version with a known vulnerability.
+      # go-licenses 2.0.1 is built with golang.org/x/text and golang.org/x/net
+      # raised, since its release requires versions with known vulnerabilities.
       - name: Build go-licenses and check it for known vulnerabilities
         run: |
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
@@ -924,7 +924,9 @@ jobs:
           missing=()
           for report in agent-amd64 agent-arm64 agent-armv7 dashboard-amd64 dashboard-arm64; do
             file="$RUNNER_TEMP/scan/$report.json"
-            if ! jq -e '.Results | type == "array" or . == null' "$file" >/dev/null 2>&1; then
+            if ! jq -e --arg tar "/$report.tar" \
+                '.SchemaVersion == 2 and (.ArtifactName | endswith($tar)) and (.Results | type == "array" or . == null)' \
+                "$file" >/dev/null 2>&1; then
               missing+=("$report")
               continue
             fi

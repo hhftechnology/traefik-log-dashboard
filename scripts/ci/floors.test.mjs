@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { checkModulesState, checkTree, compareVersions, packageViolation } from './floors.mjs';
 import { auditFindings } from './audit.mjs';
 import { allowed, goFindings, pnpmFindings } from './licenses.mjs';
-import { applyExceptions } from './exceptions.mjs';
+import { applyExceptions, isDate } from './exceptions.mjs';
 import { imageExceptions, imageFindings } from './image-findings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -155,6 +155,10 @@ test('exceptions need an expiry, lapse on that date and must be removed once unu
   assert.match(result.failures[0], /expired on 2029-12-30/);
   result = applyExceptions('floors', [], [entry('a', '2030-01-01')], '2029-12-31');
   assert.match(result.failures[0], /matches no finding/);
+  assert.equal(isDate('2027-99-99'), false);
+  assert.equal(isDate('2027-02-29'), false);
+  assert.equal(isDate('2028-02-29'), true);
+  assert.equal(applyExceptions('floors', [], [entry('a', '2029-99-99')], '2029-12-31').failures.length, 1);
   result = applyExceptions('floors', [], [{ check: 'floors', key: 'a' }], '2029-12-31');
   assert.match(result.failures[0], /malformed/);
   result = applyExceptions('audit', findings, [entry('a', '2030-01-01')], '2029-12-31');
@@ -218,7 +222,12 @@ test('every exception in the repository has an owner decision field and expires'
   const { exceptions } = JSON.parse(readFileSync(join(here, 'security-exceptions.json'), 'utf8'));
   for (const entry of exceptions) {
     assert.ok(['floors', 'audit', 'licenses', 'images'].includes(entry.check), JSON.stringify(entry));
-    assert.match(entry.expires, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(isDate(entry.expires), `${entry.key} has no valid expiry date`);
+    assert.ok(Date.parse(entry.expires) - Date.now() <= 90 * 86400000,
+      `${entry.key} expires more than 90 days ahead`);
+    if (entry.check === 'images') {
+      assert.match(entry.key, /^(agent|dashboard): /, `${entry.key} names no image`);
+    }
     assert.equal(typeof entry.approvedBy, 'string');
     assert.ok(entry.until, `${entry.key} names no change that removes it`);
   }
