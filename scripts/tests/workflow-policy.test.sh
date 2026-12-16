@@ -271,12 +271,12 @@ def check(text, name="workflow.yml", called=False):
 def run(paths):
     failed = 0
     called = pr_called()
+    here = os.path.realpath(".")
     for path in paths:
+        is_called = os.path.relpath(os.path.realpath(path), here) in called
         try:
             with open(path, encoding="utf-8") as handle:
-                on_pr, findings, exempt = check(
-                    handle.read(), os.path.basename(path), os.path.normpath(path) in called
-                )
+                on_pr, findings, exempt = check(handle.read(), os.path.basename(path), is_called)
         except (OSError, yaml.YAMLError) as error:
             print(f"FAIL {path}: cannot be read: {error}")
             failed += 1
@@ -285,7 +285,7 @@ def run(paths):
             failed += 1
             for finding in findings:
                 print(f"FAIL {path}: {finding}")
-        elif on_pr and os.path.normpath(path) in called:
+        elif on_pr and is_called:
             print(f"ok   {path}: called by a pull request workflow; no credentials or publishing")
         elif on_pr and exempt:
             print(f"ok   {path}: runs on pull requests; exempt: {'; '.join(exempt)}")

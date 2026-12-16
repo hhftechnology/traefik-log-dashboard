@@ -52,6 +52,8 @@ function jobs(text) {
     if (key) {
       current = key[1];
       found[current] = [];
+    } else if (/^#/.test(line)) {
+      continue;
     } else if (/^\S/.test(line)) {
       break;
     } else if (current) {
@@ -69,6 +71,26 @@ function steps(lines) {
     else if (out.length && (/^ {8}/.test(line) || line.trim() === '')) out.at(-1).push(line);
   }
   return out;
+}
+
+// A step may be limited to one matrix entry or run after a failure; any
+// other if: could switch a required command off.
+const ALLOWED_IF = /^(always\(\)|failure\(\)|matrix\.[a-z]+ == '[a-z0-9-]+')$/;
+
+// Returns the commands a job always runs: the run: text of every step whose
+// if: is absent or allowed, without shell comments.
+function commands(lines) {
+  const out = [];
+  for (const step of steps(lines)) {
+    const condition = step.map((l) => /^ {6}(?:- | {2})if: (.*)$/.exec(l)).find(Boolean);
+    if (condition && !ALLOWED_IF.test(condition[1].trim())) continue;
+    const start = step.findIndex((l) => /^ {6}(?:- | {2})run:/.test(l));
+    if (start === -1) continue;
+    const inline = step[start].replace(/^.*?run:\s*/, '');
+    const body = inline === '|' ? step.slice(start + 1).filter((l) => /^ {10}/.test(l)) : [inline];
+    out.push(...body.map((l) => l.replace(/(^|\s)#.*$/, '').trim()).filter(Boolean));
+  }
+  return out.join('\n');
 }
 
 function goModules(dir = root) {
@@ -106,7 +128,7 @@ test('the go job covers every Go module', () => {
   for (const module of goModules()) {
     assert.ok(matrix.includes(module), `Go module ${module} is not in the go matrix ${JSON.stringify(matrix)}`);
   }
-  const text = go.join('\n');
+  const text = commands(go);
   for (const command of ['go mod verify', 'go mod tidy -diff', 'gofmt -l', 'go vet ./...', 'golangci-lint run',
     'go test -race -shuffle=on', 'govulncheck ./...', 'go build -trimpath ./...', '-fuzztime=30s']) {
     assert.ok(text.includes(command), `the go job does not run ${command}`);
@@ -119,7 +141,7 @@ test('the go job covers every Go module', () => {
 test('the web job runs every required dashboard script', () => {
   const web = jobs(read(CHECKS)).web;
   assert.ok(web, 'checks.yml has no web job');
-  const text = web.join('\n');
+  const text = commands(web);
   assert.ok(text.includes('pnpm install --frozen-lockfile'), 'the web job does not install from the lockfile');
   for (const script of WEB_SCRIPTS) {
     assert.ok(new RegExp(`run-suite\\.sh web:${script.replace(':', '\\:')}$`, 'm').test(text),
@@ -138,7 +160,7 @@ test('the images job builds both images for their platforms without pushing', ()
     const line = text.slice(entry).split('\n').find((l) => l.includes('platforms:'));
     assert.equal(line?.split('platforms:')[1].trim(), platforms.join(','), `${component} platforms`);
   }
-  assert.doesNotMatch(text, /push:\s*(true|\$\{\{)/, 'the images job pushes');
+  assert.doesNotMatch(text, /push:\s*(true|\$\{\{)|type=registry|push=true/, 'the images job pushes');
 });
 
 test('every action is pinned to a full commit SHA with its version', () => {
