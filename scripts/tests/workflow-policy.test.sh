@@ -13,6 +13,11 @@
 #   - a step or reusable workflow is not pinned to a full 40-character commit
 #     SHA (local ./ paths and docker:// images pinned by digest are allowed),
 #   - an actions/checkout step does not set persist-credentials: false.
+# A reusable workflow (on: workflow_call) that a pull request workflow calls
+# through a local uses: ./.github/workflows/<file>, directly or through
+# another called workflow, is checked by the same rules, since it runs with
+# the caller's event; declaring secrets under workflow_call is allowed, but
+# reading one is not.
 # A workflow whose pull_request trigger lists only the closed type runs on
 # the merged commit, not on the pull request's code; it is still checked,
 # since it is started by a pull request. One job may be listed in EXEMPT
@@ -59,6 +64,7 @@ exec "$python" -I - "$@" <<'PY'
 import os
 import re
 import sys
+import tempfile
 
 import yaml
 
@@ -169,8 +175,47 @@ def references(node, where, findings):
                 findings.append(f"references the GitHub token{where}: {value.strip()[:80]}")
 
 
-def check(text, name="workflow.yml"):
-    """Returns (runs_on_pull_request, findings, exempt jobs) for one workflow."""
+PR_TRIGGERS = {"pull_request", "pull_request_target", "workflow_run"}
+
+
+def local_calls(doc):
+    """Yields the repository paths of the local workflows a workflow calls."""
+    jobs = doc.get("jobs") if isinstance(doc, dict) else None
+    for job in (jobs or {}).values() if isinstance(jobs, dict) else ():
+        uses = job.get("uses") if isinstance(job, dict) else None
+        if isinstance(uses, str) and uses.startswith("./"):
+            yield os.path.normpath(uses[2:].split("@", 1)[0])
+
+
+def pr_called(root="."):
+    """Returns the workflow paths that a pull request workflow calls, at any depth."""
+    directory = os.path.join(root, ".github", "workflows")
+    docs = {}
+    names = sorted(os.listdir(directory)) if os.path.isdir(directory) else []
+    for name in names:
+        if not name.endswith((".yml", ".yaml")):
+            continue
+        path = os.path.normpath(os.path.join(".github", "workflows", name))
+        try:
+            with open(os.path.join(root, path), encoding="utf-8") as handle:
+                docs[path] = yaml.load(handle.read(), Loader=Loader) or {}
+        except (OSError, yaml.YAMLError):
+            continue
+    frontier = [path for path, doc in docs.items() if isinstance(doc, dict) and PR_TRIGGERS & set(triggers(doc))]
+    called = set()
+    while frontier:
+        for target in local_calls(docs.get(frontier.pop())):
+            if target not in called:
+                called.add(target)
+                frontier.append(target)
+    return called
+
+
+def check(text, name="workflow.yml", called=False):
+    """Returns (runs_on_pull_request, findings, exempt jobs) for one workflow.
+
+    called is true for a reusable workflow that a pull request workflow calls.
+    """
     doc = yaml.load(text, Loader=Loader) or {}
     if not isinstance(doc, dict):
         return False, ["is not a workflow (the top level is not a mapping)"], []
@@ -178,7 +223,7 @@ def check(text, name="workflow.yml"):
     findings = []
     if "pull_request_target" in on:
         findings.append("uses the pull_request_target trigger")
-    if not {"pull_request", "pull_request_target", "workflow_run"} & set(on):
+    if not called and not PR_TRIGGERS & set(on):
         return False, findings, []
 
     jobs = doc.get("jobs") or {}
@@ -225,10 +270,13 @@ def check(text, name="workflow.yml"):
 
 def run(paths):
     failed = 0
+    called = pr_called()
     for path in paths:
         try:
             with open(path, encoding="utf-8") as handle:
-                on_pr, findings, exempt = check(handle.read(), os.path.basename(path))
+                on_pr, findings, exempt = check(
+                    handle.read(), os.path.basename(path), os.path.normpath(path) in called
+                )
         except (OSError, yaml.YAMLError) as error:
             print(f"FAIL {path}: cannot be read: {error}")
             failed += 1
@@ -237,6 +285,8 @@ def run(paths):
             failed += 1
             for finding in findings:
                 print(f"FAIL {path}: {finding}")
+        elif on_pr and os.path.normpath(path) in called:
+            print(f"ok   {path}: called by a pull request workflow; no credentials or publishing")
         elif on_pr and exempt:
             print(f"ok   {path}: runs on pull requests; exempt: {'; '.join(exempt)}")
         elif on_pr:
@@ -310,9 +360,40 @@ RELEASE = GOOD.replace("    branches: [main]", "    types: [closed]\n    branche
 )
 
 
+CALLED = GOOD.replace("  pull_request:\n    branches: [main]", "  workflow_call:\n    secrets:\n      TOKEN:\n        required: false")
+
+CALLER = """\
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/called.yml
+"""
+
+
+def called_paths():
+    """Lays out a caller, a called workflow, a workflow it calls and an uncalled one."""
+    inner = CALLED.replace("  build:", "  inner:")
+    outer = CALLER.replace("  pull_request:", "  workflow_call:").replace("called.yml", "inner.yml")
+    files = {"main.yml": CALLER, "called.yml": outer, "inner.yml": inner, "spare.yml": CALLED}
+    with tempfile.TemporaryDirectory() as root:
+        os.makedirs(os.path.join(root, ".github", "workflows"))
+        for name, text in files.items():
+            with open(os.path.join(root, ".github", "workflows", name), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        return sorted(pr_called(root))
+
+
 def self_test():
     failed = 0
     cases = [
+        ("called workflow passes", check(CALLED, called=True)[1], 0),
+        ("called workflow fails on a secret", check(
+            CALLED.replace("echo ok", "echo ${{ secrets.TOKEN }}"), called=True)[1], 1),
+        ("called workflow fails on a push", check(
+            CALLED.replace("push: false", "push: true"), called=True)[1], 1),
         ("exempt job on a closed pull request passes", check(RELEASE, "release.yml")[1], 0),
         ("exempt job still fails on a secret", check(
             RELEASE.replace("github.token", "secrets.TOKEN"), "release.yml")[1], 1),
@@ -332,6 +413,18 @@ def self_test():
     else:
         print(f"FAIL good workflow: {findings}")
         failed += 1
+    if not check(CALLED.replace("echo ok", "echo ${{ secrets.TOKEN }}"))[0]:
+        print("ok   uncalled reusable workflow is not checked")
+    else:
+        print("FAIL uncalled reusable workflow was checked")
+        failed += 1
+    reached = called_paths()
+    expected = [".github/workflows/called.yml", ".github/workflows/inner.yml"]
+    if reached == expected:
+        print("ok   workflows a pull request calls are found at any depth")
+    else:
+        print(f"FAIL called workflows: expected {expected}, got {reached}")
+        failed += 1
     on_pr, findings, _ = check(GOOD.replace("  pull_request:", "  push:"))
     if not on_pr and not findings:
         print("ok   push-only workflow is not checked")
@@ -349,7 +442,7 @@ def self_test():
         else:
             print(f"FAIL {name}: expected one finding, got {findings}")
             failed += 1
-    total = len(BAD) + 2 + len(cases)
+    total = len(BAD) + 4 + len(cases)
     print(f"{total - failed} passed, {failed} failed")
     return 1 if failed else 0
 
