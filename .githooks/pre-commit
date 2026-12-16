@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Rejects staged paths that must stay out of the repository.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "$here/../scripts/guard-paths.sh" --staged

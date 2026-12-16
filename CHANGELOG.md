@@ -16,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **CLI version**: `traefik-log-dashboard -version` prints the CLI's version, commit and build time.
 - **Log table sorting**: The logs table sorts by a column when its header is clicked, and shows the sort direction beside the header.
 - **`DASHBOARD_MAX_HISTORY_LOAD`**: Sets how many log lines the dashboard loads on its first connection to an agent. It defaults to 5000.
+- **Path guard**: `scripts/guard-paths.sh` rejects paths that must stay out of the repository: hidden files and folders that are not on its allowed list (the allowed list includes `.github`, `.githooks`, `.gitignore`, `.gitattributes`, `.dockerignore`, `.helmignore` and `.env.example`); upper-case Markdown note files other than the project documents (`README.md`, `CHANGELOG.md`, `QUICK_START_GUIDE.md`, `CONTRIBUTING.md`, `LICENSE.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md`); `skills`, `team-session`, `superpowers` and `agent-tasks` folders; runtime databases (`*.db` and `*.sqlite*` with their `-wal` and `-shm` files); `.env` files other than `.env.example`; and keys and keystores (`*.pem`, `*.key`, `*.p12`, `*.jks`, `*.keystore` and `*.mobileprovision`). It checks the staged files (`--staged`), every commit of a range (`--range origin/dev-dashboard..HEAD`), or every path tracked at a revision (`--tree HEAD`). Each rejected path is listed with the reason and the command that fixes it. More paths to reject can be listed in a local `.git/info/local-guard-paths` file, and tracked paths that `--tree` should accept for now in `.git/info/local-guard-allow`; neither file is ever committed.
+- **Commit hooks**: `.githooks/` holds three hooks, turned on in a clone with `git config core.hooksPath .githooks`. `pre-commit` runs the path guard on the staged files. `commit-msg` requires a Conventional Commits subject (`type(scope): description` with the types feat, fix, perf, refactor, test, docs, build, ci, chore and revert, an optional lower-case scope and an optional `!` for a breaking change; `Merge` and `Revert` subjects pass) and rejects co-author trailers and lines that credit a generator. `pre-push` runs the path guard and the same message checks on every commit being pushed, including commits that add a rejected file and a later commit that removes it again. Both message checks also reject words listed in a local `.git/info/local-message-patterns` file. Where a local `.git/info/local-identity` file exists, the hooks accept only the authors and committers listed in it; clones without that file, such as outside contributors', are not affected.
+- **Guard tests**: `bash scripts/tests/guard-hooks.test.sh` runs 64 checks of the path guard and the three hooks in throwaway repositories, so it never changes the checkout it runs from.
 
 ### Changed
 
@@ -28,6 +31,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Branch images**: Branch builds publish images tagged with the branch name, the commit and the date; `latest` comes only from `main`. The README's image sizes are updated only from `main`.
 - **`DASHBOARD_MAX_LOGS_DISPLAY`**: Now sets how many recent logs the dashboard's cards are computed from, in place of a fixed 1000, and how many lines each later log request asks the agent for, without the former cap of 20000.
 - **Geography loading indicator**: Appears only when a lookup takes longer than half a second, so it no longer flickers on quick lookups.
+- **`.gitignore`**: Also ignores runtime databases (`*.db`, `*.db-wal`, `*.db-shm`, `*.sqlite*`), every `.env` and `.env.*` file except `.env.example`, and keystores (`*.jks`, `*.keystore`, `*.p12`), in line with the path guard.
+- **Line endings for scripts**: A new `.gitattributes` keeps the guard and hook scripts on LF line endings in every checkout, so bash can run them from a checkout made on Windows.
 
 ### Removed
 
@@ -46,6 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - No application code, container image, Helm chart, Kubernetes manifest or CI build path depended on `docs/`, so the agent, dashboard and CLI builds are unaffected. The CI workflow never built or deployed the docs site.
 - If the site at `traefik-log-dashboard.hhf.technology` is hosted outside this repository (for example a Pages project that builds from `docs/`), that deployment needs to be switched off or redirected separately.
+- The six runtime database files under `agent/data/` are still tracked, so `scripts/guard-paths.sh --tree HEAD` lists them until they are removed from the repository. Until then, they can be listed in `.git/info/local-guard-allow` to let `--tree` pass; staged changes to them are rejected either way.
 
 [Unreleased]: https://github.com/hhftechnology/traefik-log-dashboard/compare/v3.1.1...HEAD
 
