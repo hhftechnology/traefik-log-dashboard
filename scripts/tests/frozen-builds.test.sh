@@ -21,6 +21,17 @@
 
 set -euo pipefail
 
+if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
+  echo "frozen builds: needs bash 4 or later" >&2
+  exit 2
+fi
+for tool in git jq; do
+  if ! command -v "$tool" > /dev/null 2>&1; then
+    echo "frozen builds: needs $tool" >&2
+    exit 2
+  fi
+done
+
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
@@ -52,16 +63,39 @@ code_lines() {
 
 # Command position: at the start of a line or a Make recipe (which may
 # begin with @ or -), after a shell operator, after RUN, or after a keyword
-# that runs a command.
-command_position='(^|[;&|(`]|\$\(|(^|[[:space:]])(RUN|then|do|else|exec|xargs|command|sudo|env|time|nice))[[:space:]]*[@-]{0,2}'
+# that runs a command. Options (RUN --mount=..., sudo -E) and variable
+# settings (env FOO=1) may come between, and the command may be named by its
+# path (/usr/bin/npm).
+command_position='(^|[;&|(`]|\$\(|(^|[[:space:]])(RUN|then|do|else|exec|xargs|command|sudo|env|time|nice|corepack)([[:space:]]+(-[^[:space:]]*|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*))*)[[:space:]]*[@-]{0,2}([^[:space:];&|]*/)?'
+
+# The end of a command word. A | or ) after the word reads as a pattern in
+# a regular expression, not as a command.
+word_end='([[:space:];&]|$)'
 
 # npm, npx or yarn as a command, or as the first word of an exec-form CMD,
 # RUN or ENTRYPOINT.
-manager_call="${command_position}(npm|npx|yarn)([[:space:]]|\$)|\\[[[:space:]]*\"(npm|npx|yarn)\""
+manager_call="${command_position}(npm|npx|yarn)${word_end}|\\[[[:space:]]*\"(npm|npx|yarn)\""
 
 # pnpm install (or its short form i) as a command, with any options such as
-# --dir DIR before it.
-pnpm_install="${command_position}pnpm([[:space:]]+[^[:space:];&|]+)*[[:space:]]+(install|i)([[:space:]]|\$)"
+# --dir DIR before it. pnpm run install runs a script and is not an install.
+pnpm_install="${command_position}pnpm([[:space:]]+[^[:space:];&|]+)*[[:space:]]+(install|i)${word_end}"
+pnpm_script="${command_position}pnpm[[:space:]]+(run|exec|dlx)[[:space:]]"
+
+# Join a Dockerfile's continued lines (ending in a backslash) so that a RUN
+# reads as one line.
+joined() {
+  sed -E 's/(^|[[:space:]])#.*$//' "$1" | sed -e ':a' -e '/\\$/N; s/\\\n/ /; ta'
+}
+
+# The lines to check, numbered: a Dockerfile's instructions with their
+# continued lines joined (numbered by instruction), otherwise each line.
+check_lines() {
+  case "$1" in
+    *Dockerfile | *Dockerfile.* | *.dockerfile)
+      joined "$1" | grep -n -v -E '^[[:space:]]*$' || true ;;
+    *) code_lines "$1" ;;
+  esac
+}
 
 for file in "${dockerfiles[@]}" "${makefiles[@]}" "${scripts[@]}"; do
   calls=0
@@ -73,24 +107,19 @@ for file in "${dockerfiles[@]}" "${makefiles[@]}" "${scripts[@]}"; do
       calls=$((calls + 1))
     fi
     # pnpm install must refuse a lock that does not match package.json.
-    if printf '%s\n' "$text" | grep -q -E "$pnpm_install"; then
+    if printf '%s\n' "$text" | grep -q -E "$pnpm_install" \
+        && ! printf '%s\n' "$text" | grep -q -E "$pnpm_script"; then
       if printf '%s\n' "$text" | grep -q -E -- '--frozen-lockfile([[:space:]]|$)'; then
         pass "$file:$num" "pnpm install uses --frozen-lockfile"
       else
         fail "$file:$num" "pnpm install without --frozen-lockfile: $text"
       fi
     fi
-  done < <(code_lines "$file")
+  done < <(check_lines "$file")
   if [ "$calls" -eq 0 ]; then
     pass "$file" "no npm, npx or yarn"
   fi
 done
-
-# Join a Dockerfile's continued lines (ending in a backslash) so that a RUN
-# reads as one line.
-joined() {
-  sed -E 's/(^|[[:space:]])#.*$//' "$1" | sed -e ':a' -e '/\\$/N; s/\\\n/ /; ta'
-}
 
 # The project directories a Dockerfile installs from: the build context plus
 # the directory of every package.json it copies in a COPY that also copies a
@@ -122,10 +151,14 @@ for file in "${dockerfiles[@]}"; do
       if [ "$image" = scratch ]; then
         is_stage=1
       else
+        # A stage chosen by a build argument, such as pnpm-${TARGETARCH},
+        # counts when an earlier stage matches its fixed part. A name that is
+        # only a variable, such as ${BASE}, has no fixed part and must be a
+        # pinned image.
+        pattern="$(printf '%s' "$image" | sed -E 's/\$\{[^}]*\}/*/g; s/\$[A-Za-z_][A-Za-z0-9_]*/*/g')"
+        fixed="${pattern//\*/}"
         for stage in "${stages[@]}"; do
-          # A stage chosen by a build argument, such as pnpm-${TARGETARCH},
-          # counts when an earlier stage matches its fixed part.
-          pattern="$(printf '%s' "$image" | sed -E 's/\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/*/g')"
+          [ -n "$fixed" ] || break
           # shellcheck disable=SC2053
           if [[ "$stage" == $pattern ]]; then
             is_stage=1
@@ -232,6 +265,24 @@ for project in "${!projects[@]}"; do
     pass "$project" "a changed range for $dep without a new lock is refused"
   else
     fail "$project" "the drifted copy failed, but not for its lock: $(printf '%s\n' "$out" | tail -n 1)"
+  fi
+done
+
+# A project nested in another, such as dashboard/runtime in dashboard, must
+# not drift from the lock its parent builds and tests with: every package
+# its lock records must be in the parent's lock at the same version.
+lock_packages() {
+  awk '/^packages:/ { p = 1; next } /^[^[:space:]]/ { p = 0 } p && /^  [^[:space:]]/ { sub(/:$/, ""); gsub(/\047/, ""); sub(/^  /, ""); print }' "$1" | sort -u
+}
+
+for project in "${!projects[@]}"; do
+  parent="$(dirname "$project")"
+  [ -f "$project/pnpm-lock.yaml" ] && [ -f "$parent/pnpm-lock.yaml" ] || continue
+  missing="$(comm -23 <(lock_packages "$project/pnpm-lock.yaml") <(lock_packages "$parent/pnpm-lock.yaml"))"
+  if [ -z "$missing" ]; then
+    pass "$project" "every locked package matches $parent/pnpm-lock.yaml"
+  else
+    fail "$project" "locked packages not in $parent/pnpm-lock.yaml: $(printf '%s' "$missing" | head -n 5 | tr '\n' ' ')"
   fi
 done
 
