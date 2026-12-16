@@ -85,7 +85,7 @@ def read(rel):
         raise SetupError("cannot read %s: %s" % (rel, err.strerror or err))
 
 
-REGEX_BEFORE = set("(,=:[!&|?{};+-*%<>~^")
+REGEX_BEFORE = set("(,=:[!&|?{};+-*%>~^")
 
 
 def regex_end(text, i):
@@ -100,6 +100,8 @@ def regex_end(text, i):
             in_class = True
         elif ch == "]":
             in_class = False
+        elif ch in "'\"`":
+            return -1  # a quote suggests division or JSX, not a regex
         elif ch == "/" and not in_class:
             return j + 1
         j += 1
@@ -129,7 +131,7 @@ def blank_comments(text, lang="ts"):
             end = text.find("\n", i)
             i = n if end < 0 else end
             continue
-        elif ch == "/" and lang == "ts" and regex_starts(out):
+        elif ch == "/" and lang == "ts" and text[i + 1:i + 2] != ">" and regex_starts(out):
             end = regex_end(text, i)
             if end > 0:
                 out.append(text[i:end])
@@ -146,8 +148,17 @@ def blank_comments(text, lang="ts"):
 
 def regex_starts(out):
     """Whether a / after the text in out starts a regex literal rather than a division."""
-    tail = "".join(out[-12:]).rstrip()
-    return not tail or tail[-1] in REGEX_BEFORE or re.search(r"\b(return|typeof|case|in|of)$", tail) is not None
+    k = 64
+    while True:
+        tail = "".join(out[-k:]).rstrip()
+        if tail or k >= len(out):
+            break
+        k *= 4
+    if not tail:
+        return True
+    if tail.endswith(("++", "--")):
+        return False
+    return tail[-1] in REGEX_BEFORE or re.search(r"\b(return|typeof|case|in|of)$", tail) is not None
 
 
 def line_of(text, index):
@@ -404,10 +415,15 @@ def main():
                 if v is not None and (isinstance(v, bool) or not isinstance(v, (str, int))):
                     raise SetupError("%s[%d].%s must be a single string or number" % (section, n, field))
     for n, e in enumerate(entries):
-        for field in ("disposition", "auth", "source"):
+        for field in ("disposition", "auth", "source", "retire_reason", "decision", "keep_reason"):
             v = e.get(field)
             if v is not None and not isinstance(v, str):
                 raise SetupError("routes[%d].%s must be a string" % (n, field))
+        rep = e.get("replacement")
+        if isinstance(rep, dict):
+            for field in ("operation", "owner"):
+                if rep.get(field) is not None and not isinstance(rep.get(field), str):
+                    raise SetupError("routes[%d].replacement.%s must be a string" % (n, field))
         for field in ("consumers", "features"):
             v = e.get(field)
             if v is not None and not (isinstance(v, list) and all(isinstance(x, str) for x in v)):
