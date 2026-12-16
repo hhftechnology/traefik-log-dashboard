@@ -15,9 +15,10 @@
 #   PATH  dummy files to use instead of the built-in list, relative to the
 #         repository root
 #
-# Needs git, a running Docker daemon with BuildKit, and pnpm. Nothing is written
-# to the checkout: the worktree and every new object live in a temporary folder,
-# and the build contexts are exported there without creating an image.
+# Needs bash 4, git, a running Docker daemon with BuildKit (buildx), and pnpm.
+# It leaves nothing behind in the checkout: the worktree and every new object
+# live in a temporary folder, the worktree is removed on exit, and the build
+# contexts are exported there without creating an image.
 # Exit status: 0 every check passed, 1 a check failed, 2 a check could not run.
 set -euo pipefail
 
@@ -30,7 +31,8 @@ else
 		'agent/internal/.localtool/x.md'
 		'dashboard/src/TOOLNOTES.md'
 		'cli/.state/s.json'
-		'dashboard/skills/a/SKILL.md'
+		'dashboard/src/skills/a/SKILL.md'
+		'agent/internal/NOTES.md'
 		'agent/internal/store/x.db-wal'
 	)
 fi
@@ -39,6 +41,7 @@ contexts=(agent dashboard)
 tmp="$(mktemp -d)"
 wt="$tmp/worktree"
 cleanup() {
+	unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_INDEX_FILE
 	git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || true
 	git -C "$root" worktree prune >/dev/null 2>&1 || true
 	rm -rf "$tmp"
@@ -90,6 +93,12 @@ expect_rejected() {
 # The disposable worktree shares the clone's config and info/ files, so the
 # local pattern files of an installed overlay apply to it. New objects go to a
 # temporary store that borrows the clone's objects, so the clone gains none.
+# A failure while setting up means the checks could not run: exit 2.
+setup_failed() {
+	echo 'context-leak: setup failed, the checks could not run' >&2
+	exit 2
+}
+trap setup_failed ERR
 common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)"
 git -C "$root" worktree add -q --detach "$wt" HEAD
 export GIT_OBJECT_DIRECTORY="$tmp/objects"
@@ -106,16 +115,18 @@ ident=()
 git -C "$wt" config user.name >/dev/null || ident+=(-c user.name=context-leak-test)
 git -C "$wt" config user.email >/dev/null || ident+=(-c user.email=test@example.invalid)
 hooks=(-c "core.hooksPath=$wt/.githooks")
+trap - ERR
 
 echo '# (a) git add -A and git commit'
 set +e
 out="$(cd "$wt" && git add -A && git add -f -- "${dummies[@]}" &&
-	git "${hooks[@]}" "${ident[@]}" commit -q -m 'test(repo): add dummy files' 2>&1)"
+	git "${hooks[@]}" ${ident[@]+"${ident[@]}"} commit -q -m 'test(repo): add dummy files' 2>&1)"
 rc=$?
 set -e
 expect_rejected 'pre-commit rejects the staged dummies' "$out" "$rc"
 
 echo '# (b) a commit made with plumbing, checked by pre-push'
+trap setup_failed ERR
 export GIT_INDEX_FILE="$tmp/index"
 git -C "$wt" read-tree HEAD
 for d in "${dummies[@]}"; do
@@ -124,11 +135,14 @@ for d in "${dummies[@]}"; do
 done
 tree="$(git -C "$wt" write-tree)"
 unset GIT_INDEX_FILE
-commit="$(git -C "$wt" "${ident[@]}" commit-tree "$tree" -p HEAD -m 'test(repo): add dummy files')"
+commit="$(git -C "$wt" ${ident[@]+"${ident[@]}"} commit-tree "$tree" -p HEAD -m 'test(repo): add dummy files')"
 remote="$(git -C "$wt" remote | head -n 1)"
 url=''
 [ -z "$remote" ] || url="$(git -C "$wt" config "remote.$remote.url")"
-zero="$(printf '0%.0s' {1..40})"
+hexlen=40
+[ "$(git -C "$wt" rev-parse --show-object-format)" != sha256 ] || hexlen=64
+zero="$(printf "%0${hexlen}d" 0)"
+trap - ERR
 set +e
 out="$(cd "$wt" && printf 'refs/heads/context-leak-test %s refs/heads/context-leak-test %s\n' "$commit" "$zero" |
 	.githooks/pre-push "${remote:-origin}" "${url:-unused}" 2>&1)"
@@ -144,9 +158,9 @@ set -e
 expect_rejected 'guard-paths.sh --tree rejects the commit' "$out" "$rc"
 
 echo '# (d) Docker build contexts'
-if ! docker info >/dev/null 2>&1; then
+if ! docker info >/dev/null 2>&1 || ! docker buildx version >/dev/null 2>&1; then
 	for ctx in "${contexts[@]}"; do
-		record blocked "the $ctx/ build context (no Docker daemon reachable)"
+		record blocked "the $ctx/ build context (no Docker daemon with BuildKit reachable)"
 	done
 else
 	for ctx in "${contexts[@]}"; do
@@ -155,13 +169,27 @@ else
 		# it after .dockerignore; no base image is pulled and no image is kept.
 		set +e
 		out="$(printf 'FROM scratch\nCOPY . /\n' |
-			docker build -q -f - --no-cache --label tld-v4-test \
+			docker build -q -f - --no-cache \
 				--output "type=local,dest=$dest" "$wt/$ctx" 2>&1)"
 		rc=$?
 		set -e
 		if [ "$rc" -ne 0 ]; then
 			record fail "the $ctx/ build context could not be exported" "$out"
 			continue
+		fi
+		# The context must still hold what the image build reads, so an
+		# allowlist that is too tight fails here too.
+		case "$ctx" in
+		agent) needed=(go.mod go.sum cmd/agent internal pkg) ;;
+		dashboard) needed=(package.json pnpm-lock.yaml pnpm-workspace.yaml runtime/package.json runtime/pnpm-lock.yaml index.html vite.config.ts src public server docker-entrypoint.sh) ;;
+		*) needed=() ;;
+		esac
+		absent=()
+		for n in ${needed[@]+"${needed[@]}"}; do
+			[ -e "$dest/$n" ] || absent+=("$n")
+		done
+		if [ "${#absent[@]}" -gt 0 ]; then
+			record fail "the $ctx/ build context lacks what the build reads: ${absent[*]}"
 		fi
 		leaked=()
 		for d in "${dummies[@]}"; do
