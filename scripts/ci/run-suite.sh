@@ -29,7 +29,8 @@ case "$suite" in
   web:*)
     script=${suite#web:}
     cd "$root/dashboard"
-    if [ "$(jq -r --arg s "$script" '.scripts[$s] // empty' package.json)" = "" ]; then
+    defined=$(jq -r --arg s "$script" '.scripts[$s] // empty' package.json)
+    if [ -z "$defined" ]; then
       pending
       exit 0
     fi

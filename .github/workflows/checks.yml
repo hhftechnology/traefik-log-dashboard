@@ -39,6 +39,11 @@ env:
 permissions:
   contents: read
 
+# bash with -e and -o pipefail, so a failing command in a pipe fails the step.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   guard:
     name: guard
@@ -140,11 +145,6 @@ jobs:
           bash scripts/tests/toolchain-pins.test.sh
           bash scripts/tests/guard-hooks.test.sh
 
-      - name: Run shellcheck
-        run: |
-          shopt -s nullglob
-          shellcheck --severity=warning scripts/*.sh scripts/ci/*.sh scripts/tests/*.sh .github/scripts/*.sh
-
       - name: Install actionlint and check it for known vulnerabilities
         run: |
           go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"
@@ -154,13 +154,19 @@ jobs:
       - name: Run actionlint
         run: actionlint -color
 
-      # yamllint and PyYAML come from PyPI wheels pinned by SHA-256.
-      - name: Install yamllint
+      # yamllint, PyYAML and shellcheck come from PyPI files pinned by SHA-256.
+      - name: Install the lint tools
         run: |
           python3 -m venv "$RUNNER_TEMP/lint"
           "$RUNNER_TEMP/lint/bin/python" -m pip install --quiet --require-hashes --only-binary=:all: \
             -r .github/workflow-lint-requirements.txt
           echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
+
+      - name: Run shellcheck
+        run: |
+          shopt -s nullglob
+          shellcheck --version
+          shellcheck --severity=warning scripts/*.sh scripts/ci/*.sh scripts/tests/*.sh .github/scripts/*.sh
 
       - name: Run yamllint
         run: |
@@ -239,14 +245,24 @@ jobs:
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
           govulncheck -mode=binary "$(go env GOPATH)/bin/golangci-lint"
 
-      # Findings already on the target branch are left to the v4 refactor;
-      # anything a change adds fails here.
+      # Findings already in the code are left to the v4 refactor; anything a
+      # change adds fails here. A pull request is compared with its target
+      # branch, a push with the commit before it; a push with no earlier
+      # commit is compared with main.
       - name: Run golangci-lint on changed code
         env:
+          EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref || 'main' }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          git fetch --no-tags origin "$BASE_REF"
-          golangci-lint run --timeout=10m --new-from-merge-base="origin/$BASE_REF" ./...
+          if [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
+              && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            since=(--new-from-rev="$BEFORE")
+          else
+            git fetch --no-tags origin "$BASE_REF"
+            since=(--new-from-merge-base="origin/$BASE_REF")
+          fi
+          golangci-lint run --timeout=10m "${since[@]}" ./...
 
       - name: Run tests
         run: go test -race -shuffle=on -count=1 -covermode=atomic -coverprofile=coverage.out ./...

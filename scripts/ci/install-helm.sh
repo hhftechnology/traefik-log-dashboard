@@ -52,4 +52,9 @@ go build -trimpath \
   -o "$bin_dir/helm" ./cmd/helm
 
 govulncheck -mode=binary "$bin_dir/helm"
+built="$("$bin_dir/helm" version --template '{{.Version}}')"
+if [ "$built" != "$HELM_VERSION" ]; then
+  echo "install-helm: the binary reports version '$built', expected $HELM_VERSION" >&2
+  exit 1
+fi
 "$bin_dir/helm" version
