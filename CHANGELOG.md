@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **CLI version**: `traefik-log-dashboard -version` prints the CLI's version, commit and build time.
 - **Log table sorting**: The logs table sorts by a column when its header is clicked, and shows the sort direction beside the header.
 - **`DASHBOARD_MAX_HISTORY_LOAD`**: Sets how many log lines the dashboard loads on its first connection to an agent. It defaults to 5000.
-- **Go toolchain pin check**: `scripts/tests/toolchain-pins.test.sh` checks that every `go.mod` declares Go 1.27.5 or later and that all modules declare the same version, that every `GO_VERSION` in a workflow that sets up Go equals that version and every setup-go step reads it (or reads a `go.mod`), and that every `golang` base image in a Dockerfile carries a Go version tag of 1.27.5 or later and is pinned by its image digest. An image without a version tag, such as `golang` or `golang:latest`, fails the check. It lists each file that falls short and exits non-zero. A different minimum can be passed as its first argument.
+- **Go toolchain pin check**: `scripts/tests/toolchain-pins.test.sh` checks that every `go.mod` declares Go 1.27.5 or later and that all modules declare the same version, that every `GO_VERSION` in a workflow that sets up Go equals that version and every `go-version:` setting reads it, and that every `golang` base image in a Dockerfile carries a Go version tag of 1.27.5 or later and is pinned by its image digest. An image without a version tag, such as `golang` or `golang:latest`, fails the check. It lists each file that falls short and exits non-zero. A different minimum can be passed as its first argument.
 
 ### Changed
 

@@ -3,7 +3,7 @@
 # everywhere it is declared:
 #   - the go directive (and any toolchain directive) of every go.mod,
 #   - every GO_VERSION in a workflow that sets up Go, which must equal the
-#     modules' go directive, and every setup-go step must read it,
+#     modules' go directive, and every go-version: line must read it,
 #   - every golang base image in a Dockerfile, which must carry a Go version
 #     tag at or above the floor and be pinned by an image digest (@sha256:...).
 # Exits non-zero and lists every failing file when any check fails.
@@ -64,9 +64,10 @@ for mod in "${modules[@]}"; do
 done
 
 # GO_VERSION in every workflow that sets up Go: every GO_VERSION the
-# workflow sets must equal the go directive, and every setup-go step must
-# read it (go-version: ${{ env.GO_VERSION }}) or read a go.mod
-# (go-version-file:), which the module check above already covers.
+# workflow sets must equal the go directive, and every go-version: line must
+# read it (${{ env.GO_VERSION }}). A workflow may instead set up Go from a
+# file (go-version-file:); the file it names is not checked here, so point it
+# at a go.mod, which the module check above covers.
 mapfile -t workflows < <(git ls-files -- '.github/workflows/*.yml' '.github/workflows/*.yaml')
 env_ref='^[[:space:]]*go-version:[[:space:]]*["'\'']?\$\{\{[[:space:]]*env\.GO_VERSION[[:space:]]*\}\}["'\'']?[[:space:]]*(#.*)?$'
 for wf in "${workflows[@]}"; do
