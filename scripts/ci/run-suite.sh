@@ -2,27 +2,31 @@
 # Runs one required check suite, or reports it as pending.
 #
 #   scripts/ci/run-suite.sh web:<script>   runs pnpm run <script> in dashboard/
-#   scripts/ci/run-suite.sh contract        runs scripts/ci/contract.sh
+#   scripts/ci/run-suite.sh contract:check  runs scripts/check-contract.sh
 #
-# A suite that does not exist yet passes only when scripts/ci/pending-suites.txt
-# lists it; the warning names the packet that delivers it. Any other missing
-# suite fails. Before web:test:e2e, the Playwright browser is installed and
+# A suite that does not exist yet passes only when scripts/check-pending.txt
+# lists it (the same list scripts/check.sh reads); the warning names the change
+# that delivers it. Any other missing suite fails. Before web:test:e2e, the Playwright browser is installed and
 # Playwright must be 1.64.1 or later.
 set -euo pipefail
 
 suite=${1:?usage: run-suite.sh SUITE}
 root=$(git rev-parse --show-toplevel)
-pending_file="$root/scripts/ci/pending-suites.txt"
+pending_file="$root/scripts/check-pending.txt"
 playwright_floor=1.64.1
 
 pending() {
   local owner
-  owner=$(awk -v s="$suite" '$1 == s { print $2 }' "$pending_file")
+  owner=$(awk -F'|' -v s="$suite" '
+    /^[[:space:]]*#/ { next }
+    { name = $1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", name) }
+    name == s { o = $2; gsub(/^[[:space:]]+|[[:space:]]+$/, "", o); print o; exit }
+  ' "$pending_file")
   if [ -z "$owner" ]; then
-    echo "::error::Required suite $suite does not exist and is not listed in scripts/ci/pending-suites.txt."
+    echo "::error::Required suite $suite does not exist and is not listed in scripts/check-pending.txt."
     exit 1
   fi
-  echo "::warning::Required suite $suite does not exist yet; $owner delivers it. It is listed in scripts/ci/pending-suites.txt."
+  echo "::warning::Required suite $suite does not exist yet; $owner delivers it. It is listed in scripts/check-pending.txt."
 }
 
 case "$suite" in
@@ -44,12 +48,12 @@ case "$suite" in
     fi
     pnpm run "$script"
     ;;
-  contract)
-    if [ ! -f "$root/scripts/ci/contract.sh" ]; then
+  contract:check)
+    if [ ! -x "$root/scripts/check-contract.sh" ]; then
       pending
       exit 0
     fi
-    bash "$root/scripts/ci/contract.sh"
+    "$root/scripts/check-contract.sh"
     ;;
   *)
     echo "run-suite: unknown suite $suite" >&2

@@ -384,7 +384,7 @@ jobs:
           git diff --exit-code
 
       # A suite that does not exist yet passes with a warning only when
-      # scripts/ci/pending-suites.txt names the packet that delivers it.
+      # scripts/check-pending.txt names the change that delivers it.
       - name: Type check the client
         run: bash ../scripts/ci/run-suite.sh web:type-check
 
@@ -535,7 +535,7 @@ jobs:
           persist-credentials: false
 
       - name: Run the API contract checks
-        run: bash scripts/ci/run-suite.sh contract
+        run: bash scripts/ci/run-suite.sh contract:check
 
   hygiene:
     name: hygiene

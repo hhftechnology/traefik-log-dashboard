@@ -14,7 +14,7 @@
 //   - main.yml cancels superseded pull request and dev-dashboard runs and
 //     never cancels a run on main,
 //   - the gate job waits for every other job,
-//   - every suite in scripts/ci/pending-suites.txt is really still missing.
+//   - every suite in scripts/check-pending.txt is really still missing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -224,14 +224,14 @@ test('the gate job waits for every other job', () => {
 
 test('every pending suite is still missing', () => {
   const pkg = JSON.parse(read('dashboard/package.json'));
-  const lines = read('scripts/ci/pending-suites.txt').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+  const lines = read('scripts/check-pending.txt').split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
   for (const line of lines) {
-    const [suite, owner] = line.trim().split(/\s+/);
-    assert.match(owner ?? '', /^T\d+\.\d+$/, `${suite} names no delivering packet`);
+    const [suite, owner] = line.split('|').map((part) => part.trim());
+    assert.match(owner ?? '', /^T\d+\.\d+\b/, `${suite} names no owning change`);
     if (suite.startsWith('web:')) {
-      assert.equal(pkg.scripts?.[suite.slice(4)], undefined, `${suite} exists now; remove it from pending-suites.txt`);
-    } else if (suite === 'contract') {
-      assert.ok(!exists('scripts/ci/contract.sh'), 'the contract suite exists now; remove it from pending-suites.txt');
+      assert.equal(pkg.scripts?.[suite.slice(4)], undefined, `${suite} exists now; remove it from scripts/check-pending.txt`);
+    } else if (suite === 'contract:check') {
+      assert.ok(!exists('scripts/check-contract.sh'), 'the contract check exists now; remove it from scripts/check-pending.txt');
     } else {
       assert.fail(`unknown pending suite ${suite}`);
     }
