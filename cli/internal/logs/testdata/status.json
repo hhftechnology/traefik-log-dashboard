@@ -1,0 +1,16 @@
+{
+  "access_path": "/var/log/traefik/access.log",
+  "access_path_exists": true,
+  "auth_enabled": true,
+  "error_path": "/var/log/traefik/traefik.log",
+  "error_path_exists": true,
+  "parser_metrics": {
+    "errors": 0,
+    "generic_clf": 0,
+    "json": 102,
+    "traefik_clf": 0,
+    "unknown": 0
+  },
+  "status": "ok",
+  "system_monitoring": true
+}

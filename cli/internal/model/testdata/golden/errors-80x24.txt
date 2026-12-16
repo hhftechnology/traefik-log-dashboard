@@ -1,0 +1,22 @@
+                                                                                
+   Traefik Log Dashboard CLI  Connected                 Last updated: 12:55:00  
+                                                                                
+                                                                                
+Error Logs (5)                                                                  
+                                                                                
+                                                                                
+ 12:50:00 500 GET     /api/orders -> 192.0.2.10                                 
+12:51:00 502 POST    /api/payments/checkout/session/very/l... -> 2001:db8::1    
+12:52:00 503 GET     /api/users -> 198.51.100.23                                
+12:53:00 404 GET     /missing -> 203.0.113.7                                    
+??:??:?? 504 -       / -> -                                                     
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+  1: Dashboard • 2: Access Logs • 3: Error Logs • r: Refresh • d: Demo • q:     
+  Quit                                                                          

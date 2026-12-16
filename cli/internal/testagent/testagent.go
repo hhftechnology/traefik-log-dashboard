@@ -1,0 +1,87 @@
+// Package testagent serves a synthetic v3 agent API over httptest so CLI
+// tests can run without a real agent. It records every request it receives.
+package testagent
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"sync/atomic"
+)
+
+// Fixtures holds the JSON bodies the agent answers with.
+type Fixtures struct {
+	Access []byte // GET /api/logs/access
+	Error  []byte // GET /api/logs/error
+	System []byte // GET /api/system/resources
+	Status []byte // GET /api/logs/status
+}
+
+// Request is one recorded request.
+type Request struct {
+	Path          string
+	Query         string
+	Authorization string
+}
+
+// Agent is a running synthetic agent.
+type Agent struct {
+	*httptest.Server
+
+	fixtures     Fixtures
+	unauthorized atomic.Bool
+
+	mu       sync.Mutex
+	requests []Request
+}
+
+// New starts a synthetic agent. Call Close when done.
+func New(f Fixtures) *Agent {
+	a := &Agent{fixtures: f}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/logs/access", a.serve(f.Access))
+	mux.HandleFunc("/api/logs/error", a.serve(f.Error))
+	mux.HandleFunc("/api/system/resources", a.serve(f.System))
+	mux.HandleFunc("/api/logs/status", a.serve(f.Status))
+	a.Server = httptest.NewServer(mux)
+	return a
+}
+
+// SetUnauthorized makes every later request answer 401 with the body the v3
+// agent sends for a revoked or wrong token.
+func (a *Agent) SetUnauthorized(on bool) { a.unauthorized.Store(on) }
+
+// Requests returns a copy of the recorded requests in arrival order.
+func (a *Agent) Requests() []Request {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]Request(nil), a.requests...)
+}
+
+// Reset forgets the recorded requests.
+func (a *Agent) Reset() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.requests = nil
+}
+
+func (a *Agent) serve(body []byte) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		a.mu.Lock()
+		a.requests = append(a.requests, Request{
+			Path:          r.URL.Path,
+			Query:         r.URL.RawQuery,
+			Authorization: r.Header.Get("Authorization"),
+		})
+		a.mu.Unlock()
+
+		if a.unauthorized.Load() {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte("unauthorized: invalid token\n"))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	}
+}

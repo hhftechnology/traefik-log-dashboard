@@ -1,0 +1,22 @@
+                                                                                
+   Traefik Log Dashboard CLI  Disconnected              Last updated: 12:55:00  
+                                                                                
+                                                                                
+Error: agent returned status 401: unauthorized: invalid token                   
+                                                                                
+                                                                                
+Press 'r' to retry                                                              
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+  1: Dashboard • 2: Access Logs • 3: Error Logs • r: Refresh • d: Demo • q:     
+  Quit                                                                          

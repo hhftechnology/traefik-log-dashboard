@@ -1,0 +1,22 @@
+                                                                                
+   Traefik Log Dashboard CLI  Loading...                Last updated: 12:55:00  
+                                                                                
+                                                                                
+Loading dashboard...                                                            
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+  1: Dashboard • 2: Access Logs • 3: Error Logs • r: Refresh • d: Demo • q:     
+  Quit                                                                          
