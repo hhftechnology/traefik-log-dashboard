@@ -3,6 +3,10 @@
   "version": "3.1.1",
   "private": true,
   "description": "Real-time analytics dashboard for Traefik logs",
+  "files": [
+    "dist",
+    "dist-server"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "pnpm run type-check && vite build && pnpm run build:server",
