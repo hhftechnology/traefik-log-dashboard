@@ -19,7 +19,8 @@
 #
 # It does not see routes registered inside a helper function that receives
 # the app (such as registerRoutes(app)), or web URLs built only from a
-# constant (such as `${API_BASE}/import`); review those by hand.
+# constant (such as `${API_BASE}/import`), and it can misread JSX text that
+# holds "/*" or "//" (such as <code>/*</code>); review those by hand.
 #
 # Usage: api/tools/check-legacy-routes.sh [--list]
 #   --list  print the routes read from the source and exit 0
@@ -228,7 +229,11 @@ def join(prefix, sub):
 
 def router_routes(rel, prefix, found, unparsed):
     src = blank_comments(read(rel))
-    names = set(re.findall(r"\b(?:const|let|var)\s+(\w+)\s*=\s*(?:express\.)?Router\(", src)) or {"router"}
+    names = set(re.findall(
+        r"\b(?:const|let|var)\s+(\w+)(?:\s*:\s*[\w.<>]+)?\s*=\s*(?:express\.)?Router\(", src))
+    if not names:
+        unparsed.append("%s: mounted file has no Router() declaration the checker reads" % rel)
+        return
     pp = re.search(r"const\s+proxyPaths\s*=\s*\[([^\]]*)\]", src)
     proxy_done = False
     for m in re.finditer(r"\b(%s)\.(\w+)\s*\(" % "|".join(map(re.escape, sorted(names))), src):
@@ -415,7 +420,8 @@ def main():
                 if v is not None and (isinstance(v, bool) or not isinstance(v, (str, int))):
                     raise SetupError("%s[%d].%s must be a single string or number" % (section, n, field))
     for n, e in enumerate(entries):
-        for field in ("disposition", "auth", "source", "retire_reason", "decision", "keep_reason"):
+        for field in ("disposition", "auth", "source", "retire_reason", "decision", "keep_reason",
+                      "manual_reason"):
             v = e.get(field)
             if v is not None and not isinstance(v, str):
                 raise SetupError("routes[%d].%s must be a string" % (n, field))
