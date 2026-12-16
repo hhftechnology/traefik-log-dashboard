@@ -5,8 +5,11 @@
 #     runtime/package.json,
 #   - every install runs against a pnpm-lock.yaml with --frozen-lockfile, so
 #     a package.json that no longer matches its lock fails the build.
+# The compiler packages (python3, make, g++) come from the Alpine 3.25
+# repository unpinned; they stay in the build stages.
 # The Node 24 images are published for linux/amd64 and linux/arm64 (and
-# s390x); pnpm stages exist for amd64 and arm64.
+# s390x); pnpm stages exist for amd64 and arm64. Building needs BuildKit
+# (Docker 25 or later) for ADD --checksum.
 
 ARG TARGETARCH
 
@@ -34,10 +37,12 @@ RUN tar -xzf /tmp/pnpm.tgz -C /tmp package/pnpm \
 # better-sqlite3 11.10.0 publishes no prebuilt binary for Node 24 on musl,
 # so both install stages compile it. The compiler stays in the build stages.
 # node-gyp is the copy inside the pinned Node image and the headers are the
-# image's own (npm_config_nodedir), so the compile downloads nothing.
+# image's own (npm_config_nodedir), and build_from_source skips the
+# prebuilt-binary download, so the compile downloads nothing.
 RUN apk add --no-cache python3 make g++ \
   && ln -s /usr/local/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js /usr/local/bin/node-gyp
-ENV npm_config_nodedir=/usr/local
+ENV npm_config_nodedir=/usr/local \
+    npm_config_build_from_source=true
 
 # Stage 1: build the client (Vite) and the server (TypeScript).
 FROM node-pnpm AS build
@@ -62,7 +67,8 @@ FROM node-pnpm AS runtime-deps
 
 WORKDIR /app
 COPY runtime/package.json runtime/pnpm-lock.yaml runtime/pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile --prod
+RUN pnpm install --frozen-lockfile --prod \
+  && node -e "new (require('better-sqlite3'))(':memory:').exec('select 1')"
 
 # Stage 3: the Node runtime. pnpm is not part of it.
 FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
