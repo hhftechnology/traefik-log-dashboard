@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Log table sorting**: The logs table sorts by a column when its header is clicked, and shows the sort direction beside the header.
 - **`DASHBOARD_MAX_HISTORY_LOAD`**: Sets how many log lines the dashboard loads on its first connection to an agent. It defaults to 5000.
 - **Go toolchain pin check**: `scripts/tests/toolchain-pins.test.sh` checks that every `go.mod` declares Go 1.27.5 or later and that all modules declare the same version, that every `GO_VERSION` in a workflow that sets up Go equals that version and every `go-version:` setting reads it, and that every `golang` base image in a Dockerfile carries a Go version tag of 1.27.5 or later and is pinned by its image digest. An image without a version tag, such as `golang` or `golang:latest`, fails the check. It lists each file that falls short and exits non-zero. A different minimum can be passed as its first argument.
+- **pnpm migration check**: `scripts/tests/pnpm-migration.test.sh <project>` checks that a Node project uses pnpm and nothing else: no `package-lock.json`, `npm-shrinkwrap.json` or `yarn.lock` and a `pnpm-lock.yaml` present, no `package.json` script calling npm, npx or yarn, `packageManager` pinned to pnpm 12.29.0, no npm `overrides`, `pnpm` field or `engines.npm` left in `package.json`, overrides in `pnpm-workspace.yaml` that keep esbuild at 0.28.1 or later and launch-editor at 2.14.2 or later, and no esbuild or launch-editor in the lockfile below those versions. CI runs it for `dashboard/` before installing.
 
 ### Changed
 
@@ -30,6 +31,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Branch images**: Branch builds publish images tagged with the branch name, the commit and the date; `latest` comes only from `main`. The README's image sizes are updated only from `main`.
 - **`DASHBOARD_MAX_LOGS_DISPLAY`**: Now sets how many recent logs the dashboard's cards are computed from, in place of a fixed 1000, and how many lines each later log request asks the agent for, without the former cap of 20000.
 - **Geography loading indicator**: Appears only when a lookup takes longer than half a second, so it no longer flickers on quick lookups.
+- **Dashboard package manager**: The dashboard installs with pnpm 12.29.0, pinned in the `packageManager` field of `dashboard/package.json`, in place of npm. `dashboard/pnpm-lock.yaml` was imported from the npm lockfile and resolves the same 778 packages at the same versions, apart from esbuild (see Security), whose 0.28 release adds 3 platform packages (781 in all). pnpm settings live in the new `dashboard/pnpm-workspace.yaml`: the `glob` override moved there from `package.json`, and install scripts run only for `better-sqlite3` (the native SQLite module) and `esbuild`; `msw`'s script is turned off, since it only copies a service worker this project does not use. The `build` script calls `pnpm run`, `test:unit` runs the unit tests (`test` still works and runs it), and `engines` asks for Node 24 (the npm entry is gone). Node 26 is not supported yet: the pinned `better-sqlite3` 11 does not compile against it. No dependency range in `package.json` changed.
+- **Dashboard CI job**: Installs with `pnpm install --frozen-lockfile` on Node 24.24.0 (was `npm ci` on Node 20), takes the pnpm version from `dashboard/package.json`, caches the pnpm store keyed on `dashboard/pnpm-lock.yaml`, runs the unit tests with `pnpm run test:unit`, and fails if an npm or yarn lockfile or an npm call comes back.
+- **Dashboard browser targets**: The production build targets Safari 14.1 in place of Safari 14.0; the other targets (`es2020`, Edge 88, Firefox 78, Chrome 87) are Vite 5's defaults, unchanged. esbuild 0.28 treats Safari 14.0's destructuring support as broken and stops the build rather than rewrite it. The built bundle differs from the previous one by about 240 bytes in 1.8 MB.
 
 ### Removed
 
@@ -37,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **v1 to v2 migration guide (`docs/MigrationV1toV2.md`)**: Removed with the docs folder. The guide is still available in the `v3.1.1` tag and earlier release tags.
 - **Committed CLI binary**: The compiled CLI is no longer kept in the repository; release binaries come from the release build.
 - **Sample Compose file in release notes**: Release notes no longer carry a sample Compose file with a placeholder token.
+- **`dashboard/package-lock.json`**: Replaced by `dashboard/pnpm-lock.yaml`. npm is no longer used to install or run the dashboard.
 
 ### Fixed
 
@@ -49,11 +54,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - **Go 1.27.5 for the agent and the CLI**: Both Go modules now declare `go 1.27.5` (the agent declared 1.23.0 and the CLI 1.23), matching the `GO_VERSION` the workflows already build with. Go 1.27.5 carries the standard library fixes for GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 in `net/http`, HTTP/2, `httputil`, `mime/multipart` and `encoding/json`, and a module that declares it can no longer be built with an older toolchain. No dependency version changed: the `require` blocks and `go.sum` files are as they were.
 - **Agent builder image**: The agent's Dockerfile builds with `golang:1.27.5-alpine` pinned to the image index digest `sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d` (in place of the moving `golang:1.23-alpine` tag), so every build uses the same Go 1.27.5 compiler for amd64, arm64 and arm. The runtime stage and the rest of the Dockerfile are unchanged.
+- **esbuild 0.28.2 for the dashboard build**: The dashboard's lock resolved esbuild 0.21.5 through Vite 5, which is affected by GHSA-67mh-4wv8-2f99 (the dev server answers cross-origin requests). An override in `dashboard/pnpm-workspace.yaml` now requires esbuild 0.28.1 or a later 0.28 release (0.28.2 is locked), which also clears GHSA-g7r4-m6w7-qqqr. A second override keeps `launch-editor` at 2.14.2 or a later 2.x release should it come back into the tree; nothing depends on it today. Vite stays on 5.4.21 and Vitest on 2.1.9, so their own advisories remain until the move to Vite 8 and Vitest 5: until then, do not run the Vite dev server, `vite preview` or the Vitest UI against this lockfile.
+
+### Migration
+
+- **Building the dashboard from source**: Install pnpm 12.29.0 (or let Corepack read `packageManager`) and Node 24, then run `pnpm install --frozen-lockfile` and `pnpm run build` in `dashboard/`. `npm install` there no longer uses a lockfile and is not supported.
 
 ### Notes
 
 - No application code, container image, Helm chart, Kubernetes manifest or CI build path depended on `docs/`, so the agent, dashboard and CLI builds are unaffected. The CI workflow never built or deployed the docs site.
 - If the site at `traefik-log-dashboard.hhf.technology` is hosted outside this repository (for example a Pages project that builds from `docs/`), that deployment needs to be switched off or redirected separately.
+- The dashboard's `Dockerfile` and `agent/Makefile`'s `build-dashboard` target still call npm and expect `package-lock.json`, so the dashboard container image cannot be built until they move to pnpm in a following change. Until then the image build that runs on pushes to `main` and `dev-dashboard` touching `dashboard/` fails, and no new dashboard image is published; images already released are not affected.
 
 [Unreleased]: https://github.com/hhftechnology/traefik-log-dashboard/compare/v3.1.1...HEAD
 

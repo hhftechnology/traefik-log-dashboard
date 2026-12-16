@@ -22,6 +22,10 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
+      // Vite 5's default browser targets, with Safari 14.1 in place of 14.0.
+      // esbuild 0.28 (the security floor) refuses Safari 14.0, whose
+      // destructuring support it treats as broken and cannot rewrite.
+      target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14.1'],
       outDir: 'dist',
       sourcemap: mode !== 'production',
     },

@@ -1,0 +1,25 @@
+# pnpm settings for the dashboard. This is a single project, not a
+# workspace: there is no packages list. pnpm 11 and later read overrides and
+# build-script approvals only from this file, never from package.json.
+
+overrides:
+  # Carried over from the npm "overrides" block in package.json.
+  glob: ^10.4.5
+  # Security floors. Vite 5 would otherwise resolve esbuild 0.21, which has a
+  # known advisory; the caret keeps esbuild on 0.28 releases, which Vite 5
+  # builds with. Nothing depends on launch-editor today; its floor applies if
+  # a dependency brings it back.
+  esbuild: ^0.28.1
+  launch-editor: ^2.14.2
+
+# Dependencies whose install scripts may run. pnpm fails the install when a
+# dependency with an install script is missing from this list.
+allowBuilds:
+  # Native SQLite module used by the server: downloads a prebuilt binary
+  # for the running Node, or compiles one with node-gyp.
+  better-sqlite3: true
+  # Checks the platform binary and links it in place of the JavaScript shim.
+  esbuild: true
+  # Only copies its service worker into a folder named in package.json
+  # ("msw.workerDirectory"), which this project does not set.
+  msw: false
