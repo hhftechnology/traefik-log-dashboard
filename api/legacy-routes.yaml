@@ -41,7 +41,7 @@ routes:
     auth: none
     request: {}
     responses:
-      - "200 runtime config JSON (UI settings from DASHBOARD_* variables); Cache-Control no-store"
+      - "200 {basePath, baseDomain, showDemoPage, skipIntroPage, refreshIntervalMs, maxLogsDisplay, maxHistoryLoad, trafficTopItemsLimit, parserTrendWindowMinutes, agentsEnvOnly, hideInternalTrafficDefault, internalNoisePathPrefixes, internalNoiseServicePatterns, chartPalette, density, themeTokens, defaultAgentUrl, defaultAgentConfigured} from DASHBOARD_* and other variables; Cache-Control no-store"
     timeout: none
     consumers: [web]
     features: [F-API-009]
@@ -84,9 +84,9 @@ routes:
     features: [F-API-011]
     disposition: replace
     replacement:
-      operation: GET /api/v1/settings/client
-      owner: T06.4
-      notes: The page reads its settings from the v1 resource; the script is dropped when the v4 shell (T17.1) stops loading it.
+      operation: GET /runtime-config.js
+      owner: T07.3
+      notes: The Go server keeps serving the script from its config with Cache-Control no-store, out of any cached file (T07.3 step 4); its content matches GET /api/v1/settings/client.
 
   - id: L-DASH-ASSETS
     service: dashboard
@@ -102,7 +102,7 @@ routes:
     consumers: [browser]
     features: [F-API-012]
     disposition: keep
-    keep_reason: Static web build, not an API route; the v4 Go server serves the same immutable assets (T07.1).
+    keep_reason: Static web build, not an API route; the v4 Go server serves the same immutable assets (T07.3).
 
   - id: L-DASH-STATIC
     service: dashboard
@@ -117,7 +117,7 @@ routes:
     consumers: [browser]
     features: [F-API-012]
     disposition: keep
-    keep_reason: Static web build, not an API route (T07.1).
+    keep_reason: Static web build, not an API route (T07.3).
 
   - id: L-DASH-SPA
     service: dashboard
@@ -133,7 +133,7 @@ routes:
     consumers: [browser]
     features: [F-API-013]
     disposition: keep
-    keep_reason: SPA fallback stays for page routes; v4 must answer unknown /api/v1 paths with a JSON 404 instead of index.html (T07.1, T06.2 error convention).
+    keep_reason: SPA fallback stays for page routes; v4 must answer unknown /api/v1 paths with a JSON 404 instead of index.html (T07.3, T06.2 error convention).
 
   # agents
   - id: L-DASH-AGENTS-LIST
@@ -144,7 +144,7 @@ routes:
     auth: none (no check on any /api/dashboard/agents route)
     request: {}
     responses:
-      - "200 array of agents including url and token in clear"
+      - "200 array of agent {id, name, url, configuredUrl?, token, source: env|user, location: on-site|off-site, number, status: online|offline|checking, description?, tags?: string[], lastSeen?}; url and token in clear"
     timeout: none
     consumers: [web]
     features: [F-API-001]
@@ -161,9 +161,9 @@ routes:
     path: /api/dashboard/agents
     source: dashboard/server/routes/agents.ts:36
     auth: none
-    request: {body: "name, url required; token, location, description, number optional"}
+    request: {body: "name, url required; configuredUrl, token, location (default on-site), description, tags optional"}
     responses:
-      - "201 created agent"
+      - "201 agent {id, name, url, configuredUrl?, token, source: env|user, location: on-site|off-site, number, status: online|offline|checking, description?, tags?: string[], lastSeen?}"
       - "400 {error} name and url are required"
       - "403 {error} when DASHBOARD_AGENTS_ENV_ONLY is set"
     timeout: none
@@ -183,7 +183,7 @@ routes:
     auth: none
     request: {body: "id required plus changed fields"}
     responses:
-      - "200 updated agent"
+      - "200 agent (same fields as the list)"
       - "400 {error} id is required"
       - "403 {error} env-only mode"
       - "404 {error} Agent not found"
@@ -226,7 +226,7 @@ routes:
     auth: none
     request: {}
     responses:
-      - "200 selected agent or null (one selection for the whole server)"
+      - "200 agent {id, name, url, configuredUrl?, token, source: env|user, location: on-site|off-site, number, status: online|offline|checking, description?, tags?: string[], lastSeen?} or null (one selection for the whole server)"
     timeout: none
     consumers: [none]
     features: [F-API-005]
@@ -242,11 +242,10 @@ routes:
     path: /api/dashboard/agents/selected
     source: dashboard/server/routes/agents.ts:116
     auth: none
-    request: {body: "id required"}
+    request: {body: "id optional; a missing or null id clears the selection"}
     responses:
       - "200 {success: true}"
-      - "400 {error} id is required"
-      - "404 {error} Agent not found"
+      - "404 {error} Agent not found (only when an id is given)"
     timeout: none
     consumers: [none]
     features: [F-API-006]
@@ -284,7 +283,7 @@ routes:
     auth: none
     request: {body: "agents array required (localStorage migration)"}
     responses:
-      - "200 {imported, skipped}"
+      - "200 {imported: number}"
       - "400 {error} agents array is required"
       - "403 {error} env-only mode"
     timeout: none
@@ -305,7 +304,7 @@ routes:
     auth: none (GET is never checked)
     request: {}
     responses:
-      - "200 array of webhooks with url and secrets in clear"
+      - "200 array of webhook {id, name, type: discord|telegram|webhook, url, enabled, description?, created_at, updated_at}; url (with any token in it) in clear"
     timeout: none
     consumers: [web]
     features: [F-API-032]
@@ -322,9 +321,9 @@ routes:
     path: /api/dashboard/alerts/webhooks
     source: dashboard/server/routes/alerts.ts:264
     auth: ALERTS_API_KEY when set (x-alerts-api-key, x-api-key or Bearer), else none
-    request: {body: "name, type discord|telegram|webhook, url, enabled, extra fields per type"}
+    request: {body: "name, type discord|telegram|webhook, url, enabled, description?"}
     responses:
-      - "201 created webhook"
+      - "201 webhook {id, name, type: discord|telegram|webhook, url, enabled, description?, created_at, updated_at}"
       - "400 {error} validation message"
       - "401 {error} alerts API key is required for this operation"
     timeout: none
@@ -345,7 +344,7 @@ routes:
     auth: ALERTS_API_KEY when set
     request: {body: "id required plus changed fields"}
     responses:
-      - "200 updated webhook"
+      - "200 webhook (same fields as the list)"
       - "400 {error}"
       - "401 {error}"
       - "404 {error} Webhook not found"
@@ -392,7 +391,7 @@ routes:
       - "401 {error}"
       - "404 {error} Webhook not found"
       - "502 {success: false, error} delivery failed"
-    timeout: outbound webhook call, no explicit limit in the route
+    timeout: "10 s for the outbound webhook call (alerts/notifications.ts:218)"
     consumers: [web]
     features: [F-API-036, F-API-031]
     disposition: replace
@@ -410,7 +409,7 @@ routes:
     auth: none (GET is never checked)
     request: {}
     responses:
-      - "200 array of alert rules"
+      - "200 array of rule {id, name, description?, enabled, agent_id?, webhook_ids: string[], trigger_type: interval|threshold|daily_summary, interval?, schedule_time_utc?, snapshot_window_minutes, condition_operator: any|all, parameters: [{parameter, enabled, limit?, threshold?}], last_triggered_at?, last_evaluated_at?, created_at, updated_at}"
     timeout: none
     consumers: [web]
     features: [F-API-037]
@@ -426,9 +425,9 @@ routes:
     path: /api/dashboard/alerts/rules
     source: dashboard/server/routes/alerts.ts:372
     auth: ALERTS_API_KEY when set
-    request: {body: "rule fields (name, agent_id, trigger, schedule, thresholds, webhook_ids)"}
+    request: {body: "name, description?, enabled, agent_id?, webhook_ids, trigger_type, interval?, schedule_time_utc?, snapshot_window_minutes, condition_operator, parameters"}
     responses:
-      - "201 created rule"
+      - "201 rule {id, name, description?, enabled, agent_id?, webhook_ids: string[], trigger_type: interval|threshold|daily_summary, interval?, schedule_time_utc?, snapshot_window_minutes, condition_operator: any|all, parameters: [{parameter, enabled, limit?, threshold?}], last_triggered_at?, last_evaluated_at?, created_at, updated_at}"
       - "400 {error} validation message"
       - "401 {error}"
     timeout: none
@@ -448,7 +447,7 @@ routes:
     auth: ALERTS_API_KEY when set
     request: {body: "id required plus changed fields"}
     responses:
-      - "200 updated rule"
+      - "200 rule (same fields as the list)"
       - "400 {error}"
       - "401 {error}"
       - "404 {error} Alert rule not found"
@@ -495,7 +494,7 @@ routes:
       - "401 {error}"
       - "404 {error} Alert rule not found"
       - "502 {success: false, error} N webhook notifications failed"
-    timeout: outbound webhook calls, no explicit limit in the route
+    timeout: "10 s per webhook call, all sent at once (alerts/notifications.ts:218); no agent fetch"
     consumers: [web]
     features: [F-API-041, F-API-031]
     disposition: replace
@@ -512,7 +511,7 @@ routes:
     auth: none (GET is never checked)
     request: {query: "limit, default 100, clamped 1..500"}
     responses:
-      - "200 array of notification history rows"
+      - "200 array of {id, alert_rule_id?, webhook_id?, agent_id?, status: success|failed, error_message?, payload (JSON string), created_at}, newest first"
     timeout: none
     consumers: [web]
     features: [F-API-042]
@@ -531,7 +530,7 @@ routes:
     auth: none (GET is never checked)
     request: {}
     responses:
-      - "200 notification statistics"
+      - "200 {total, last24h, success, failed} (numbers; success and failed count all time)"
     timeout: none
     consumers: [web]
     features: [F-API-043]
@@ -549,11 +548,11 @@ routes:
     auth: ALERTS_API_KEY when set
     request: {}
     responses:
-      - "200 {success: true, ...cycle result}"
+      - "200 {success: true, started, skipped, evaluatedRules, triggeredRules, errors: string[]}"
       - "401 {error}"
       - "409 {success: false, ...} a cycle is already running"
       - "500 {success: false, ...} cycle errors"
-    timeout: none (runs a whole scheduler cycle in the request)
+    timeout: "no route limit; the cycle runs in the request with 20 s per agent log fetch and 10 s per webhook call"
     consumers: [web]
     features: [F-API-044, F-API-031]
     disposition: replace
@@ -572,7 +571,7 @@ routes:
     auth: none
     request: {}
     responses:
-      - "200 resolver status (MMDB loaded, providers, cooldowns, cache)"
+      - "200 {enabled, available, provider, providers: [{base_url, available, cooldown_until, last_error, consecutive_failures, success_count, failure_count}], provider_available, local_db_path, local_db_loaded, local_db_error, timeout_ms, max_ips_per_request, max_concurrent_lookups, cache_ttl_ms, unknown_cache_ttl_ms, cache_entries, max_cache_entries}"
     timeout: none
     consumers: [web]
     features: [F-API-014]
@@ -590,8 +589,9 @@ routes:
     auth: none
     request: {body: "ips array required"}
     responses:
-      - "200 array of locations (country, city, coordinates)"
-      - "400 {error} ips array is required"
+      - "200 {locations: [{ipAddress, country, city?, latitude?, longitude?}], count: number}"
+      - "400 {error} ips must be an array of IP strings"
+      - "400 {error} Too many IPs: maximum is N per request"
     timeout: per provider call inside the resolver (T14.2 bounds it)
     consumers: [web]
     features: [F-API-015]
@@ -612,8 +612,9 @@ routes:
     request: {}
     responses:
       - "200 same as /api/location/status"
-      - "401 {error} missing or invalid API key"
-      - "503 {error} Mobile API disabled"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
     timeout: none
     consumers: [none]
     features: [F-API-016]
@@ -633,9 +634,10 @@ routes:
     request: {body: "ips array required"}
     responses:
       - "200 same as /api/location/lookup"
-      - "400 {error}"
-      - "401 {error}"
-      - "503 {error} Mobile API disabled"
+      - "400 {error} as /api/location/lookup"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
     timeout: as /api/location/lookup
     consumers: [none]
     features: [F-API-017]
@@ -653,9 +655,11 @@ routes:
     auth: MOBILE_API_KEY
     request: {}
     responses:
-      - "200 array of agents with token removed"
-      - "401 {error}"
-      - "503 {error} Mobile API disabled"
+      - "200 array of agent {id, name, url, configuredUrl?, source, location, number, status, description?, tags?, lastSeen?} (token removed)"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
     timeout: none (the private client gives up after 10 s on the connection check)
     consumers: [mobile]
     features: [F-API-018, F-MOBILE-023]
@@ -674,10 +678,12 @@ routes:
     auth: MOBILE_API_KEY
     request: {path: "id"}
     responses:
-      - "200 agent with token removed"
-      - "401 {error}"
-      - "404 {error} Agent not found"
-      - "503 {error}"
+      - "200 agent {id, name, url, configuredUrl?, source, location, number, status, description?, tags?, lastSeen?} (token removed)"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "404 {error: Agent not found, message}"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
     timeout: none
     consumers: [mobile-unused]
     features: [F-API-019, F-MOBILE-028]
@@ -695,9 +701,11 @@ routes:
     auth: MOBILE_API_KEY
     request: {}
     responses:
-      - "200 array of alert rules (read only)"
-      - "401 {error}"
-      - "503 {error}"
+      - "200 array of rule (same fields as /api/dashboard/alerts/rules)"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
     timeout: none
     consumers: [mobile-unused]
     features: [F-API-021, F-MOBILE-028]
@@ -716,9 +724,11 @@ routes:
     auth: MOBILE_API_KEY
     request: {}
     responses:
-      - "200 array of webhooks (read only, secrets in clear)"
-      - "401 {error}"
-      - "503 {error}"
+      - "200 array of webhook (same fields as /api/dashboard/alerts/webhooks, url in clear)"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
     timeout: none
     consumers: [mobile-unused]
     features: [F-API-022, F-MOBILE-028]
@@ -736,9 +746,11 @@ routes:
     auth: MOBILE_API_KEY
     request: {query: "limit, default 50, clamped 1..500"}
     responses:
-      - "200 array of notification history rows"
-      - "401 {error}"
-      - "503 {error}"
+      - "200 array of {id, alert_rule_id?, webhook_id?, agent_id?, status: success|failed, error_message?, payload (JSON string), created_at}"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
     timeout: none
     consumers: [mobile-unused]
     features: [F-API-023, F-MOBILE-028]
@@ -757,9 +769,11 @@ routes:
     auth: MOBILE_API_KEY
     request: {}
     responses:
-      - "200 notification statistics"
-      - "401 {error}"
-      - "503 {error}"
+      - "200 {total, last24h, success, failed}"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
     timeout: none
     consumers: [mobile-unused]
     features: [F-API-024, F-MOBILE-028]
@@ -777,9 +791,10 @@ routes:
     auth: MOBILE_API_KEY
     request: {}
     responses:
-      - "200 runtime config JSON; Cache-Control no-store"
-      - "401 {error}"
-      - "503 {error}"
+      - "200 same body as /api/dashboard-config; Cache-Control no-store, no-cache, must-revalidate"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
     timeout: none
     consumers: [none]
     features: [F-API-025]
@@ -794,11 +809,13 @@ routes:
     path: /api/mobile/overview
     source: dashboard/server/routes/mobile.ts:169
     auth: MOBILE_API_KEY
-    request: {query: "agent_id optional"}
+    request: {}
     responses:
-      - "200 {agent, agents_summary, alerts_summary}"
-      - "401 {error}"
-      - "503 {error}"
+      - "200 {agent: {id, name, status, lastSeen?} | null (the single server-wide selection), agents_summary: {total, online, offline}, alerts_summary: {total_rules, enabled_rules, recent_notifications_24h, failed_notifications_24h}}; failed_notifications_24h counts all failures, not the last 24 h"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
     timeout: none
     consumers: [mobile-unused]
     features: [F-API-026, F-MOBILE-028]
@@ -817,12 +834,14 @@ routes:
     auth: MOBILE_API_KEY
     request: {path: "id"}
     responses:
-      - "200 {stats, locations, resolver status, cache stats} from the last 1,000 access lines"
-      - "401 {error}"
-      - "404 {error} Agent not found"
-      - "502 {error} agent request failed"
-      - "503 {error}"
-      - "504 {error} agent timeout"
+      - "200 {stats: [{country, count, percentage}], locations: [{country, city?, latitude?, longitude?, count}] (top 50), hasGeoData, resolverStatus, cacheStats: {size, maxEntries}} from the last 1,000 access lines"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "404 {error: Agent not found, message}"
+      - "agent status passed through with {error: Failed to fetch logs, message: HTTP <status>} when the agent answers non-2xx"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
+      - "504 {error: Agent timeout, message}"
     timeout: "10 s to the agent GET /api/logs/access?lines=1000; result cached 20 s, cache capped at 500 entries"
     consumers: [mobile]
     features: [F-API-020, F-MOBILE-027]
@@ -843,11 +862,12 @@ routes:
     request: {header: "X-Agent-Id", note: "any path and query is forwarded to the agent with /api/mobile/ rewritten to /api/"}
     responses:
       - "agent status and body as returned"
-      - "400 {error} Missing agent id"
-      - "401 {error}"
-      - "404 {error} Agent not found"
+      - "400 {error: Missing agent id, message}"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "404 {error: Agent not found, message}"
       - "502 {error: Agent unreachable, agentId, message}"
-      - "503 {error} Mobile API disabled"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
     timeout: 3,600,000 ms proxy and socket timeout (for streams)
     consumers: [mobile]
     features: [F-API-027, F-API-028, F-MOBILE-024, F-MOBILE-025]
@@ -892,8 +912,8 @@ routes:
     request: {header: "X-Agent-Id", note: "any method, path and query under /api/logs is forwarded"}
     responses:
       - "agent status and body as returned"
-      - "400 {error} Missing agent id"
-      - "404 {error} Agent not found"
+      - "400 {error: Missing agent id, message}"
+      - "404 {error: Agent not found, message}"
       - "502 {error: Agent unreachable, agentId, message}"
     timeout: 3,600,000 ms proxy and socket timeout
     consumers: [web]
@@ -979,7 +999,7 @@ routes:
     auth: Bearer token when the agent has one, else open
     request: {query: "position (-2 tracked default, -1 tail, N byte offset), lines (default 1000), tail"}
     responses:
-      - "200 {logs, positions} (tracked position moves for every caller)"
+      - "200 {logs: TraefikLog[], positions: [{position: int64, filename?}]} (tracked position moves for every caller)"
       - "401 text error"
       - "400 malicious pattern detected"
       - "429 rate limited with Retry-After"
@@ -1007,7 +1027,7 @@ routes:
     auth: Bearer token when set
     request: {query: "position, lines (default 100), tail"}
     responses:
-      - "200 {logs, positions}"
+      - "200 {logs: TraefikLog[], positions: [{position: int64, filename?}]}"
       - "401 text error"
       - "429 rate limited"
       - "500 {error}"
@@ -1030,7 +1050,7 @@ routes:
     auth: Bearer token when set
     request: {query: "filename required, position (default 0), lines (default 100)"}
     responses:
-      - "200 {logs, positions}"
+      - "200 {logs: TraefikLog[], positions: [{position: int64, filename?}]}"
       - "400 {error} filename is required"
       - "401 text error"
       - "404 or 500 {error} read failure"
@@ -1056,7 +1076,7 @@ routes:
     responses:
       - "200 text/event-stream; see streams.comparison"
       - "401 text error"
-      - "503 too many streaming clients (before the stream starts)"
+      - "503 {error: too many streaming clients} JSON, before the stream starts"
     timeout: "stream ends after TRAEFIK_LOG_DASHBOARD_STREAM_MAX_DURATION_SEC with event end"
     consumers: [web, mobile]
     features: [F-AGENT-009, F-AGENT-010, F-AGENT-033, F-MOBILE-025]
@@ -1094,7 +1114,7 @@ routes:
     auth: Bearer token when set
     request: {}
     responses:
-      - "200 log file names and sizes"
+      - "200 {files: [{name, size, extension}], summary: {total_size, log_files_size, compressed_files_size, total_files, log_files_count, compressed_files_count}}"
       - "401 text error"
       - "500 {error}"
     timeout: none
@@ -1116,8 +1136,8 @@ routes:
     auth: Bearer token when set
     request: {}
     responses:
-      - "200 CPU, memory, disk (of /) and uptime"
-      - "200 {status: disabled} when system monitoring is off"
+      - "200 {uptime, timestamp, cpu: {model, cores, speed, usage_percent, coreUsage}, memory: {free, available, used, total, used_percent}, disk: {total, used, free, used_percent} (of /)}"
+      - "200 {status: disabled, system_monitoring: false, message, resources_available: false} when monitoring is off"
       - "401 text error"
     timeout: none
     consumers: [web, mobile, cli, dashboard-server]
@@ -1162,7 +1182,7 @@ routes:
       - "401 text error"
       - "405 method not allowed (not POST)"
       - "502 {success: false, error} delivery failed"
-    timeout: outbound Discord or Telegram call
+    timeout: "10 s for the outbound Discord or Telegram call (agent/internal/dashboard/notifications.go:11)"
     consumers: [web-direct]
     features: [F-AGENT-015, F-INTEG-006, F-INTEG-007, F-UI-077]
     disposition: retire
@@ -1252,8 +1272,11 @@ streams:
       v3: "RespondError writes a JSON error body into the open 200 event stream, so the stream is malformed"
       v1: "event: error with a typed code, then event: end"
     - aspect: too many clients
-      v3: "503 text 'too many streaming clients' before the stream starts"
+      v3: "503 JSON {error: 'too many streaming clients'} before the stream starts"
       v1: "429 or 503 JSON error (T06.2 convention) before the stream; the dashboard fans out one agent stream (T11.4)"
+    - aspect: reconnect
+      v3: "web: on an error it retries up to 3 times after 2, 4 and 8 s, skips retries on a 404, then polls /api/logs/access every 2 s; after a normal end it neither reconnects nor polls until the tab or agent changes (useLogFetcher.ts:262-300). Private client: reconnects whenever the stream ends, after 2, 4, 8, 16 then 30 s plus up to 0.4 s jitter, sending its last cursor; after 5 failures it polls with a x1.5 backoff up to 30 s and probes the stream again every 60 s"
+      v1: "both clients reconnect after end or error with backoff and jitter, resuming from the last checkpoint; end carries a reason and resumeCursor so a normal end reconnects at once (T06.3)"
     - aspect: end sentinel
       v3: "the private client skips data '[DONE]', which the agent never sends"
       v1: "event: end is the only terminator"
@@ -1266,6 +1289,7 @@ streams:
     - Errors after headers produce a malformed stream.
     - The end event carries plain text and is ignored by both clients.
     - The private client's [DONE] sentinel is never sent.
+    - The web client goes quiet after a normal end (max duration) until the tab or agent changes.
 
 # v3 mobile.test.ts cases mapped to planned v4 tests (names from the T04.6
 # coverage map). The mobile API key and its CORS handling are retired with the
@@ -1275,35 +1299,59 @@ tests:
   - case: returns 503 when MOBILE_API_KEY is not set
     file: dashboard/server/routes/mobile.test.ts
     maps_to: T06.1::mobile_api_key_env_gates_mobile_api
-    v4: "T09.1 TestProtectedRoutesUnavailableBeforeSetup (no v1 operation answers before setup)"
+    v4_test: TestProtectedRoutesUnavailableBeforeSetup
+    v4_owner: T09.1
+    v4_status: named in T09.1
+    v4: "no v1 operation answers before setup"
   - case: returns 401 when API key is missing from headers
     file: dashboard/server/routes/mobile.test.ts
     maps_to: T06.1::mobile_guard_preflight_and_key_check
-    v4: "T09.5 API token tests: a missing token gets 401 unauthenticated on every protected v1 operation"
+    v4_test: TestTokenMissingRejected
+    v4_owner: T09.5
+    v4_status: proposed name, add to T09.5
+    v4: "a missing token gets 401 on every protected v1 operation"
   - case: returns 401 when API key is incorrect
     file: dashboard/server/routes/mobile.test.ts
     maps_to: T06.1::mobile_guard_preflight_and_key_check
-    v4: "T09.5 API token tests: a wrong or revoked token gets 401, compared in constant time"
+    v4_test: TestTokenWrongRejectedConstantTime
+    v4_owner: T09.5
+    v4_status: proposed name, add to T09.5
+    v4: "a wrong token gets 401, compared in constant time; revoked tokens are TestRevokedTokenEndsActiveStream"
   - case: calls next() when API key matches via X-API-Key header
     file: dashboard/server/routes/mobile.test.ts
     maps_to: T06.1::mobile_guard_preflight_and_key_check
-    v4: "T09.5 API token tests: a valid token reaches the operation (X-API-Key is not accepted in v1)"
+    v4_test: TestTokenAltHeaderBehindBasicAuth
+    v4_owner: T09.5
+    v4_status: named in T09.5
+    v4: "the alternate header is the only non-Bearer path; X-API-Key itself is not accepted in v1"
   - case: calls next() when API key matches via Authorization Bearer header
     file: dashboard/server/routes/mobile.test.ts
     maps_to: T06.1::mobile_guard_preflight_and_key_check
-    v4: "T09.5 API token tests: Authorization Bearer token reaches the operation"
+    v4_test: TestTokenAcceptedFromBearer
+    v4_owner: T09.5
+    v4_status: named in T09.5
+    v4: "a valid Bearer token reaches the operation"
   - case: is case-insensitive for Bearer prefix
     file: dashboard/server/routes/mobile.test.ts
     maps_to: T06.1::mobile_guard_preflight_and_key_check
-    v4: "T09.5 API token tests: the Bearer scheme is matched case-insensitively (RFC 9110)"
+    v4_test: TestTokenBearerSchemeCaseInsensitive
+    v4_owner: T09.5
+    v4_status: proposed name, add to T09.5
+    v4: "the Bearer scheme is matched case-insensitively (RFC 9110)"
   - case: responds 204 with CORS headers for OPTIONS preflight
     file: dashboard/server/routes/mobile.test.ts
     maps_to: T06.1::mobile_guard_preflight_and_key_check
-    v4: "T09.8 CORS tests: preflight on /api/v1 answers 204 with the configured origins, never *, without auth"
+    v4_test: TestCORSNoWildcardByDefault
+    v4_owner: T09.8
+    v4_status: named in T09.8
+    v4: "preflight answers 204 with the configured origins, never *, without auth"
   - case: responds 204 with CORS headers for OPTIONS preflight when API key is configured
     file: dashboard/server/routes/mobile.test.ts
     maps_to: T06.1::mobile_guard_preflight_and_key_check
-    v4: "T09.8 CORS tests: preflight answers the same with tokens configured"
+    v4_test: TestCORSPreflightWithTokensConfigured
+    v4_owner: T09.8
+    v4_status: proposed name, add to T09.8
+    v4: "preflight answers the same with tokens configured"
 
 # Issues about missing or broken routes.
 issues:
@@ -1326,5 +1374,5 @@ issues:
     kind: discussion
     title: Missing/Broken API Endpoints
     disposition: duplicate of 144
-    finding: "Same report and text as #144; closed with it."
+    finding: "Same report and text as #144. Issue #144 is closed; discussion #153 is still open and needs an answer that points at the v1 operations once T06.4 lands."
     regression_test: T06.1/reg-i144-missing-broken-api-endpoints
