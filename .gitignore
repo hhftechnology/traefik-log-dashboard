@@ -129,3 +129,29 @@ dist
 # Local CLI build output (release binaries come from the release workflow)
 /cli/traefik-log-dashboard
 /cli/bin
+
+# =====================================================
+# Local-only files (scripts/guard-paths.sh rejects these too)
+# =====================================================
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.p8
+*.ppk
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
