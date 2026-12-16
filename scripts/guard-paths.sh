@@ -96,7 +96,7 @@ reason_for() { # reason_for <path>: prints why the path is rejected, or nothing
 		[[ $rest == */* ]] || break
 		rest="${rest#*/}"
 	done
-	if [[ $base =~ ^[A-Z0-9_]+\.md$ && ! $base =~ $allowed_upper_md ]]; then
+	if [[ ${lower##*.} == md && ${base%.*} =~ ^[A-Z0-9_]+$ && ! $base =~ $allowed_upper_md ]]; then
 		echo 'upper-case Markdown note file'
 		return
 	fi
