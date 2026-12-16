@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **CLI version**: `traefik-log-dashboard -version` prints the CLI's version, commit and build time.
 - **Log table sorting**: The logs table sorts by a column when its header is clicked, and shows the sort direction beside the header.
 - **`DASHBOARD_MAX_HISTORY_LOAD`**: Sets how many log lines the dashboard loads on its first connection to an agent. It defaults to 5000.
+- **Go toolchain pin check**: `scripts/tests/toolchain-pins.test.sh` checks that every `go.mod` declares Go 1.27.5 or later and that all modules declare the same version, that every workflow which sets up Go reads one `GO_VERSION` equal to that version, and that every `golang:` base image in a Dockerfile is 1.27.5 or later and pinned by its image digest. It lists each file that falls short and exits non-zero. A different minimum can be passed as its first argument.
 
 ### Changed
 
@@ -43,6 +44,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Agent version**: The agent no longer reports version 2.0.0 whatever release it is.
 - **CLI version stamp**: The version now reaches the CLI binary; the release build set it on a variable that did not exist.
 - **Lint and formatting**: The dashboard passes its own lint rules, and the Go sources of the agent and the CLI are `gofmt` output.
+
+### Security
+
+- **Go 1.27.5 for the agent and the CLI**: Both Go modules now declare `go 1.27.5` (the agent declared 1.23.0 and the CLI 1.23), matching the `GO_VERSION` the workflows already build with. Go 1.27.5 carries the standard library fixes for GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 in `net/http`, HTTP/2, `httputil`, `mime/multipart` and `encoding/json`, and a module that declares it can no longer be built with an older toolchain. No dependency version changed: the `require` blocks and `go.sum` files are as they were.
+- **Agent builder image**: The agent's Dockerfile builds with `golang:1.27.5-alpine` pinned to the image index digest `sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d` (in place of the moving `golang:1.23-alpine` tag), so every build uses the same Go 1.27.5 compiler for amd64, arm64 and arm. The runtime stage and the rest of the Dockerfile are unchanged.
 
 ### Notes
 
