@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Forum sync**: New issues, issue comments and GitHub Discussions are mirrored to the project's category on forum.hhf.technology through the shared `hhftechnology/.github` workflows (`.github/workflows/forum-sync.yml`). It runs only on issue and discussion events, never on a push or pull request, and needs the repository secrets `FORUM_SYNC_TOKEN` and `FORUM_SYNC_URL`. This came from `main` (#233) and is now on `dev-dashboard` too, so the two branches no longer differ.
 - **Tests on every change**: Continuous integration runs on every push to `main` or a `dev-*` branch and on every pull request into `main` or `dev-dashboard`. The agent and the CLI are checked for formatting, `go vet`, tests with the race detector, known vulnerabilities, lint findings in changed code and a static build. The dashboard is type checked (client and server), linted, unit tested and built. The Helm chart is linted and rendered, the Kubernetes manifests are built with kustomize, and both container images are built and started to check that they answer.
 - **Automatic release tags**: Merging a pull request from a `dev-*` branch into `main` tags the next release and starts the release build. The minor number goes up by one (3.1.1 to 3.2.0) unless the pull request has a `release:major` or `release:patch` label. The version in `dashboard/package.json` is never undercut, so a new major release starts by setting it there. A release can also be started by hand from the Release workflow on `main`.
 - **Release check before merging into `main`**: A pull request into `main` must already carry the version it will be tagged with, both in `dashboard/package.json` and as the first section of this changelog, so the tag, the version the dashboard shows and the changelog agree. Nothing is tagged when they differ.
@@ -38,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **README forum badge**: The forum badge sat inside the "Start Services" command block, where it showed as text among the commands. It now sits with the other badges at the top.
 - **Agent version**: The agent no longer reports version 2.0.0 whatever release it is.
 - **CLI version stamp**: The version now reaches the CLI binary; the release build set it on a variable that did not exist.
 - **Lint and formatting**: The dashboard passes its own lint rules, and the Go sources of the agent and the CLI are `gofmt` output.
