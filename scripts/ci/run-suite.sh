@@ -2,6 +2,7 @@
 # Runs one required check suite, or reports it as pending.
 #
 #   scripts/ci/run-suite.sh web:<script>   runs pnpm run <script> in dashboard/
+#   scripts/ci/run-suite.sh contract:lint   runs api/tools/lint.sh
 #   scripts/ci/run-suite.sh contract:check  runs scripts/check-contract.sh
 #
 # A suite that does not exist yet passes only when scripts/check-pending.txt
@@ -47,6 +48,9 @@ case "$suite" in
       fi
     fi
     pnpm run "$script"
+    ;;
+  contract:lint)
+    "$root/api/tools/lint.sh"
     ;;
   contract:check)
     if [ ! -x "$root/scripts/check-contract.sh" ]; then

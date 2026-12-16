@@ -1,0 +1,30 @@
+# Redocly CLI rules for the v1 API contract. api/tools/lint.sh runs the
+# pinned CLI with this file, then checks the shared conventions itself.
+telemetry: off
+
+extends:
+  - recommended
+
+rules:
+  # Shared components are declared before the resources that use them
+  # (stream events and resources are added later); lint.sh checks that each
+  # one exists.
+  no-unused-components: off
+  # Health probes have no client errors. lint.sh decides which error
+  # responses each operation needs.
+  operation-4xx-response: off
+  operation-operationId: error
+  operation-operationId-unique: error
+  operation-summary: error
+  operation-description: error
+  security-defined: error
+  info-license: error
+  info-license-strict: error
+  tag-description: error
+  operation-tag-defined: error
+  no-server-trailing-slash: error
+  no-invalid-media-type-examples: error
+  no-invalid-schema-examples: error
+  no-ambiguous-paths: error
+  path-not-include-query: error
+  paths-kebab-case: error
