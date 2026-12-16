@@ -126,3 +126,6 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+# Local CLI build output (release binaries come from the release workflow)
+/cli/traefik-log-dashboard
+/cli/bin

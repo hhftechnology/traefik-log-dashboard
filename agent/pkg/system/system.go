@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logger"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
 	"github.com/shirou/gopsutil/v3/mem"
-	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logger"
 )
 
 const commandTimeout = 5 * time.Second
@@ -106,7 +106,7 @@ func getCPUStats() (CPUStats, error) {
 
 	model := cpuInfo[0].ModelName
 	cores := len(cpuUsage)
-	
+
 	// FIX BUG #2: Ensure cores is never zero
 	if cores == 0 {
 		cores = runtime.NumCPU()
@@ -115,7 +115,7 @@ func getCPUStats() (CPUStats, error) {
 		}
 		cpuUsage = make([]float64, cores)
 	}
-	
+
 	speed := cpuInfo[0].Mhz
 
 	// FIX BUG #2: Safe division - handle empty cpuUsage
@@ -259,7 +259,7 @@ func getCPUInfoLinux() (CPUStats, error) {
 	lines := strings.Split(string(output), "\n")
 	logicalCores := 0
 	physicalCores := 0
-	
+
 	// FIX BUG #5: Correctly count physical cores vs logical processors
 	for _, line := range lines {
 		if strings.HasPrefix(line, "model name") {
@@ -286,7 +286,7 @@ func getCPUInfoLinux() (CPUStats, error) {
 			logicalCores++ // Logical processors (includes hyperthreading)
 		}
 	}
-	
+
 	// Prefer physical cores, fallback to logical
 	if physicalCores > 0 {
 		stats.Cores = physicalCores

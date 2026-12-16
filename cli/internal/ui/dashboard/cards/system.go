@@ -223,7 +223,7 @@ func RenderSystemHealth(stats *SystemStats, width int) string {
 			b.WriteString("\n")
 			for _, rec := range recommendations {
 				b.WriteString(styles.CardStyle.Width(cardWidth).Render(
-					styles.MutedStyle.Render("  • "+rec),
+					styles.MutedStyle.Render("  • " + rec),
 				))
 				b.WriteString("\n")
 			}

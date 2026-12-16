@@ -123,7 +123,6 @@ func RenderErrors(errorLogs []logs.TraefikLog, width int) string {
 	return b.String()
 }
 
-
 // RenderErrorSummary renders a summary of error types
 func RenderErrorSummary(metrics *logs.Metrics, width int) string {
 	if width < 40 {

@@ -7,23 +7,23 @@ import (
 )
 
 var (
-	methods      = []string{"GET", "POST", "PUT", "DELETE", "PATCH"}
-	paths        = []string{"/api/users", "/api/products", "/api/orders", "/api/auth/login", "/api/auth/logout", "/api/dashboard", "/api/settings", "/health", "/metrics", "/api/payments"}
-	routers      = []string{"api-router", "web-router", "admin-router", "public-router", "internal-router"}
-	services     = []string{"backend-service", "api-service", "auth-service", "payment-service", "notification-service"}
-	serviceURLs  = []string{"http://backend:8080", "http://api:3000", "http://auth:4000", "http://payment:5000", "http://notification:6000"}
-	entryPoints  = []string{"web", "websecure", "admin", "metrics"}
-	ipPrefixes   = []string{"8.8.8", "192.168.1", "10.0.0", "172.16.0", "66.249.64", "80.12.34", "82.45.67", "103.21.244", "106.12.34", "200.123.45"}
+	methods     = []string{"GET", "POST", "PUT", "DELETE", "PATCH"}
+	paths       = []string{"/api/users", "/api/products", "/api/orders", "/api/auth/login", "/api/auth/logout", "/api/dashboard", "/api/settings", "/health", "/metrics", "/api/payments"}
+	routers     = []string{"api-router", "web-router", "admin-router", "public-router", "internal-router"}
+	services    = []string{"backend-service", "api-service", "auth-service", "payment-service", "notification-service"}
+	serviceURLs = []string{"http://backend:8080", "http://api:3000", "http://auth:4000", "http://payment:5000", "http://notification:6000"}
+	entryPoints = []string{"web", "websecure", "admin", "metrics"}
+	ipPrefixes  = []string{"8.8.8", "192.168.1", "10.0.0", "172.16.0", "66.249.64", "80.12.34", "82.45.67", "103.21.244", "106.12.34", "200.123.45"}
 )
 
 // GenerateDemoLogs generates demo Traefik logs for testing
 func GenerateDemoLogs(count int) []TraefikLog {
 	logs := make([]TraefikLog, count)
-	
+
 	for i := 0; i < count; i++ {
 		logs[i] = generateDemoLog()
 	}
-	
+
 	return logs
 }
 

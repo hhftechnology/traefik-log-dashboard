@@ -9,9 +9,9 @@ import (
 // Compiled patterns for malicious request detection.
 // These are compiled once at package init time.
 var (
-	sqlInjectionPattern   = regexp.MustCompile(`(?i)(union\s+select|drop\s+table|insert\s+into|delete\s+from|update\s+.*set)`)
-	xssPattern            = regexp.MustCompile(`(?i)(<script|javascript:|on\w+\s*=)`)
-	pathTraversalPattern  = regexp.MustCompile(`\.\./|\.\.\\`)
+	sqlInjectionPattern  = regexp.MustCompile(`(?i)(union\s+select|drop\s+table|insert\s+into|delete\s+from|update\s+.*set)`)
+	xssPattern           = regexp.MustCompile(`(?i)(<script|javascript:|on\w+\s*=)`)
+	pathTraversalPattern = regexp.MustCompile(`\.\./|\.\.\\`)
 )
 
 // MaliciousPatternScanner returns a middleware that inspects the URL path and query

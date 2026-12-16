@@ -46,7 +46,7 @@ func ParseErrorLog(logLine string) (*ErrorLog, error) {
 // GetLogLevel returns the severity level of the error
 func (e *ErrorLog) GetLogLevel() string {
 	level := strings.ToLower(e.Level)
-	
+
 	if strings.Contains(level, "error") {
 		return "error"
 	} else if strings.Contains(level, "warn") {
@@ -56,6 +56,6 @@ func (e *ErrorLog) GetLogLevel() string {
 	} else if strings.Contains(level, "debug") {
 		return "debug"
 	}
-	
+
 	return "unknown"
 }

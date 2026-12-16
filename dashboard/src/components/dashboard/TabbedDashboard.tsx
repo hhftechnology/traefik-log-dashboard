@@ -1,6 +1,6 @@
 'use client';
 
-import React, { lazy, Suspense, useMemo, useState, useEffect } from 'react';
+import React, { lazy, Suspense, useMemo, useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TraefikLog } from '@/utils/types';
@@ -110,6 +110,7 @@ export default function TabbedDashboard({
 
   const [showGeoLoading, setShowGeoLoading] = useState(false);
  
+  // eslint-disable-next-line no-restricted-syntax -- the delayed indicator follows isLoadingGeo and clears its timer
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     if (isLoadingGeo) {

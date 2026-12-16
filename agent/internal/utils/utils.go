@@ -42,12 +42,12 @@ func GetQueryParamInt(r *http.Request, key string, defaultValue int) int {
 	if value == "" {
 		return defaultValue
 	}
-	
+
 	intValue, err := strconv.Atoi(value)
 	if err != nil {
 		return defaultValue
 	}
-	
+
 	return intValue
 }
 
@@ -57,12 +57,12 @@ func GetQueryParamInt64(r *http.Request, key string, defaultValue int64) int64 {
 	if value == "" {
 		return defaultValue
 	}
-	
+
 	int64Value, err := strconv.ParseInt(value, 10, 64)
 	if err != nil {
 		return defaultValue
 	}
-	
+
 	return int64Value
 }
 
