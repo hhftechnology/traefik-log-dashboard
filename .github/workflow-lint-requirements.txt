@@ -1,4 +1,4 @@
-# Tools for the workflow lint job in checks.yml, installed with
+# Tools for the scripts job in checks.yml, installed with
 #   python3 -m pip install --require-hashes --only-binary=:all: -r .github/workflow-lint-requirements.txt
 # Each version is pinned with the SHA-256 of every file PyPI publishes for it.
 yamllint==1.38.0 \

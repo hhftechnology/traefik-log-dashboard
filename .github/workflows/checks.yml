@@ -1,22 +1,34 @@
 name: Checks
 
-# Read-only checks for every pull request into main or dev-dashboard, and for
-# every push to main or a dev-* branch. Nothing here logs in to a registry,
-# pushes an image, reads a secret or keeps the checkout's token:
-# scripts/tests/workflow-policy.test.sh fails the build if that changes.
-# Publishing lives in build-and-publish.yml, which never runs on a pull request.
+# The complete read-only checks for one revision. main.yml calls this for
+# every pull request into dev-dashboard or main and for every push to those
+# branches. Nothing here logs in to a registry, reads a secret, keeps the
+# checkout's token or publishes anything: scripts/ci/suites.test.mjs and
+# scripts/tests/workflow-policy.test.sh fail the build if that changes.
 on:
-  pull_request:
-    branches: [main, dev-dashboard]
-  push:
-    branches: [main, 'dev-*']
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      revision:
+        description: The commit to check out and check.
+        type: string
+        required: true
+      publish:
+        description: True when the caller publishes images itself, so the image builds here are skipped.
+        type: boolean
+        default: false
+    # Declared for the publishing packets that call this workflow later; no
+    # job here reads them.
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: false
+      DOCKERHUB_TOKEN:
+        required: false
 
-# The toolchain versions are declared once. Go builds the agent and the CLI
-# with this toolchain whatever their go.mod declares, and the analysis tools
-# are built from source with it rather than downloaded as binaries.
+# The toolchain versions are declared once. GO_VERSION matches the go
+# directive of every module; the analysis tools are built from source with it.
 env:
   GO_VERSION: '1.27.5'
+  GO_FLOOR: '1.27.5'
   NODE_VERSION: '24.24.0'
   GOLANGCI_LINT_VERSION: 'v2.16.0'
   GOVULNCHECK_VERSION: 'v1.11.0'
@@ -27,21 +39,17 @@ env:
 permissions:
   contents: read
 
-# A new push to a pull request cancels the checks still running for it.
-# Pushes to a branch are never cancelled, so every commit there gets a result.
-concurrency:
-  group: checks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   guard:
-    name: Paths and commit messages
+    name: guard
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.revision }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -55,7 +63,7 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
+          AFTER: ${{ inputs.revision }}
         run: |
           range=""
           if [ "$EVENT" = pull_request ]; then
@@ -101,14 +109,16 @@ jobs:
             exit 1
           fi
 
-  workflows:
-    name: Workflow lint and policy
+  scripts:
+    name: scripts
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.revision }}
           persist-credentials: false
 
       - name: Set up Go
@@ -116,6 +126,24 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           cache: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Run the script test suites
+        run: |
+          shopt -s nullglob
+          suites=(scripts/*.test.mjs scripts/ci/*.test.mjs)
+          node --test "${suites[@]}"
+          bash scripts/tests/toolchain-pins.test.sh
+          bash scripts/tests/guard-hooks.test.sh
+
+      - name: Run shellcheck
+        run: |
+          shopt -s nullglob
+          shellcheck --severity=warning scripts/*.sh scripts/ci/*.sh scripts/tests/*.sh .github/scripts/*.sh
 
       - name: Install actionlint and check it for known vulnerabilities
         run: |
@@ -146,37 +174,52 @@ jobs:
           bash scripts/tests/workflow-policy.test.sh
 
   go:
-    name: Go (${{ matrix.component }})
+    name: go (${{ matrix.module }})
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - component: agent
-            main: ./cmd/agent
-          - component: cli
-            main: ./cmd/traefik-log-dashboard
+        module: [agent, cli]
     defaults:
       run:
-        working-directory: ${{ matrix.component }}
+        working-directory: ${{ matrix.module }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Lint compares against the merge base with main.
+          ref: ${{ inputs.revision }}
+          # Lint compares against the merge base with the target branch.
           fetch-depth: 0
           persist-credentials: false
 
-      # The module cache is keyed on the Go version and go.sum.
+      # The module cache is keyed on the Go version and the module's go.sum.
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache-dependency-path: ${{ matrix.component }}/go.sum
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.sum
 
-      - name: Verify the module downloads
-        run: go mod verify
+      - name: Check the Go version floor
+        run: |
+          directive="$(sed -n 's/^go \([0-9.]*\).*/\1/p' go.mod)"
+          running="$(go env GOVERSION)"
+          running="${running#go}"
+          for version in "$directive" "$running"; do
+            if [ "$(printf '%s\n%s\n' "$GO_FLOOR" "$version" | sort -V | head -1)" != "$GO_FLOOR" ]; then
+              echo "::error::Go $version is below the floor $GO_FLOOR."
+              exit 1
+            fi
+          done
+
+      - name: Download and verify the modules
+        run: |
+          go mod download
+          go mod verify
+
+      - name: Check that go.mod and go.sum are tidy
+        run: go mod tidy -diff
 
       - name: Check formatting
         run: |
@@ -190,49 +233,89 @@ jobs:
       - name: Run go vet
         run: go vet ./...
 
-      - name: Run tests
-        run: go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
-
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-${{ matrix.component }}
-          path: ${{ matrix.component }}/coverage.out
-          retention-days: 7
-
-      - name: Install analysis tools
+      - name: Install analysis tools and check them for known vulnerabilities
         run: |
           go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
           govulncheck -mode=binary "$(go env GOPATH)/bin/golangci-lint"
 
+      # Findings already on the target branch are left to the v4 refactor;
+      # anything a change adds fails here.
+      - name: Run golangci-lint on changed code
+        env:
+          BASE_REF: ${{ github.base_ref || 'main' }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          golangci-lint run --timeout=10m --new-from-merge-base="origin/$BASE_REF" ./...
+
+      - name: Run tests
+        run: go test -race -shuffle=on -count=1 -covermode=atomic -coverprofile=coverage.out ./...
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-coverage-${{ matrix.module }}
+          path: ${{ matrix.module }}/coverage.out
+          retention-days: 7
+
       - name: Check for known vulnerabilities
         run: govulncheck ./...
-
-      # Findings already on main are left to the v4 refactor; anything a
-      # change adds fails here.
-      - name: Run golangci-lint on changed code
-        run: |
-          git fetch --no-tags origin main
-          golangci-lint run --timeout=10m --new-from-merge-base=origin/main ./...
 
       - name: Build every package
         run: go build -trimpath ./...
 
-      - name: Build a static binary
+      - name: Build a static binary of each command
         env:
           CGO_ENABLED: '0'
         run: |
-          go build -trimpath -ldflags='-s -w' -o "${RUNNER_TEMP}/${{ matrix.component }}" ${{ matrix.main }}
-          if ldd "${RUNNER_TEMP}/${{ matrix.component }}" 2>&1 | grep -qv 'not a dynamic executable'; then
-            echo "The binary must not be dynamically linked."
+          for dir in ./cmd/*/; do
+            name="$(basename "$dir")"
+            go build -trimpath -ldflags='-s -w' -o "$RUNNER_TEMP/$name" "$dir"
+            linked="$(ldd "$RUNNER_TEMP/$name" 2>&1 || true)"
+            if [[ "$linked" != *'not a dynamic executable'* ]]; then
+              echo "::error::$name must not be dynamically linked."
+              exit 1
+            fi
+          done
+
+      # Each fuzz target in the log parser runs for 30 seconds.
+      - name: Fuzz the log parser
+        if: matrix.module == 'agent'
+        run: |
+          shopt -s nullglob
+          count=0
+          for file in pkg/logs/*_fuzz_test.go; do
+            while read -r name; do
+              echo "Fuzzing $name"
+              go test -run='^$' -fuzz="^${name}\$" -fuzztime=30s ./pkg/logs
+              count=$((count + 1))
+            done < <(sed -n 's/^func \(Fuzz[A-Za-z0-9_]*\)(.*/\1/p' "$file")
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "::error::No fuzz targets found in pkg/logs."
             exit 1
           fi
 
-  dashboard:
-    name: Dashboard
+      # The release targets are built and thrown away; nothing is uploaded.
+      - name: Cross-build the CLI for every release target
+        if: matrix.module == 'cli'
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          for target in linux/amd64 linux/arm64 linux/arm/7 linux/386 \
+              darwin/amd64 darwin/arm64 freebsd/amd64 freebsd/arm64 \
+              windows/amd64 windows/arm64 windows/386; do
+            IFS=/ read -r goos goarch goarm <<< "$target"
+            echo "Building $target"
+            GOOS="$goos" GOARCH="$goarch" GOARM="$goarm" \
+              go build -trimpath -o /dev/null ./cmd/traefik-log-dashboard
+          done
+
+  web:
+    name: web
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: dashboard
@@ -241,6 +324,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.revision }}
           persist-credentials: false
 
       # pnpm comes from the dashboard's packageManager field, so the version
@@ -279,90 +363,174 @@ jobs:
         run: bash scripts/tests/frozen-builds.test.sh
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          pnpm install --frozen-lockfile
+          git diff --exit-code
 
+      # A suite that does not exist yet passes with a warning only when
+      # scripts/ci/pending-suites.txt names the packet that delivers it.
       - name: Type check the client
-        run: pnpm run type-check
+        run: bash ../scripts/ci/run-suite.sh web:type-check
 
       - name: Type check the server
-        run: pnpm run type-check:server
+        run: bash ../scripts/ci/run-suite.sh web:type-check:server
 
       - name: Lint
-        run: pnpm run lint
+        run: bash ../scripts/ci/run-suite.sh web:lint
 
       - name: Unit tests
-        run: pnpm run test:unit
+        run: bash ../scripts/ci/run-suite.sh web:test:unit
+
+      - name: Component tests
+        run: bash ../scripts/ci/run-suite.sh web:test:components
 
       - name: Build
-        run: pnpm run build
+        run: bash ../scripts/ci/run-suite.sh web:build
 
-      - name: Component and end-to-end tests
-        run: echo "::notice::Component and end-to-end tests are not set up yet; they are blocked until the browser test harness lands."
+      - name: End-to-end tests
+        run: bash ../scripts/ci/run-suite.sh web:test:e2e
 
-  deploy-manifests:
-    name: Helm chart and Kubernetes manifests
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: dashboard/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+  deploy:
+    name: deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.revision }}
           persist-credentials: false
 
-      - name: Set up Helm
-        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
 
-      - name: Lint and render the chart
+      - name: Check the Compose file
+        run: docker compose config --quiet
+
+      # helm is built from its release tag with the patched Go and x/net,
+      # then checked for known vulnerabilities.
+      - name: Build helm from source
         run: |
-          helm lint charts/traefik-log-dashboard
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          PATH="$(go env GOPATH)/bin:$PATH" bash scripts/ci/install-helm.sh "$bin"
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Lint the chart
+        run: helm lint --strict charts/traefik-log-dashboard
+
+      - name: Render the chart
+        run: |
           helm template check charts/traefik-log-dashboard > /dev/null
+          helm template check charts/traefik-log-dashboard --namespace tld-ci \
+            --set ingress.enabled=false,agent.persistence.enabled=false,dashboard.persistence.enabled=false > /dev/null
 
       - name: Build the kustomization
         run: kubectl kustomize k8s > /dev/null
 
-  # Only amd64 is built here, without a registry login, and nothing is
-  # pushed; the publish workflow builds every platform.
+  # Every platform is built without a registry login and written to a local
+  # OCI archive; nothing leaves the runner. The amd64 image is also loaded
+  # and started. When the caller publishes, it builds the images itself.
   images:
-    name: Image (${{ matrix.component }})
+    name: images (${{ matrix.component }})
+    if: ${{ !inputs.publish }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        component: [agent, dashboard]
+        include:
+          - component: agent
+            platforms: linux/amd64,linux/arm64,linux/arm/v7
+          # Node 24 publishes no linux/arm/v7 image.
+          - component: dashboard
+            platforms: linux/amd64,linux/arm64
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.revision }}
           persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Build the amd64 image
+      - name: Build every platform
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./${{ matrix.component }}
+          platforms: ${{ matrix.platforms }}
+          push: false
+          outputs: type=oci,dest=/tmp/${{ matrix.component }}.oci.tar
+          build-args: |
+            VERSION=0.0.0-ci
+            REVISION=${{ inputs.revision }}
+            COMMIT=${{ inputs.revision }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+      - name: Load the amd64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./${{ matrix.component }}
+          platforms: linux/amd64
           push: false
           load: true
-          platforms: linux/amd64
           tags: tld-${{ matrix.component }}:check
           build-args: |
-            VERSION=0.0.0-check
-            COMMIT=${{ github.sha }}
+            VERSION=0.0.0-ci
+            REVISION=${{ inputs.revision }}
+            COMMIT=${{ inputs.revision }}
           cache-from: type=gha,scope=${{ matrix.component }}
 
       - name: Start the image and check that it answers
-        run: .github/scripts/check-image.sh ${{ matrix.component }} tld-${{ matrix.component }}:check 0.0.0-check
+        run: .github/scripts/check-image.sh ${{ matrix.component }} tld-${{ matrix.component }}:check 0.0.0-ci
 
-  hygiene:
-    name: Repository hygiene
+  contract:
+    name: contract
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.revision }}
+          # The contract-v* tags are compared against.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run the API contract checks
+        run: bash scripts/ci/run-suite.sh contract
+
+  hygiene:
+    name: hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -426,3 +594,29 @@ jobs:
             esac
           done < <(git ls-files -z)
           exit "$found"
+
+  # The one check a ruleset needs to require. A job added later only has to
+  # be added to needs.
+  gate:
+    name: gate
+    if: always()
+    needs: [guard, scripts, go, web, deploy, images, contract, hygiene]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check that every job succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          failed="$(jq -r --arg publish "$PUBLISH" '
+            to_entries[]
+            | select(.value.result != "success")
+            | select(.key != "images" or .value.result != "skipped" or $publish != "true")
+            | .key' <<< "$RESULTS" | paste -sd ' ' -)"
+          if [ -n "$failed" ]; then
+            echo "::error::These jobs did not succeed: $failed"
+            exit 1
+          fi

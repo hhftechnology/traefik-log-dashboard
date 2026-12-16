@@ -1,0 +1,30 @@
+name: Check and build
+
+# Routes every pull request into dev-dashboard or main, and every push to
+# them, to the reusable checks workflow on the exact revision. Nothing here
+# reads a secret, asks for write access or publishes anything:
+# scripts/ci/suites.test.mjs and scripts/tests/workflow-policy.test.sh fail
+# the build if that changes. Publishing stays in build-and-publish.yml.
+on:
+  pull_request:
+    branches: [dev-dashboard, main]
+  push:
+    branches: [dev-dashboard, main]
+
+permissions:
+  contents: read
+
+# A newer push to a pull request or to dev-dashboard cancels the run it
+# replaces. A run on main is never cancelled.
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/dev-dashboard' }}
+
+jobs:
+  # dev-dashboard pushes run the checks too until the candidate build
+  # replaces them there.
+  checks:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev-dashboard'
+    uses: ./.github/workflows/checks.yml
+    with:
+      revision: ${{ github.sha }}
