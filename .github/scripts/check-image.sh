@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Starts a freshly built image and checks that it answers.
+#
+#   check-image.sh agent IMAGE VERSION      the agent answers at / and reports VERSION
+#   check-image.sh dashboard IMAGE          the dashboard serves its config and its page
+#
+# The container is removed afterwards whatever the result.
+set -euo pipefail
+
+component=$1 image=$2 want=${3:-}
+name="check-${component}-$$"
+trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+
+case "$component" in
+  agent) port=5000 path=/ ;;
+  dashboard) port=3000 path=/api/dashboard-config ;;
+  *) echo "Unknown component: $component" >&2; exit 1 ;;
+esac
+
+docker run -d --name "$name" -p "127.0.0.1::$port" "$image" >/dev/null
+host_port=$(docker port "$name" "$port/tcp" | head -1 | sed 's/.*://')
+
+body=''
+for _ in $(seq 1 30); do
+  if body=$(curl -fsS "http://127.0.0.1:${host_port}${path}" 2>/dev/null); then
+    break
+  fi
+  if [[ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]]; then
+    echo "The $component container stopped:" >&2
+    docker logs "$name" >&2
+    exit 1
+  fi
+  body=''
+  sleep 1
+done
+
+if [[ -z "$body" ]]; then
+  echo "The $component container did not answer at $path within 30 seconds:" >&2
+  docker logs "$name" >&2
+  exit 1
+fi
+
+if [[ "$component" == agent ]]; then
+  got=$(jq -r '.version' <<<"$body")
+  if [[ "$got" != "$want" ]]; then
+    echo "The agent reports version '$got', expected '$want'." >&2
+    exit 1
+  fi
+  echo "The agent image starts and reports version $got."
+else
+  curl -fsS "http://127.0.0.1:${host_port}/" | grep -q '<div id="root"' \
+    || { echo "The dashboard did not serve its page at /." >&2; exit 1; }
+  echo "The dashboard image starts and serves its configuration and page."
+fi

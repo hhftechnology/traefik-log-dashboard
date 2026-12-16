@@ -1,0 +1,61 @@
+name: Release
+
+# Tags a merge into main and starts the image build and release on the tag.
+#
+# A pull request from a dev-* branch into main bumps the minor version by
+# default. The labels release:major and release:patch change the bump, and
+# the version in dashboard/package.json is the lowest the new tag can be.
+# Running this workflow by hand on main tags the head of main.
+#
+# A tag created with the GitHub token starts no workflow, so the script starts
+# build-and-publish.yml on the new tag itself.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to raise
+        type: choice
+        options: [minor, patch, major]
+        default: minor
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Tag the release
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.merged == true &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       startsWith(github.event.pull_request.head.ref, 'dev-'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the version script
+        run: .github/scripts/check-next-version.sh
+
+      - name: Tag and start the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          BUMP: ${{ inputs.bump }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: .github/scripts/next-version.sh

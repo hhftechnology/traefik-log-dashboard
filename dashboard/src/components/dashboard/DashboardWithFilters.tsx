@@ -19,7 +19,7 @@ interface DashboardWithFiltersProps {
   agentName?: string;
 }
 
-export default function DashboardWithFilters({ logs, demoMode = false, agentId, agentName }: DashboardWithFiltersProps) {
+export default function DashboardWithFilters({ logs, demoMode = false, agentId }: DashboardWithFiltersProps) {
   const { settings, updateSettings } = useFilters();
   const { config } = useConfig();
 

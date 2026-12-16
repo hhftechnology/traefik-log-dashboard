@@ -6,23 +6,54 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-### Removed
+### Added
 
-- **Documentation site (`docs/`)**: Removed the Fumadocs/Next.js documentation site from the repository. The project no longer builds or maintains a separate docs site. This removes the `docs/` app (pages, MDX content, search API, Open Graph images, sitemap and robots routes) and its separate `package.json` and `package-lock.json`, which also drops the Next.js and Fumadocs dependency tree that only the docs site used.
-- **v1 to v2 migration guide (`docs/MigrationV1toV2.md`)**: Removed with the docs folder. The guide is still available in the `v3.1.1` tag and earlier release tags.
+- **Tests on every change**: Continuous integration runs on every push to `main` or a `dev-*` branch and on every pull request into `main` or `dev-dashboard`. The agent and the CLI are checked for formatting, `go vet`, tests with the race detector, known vulnerabilities, lint findings in changed code and a static build. The dashboard is type checked (client and server), linted, unit tested and built. The Helm chart is linted and rendered, the Kubernetes manifests are built with kustomize, and both container images are built and started to check that they answer.
+- **Automatic release tags**: Merging a pull request from a `dev-*` branch into `main` tags the next release and starts the release build. The minor number goes up by one (3.1.1 to 3.2.0) unless the pull request has a `release:major` or `release:patch` label. The version in `dashboard/package.json` is never undercut, so a new major release starts by setting it there. A release can also be started by hand from the Release workflow on `main`.
+- **Release check before merging into `main`**: A pull request into `main` must already carry the version it will be tagged with, both in `dashboard/package.json` and as the first section of this changelog, so the tag, the version the dashboard shows and the changelog agree. Nothing is tagged when they differ.
+- **Release build**: A version tag publishes the agent and the dashboard to Docker Hub and the GitHub Container Registry under that version, builds the CLI for Linux, macOS, Windows and FreeBSD, and creates the GitHub release with the binaries and their checksums attached.
+- **Agent version**: The agent reports the release it was built from. The start-up log names the version, commit and build time, and the JSON answer at `/` carries the version.
+- **CLI version**: `traefik-log-dashboard -version` prints the CLI's version, commit and build time.
+- **Log table sorting**: The logs table sorts by a column when its header is clicked, and shows the sort direction beside the header.
+- **`DASHBOARD_MAX_HISTORY_LOAD`**: Sets how many log lines the dashboard loads on its first connection to an agent. It defaults to 5000.
 
 ### Changed
 
 - **Changelog location**: The release history that lived in `docs/content/docs/changelog.mdx` now lives in this `CHANGELOG.md` at the repository root, converted from MDX to plain Markdown. Entries below this section are carried over unchanged apart from that conversion; releases v2.5.0 to v3.1.1 were not recorded in the old docs changelog.
-- **Release notes**: The changelog link in the GitHub release body written by `.github/workflows/build-and-publish.yml` now points to `CHANGELOG.md` in the repository at the released tag, instead of the docs site's changelog page.
+- **Release notes**: The GitHub release body is this changelog's section for the version, followed by the image names, the CLI binaries and the merged pull requests. It no longer links to the docs site's changelog page.
 - **README**: The Documentation section now points to the guides kept in the repository (the main README, `QUICK_START_GUIDE.md`, the agent, dashboard and CLI READMEs and this changelog). The documentation site links and the `cd docs && npm install && npm run dev` instructions were removed.
+- **Repository checks**: CI checks this changelog's format, the release numbering, that no assistant files or attribution are in the tree, that the commits of a pull request carry no co-author trailers, and that no compiled binaries are committed.
+- **Workflow actions**: The workflows pin every action to the commit of the release named beside it, use the current major version of each, and give the GitHub token only the access each job needs.
+- **Image publishing**: Images are published only after the amd64 build of each has started and answered, and on a version tag only when `dashboard/package.json` carries that version.
+- **Branch images**: Branch builds publish images tagged with the branch name, the commit and the date; `latest` comes only from `main`. The README's image sizes are updated only from `main`.
+- **`DASHBOARD_MAX_LOGS_DISPLAY`**: Now sets how many recent logs the dashboard's cards are computed from, in place of a fixed 1000, and how many lines each later log request asks the agent for, without the former cap of 20000.
+- **Geography loading indicator**: Appears only when a lookup takes longer than half a second, so it no longer flickers on quick lookups.
+
+### Removed
+
+- **Documentation site (`docs/`)**: Removed the Fumadocs/Next.js documentation site from the repository. The project no longer builds or maintains a separate docs site. This removes the `docs/` app (pages, MDX content, search API, Open Graph images, sitemap and robots routes) and its separate `package.json` and `package-lock.json`, which also drops the Next.js and Fumadocs dependency tree that only the docs site used.
+- **v1 to v2 migration guide (`docs/MigrationV1toV2.md`)**: Removed with the docs folder. The guide is still available in the `v3.1.1` tag and earlier release tags.
+- **Committed CLI binary**: The compiled CLI is no longer kept in the repository; release binaries come from the release build.
+- **Sample Compose file in release notes**: Release notes no longer carry a sample Compose file with a placeholder token.
+
+### Fixed
+
+- **Agent version**: The agent no longer reports version 2.0.0 whatever release it is.
+- **CLI version stamp**: The version now reaches the CLI binary; the release build set it on a variable that did not exist.
+- **Lint and formatting**: The dashboard passes its own lint rules, and the Go sources of the agent and the CLI are `gofmt` output.
 
 ### Notes
 
 - No application code, container image, Helm chart, Kubernetes manifest or CI build path depended on `docs/`, so the agent, dashboard and CLI builds are unaffected. The CI workflow never built or deployed the docs site.
 - If the site at `traefik-log-dashboard.hhf.technology` is hosted outside this repository (for example a Pages project that builds from `docs/`), that deployment needs to be switched off or redirected separately.
 
+[Unreleased]: https://github.com/hhftechnology/traefik-log-dashboard/compare/v3.1.1...HEAD
+
+<!-- carried-over-history: everything below was moved from the old documentation changelog and keeps its original layout; the changelog check does not apply to it. New releases go above this line. -->
+
 ---
+
+Releases v2.5.0 to v3.1.1 are listed on the [releases page](https://github.com/hhftechnology/traefik-log-dashboard/releases).
 
 ## v2.4.1 (2026-01)
 

@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/auth"
+	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/middleware"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/routes"
@@ -48,7 +49,7 @@ func main() {
 		logger.Log.Fatalf("Invalid configuration: %v", err)
 	}
 
-	logger.Log.Printf("Starting Traefik Log Dashboard Agent...")
+	logger.Log.Printf("Starting Traefik Log Dashboard Agent %s (commit %s, built %s)", buildinfo.Version, buildinfo.Commit, buildinfo.BuildTime)
 	logger.Log.Printf("Access Log Path: %s", cfg.AccessPath)
 	logger.Log.Printf("Error Log Path: %s", cfg.ErrorPath)
 	logger.Log.Printf("System Monitoring: %v", cfg.SystemMonitoring)
@@ -121,7 +122,7 @@ func main() {
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprintf(w, `{"status":"ok","service":"traefik-log-dashboard-agent","version":"2.0.0"}`)
+			_, _ = fmt.Fprintf(w, `{"status":"ok","service":"traefik-log-dashboard-agent","version":%q}`, buildinfo.Version)
 		}))
 	}
 

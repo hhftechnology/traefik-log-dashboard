@@ -23,36 +23,36 @@ var defaultClient = &http.Client{
 
 // TraefikLog represents a single Traefik access log entry
 type TraefikLog struct {
-	ClientAddr            string  `json:"ClientAddr"`
-	ClientHost            string  `json:"ClientHost"`
-	ClientPort            string  `json:"ClientPort"`
-	ClientUsername        string  `json:"ClientUsername"`
-	DownstreamContentSize int     `json:"DownstreamContentSize"`
-	DownstreamStatus      int     `json:"DownstreamStatus"`
-	Duration              int64   `json:"Duration"`
-	OriginContentSize     int     `json:"OriginContentSize"`
-	OriginDuration        int64   `json:"OriginDuration"`
-	OriginStatus          int     `json:"OriginStatus"`
-	Overhead              int64   `json:"Overhead"`
-	RequestAddr           string  `json:"RequestAddr"`
-	RequestContentSize    int     `json:"RequestContentSize"`
-	RequestCount          int     `json:"RequestCount"`
-	RequestHost           string  `json:"RequestHost"`
-	RequestMethod         string  `json:"RequestMethod"`
-	RequestPath           string  `json:"RequestPath"`
-	RequestPort           string  `json:"RequestPort"`
-	RequestProtocol       string  `json:"RequestProtocol"`
-	RequestScheme         string  `json:"RequestScheme"`
-	RetryAttempts         int     `json:"RetryAttempts"`
-	RouterName            string  `json:"RouterName"`
-	ServiceAddr           string  `json:"ServiceAddr"`
-	ServiceName           string  `json:"ServiceName"`
-	ServiceURL            string  `json:"ServiceURL"`
-	StartLocal            string  `json:"StartLocal"`
-	StartUTC              string  `json:"StartUTC"`
-	EntryPointName        string  `json:"entryPointName"`
-	RequestReferer        string  `json:"request_Referer"`
-	RequestUserAgent      string  `json:"request_User_Agent"`
+	ClientAddr            string `json:"ClientAddr"`
+	ClientHost            string `json:"ClientHost"`
+	ClientPort            string `json:"ClientPort"`
+	ClientUsername        string `json:"ClientUsername"`
+	DownstreamContentSize int    `json:"DownstreamContentSize"`
+	DownstreamStatus      int    `json:"DownstreamStatus"`
+	Duration              int64  `json:"Duration"`
+	OriginContentSize     int    `json:"OriginContentSize"`
+	OriginDuration        int64  `json:"OriginDuration"`
+	OriginStatus          int    `json:"OriginStatus"`
+	Overhead              int64  `json:"Overhead"`
+	RequestAddr           string `json:"RequestAddr"`
+	RequestContentSize    int    `json:"RequestContentSize"`
+	RequestCount          int    `json:"RequestCount"`
+	RequestHost           string `json:"RequestHost"`
+	RequestMethod         string `json:"RequestMethod"`
+	RequestPath           string `json:"RequestPath"`
+	RequestPort           string `json:"RequestPort"`
+	RequestProtocol       string `json:"RequestProtocol"`
+	RequestScheme         string `json:"RequestScheme"`
+	RetryAttempts         int    `json:"RetryAttempts"`
+	RouterName            string `json:"RouterName"`
+	ServiceAddr           string `json:"ServiceAddr"`
+	ServiceName           string `json:"ServiceName"`
+	ServiceURL            string `json:"ServiceURL"`
+	StartLocal            string `json:"StartLocal"`
+	StartUTC              string `json:"StartUTC"`
+	EntryPointName        string `json:"entryPointName"`
+	RequestReferer        string `json:"request_Referer"`
+	RequestUserAgent      string `json:"request_User_Agent"`
 }
 
 // SystemStats represents system resource statistics

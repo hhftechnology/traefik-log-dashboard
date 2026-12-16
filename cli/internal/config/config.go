@@ -11,20 +11,20 @@ import (
 // Config holds the application configuration
 type Config struct {
 	// Agent configuration
-	AgentURL      string
-	AuthToken     string
-	
+	AgentURL  string
+	AuthToken string
+
 	// Log paths
 	AccessLogPath string
 	ErrorLogPath  string
-	
+
 	// Display settings
 	RefreshInterval time.Duration
 	MaxLogs         int
-	
+
 	// Feature flags
-	DemoMode          bool
-	SystemMonitoring  bool
+	DemoMode         bool
+	SystemMonitoring bool
 }
 
 // Load creates a new Config with values from environment or defaults

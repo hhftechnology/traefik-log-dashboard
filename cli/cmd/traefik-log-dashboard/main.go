@@ -11,6 +11,14 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// Version, Commit and BuildTime are set by the release build with
+// -ldflags -X; a plain go build leaves the defaults.
+var (
+	Version   = "dev"
+	Commit    = "unknown"
+	BuildTime = "unknown"
+)
+
 func main() {
 	// Load .env file if exists
 	_ = godotenv.Load()
@@ -29,7 +37,13 @@ func main() {
 	url := flag.String("url", "", "Agent URL (overrides AGENT_URL env)")
 	demo := flag.Bool("demo", false, "Start in demo mode")
 	file := flag.String("file", "", "Read logs from file path")
+	showVersion := flag.Bool("version", false, "Print the version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("traefik-log-dashboard %s (commit %s, built %s)\n", Version, Commit, BuildTime)
+		return
+	}
 
 	if *url != "" {
 		cfg.AgentURL = *url

@@ -19,10 +19,18 @@ COPY . .
 RUN go mod tidy
 
 # Build the application with optimizations for target architecture
+# The release build passes the version, commit and build time; a local build
+# keeps the defaults in internal/buildinfo.
 ARG TARGETOS
 ARG TARGETARCH
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG BUILD_TIME=unknown
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
-    -ldflags="-w -s" \
+    -ldflags="-w -s \
+      -X github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo.Version=${VERSION} \
+      -X github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo.Commit=${COMMIT} \
+      -X github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo.BuildTime=${BUILD_TIME}" \
     -a -installsuffix cgo \
     -o main ./cmd/agent
 

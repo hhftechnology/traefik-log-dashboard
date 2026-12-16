@@ -85,6 +85,7 @@ function extractClientIp(log: Record<string, unknown>): string {
 }
 
 function serializeAgentForMobile(row: DBAgent) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the token is stripped on purpose
   const { token, ...rest } = serializeAgent(row);
   return rest;
 }
@@ -436,9 +437,10 @@ for (const basePath of proxyPaths) {
           const agentID = (req as ProxyRequest).proxyAgent?.id || 'unknown';
           const payload = { error: 'Agent unreachable', agentId: agentID, message: err.message };
           console.error(`[mobile] Proxy error: ${err.message}`);
-          if (res && typeof (res as any).json === 'function' && typeof (res as any).status === 'function') {
+          const target = res as Partial<Response> | undefined;
+          if (target && typeof target.json === 'function' && typeof target.status === 'function') {
             (res as Response).status(502).json(payload);
-          } else if (res && typeof (res as any).writeHead === 'function') {
+          } else if (target && typeof target.writeHead === 'function') {
             (res as import('http').ServerResponse).writeHead(502, { 'Content-Type': 'application/json' });
             (res as import('http').ServerResponse).end(JSON.stringify(payload));
           }

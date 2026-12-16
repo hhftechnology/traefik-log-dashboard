@@ -8,19 +8,19 @@ import (
 
 // Metrics represents calculated metrics from logs
 type Metrics struct {
-	TotalRequests    int
-	RequestsPerSec   float64
-	AvgResponseTime  float64
-	P95ResponseTime  float64
-	P99ResponseTime  float64
-	Status2xx        int
-	Status3xx        int
-	Status4xx        int
-	Status5xx        int
-	ErrorRate        float64
-	TopRoutes        []RouteMetric
-	TopServices      []ServiceMetric
-	TopRouters       []RouterMetric
+	TotalRequests   int
+	RequestsPerSec  float64
+	AvgResponseTime float64
+	P95ResponseTime float64
+	P99ResponseTime float64
+	Status2xx       int
+	Status3xx       int
+	Status4xx       int
+	Status5xx       int
+	ErrorRate       float64
+	TopRoutes       []RouteMetric
+	TopServices     []ServiceMetric
+	TopRouters      []RouterMetric
 }
 
 // RouteMetric represents metrics for a route

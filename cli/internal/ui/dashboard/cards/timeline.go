@@ -159,7 +159,6 @@ func groupByTimeBucket(logs []logs.TraefikLog, interval time.Duration) []TimeBuc
 	return buckets
 }
 
-
 // renderSparkline renders a sparkline chart
 func renderSparkline(buckets []TimeBucket, width, maxCount int) string {
 	if len(buckets) == 0 || width < 5 {

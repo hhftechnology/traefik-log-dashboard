@@ -199,9 +199,9 @@ func TestRateLimit_DifferentIPsAreIndependent(t *testing.T) {
 
 func TestExtractIP_XForwardedFor(t *testing.T) {
 	tests := []struct {
-		name   string
-		xff    string
-		want   string
+		name string
+		xff  string
+		want string
 	}{
 		{
 			name: "single IP",

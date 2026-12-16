@@ -1,0 +1,257 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, 'dev-*']
+  pull_request:
+    branches: [main, dev-dashboard]
+  workflow_dispatch:
+
+# The Go and Node versions are declared once. Go builds the agent and the CLI
+# with this toolchain whatever their go.mod declares, and the analysis tools
+# are built from source with it rather than downloaded as binaries.
+env:
+  GO_VERSION: '1.27.5'
+  NODE_VERSION: '20'
+
+# Every job only reads the repository. Actions are pinned to the commit of
+# the release named beside each, so a moved tag cannot change what runs.
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: agent
+            main: ./cmd/agent
+          - component: cli
+            main: ./cmd/traefik-log-dashboard
+    defaults:
+      run:
+        working-directory: ${{ matrix.component }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Lint compares against the merge base with main.
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: ${{ matrix.component }}/go.sum
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These files are not gofmt output:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run tests
+        run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.component }}
+          path: ${{ matrix.component }}/coverage.out
+          retention-days: 7
+
+      - name: Install analysis tools
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+      - name: Check for known vulnerabilities
+        run: govulncheck ./...
+
+      # Findings already on main are left to the v4 refactor; anything a
+      # change adds fails here.
+      - name: Run golangci-lint on changed code
+        run: |
+          git fetch --no-tags origin main
+          golangci-lint run --timeout=10m --new-from-merge-base=origin/main ./...
+
+      - name: Build a static binary
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          go build -trimpath -ldflags='-s -w' -o "${RUNNER_TEMP}/${{ matrix.component }}" ${{ matrix.main }}
+          if ldd "${RUNNER_TEMP}/${{ matrix.component }}" 2>&1 | grep -qv 'not a dynamic executable'; then
+            echo "The binary must not be dynamically linked."
+            exit 1
+          fi
+
+  dashboard:
+    name: Dashboard
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Type check the client
+        run: npm run type-check
+
+      - name: Type check the server
+        run: npm run type-check:server
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  deploy-manifests:
+    name: Helm chart and Kubernetes manifests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+
+      - name: Lint and render the chart
+        run: |
+          helm lint charts/traefik-log-dashboard
+          helm template check charts/traefik-log-dashboard > /dev/null
+
+      - name: Build the kustomization
+        run: kubectl kustomize k8s > /dev/null
+
+  images:
+    name: Image (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [agent, dashboard]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the amd64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./${{ matrix.component }}
+          load: true
+          platforms: linux/amd64
+          tags: tld-${{ matrix.component }}:check
+          build-args: |
+            VERSION=0.0.0-check
+            COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+
+      - name: Start the image and check that it answers
+        run: .github/scripts/check-image.sh ${{ matrix.component }} tld-${{ matrix.component }}:check 0.0.0-check
+
+  hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Changelog
+        run: .github/scripts/check-changelog.sh
+
+      - name: Release numbering
+        run: .github/scripts/check-next-version.sh
+
+      # A merge into main is tagged with the next version, so the pull request
+      # must already carry it in package.json and the changelog.
+      - name: Release preparation
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'dev-')
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: .github/scripts/check-release-prep.sh
+
+      - name: No assistant or planning files
+        run: |
+          found=0
+          for path in .claude .agents .cursor CLAUDE.md AGENTS.md .cursorrules .github/copilot-instructions.md; do
+            if [ -n "$(git ls-files -- "$path")" ]; then
+              echo "$path must not be committed"
+              found=1
+            fi
+          done
+          exit "$found"
+
+      - name: No assistant attribution in the tree
+        run: |
+          # The bare word "cursor" is left out: it is in every Tailwind class
+          # such as cursor-pointer and in the log reader's position code.
+          if git grep -in -E 'co-authored-by|generated with|claude|copilot|chatgpt|openai|anthropic' \
+              -- . ':!.github/workflows/test.yml' ':!.github/scripts/check-changelog.sh'; then
+            echo "Attribution and assistant references do not belong in the tree."
+            exit 1
+          fi
+
+      - name: No co-author or assistant trailers in the pull request's commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git log --format='%an <%ae>%n%cn <%ce>%n%B' "$BASE..$HEAD" \
+              | grep -in -E 'co-authored-by|generated with|claude|copilot|chatgpt|openai|anthropic'; then
+            echo "Commits must not carry co-author or assistant trailers or identities."
+            exit 1
+          fi
+
+      - name: No compiled binaries committed
+        run: |
+          found=0
+          while IFS= read -r -d '' file; do
+            magic="$(head -c 4 "$file" | od -An -tx1 | tr -d ' \n')"
+            case "$magic" in
+              7f454c46|cffaedfe|cefaedfe|4d5a*)
+                echo "Compiled binary committed: $file"
+                found=1
+                ;;
+            esac
+          done < <(git ls-files -z)
+          exit "$found"

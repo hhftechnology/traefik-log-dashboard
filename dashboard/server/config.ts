@@ -43,7 +43,6 @@ function buildRuntimeConfig(): Record<string, unknown> {
   const VALID_DENSITIES = new Set(['compact', 'comfortable']);
   const rawDensity = pick('DASHBOARD_DENSITY', 'UI_DENSITY');
   const density = VALID_DENSITIES.has(rawDensity) ? rawDensity : 'comfortable';
-  const agentUrl = pick('AGENT_API_URL', 'AGENT_URL');
   const agentToken = pick('AGENT_API_TOKEN', 'AGENT_TOKEN');
   const frontendAgentUrl = pick('DASHBOARD_DEFAULT_AGENT_URL');
   const skipIntroPageRaw = pick('DASHBOARD_SKIP_INTRO');

@@ -89,12 +89,12 @@ var (
 			BorderForeground(Muted)
 
 	MetricLabelStyle = lipgloss.NewStyle().
-			Foreground(Muted).
-			MarginRight(1)
+				Foreground(Muted).
+				MarginRight(1)
 
 	MetricValueStyle = lipgloss.NewStyle().
-			Bold(true).
-			Foreground(Primary)
+				Bold(true).
+				Foreground(Primary)
 )
 
 // Table styles
