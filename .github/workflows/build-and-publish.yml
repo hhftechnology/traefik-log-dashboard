@@ -81,12 +81,16 @@ jobs:
       packages: write
     strategy:
       fail-fast: true
+      # Node 24 publishes no 32-bit Arm image, so the dashboard is built for
+      # amd64 and arm64 only; the agent is a static Go binary and keeps arm/v7.
       matrix:
         include:
           - component: agent
             image: traefik-log-dashboard-agent
+            platforms: linux/amd64,linux/arm64,linux/arm/v7
           - component: dashboard
             image: traefik-log-dashboard
+            platforms: linux/amd64,linux/arm64
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,7 +172,7 @@ jobs:
         with:
           context: ./${{ matrix.component }}
           push: true
-          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          platforms: ${{ matrix.platforms }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
