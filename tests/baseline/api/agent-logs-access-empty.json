@@ -1,0 +1,17 @@
+{
+  "body": {
+    "logs": [],
+    "positions": [
+      {
+        "position": 0
+      }
+    ]
+  },
+  "capture": "agent-logs-access-empty",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 200
+}

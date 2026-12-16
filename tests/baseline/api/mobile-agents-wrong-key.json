@@ -1,0 +1,12 @@
+{
+  "body": {
+    "error": "Unauthorized",
+    "message": "Invalid API key"
+  },
+  "capture": "mobile-agents-wrong-key",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 401
+}

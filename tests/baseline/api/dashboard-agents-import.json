@@ -1,0 +1,10 @@
+{
+  "body": {
+    "imported": 1
+  },
+  "capture": "dashboard-agents-import",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

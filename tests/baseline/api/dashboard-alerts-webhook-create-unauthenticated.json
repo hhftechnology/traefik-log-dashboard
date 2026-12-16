@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": "alerts API key is required for this operation"
+  },
+  "capture": "dashboard-alerts-webhook-create-unauthenticated",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 401
+}

@@ -1,0 +1,40 @@
+{
+  "body": {
+    "agent_id": "agent-env-baseline-json",
+    "condition_operator": "any",
+    "created_at": "<time>",
+    "enabled": true,
+    "id": "<uuid>",
+    "interval": "5m",
+    "name": "Baseline traffic summary",
+    "parameters": [
+      {
+        "enabled": true,
+        "parameter": "request_count"
+      },
+      {
+        "enabled": true,
+        "limit": 5,
+        "parameter": "top_services"
+      },
+      {
+        "enabled": true,
+        "limit": 5,
+        "parameter": "top_status_codes"
+      }
+    ],
+    "snapshot_window_minutes": 60,
+    "trigger_type": "interval",
+    "updated_at": "<time>",
+    "webhook_ids": [
+      "<uuid>",
+      "<uuid>",
+      "<uuid>"
+    ]
+  },
+  "capture": "alerts-rule-create-interval",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 201
+}

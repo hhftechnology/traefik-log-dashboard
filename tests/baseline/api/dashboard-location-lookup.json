@@ -1,0 +1,30 @@
+{
+  "body": {
+    "count": 3,
+    "locations": [
+      {
+        "city": "Recife",
+        "country": "BR",
+        "ipAddress": "192.0.2.10",
+        "latitude": -8.0476,
+        "longitude": -34.877
+      },
+      {
+        "city": "Pune",
+        "country": "IN",
+        "ipAddress": "2001:db8::1",
+        "latitude": 18.5204,
+        "longitude": 73.8567
+      },
+      {
+        "country": "Private",
+        "ipAddress": "10.0.0.5"
+      }
+    ]
+  },
+  "capture": "dashboard-location-lookup",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

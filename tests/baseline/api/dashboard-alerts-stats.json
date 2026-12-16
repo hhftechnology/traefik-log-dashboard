@@ -1,0 +1,13 @@
+{
+  "body": {
+    "failed": 0,
+    "last24h": 0,
+    "success": 0,
+    "total": 0
+  },
+  "capture": "dashboard-alerts-stats",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}
