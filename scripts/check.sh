@@ -9,7 +9,7 @@
 #             go test with the race detector, govulncheck and go build
 #   web       in dashboard/: frozen install, type checks, lint, unit, component
 #             and end-to-end tests, and the build
-#   contract  API contract drift check
+#   contract  API contract lint (api/tools/lint.sh) and drift check
 #   docker    compose file check and both image builds
 #   all       every scope above
 #
@@ -255,6 +255,11 @@ playwright_at_floor() {
 
 # --- contract ----------------------------------------------------------------
 scope_contract() {
+	if [ -x "$root/api/tools/lint.sh" ]; then
+		run_suite contract:lint "$root" api/tools/lint.sh
+	else
+		missing_suite contract:lint "api/tools/lint.sh"
+	fi
 	if [ -x "$root/scripts/check-contract.sh" ]; then
 		run_suite contract:check "$root" scripts/check-contract.sh
 	else

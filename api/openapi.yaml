@@ -1,0 +1,381 @@
+openapi: 3.1.0
+info:
+  title: Traefik Log Dashboard API
+  version: 1.0.0-draft
+  summary: Versioned HTTP contract of the Traefik Log Dashboard server.
+  description: >-
+    API v1 of the dashboard server. The API version is independent of the
+    product release, and changes within v1 are additive only. The shared
+    conventions (errors, request IDs, paging, units, security, permissions
+    and timeouts) are described in api/README.md.
+  license:
+    name: AGPL-3.0
+    url: https://github.com/hhftechnology/traefik-log-dashboard/blob/main/LICENSE
+
+servers:
+  - url: /api/v1
+    description: The dashboard server, on the same origin as the web app.
+
+tags:
+  - name: system
+    description: Health and version of the dashboard server.
+
+# Server-side limits per operation class. Each operation names one in
+# x-timeout-class. A request that runs past its limit ends with 504
+# (gateway_timeout) before any body is sent; a stream that has started ends
+# with an error event instead (stream events are defined in api/events/).
+x-timeout-classes:
+  read:
+    description: Reads, writes and probes that answer in one response.
+    serverTimeoutMs: 30000
+  stream:
+    description: >-
+      Server-sent event streams. No total limit; a write that cannot be
+      delivered within writeTimeoutMs ends the stream.
+    serverTimeoutMs: null
+    writeTimeoutMs: 30000
+  export:
+    description: Downloads and exports that send one large body.
+    serverTimeoutMs: 300000
+
+paths:
+  /health/live:
+    get:
+      operationId: getHealthLive
+      tags: [system]
+      summary: Liveness probe
+      description: >-
+        Answers 200 while the process can serve requests. It checks nothing
+        else, so a probe never restarts the server because a store or an
+        agent is down. Not rate limited.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The process is alive.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/HealthLive'}}}
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /health/ready:
+    get:
+      operationId: getHealthReady
+      tags: [system]
+      summary: Readiness probe
+      description: >-
+        Answers 200 when every required dependency is ready and 503 with the
+        same report when one is not. Not rate limited.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Every required check passed.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/HealthReady'}}}
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/NotReady'
+
+  /version:
+    get:
+      operationId: getVersion
+      tags: [system]
+      summary: Server and API version
+      description: >-
+        The dashboard release and the API version it serves. Fields are kept
+        minimal until the version handshake is specified; whether this
+        operation becomes public is decided with it.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: system:read
+      x-timeout-class: read
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Version information.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Version'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: tld_session
+      description: >-
+        Browser session cookie set at sign-in (HttpOnly, Secure, SameSite).
+        The cookie name is a placeholder until sessions are specified.
+    apiToken:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: >-
+        App API token for scripts, the mobile app and the CLI. It has its own
+        header because a Basic Auth proxy in front of the dashboard consumes
+        the Authorization header. The header name is provisional until API
+        tokens are specified.
+    agentToken:
+      type: http
+      scheme: bearer
+      description: >-
+        Agent credential, used only when a client talks to an agent directly
+        (the CLI). The dashboard never forwards a user's session or API token
+        to an agent.
+
+  parameters:
+    RequestIdHeader:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: >-
+        Caller's request ID. Used when it matches `RequestId`; otherwise the
+        server generates one. Either way it is echoed in the response.
+      schema:
+        $ref: '#/components/schemas/RequestId'
+    CursorQuery:
+      name: cursor
+      in: query
+      required: false
+      description: >-
+        `nextCursor` from the previous page. Omit it for the first page. A
+        cursor from another agent or resource is rejected with
+        cursor_invalid; an expired one with cursor_expired.
+      schema:
+        $ref: '#/components/schemas/Cursor'
+    LimitQuery:
+      name: limit
+      in: query
+      required: false
+      description: Items per page. Defaults to 100; values above 1000 are rejected with validation_failed.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 100
+
+  headers:
+    XRequestId:
+      description: The request ID used for this request.
+      required: true
+      schema:
+        $ref: '#/components/schemas/RequestId'
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+
+  schemas:
+    RequestId:
+      type: string
+      description: >-
+        Request ID: 1 to 128 letters, digits, dots, underscores, colons or
+        dashes, starting with a letter or digit.
+      pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'
+      examples: [01JF8ZQ3V6Y2N9C4K7M5T1R0XB]
+
+    ErrorCode:
+      type: string
+      pattern: '^[a-z][a-z0-9_]*$'
+      description: |
+        Stable error code. The set is open: clients treat a code they do not
+        know like the HTTP status it came with. Codes in use:
+        bad_request (400), validation_failed (400 or 422), unauthorized (401),
+        forbidden (403), not_found (404), conflict (409), rate_limited (429),
+        internal (500), agent_unreachable (502), unavailable (503),
+        gateway_timeout (504), cursor_invalid (400), cursor_expired (409).
+      examples: [not_found]
+
+    Error:
+      type: object
+      description: Body of every non-2xx response.
+      required: [error, message, requestId]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          description: Human-readable text. It may change; never parse it.
+        requestId:
+          $ref: '#/components/schemas/RequestId'
+        details:
+          type: object
+          description: >-
+            Optional structured context, such as the invalid fields or the
+            agentId of an unreachable agent. Never holds secrets.
+          additionalProperties: true
+      examples:
+        - error: not_found
+          message: Agent not found.
+          requestId: 01JF8ZQ3V6Y2N9C4K7M5T1R0XB
+
+    Cursor:
+      type: string
+      description: >-
+        Opaque page or resume position. Clients store and send it back
+        unchanged and never parse it. The server binds it to one agent and
+        one resource and authenticates it.
+      pattern: '^[A-Za-z0-9_-]{1,1024}$'
+
+    NextCursor:
+      type: [string, 'null']
+      description: Cursor of the next page; null on the last page.
+      pattern: '^[A-Za-z0-9_-]{1,1024}$'
+
+    Page:
+      type: object
+      description: Paging block carried by every list response.
+      required: [nextCursor]
+      properties:
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC 3339 time in UTC with millisecond precision.
+      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
+      examples: ['2026-01-02T03:04:05.678Z']
+
+    DurationMs:
+      type: integer
+      format: int64
+      minimum: 0
+      description: A duration in whole milliseconds. Fields of this type end in `Ms`.
+
+    SizeBytes:
+      type: integer
+      format: int64
+      minimum: 0
+      description: A size in bytes. Fields of this type end in `Bytes`.
+
+    HealthLive:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    HealthReady:
+      type: object
+      required: [status, checkedAt, checks]
+      properties:
+        status:
+          type: string
+          description: ok when every required check passed. Clients treat other values as not ready.
+          enum: [ok, not_ready]
+        checkedAt:
+          $ref: '#/components/schemas/Timestamp'
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthCheck'
+
+    HealthCheck:
+      type: object
+      required: [name, status, durationMs]
+      properties:
+        name:
+          type: string
+          description: The dependency checked, such as store.
+          examples: [store]
+        status:
+          type: string
+          description: Clients treat values they do not know as failing.
+          enum: [ok, failing, skipped]
+        durationMs:
+          description: How long the check took; null when it did not run.
+          oneOf:
+            - $ref: '#/components/schemas/DurationMs'
+            - type: 'null'
+
+    Version:
+      type: object
+      required: [version, apiVersion]
+      properties:
+        version:
+          type: string
+          description: Dashboard release, such as 4.0.0.
+          examples: [4.0.0]
+        apiVersion:
+          type: string
+          description: Version of this contract, such as 1.0.0.
+          examples: [1.0.0]
+
+  responses:
+    BadRequest:
+      description: The request is malformed (bad_request, validation_failed or cursor_invalid).
+      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Unauthorized:
+      description: No valid credential was sent (unauthorized).
+      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Forbidden:
+      description: The caller lacks the operation's permission or the agent (forbidden).
+      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    NotFound:
+      description: The resource does not exist or is not visible to the caller (not_found).
+      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Conflict:
+      description: The request conflicts with the current state (conflict or cursor_expired).
+      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    UnprocessableEntity:
+      description: The body is well formed but fails validation (validation_failed).
+      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    TooManyRequests:
+      description: Rate limit reached (rate_limited).
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    InternalError:
+      description: Unexpected server error (internal).
+      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    BadGateway:
+      description: >-
+        An agent could not be reached or answered badly (agent_unreachable);
+        details.agentId names the agent.
+      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    ServiceUnavailable:
+      description: The server cannot serve the request now (unavailable).
+      headers:
+        X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+        Retry-After: {$ref: '#/components/headers/RetryAfter'}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    GatewayTimeout:
+      description: >-
+        The request ran past its timeout class's limit, or an agent did not
+        answer in time (gateway_timeout).
+      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    NotReady:
+      description: A required dependency is not ready; the body is the readiness report.
+      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/HealthReady'}}}

@@ -1,0 +1,22 @@
+                                                                                
+   Traefik Log Dashboard CLI  Connected                 Last updated: 12:55:00  
+                                                                                
+                                                                                
+Access Logs (102)                                                               
+                                                                                
+                                                                                
+ GET /api/users 192.0.2.10 200 12ms                                             
+GET /api/users 198.51.100.23 200 1800ms                                         
+GET /api/users 203.0.113.7 201 95ms                                             
+GET /api/users 2001:db8::1 304 240ms                                            
+GET /api/users 192.0.2.200 200 7ms                                              
+GET /api/users 192.0.2.10 404 780ms                                             
+GET /api/users 198.51.100.23 200 61ms                                           
+GET /api/users 203.0.113.7 500 48ms                                             
+GET /api/users 2001:db8::1 200 22ms                                             
+GET /api/users 192.0.2.200 401 150ms                                            
+GET /api/users 192.0.2.10 200 5ms                                               
+GET /api/users 198.51.100.23 502 320ms                                          
+                                                                                
+  1: Dashboard • 2: Access Logs • 3: Error Logs • r: Refresh • d: Demo • q:     
+  Quit                                                                          
