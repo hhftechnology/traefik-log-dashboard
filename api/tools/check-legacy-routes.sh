@@ -17,6 +17,10 @@
 # web call has no entry that lists that consumer, a mobile test case is not
 # mapped, or a mapped test case or skipped web literal no longer exists.
 #
+# It does not see routes registered inside a helper function that receives
+# the app (such as registerRoutes(app)), or web URLs built only from a
+# constant (such as `${API_BASE}/import`); review those by hand.
+#
 # Usage: api/tools/check-legacy-routes.sh [--list]
 #   --list  print the routes read from the source and exit 0
 # Exit status: 0 the map is complete, 1 it is not, 2 usage or setup error.
@@ -64,6 +68,9 @@ CONSUMERS = {"web", "web-direct", "mobile", "mobile-unused", "cli", "scheduler",
 DISPOSITIONS = {"replace", "retire", "keep"}
 RESPONSE_START = re.compile(r"^(\d{3}|passthrough)\b")
 IDENT = re.compile(r"^[A-Za-z_$][\w$]*$")
+MIDDLEWARE_CALLS = re.compile(r"^(express\.(json|urlencoded|text|raw)|cors|helmet|compression|morgan|cookieParser)\(")
+ID_FIELDS = {"routes": ("id", "method", "match_method", "path", "service", "match"),
+             "tests": ("case", "maps_to"), "not_calls": ("file", "literal"), "issues": ("issue",)}
 
 
 class SetupError(Exception):
@@ -79,9 +86,33 @@ def read(rel):
 
 
 def blank_comments(text):
-    """Blank block and whole-line comments, keeping line numbers."""
-    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
-    return re.sub(r"(?m)^[ \t]*//.*$", "", text)
+    """Blank // and /* */ comments outside strings, keeping line numbers."""
+    out, i, quote, n = [], 0, None, len(text)
+    while i < n:
+        ch = text[i]
+        if quote:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 1
+            elif ch == quote or (ch == "\n" and quote != "`"):
+                quote = None
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            out.append("\n" * text.count("\n", i, end))
+            i = end
+            continue
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        else:
+            if ch in "'\"`":
+                quote = ch
+            out.append(ch)
+        i += 1
+    return "".join(out)
 
 
 def line_of(text, index):
@@ -203,8 +234,8 @@ def dashboard_routes(unparsed):
                 found.append(("dashboard", "GET", join(prefix, "*") if prefix else "/<static file>", where))
             elif rest and IDENT.match(rest[-1]) and rest[-1] in imports:
                 router_routes(imports[rest[-1]], prefix, found, unparsed)
-            elif not prefix and len(rest) == 1 and re.fullmatch(r"[\w.]+\(.*\)", rest[0], re.S):
-                continue  # middleware call such as express.json()
+            elif not prefix and len(rest) == 1 and MIDDLEWARE_CALLS.match(rest[0]):
+                continue  # known middleware such as express.json()
             else:
                 unparsed.append("%s: app.use(%s) mounts something that is not a router imported from ./routes" % (
                     where, ", ".join(parts)[:60]))
@@ -265,7 +296,8 @@ def web_calls():
             for m in re.finditer(r"""['"`]((?:\$\{[^}]*\})?/api/[^'"`]*)['"`]""", src):
                 path = re.sub(r"^\$\{[^}]*\}", "", m.group(1))
                 path = path.split("?")[0]
-                path = re.sub(r"\$\{[^}]*\}", ":param", path).rstrip("/")
+                path = re.sub(r"\$\{[^}]*\}", ":param", path)
+                path = re.sub(r"\$\{.*$", "", path, flags=re.S).rstrip("/")  # nested template literal
                 calls.append((path, rel, "%s:%d" % (rel, line_of(src, m.start()))))
     return calls
 
@@ -330,11 +362,20 @@ def main():
     tests = as_list(doc.get("tests"), "tests")
     skips_list = as_list(doc.get("not_calls"), "not_calls")
     issue_list = as_list(doc.get("issues"), "issues")
+    for section, items in (("routes", entries), ("tests", tests), ("not_calls", skips_list), ("issues", issue_list)):
+        for n, item in enumerate(items):
+            for field in ID_FIELDS[section]:
+                v = item.get(field)
+                if v is not None and (isinstance(v, bool) or not isinstance(v, (str, int))):
+                    raise SetupError("%s[%d].%s must be a single string or number" % (section, n, field))
+
+    def label(e):
+        return e.get("id") or "<entry without id: %s %s %s>" % (e.get("service"), e.get("method"), e.get("path"))
 
     problems = ["unparsed route call: " + u for u in unparsed]
     ids = set()
     for e in entries:
-        rid = e.get("id") or "<entry without id at path %s>" % e.get("path")
+        rid = label(e)
         if e.get("id"):
             if rid in ids:
                 problems.append("%s: id used twice" % rid)
@@ -343,7 +384,7 @@ def main():
             if e.get(key) in (None, "", []):
                 problems.append("%s: missing %s" % (rid, key))
         tm = e.get("timeout_ms")
-        if tm is not None and tm != "none" and not (isinstance(tm, int) and tm > 0):
+        if tm is not None and tm != "none" and not (type(tm) is int and tm > 0):
             problems.append("%s: timeout_ms must be a positive number of ms or none" % rid)
         responses = e.get("responses") or []
         if not isinstance(responses, list):
@@ -376,6 +417,10 @@ def main():
     for e in entries:
         k = key(e.get("service"), e.get("match_method", e.get("method")), e.get("path"))
         by_key.setdefault(k, []).append(e)
+    for k, group in by_key.items():
+        if len(group) > 1:
+            problems.append("%s: these entries share one route (%s)" % (
+                ", ".join(label(e) for e in group), " ".join(map(str, k))))
 
     matched = set()
     for service, method, path, where in declared:
@@ -388,7 +433,7 @@ def main():
         if id(e) in matched or (e.get("match") == "manual" and e.get("manual_reason")):
             continue
         problems.append("%s: %s %s %s is not declared in the source" % (
-            e.get("id"), e.get("service"), e.get("method"), e.get("path")))
+            label(e), e.get("service"), e.get("method"), e.get("path")))
 
     def resolves(path, consumers_wanted):
         for e in entries:
