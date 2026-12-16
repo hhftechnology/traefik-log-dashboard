@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks a commit message:
 #   - the subject follows Conventional Commits: type(scope)!: description,
-#     with a lower-case scope and an optional "!"; Merge and Revert subjects pass
+#     with a lower-case scope and an optional "!"; Merge, Revert and Reapply
+#     subjects pass
 #   - no co-author trailer and no line that credits a generator
 #   - none of the words in the optional local file
 #     $(git rev-parse --git-path info/local-message-patterns)
@@ -34,8 +35,9 @@ if [ -n "${GUARD_MESSAGE_ONLY:-}" ]; then
 	checked="$raw"
 else
 	# At commit time git may or may not drop comment lines afterwards (it keeps
-	# them with -m and -F), so the subject is read without them but the
-	# attribution and word checks also read them. Below the scissors line is
+	# them with -m and -F), so the subject and the local words are read without
+	# them, but the trailer and generator checks also read them (git's own
+	# template lines never match those). pre-push reads stored messages whole. Below the scissors line is
 	# only the diff shown by "git commit -v", which git always drops.
 	comment_char="$(git config core.commentChar 2>/dev/null || true)"
 	[ "${#comment_char}" -eq 1 ] || comment_char='#'
@@ -46,7 +48,7 @@ fi
 subject="$(sed -n '/[^[:space:]]/{p;q;}' <<<"$message")"
 if [ -z "${GUARD_MESSAGE_ONLY:-}" ] && grep -Eq '^(fixup|squash|amend)! .+' <<<"$subject"; then
 	: # local autosquash commits; pre-push refuses them until they are squashed
-elif ! grep -Eq "$subject_re" <<<"$subject" && ! grep -Eq '^(Merge|Revert) .+' <<<"$subject"; then
+elif ! grep -Eq "$subject_re" <<<"$subject" && ! grep -Eq '^(Merge|Revert|Reapply) .+' <<<"$subject"; then
 	fail "the subject must read type(scope): description, for example
   fix(agent): handle ipv6 hosts
 Types: ${types//|/, }. The scope is optional and lower case; add ! for a breaking change.
@@ -66,7 +68,7 @@ if [ -s "$patterns_file" ]; then
 	patterns="$(grep -Ev '^[[:space:]]*(#|$)' "$patterns_file" | tr -d '\r' || true)"
 	if [ -n "$patterns" ]; then
 		rc=0
-		grep -Eiq -e "$patterns" <<<"$checked" || rc=$?
+		grep -Eiq -e "$patterns" <<<"$message" || rc=$?
 		if [ "$rc" -eq 0 ]; then
 			fail "the message uses a word listed in $patterns_file; reword it."
 		elif [ "$rc" -ne 1 ]; then

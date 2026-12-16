@@ -113,6 +113,7 @@ expect pass "accepts 'feat(api)!: drop the v3 routes'" commit_msg "$r" 'feat(api
 expect pass "accepts 'build: pin the toolchain'" commit_msg "$r" 'build: pin the toolchain'
 expect pass 'accepts a Merge subject' commit_msg "$r" "Merge branch 'topic' into dev-dashboard"
 expect pass 'accepts a Revert subject' commit_msg "$r" 'Revert "fix(agent): handle ipv6 hosts"'
+expect pass 'accepts a Reapply subject' commit_msg "$r" 'Reapply "fix(agent): handle ipv6 hosts"'
 expect reject 'rejects an upper-case scope' commit_msg "$r" 'fix(Agent): handle ipv6 hosts'
 expect reject 'rejects an unknown type' commit_msg "$r" 'feature: add a page'
 expect reject 'rejects a missing description' commit_msg "$r" 'fix(agent):'
@@ -132,6 +133,8 @@ expect pass 'accepts a local fixup! commit' git -C "$r" commit -q --allow-empty 
 printf '%s\n' '# local words' 'forbiddenword' >"$r/.git/info/local-message-patterns"
 expect reject 'rejects a word from the local message pattern file' commit_msg "$r" 'fix(agent): mention ForbiddenWord here'
 expect pass 'accepts a message without local words' commit_msg "$r" 'fix(agent): mention nothing odd'
+git -C "$r" checkout -q -b forbiddenword-fix
+expect pass 'ignores local words that only appear in the template comments' env GIT_EDITOR=true git -C "$r" commit -q --allow-empty -e -m 'fix(agent): mention nothing odd'
 printf '%s\n' 'broken(' >"$r/.git/info/local-message-patterns"
 expect reject 'rejects a commit when the local message pattern file is invalid' commit_msg "$r" 'fix(agent): mention nothing odd'
 
@@ -208,6 +211,20 @@ git -C "$r" push -q origin topic
 git -C "$r" fetch -q origin
 git -C "$r" merge -q --no-edit origin/dev-dashboard
 expect pass 'accepts a push after merging upstream commits that do not follow the rules' git -C "$r" push -q origin topic
+
+# Commits fetched from another remote are checked when pushed to origin.
+r="$(push_repo)"
+fork="$(mktemp -d "$tmp/fork.XXXXXX")"
+git clone -q --branch dev-dashboard "$r.remote.git" "$fork"
+git -C "$fork" config user.name someone
+git -C "$fork" config user.email someone@example.invalid
+printf 'x\n' >"$fork/id.pem"
+git -C "$fork" add id.pem
+git -C "$fork" commit -q -m 'feat(agent): add a certificate'
+git -C "$r" remote add contrib "$fork"
+git -C "$r" fetch -q contrib
+git -C "$r" merge -q --no-edit contrib/dev-dashboard
+expect reject 'rejects a push of commits merged from another remote that add a rejected path' git -C "$r" push -q origin topic
 
 r="$(push_repo)"
 git -C "$r" checkout -q -b bad origin/dev-dashboard

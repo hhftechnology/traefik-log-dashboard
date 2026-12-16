@@ -5,12 +5,31 @@
 # committer listed in it.
 #
 # The commits checked for each pushed ref are those that neither the remote ref
-# being updated nor any remote-tracking branch (such as origin/dev-dashboard)
-# already has.
+# being updated nor any remote-tracking branch of the target remote (such as
+# origin/dev-dashboard) already has. Commits from other remotes are checked.
+# With no remote-tracking branches (a clone that was never fetched) the whole
+# history of the ref is checked, so run git fetch first.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 guard="$here/../scripts/guard-paths.sh"
+remote_name="${1:-}"
+remote_url="${2:-}"
+
+# The remote's own tracking refs: by name, or by URL when pushing to a URL.
+target=''
+if [ -n "$remote_name" ] && git config "remote.$remote_name.url" >/dev/null; then
+	target="$remote_name"
+else
+	for name in $(git remote); do
+		if [ "$(git config "remote.$name.url")" = "$remote_url" ]; then
+			target="$name"
+			break
+		fi
+	done
+fi
+known=()
+[ -z "$target" ] || known=(--not --remotes="$target/*")
 identity_file="$(git rev-parse --git-path info/local-identity)"
 msg="$(mktemp)"
 trap 'rm -f "$msg"' EXIT
@@ -23,13 +42,13 @@ fi
 
 while read -r local_ref local_sha _remote_ref remote_sha; do
 	[[ $local_sha =~ ^0+$ ]] && continue # deleting a remote ref
-	# Only commits that no remote-tracking branch has yet: commits already
-	# upstream (for example after merging dev-dashboard in) are not checked again.
+	# Only commits the target remote does not have yet: commits already upstream
+	# (for example after merging dev-dashboard in) are not checked again.
+	range=("$local_sha")
 	if [[ ! $remote_sha =~ ^0+$ ]] && git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
-		range=("$local_sha" "^$remote_sha" --not --remotes)
-	else
-		range=("$local_sha" --not --remotes)
+		range+=("^$remote_sha")
 	fi
+	range+=("${known[@]}")
 
 	ref_status=0
 	"$guard" --range "${range[@]}" || ref_status=1
