@@ -1,0 +1,25 @@
+{
+  "body": {
+    "access_path": "<baseline>/fixtures/01-access.json.log",
+    "access_path_exists": true,
+    "auth_enabled": true,
+    "error_path": "<baseline>/fixtures/03-traefik.log",
+    "error_path_exists": true,
+    "parser_metrics": {
+      "errors": 0,
+      "generic_clf": 0,
+      "json": 0,
+      "traefik_clf": 0,
+      "unknown": 0
+    },
+    "status": "ok",
+    "system_monitoring": true
+  },
+  "capture": "agent-logs-status",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 200
+}

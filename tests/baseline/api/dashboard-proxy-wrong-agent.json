@@ -1,0 +1,11 @@
+{
+  "body": {
+    "error": "Agent not found",
+    "message": "Agent no-such-agent does not exist"
+  },
+  "capture": "dashboard-proxy-wrong-agent",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 404
+}

@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": "Alert rule not found"
+  },
+  "capture": "alerts-rule-update-wrong-rule",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 404
+}

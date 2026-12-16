@@ -1,0 +1,13 @@
+{
+  "name": "tld-baseline-capture",
+  "private": true,
+  "type": "module",
+  "description": "Playwright screen captures for the v3 baseline (production build only)",
+  "scripts": {
+    "screens": "playwright test --config playwright.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

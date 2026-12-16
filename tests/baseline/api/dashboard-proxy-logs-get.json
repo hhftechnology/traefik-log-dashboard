@@ -1,0 +1,12 @@
+{
+  "body": {
+    "error": "path error: stat <baseline>/fixtures/01-access.json.log/01-access.json.log: not a directory"
+  },
+  "capture": "dashboard-proxy-logs-get",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 500
+}

@@ -1,0 +1,11 @@
+{
+  "body": {
+    "error": "malicious pattern detected"
+  },
+  "capture": "agent-logs-get-relative-path",
+  "headers": {
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 400
+}
