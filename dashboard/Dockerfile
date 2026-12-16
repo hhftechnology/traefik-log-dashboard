@@ -34,15 +34,6 @@ RUN tar -xzf /tmp/pnpm.tgz -C /tmp package/pnpm \
   && install -m 0755 /tmp/package/pnpm /usr/local/bin/pnpm \
   && rm -rf /tmp/pnpm.tgz /tmp/package \
   && test "$(pnpm --version)" = 12.29.0
-# better-sqlite3 11.10.0 publishes no prebuilt binary for Node 24 on musl,
-# so both install stages compile it. The compiler stays in the build stages.
-# node-gyp is the copy inside the pinned Node image and the headers are the
-# image's own (npm_config_nodedir), and build_from_source skips the
-# prebuilt-binary download, so the compile downloads nothing.
-RUN apk add --no-cache python3 make g++ \
-  && ln -s /usr/local/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js /usr/local/bin/node-gyp
-ENV npm_config_nodedir=/usr/local \
-    npm_config_build_from_source=true
 
 # Stage 1: build the client (Vite) and the server (TypeScript).
 FROM node-pnpm AS build
@@ -50,8 +41,10 @@ FROM node-pnpm AS build
 WORKDIR /app
 
 # Package files first, so the install layer is reused until they change.
+# The build needs no install scripts: esbuild finds its platform package
+# without one, and the compiled SQLite module is only needed at runtime.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --ignore-scripts
 
 COPY . .
 
@@ -64,6 +57,16 @@ RUN pnpm run build
 # Stage 2: the server's runtime dependencies only, from their own lock in
 # runtime/, so the image does not carry the client's packages.
 FROM node-pnpm AS runtime-deps
+
+# better-sqlite3 11.10.0 publishes no prebuilt binary for Node 24 on musl,
+# so it compiles here. The compiler stays in this stage. node-gyp is the
+# copy inside the pinned Node image and the headers are the image's own
+# (npm_config_nodedir), and build_from_source skips the prebuilt-binary
+# download, so the compile downloads nothing.
+RUN apk add --no-cache python3 make g++ \
+  && ln -s /usr/local/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js /usr/local/bin/node-gyp
+ENV npm_config_nodedir=/usr/local \
+    npm_config_build_from_source=true
 
 WORKDIR /app
 COPY runtime/package.json runtime/pnpm-lock.yaml runtime/pnpm-workspace.yaml ./
