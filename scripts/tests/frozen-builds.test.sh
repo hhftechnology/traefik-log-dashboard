@@ -102,14 +102,14 @@ for file in "${dockerfiles[@]}" "${makefiles[@]}" "${scripts[@]}"; do
   while IFS= read -r numbered; do
     num="${numbered%%:*}"
     text="${numbered#*:}"
-    if grep -q -E "$manager_call" <<< "$text"; then
+    if grep -q -E "$manager_call" <<<"$text"; then
       fail "$file:$num" "runs npm, npx or yarn: $text"
       calls=$((calls + 1))
     fi
     # pnpm install must refuse a lock that does not match package.json.
-    if grep -q -E "$pnpm_install" <<< "$text" \
-        && ! grep -q -E "$pnpm_script" <<< "$text"; then
-      if grep -q -E -- '--frozen-lockfile([[:space:]]|$)' <<< "$text"; then
+    if grep -q -E "$pnpm_install" <<<"$text" \
+        && ! grep -q -E "$pnpm_script" <<<"$text"; then
+      if grep -q -E -- '--frozen-lockfile([[:space:]]|$)' <<<"$text"; then
         pass "$file:$num" "pnpm install uses --frozen-lockfile"
       else
         fail "$file:$num" "pnpm install without --frozen-lockfile: $text"
@@ -167,7 +167,7 @@ for file in "${dockerfiles[@]}"; do
         done
       fi
       if [ "$is_stage" -eq 0 ]; then
-        if grep -q -E '@sha256:[0-9a-f]{64}$' <<< "$image"; then
+        if grep -q -E '@sha256:[0-9a-f]{64}$' <<<"$image"; then
           pass "$file" "FROM $image is pinned by digest"
         else
           fail "$file" "FROM $image is not pinned by an image digest (@sha256:...)"
@@ -177,11 +177,11 @@ for file in "${dockerfiles[@]}"; do
       [ -n "$name" ] && stages+=("$name")
     fi
 
-    if [ "$keyword" = RUN ] && grep -q -E 'go[[:space:]]+mod[[:space:]]+tidy' <<< "$line"; then
+    if [ "$keyword" = RUN ] && grep -q -E 'go[[:space:]]+mod[[:space:]]+tidy' <<<"$line"; then
       fail "$file" "runs go mod tidy, which rewrites go.mod and go.sum during the build"
     fi
 
-    if [ "$keyword" = COPY ] && grep -q 'pnpm-lock.yaml' <<< "$line"; then
+    if [ "$keyword" = COPY ] && grep -q 'pnpm-lock.yaml' <<<"$line"; then
       for word in "${words[@]:1}"; do
         case "$word" in
           --*) ;;
@@ -254,14 +254,14 @@ for project in "${!projects[@]}"; do
   if out="$(cd "$copy" && pnpm install --frozen-lockfile --lockfile-only --ignore-scripts 2>&1)"; then
     pass "$project" "the unchanged lock is accepted"
   else
-    fail "$project" "the unchanged lock is refused: $(grep -m 1 -E 'ERR_PNPM|Error' <<< "$out" || tail -n 1 <<< "$out")"
+    fail "$project" "the unchanged lock is refused: $(grep -m 1 -E 'ERR_PNPM|Error' <<<"$out" || printf '%s' "$out" | tail -n 1)"
     continue
   fi
 
   jq --arg dep "$dep" '.dependencies[$dep] = "9999.0.0"' "$project/package.json" > "$copy/package.json"
   if out="$(cd "$copy" && pnpm install --frozen-lockfile --lockfile-only --ignore-scripts 2>&1)"; then
     fail "$project" "a changed range for $dep without a new lock is still accepted"
-  elif grep -q 'ERR_PNPM_OUTDATED_LOCKFILE' <<< "$out"; then
+  elif grep -q 'ERR_PNPM_OUTDATED_LOCKFILE' <<<"$out"; then
     pass "$project" "a changed range for $dep without a new lock is refused"
   else
     fail "$project" "the drifted copy failed, but not for its lock: $(printf '%s\n' "$out" | tail -n 1)"

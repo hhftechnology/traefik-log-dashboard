@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": "Invalid request body: \"ips\" must be an array of IP strings"
+  },
+  "capture": "dashboard-location-lookup-invalid",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 400
+}

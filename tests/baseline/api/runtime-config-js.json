@@ -1,0 +1,13 @@
+{
+  "body": {
+    "text": [
+      "window.__DASHBOARD_CONFIG__ = {\"basePath\":\"\",\"baseDomain\":\"\",\"showDemoPage\":true,\"skipIntroPage\":false,\"refreshIntervalMs\":5000,\"maxLogsDisplay\":1000,\"maxHistoryLoad\":5000,\"trafficTopItemsLimit\":10,\"parserTrendWindowMinutes\":30,\"agentsEnvOnly\":false,\"hideInternalTrafficDefault\":true,\"internalNoisePathPrefixes\":[\"/api/system/resources\",\"/api/logs/status\",\"/api/location\",\"/api/dashboard/agents/check-status\"],\"internalNoiseServicePatterns\":[\"dashboard\",\"agent\",\"traefik-log-dashboard\",\"log-dashboard\"],\"chartPalette\":[\"var(--chart-1)\",\"var(--chart-2)\",\"var(--chart-3)\",\"var(--chart-4)\",\"var(--chart-5)\"],\"density\":\"comfortable\",\"themeTokens\":{},\"defaultAgentUrl\":\"\",\"defaultAgentConfigured\":true};"
+    ]
+  },
+  "capture": "runtime-config-js",
+  "headers": {
+    "cache-control": "no-store, no-cache, must-revalidate",
+    "content-type": "application/javascript; charset=utf-8"
+  },
+  "status": 200
+}

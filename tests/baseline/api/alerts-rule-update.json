@@ -1,0 +1,28 @@
+{
+  "body": {
+    "agent_id": "agent-env-baseline-json",
+    "condition_operator": "any",
+    "created_at": "<time>",
+    "enabled": false,
+    "id": "<uuid>",
+    "name": "Baseline temporary rule",
+    "parameters": [
+      {
+        "enabled": true,
+        "parameter": "request_count",
+        "threshold": 100000
+      }
+    ],
+    "snapshot_window_minutes": 60,
+    "trigger_type": "threshold",
+    "updated_at": "<time>",
+    "webhook_ids": [
+      "<uuid>"
+    ]
+  },
+  "capture": "alerts-rule-update",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

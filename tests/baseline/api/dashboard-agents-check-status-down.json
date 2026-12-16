@@ -1,0 +1,11 @@
+{
+  "body": {
+    "error": "fetch failed",
+    "online": false
+  },
+  "capture": "dashboard-agents-check-status-down",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

@@ -1,0 +1,242 @@
+{
+  "body": {
+    "cacheStats": {
+      "maxEntries": 10000,
+      "size": 24
+    },
+    "hasGeoData": true,
+    "locations": [
+      {
+        "city": "Osaka",
+        "count": 31,
+        "country": "JP",
+        "ip": "203.0.113.20",
+        "latitude": 34.6937,
+        "longitude": 135.5023
+      },
+      {
+        "city": "Osaka",
+        "count": 30,
+        "country": "JP",
+        "ip": "192.0.2.237",
+        "latitude": 34.6937,
+        "longitude": 135.5023
+      },
+      {
+        "city": "Perth",
+        "count": 30,
+        "country": "AU",
+        "ip": "192.0.2.249",
+        "latitude": -31.9505,
+        "longitude": 115.8605
+      },
+      {
+        "city": "Pune",
+        "count": 29,
+        "country": "IN",
+        "ip": "2001:db8:a8d0::a9dd",
+        "latitude": 18.5204,
+        "longitude": 73.8567
+      },
+      {
+        "city": "Denver",
+        "count": 27,
+        "country": "US",
+        "ip": "2001:db8:acd4::e34f",
+        "latitude": 39.7392,
+        "longitude": -104.9903
+      },
+      {
+        "city": "Perth",
+        "count": 24,
+        "country": "AU",
+        "ip": "192.0.2.81",
+        "latitude": -31.9505,
+        "longitude": 115.8605
+      },
+      {
+        "city": "Pune",
+        "count": 24,
+        "country": "IN",
+        "ip": "2001:db8:ca2c::15f0",
+        "latitude": 18.5204,
+        "longitude": 73.8567
+      },
+      {
+        "city": "Berlin",
+        "count": 23,
+        "country": "DE",
+        "ip": "198.51.100.29",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      {
+        "city": "Denver",
+        "count": 22,
+        "country": "US",
+        "ip": "192.0.2.140",
+        "latitude": 39.7392,
+        "longitude": -104.9903
+      },
+      {
+        "city": "Recife",
+        "count": 22,
+        "country": "BR",
+        "ip": "2001:db8:1ddb::aaa0",
+        "latitude": -8.0476,
+        "longitude": -34.877
+      },
+      {
+        "city": "Berlin",
+        "count": 22,
+        "country": "DE",
+        "ip": "203.0.113.172",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      {
+        "city": "Pune",
+        "count": 22,
+        "country": "IN",
+        "ip": "198.51.100.250",
+        "latitude": 18.5204,
+        "longitude": 73.8567
+      },
+      {
+        "city": "Berlin",
+        "count": 22,
+        "country": "DE",
+        "ip": "192.0.2.64",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      {
+        "city": "Denver",
+        "count": 20,
+        "country": "US",
+        "ip": "2001:db8:33aa::257b",
+        "latitude": 39.7392,
+        "longitude": -104.9903
+      },
+      {
+        "city": "Berlin",
+        "count": 20,
+        "country": "DE",
+        "ip": "2001:db8:903e::9d9f",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      {
+        "city": "Osaka",
+        "count": 20,
+        "country": "JP",
+        "ip": "203.0.113.68",
+        "latitude": 34.6937,
+        "longitude": 135.5023
+      },
+      {
+        "city": "Denver",
+        "count": 19,
+        "country": "US",
+        "ip": "203.0.113.52",
+        "latitude": 39.7392,
+        "longitude": -104.9903
+      },
+      {
+        "city": "Perth",
+        "count": 18,
+        "country": "AU",
+        "ip": "198.51.100.248",
+        "latitude": -31.9505,
+        "longitude": 115.8605
+      },
+      {
+        "city": "Berlin",
+        "count": 18,
+        "country": "DE",
+        "ip": "203.0.113.187",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      {
+        "city": "Perth",
+        "count": 17,
+        "country": "AU",
+        "ip": "198.51.100.40",
+        "latitude": -31.9505,
+        "longitude": 115.8605
+      },
+      {
+        "city": "Osaka",
+        "count": 17,
+        "country": "JP",
+        "ip": "192.0.2.213",
+        "latitude": 34.6937,
+        "longitude": 135.5023
+      },
+      {
+        "city": "Berlin",
+        "count": 16,
+        "country": "DE",
+        "ip": "203.0.113.75",
+        "latitude": 52.52,
+        "longitude": 13.405
+      },
+      {
+        "city": "Osaka",
+        "count": 16,
+        "country": "JP",
+        "ip": "198.51.100.94",
+        "latitude": 34.6937,
+        "longitude": 135.5023
+      },
+      {
+        "city": "Recife",
+        "count": 15,
+        "country": "BR",
+        "ip": "198.51.100.138",
+        "latitude": -8.0476,
+        "longitude": -34.877
+      }
+    ],
+    "resolverStatus": "Processed by Dashboard API",
+    "stats": [
+      {
+        "count": 121,
+        "country": "DE",
+        "percentage": 23.1
+      },
+      {
+        "count": 114,
+        "country": "JP",
+        "percentage": 21.8
+      },
+      {
+        "count": 89,
+        "country": "AU",
+        "percentage": 17
+      },
+      {
+        "count": 88,
+        "country": "US",
+        "percentage": 16.8
+      },
+      {
+        "count": 75,
+        "country": "IN",
+        "percentage": 14.3
+      },
+      {
+        "count": 37,
+        "country": "BR",
+        "percentage": 7.1
+      }
+    ]
+  },
+  "capture": "mobile-agent-geo",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

@@ -1,0 +1,10 @@
+{
+  "body": {
+    "online": true
+  },
+  "capture": "dashboard-agents-check-status",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}
