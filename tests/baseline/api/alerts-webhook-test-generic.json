@@ -1,0 +1,10 @@
+{
+  "body": {
+    "success": true
+  },
+  "capture": "alerts-webhook-test-generic",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

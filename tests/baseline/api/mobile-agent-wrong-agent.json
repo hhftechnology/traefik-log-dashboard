@@ -1,0 +1,12 @@
+{
+  "body": {
+    "error": "Agent not found",
+    "message": "Agent no-such-agent does not exist"
+  },
+  "capture": "mobile-agent-wrong-agent",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 404
+}

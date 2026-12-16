@@ -1,0 +1,19 @@
+{
+  "body": {
+    "configuredUrl": "http://127.0.0.1:5101",
+    "id": "agent-env-baseline-json",
+    "lastSeen": "<time>",
+    "location": "on-site",
+    "name": "Baseline JSON",
+    "number": 0,
+    "source": "env",
+    "status": "online",
+    "url": "http://127.0.0.1:5101"
+  },
+  "capture": "mobile-agent",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

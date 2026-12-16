@@ -1,0 +1,98 @@
+
+   Traefik Log Dashboard CLI  Connected                                                                                                                                         Last updated: ##:##:##
+
+
+Access Logs (100)
+
+
+ POST /api/users 106.12.34.119 400 3ms
+DELETE /metrics 103.21.244.158 200 273ms
+POST /health 80.12.34.39 200 336ms
+GET /api/settings 10.0.0.87 200 492ms
+GET /api/products 66.249.64.76 400 77ms
+PUT /api/dashboard 66.249.64.122 200 141ms
+PATCH /metrics 103.21.244.85 304 210ms
+DELETE /api/users 10.0.0.82 200 120ms
+DELETE /api/users 192.168.1.27 200 49ms
+PUT /api/users 66.249.64.82 200 283ms
+GET /api/settings 66.249.64.198 200 35ms
+POST /health 103.21.244.77 200 125ms
+DELETE /api/products 172.16.0.19 201 59ms
+POST /api/users 66.249.64.22 200 48ms
+POST /api/users 103.21.244.31 201 30ms
+GET /api/payments 10.0.0.87 200 43ms
+PATCH /health 103.21.244.82 400 372ms
+PATCH /health 82.45.67.23 200 47ms
+PUT /health 172.16.0.171 200 25ms
+DELETE /api/auth/logout 103.21.244.171 200 36ms
+POST /health 82.45.67.212 201 23ms
+GET /api/users 103.21.244.169 201 45ms
+DELETE /api/auth/login 8.8.8.237 200 32ms
+PUT /api/products 106.12.34.80 200 229ms
+PATCH /api/payments 172.16.0.226 200 1ms
+POST /api/users 103.21.244.91 200 57ms
+POST /api/dashboard 200.123.45.123 200 1793ms
+POST /api/users 8.8.8.133 200 199ms
+PUT /api/orders 66.249.64.142 201 12ms
+GET /api/auth/logout 106.12.34.151 200 112ms
+DELETE /api/auth/login 66.249.64.37 201 46ms
+PATCH /api/auth/logout 66.249.64.86 200 43ms
+DELETE /health 192.168.1.209 200 177ms
+PUT /api/dashboard 80.12.34.142 201 195ms
+DELETE /api/products 82.45.67.207 200 18ms
+PATCH /api/dashboard 82.45.67.130 200 2ms
+GET /api/payments 200.123.45.125 200 83ms
+PUT /api/orders 80.12.34.235 200 195ms
+GET /api/auth/logout 192.168.1.156 200 115ms
+PATCH /api/dashboard 106.12.34.70 200 39ms
+GET /health 82.45.67.69 200 274ms
+GET /api/orders 10.0.0.226 404 317ms
+PATCH /api/auth/logout 82.45.67.252 200 23ms
+POST /api/settings 10.0.0.193 200 159ms
+POST /api/users 82.45.67.205 200 273ms
+PUT /api/users 192.168.1.18 200 437ms
+GET /metrics 200.123.45.98 200 23ms
+DELETE /api/settings 80.12.34.65 200 0ms
+POST /api/auth/login 200.123.45.122 201 286ms
+PATCH /api/payments 106.12.34.154 200 146ms
+PUT /api/orders 10.0.0.219 304 18ms
+DELETE /api/products 82.45.67.161 201 50ms
+DELETE /health 200.123.45.29 201 233ms
+PATCH /api/auth/logout 200.123.45.235 201 137ms
+DELETE /metrics 66.249.64.112 201 36ms
+POST /api/settings 103.21.244.35 200 394ms
+GET /api/payments 172.16.0.142 200 212ms
+PUT /api/orders 8.8.8.92 200 2434ms
+POST /api/auth/logout 8.8.8.163 201 77ms
+PATCH /metrics 172.16.0.145 201 29ms
+PATCH /api/settings 10.0.0.107 200 184ms
+GET /api/settings 172.16.0.168 304 46ms
+PATCH /api/payments 103.21.244.112 404 11ms
+DELETE /api/users 103.21.244.228 200 40ms
+PUT /api/dashboard 200.123.45.28 200 440ms
+DELETE /api/users 192.168.1.248 200 61ms
+PATCH /api/products 200.123.45.191 304 44ms
+POST /api/auth/login 106.12.34.234 200 220ms
+GET /api/settings 82.45.67.68 200 21ms
+PATCH /metrics 200.123.45.232 200 16ms
+PUT /api/dashboard 106.12.34.53 404 22ms
+PATCH /metrics 103.21.244.158 200 36ms
+PUT /api/users 82.45.67.58 200 16ms
+GET /api/settings 200.123.45.7 200 156ms
+POST /api/users 10.0.0.75 201 42ms
+GET /api/settings 80.12.34.95 200 58ms
+PATCH /health 8.8.8.127 201 25ms
+PUT /api/settings 172.16.0.239 200 146ms
+GET /metrics 172.16.0.181 200 40ms
+PUT /api/payments 66.249.64.224 200 40ms
+DELETE /api/dashboard 106.12.34.12 404 120ms
+PUT /api/auth/logout 200.123.45.213 400 142ms
+PATCH /api/orders 106.12.34.123 201 23ms
+DELETE /api/dashboard 172.16.0.126 201 34ms
+POST /api/auth/login 200.123.45.97 200 37ms
+PATCH /api/orders 103.21.244.157 200 160ms
+DELETE /api/auth/logout 10.0.0.86 201 35ms
+PUT /api/payments 192.168.1.118 200 36ms
+
+
+  1: Dashboard • 2: Access Logs • 3: Error Logs • r: Refresh • d: Demo • q: Quit

@@ -1,0 +1,16 @@
+{
+  "body": {
+    "text": [
+      ": stream-start",
+      ": keep-alive"
+    ]
+  },
+  "capture": "dashboard-proxy-logs-stream",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-cache",
+    "content-type": "text/event-stream",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 200
+}

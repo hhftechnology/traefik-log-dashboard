@@ -1,0 +1,16 @@
+{
+  "body": {
+    "created_at": "<time>",
+    "enabled": false,
+    "id": "<uuid>",
+    "name": "Baseline temporary",
+    "type": "webhook",
+    "updated_at": "<time>",
+    "url": "http://127.0.0.1:5400/hook/generic"
+  },
+  "capture": "alerts-webhook-update",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

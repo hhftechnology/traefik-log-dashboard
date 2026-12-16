@@ -1,0 +1,26 @@
+{
+  "body": {
+    "text": [
+      "<!doctype html>",
+      "<html lang=\"en\">",
+      "  <head>",
+      "    <meta charset=\"UTF-8\" />",
+      "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />",
+      "    <title>Traefik Log Dashboard</title>",
+      "    <script type=\"module\" crossorigin src=\"/assets/index-Dkwqfkqd.js\"></script>",
+      "    <link rel=\"stylesheet\" crossorigin href=\"/assets/index-C-y4m_T4.css\">",
+      "  </head>",
+      "  <body>",
+      "    <div id=\"root\"></div>",
+      "    <script src=\"/runtime-config.js\"></script>",
+      "  </body>",
+      "</html>"
+    ]
+  },
+  "capture": "dashboard-index",
+  "headers": {
+    "cache-control": "public, max-age=0",
+    "content-type": "text/html; charset=UTF-8"
+  },
+  "status": 200
+}

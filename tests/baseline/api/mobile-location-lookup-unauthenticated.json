@@ -1,0 +1,12 @@
+{
+  "body": {
+    "error": "Unauthorized",
+    "message": "Missing API key. Provide via X-API-Key header or Authorization: Bearer header."
+  },
+  "capture": "mobile-location-lookup-unauthenticated",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 401
+}

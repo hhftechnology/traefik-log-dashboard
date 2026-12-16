@@ -1,0 +1,26 @@
+{
+  "body": {
+    "files": [
+      {
+        "extension": ".log",
+        "name": "01-access.json.log",
+        "size": 627507
+      }
+    ],
+    "summary": {
+      "compressed_files_count": 0,
+      "compressed_files_size": 0,
+      "log_files_count": 1,
+      "log_files_size": 627507,
+      "total_files": 1,
+      "total_size": 627507
+    }
+  },
+  "capture": "agent-system-logs",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 200
+}

@@ -1,29 +1,150 @@
-name: Tests
+name: Checks
 
+# Read-only checks for every pull request into main or dev-dashboard, and for
+# every push to main or a dev-* branch. Nothing here logs in to a registry,
+# pushes an image, reads a secret or keeps the checkout's token:
+# scripts/tests/workflow-policy.test.sh fails the build if that changes.
+# Publishing lives in build-and-publish.yml, which never runs on a pull request.
 on:
-  push:
-    branches: [main, 'dev-*']
   pull_request:
     branches: [main, dev-dashboard]
+  push:
+    branches: [main, 'dev-*']
   workflow_dispatch:
 
-# The Go and Node versions are declared once. Go builds the agent and the CLI
+# The toolchain versions are declared once. Go builds the agent and the CLI
 # with this toolchain whatever their go.mod declares, and the analysis tools
 # are built from source with it rather than downloaded as binaries.
 env:
   GO_VERSION: '1.27.5'
   NODE_VERSION: '24.24.0'
+  GOLANGCI_LINT_VERSION: 'v2.16.0'
+  GOVULNCHECK_VERSION: 'v1.11.0'
+  ACTIONLINT_VERSION: 'v1.7.12'
 
 # Every job only reads the repository. Actions are pinned to the commit of
 # the release named beside each, so a moved tag cannot change what runs.
 permissions:
   contents: read
 
+# A new push to a pull request cancels the checks still running for it.
+# Pushes to a branch are never cancelled, so every commit there gets a result.
 concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  guard:
+    name: Paths and commit messages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A pull request checks its own commits; a push checks the commits it
+      # added. A new branch or a forced push has no earlier commit to start
+      # from, so only the tree-wide check below runs then.
+      - name: Work out the commits to check
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          range=""
+          if [ "$EVENT" = pull_request ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
+              && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$AFTER"
+          else
+            echo "::notice::No earlier commit to compare with; the commit checks are skipped."
+          fi
+          echo "range=$range" >> "$GITHUB_OUTPUT"
+
+      - name: Check the paths each commit adds
+        if: steps.range.outputs.range != ''
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+        run: scripts/guard-paths.sh --range "$RANGE"
+
+      # The same rules as the commit-msg hook: a Conventional Commits subject,
+      # no co-author trailer and no line that credits a generator.
+      - name: Check each commit message
+        if: steps.range.outputs.range != ''
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+        run: |
+          status=0
+          message="$(mktemp)"
+          for commit in $(git rev-list "$RANGE"); do
+            git log -1 --format=%B "$commit" > "$message"
+            if ! GUARD_MESSAGE_ONLY=1 .githooks/commit-msg "$message"; then
+              echo "::error::Commit ${commit::12} does not pass the commit message rules."
+              status=1
+            fi
+          done
+          exit "$status"
+
+      - name: No npm or yarn lockfiles
+        run: |
+          found="$(git ls-files -- '*package-lock.json' '*yarn.lock' '*npm-shrinkwrap.json')"
+          if [ -n "$found" ]; then
+            echo "Only pnpm-lock.yaml is used; remove these files:"
+            echo "$found"
+            exit 1
+          fi
+
+  workflows:
+    name: Workflow lint and policy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Install actionlint and check it for known vulnerabilities
+        run: |
+          go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          govulncheck -mode=binary "$(go env GOPATH)/bin/actionlint"
+
+      - name: Run actionlint
+        run: actionlint -color
+
+      # yamllint and PyYAML come from PyPI wheels pinned by SHA-256.
+      - name: Install yamllint
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/python" -m pip install --quiet --require-hashes --only-binary=:all: \
+            -r .github/workflow-lint-requirements.txt
+          echo "$RUNNER_TEMP/lint/bin" >> "$GITHUB_PATH"
+
+      - name: Run yamllint
+        run: |
+          yamllint --strict --format github \
+            -d '{extends: default, rules: {line-length: disable, document-start: disable, truthy: {check-keys: false}, comments: {min-spaces-from-content: 1}, braces: {max-spaces-inside: 1}}}' \
+            .github/workflows
+
+      - name: Check that pull requests get no credentials and publish nothing
+        run: |
+          bash scripts/tests/workflow-policy.test.sh --self-test
+          bash scripts/tests/workflow-policy.test.sh
+
   go:
     name: Go (${{ matrix.component }})
     runs-on: ubuntu-latest
@@ -45,12 +166,17 @@ jobs:
         with:
           # Lint compares against the merge base with main.
           fetch-depth: 0
+          persist-credentials: false
 
+      # The module cache is keyed on the Go version and go.sum.
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: ${{ matrix.component }}/go.sum
+
+      - name: Verify the module downloads
+        run: go mod verify
 
       - name: Check formatting
         run: |
@@ -65,7 +191,7 @@ jobs:
         run: go vet ./...
 
       - name: Run tests
-        run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
+        run: go test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
 
       - name: Upload coverage report
         if: always()
@@ -77,8 +203,9 @@ jobs:
 
       - name: Install analysis tools
         run: |
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
-          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}"
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          govulncheck -mode=binary "$(go env GOPATH)/bin/golangci-lint"
 
       - name: Check for known vulnerabilities
         run: govulncheck ./...
@@ -89,6 +216,9 @@ jobs:
         run: |
           git fetch --no-tags origin main
           golangci-lint run --timeout=10m --new-from-merge-base=origin/main ./...
+
+      - name: Build every package
+        run: go build -trimpath ./...
 
       - name: Build a static binary
         env:
@@ -110,6 +240,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # pnpm comes from the dashboard's packageManager field, so the version
       # is declared once, in dashboard/package.json.
@@ -122,12 +254,29 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-          cache-dependency-path: dashboard/pnpm-lock.yaml
+
+      - name: Find the pnpm store
+        id: pnpm
+        run: |
+          echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+          echo "version=$(pnpm --version)" >> "$GITHUB_OUTPUT"
+
+      # The store is keyed on the lockfile and on the Node and pnpm versions.
+      - name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-${{ runner.os }}-node${{ env.NODE_VERSION }}-pnpm${{ steps.pnpm.outputs.version }}-${{ hashFiles('dashboard/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-node${{ env.NODE_VERSION }}-pnpm${{ steps.pnpm.outputs.version }}-
 
       - name: Check that the dashboard uses pnpm only
         working-directory: .
         run: bash scripts/tests/pnpm-migration.test.sh dashboard
+
+      - name: Check that images and scripts build from locked inputs
+        working-directory: .
+        run: bash scripts/tests/frozen-builds.test.sh
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -147,6 +296,9 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      - name: Component and end-to-end tests
+        run: echo "::notice::Component and end-to-end tests are not set up yet; they are blocked until the browser test harness lands."
+
   deploy-manifests:
     name: Helm chart and Kubernetes manifests
     runs-on: ubuntu-latest
@@ -154,6 +306,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
@@ -166,6 +320,8 @@ jobs:
       - name: Build the kustomization
         run: kubectl kustomize k8s > /dev/null
 
+  # Only amd64 is built here, without a registry login, and nothing is
+  # pushed; the publish workflow builds every platform.
   images:
     name: Image (${{ matrix.component }})
     runs-on: ubuntu-latest
@@ -177,6 +333,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -185,6 +343,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./${{ matrix.component }}
+          push: false
           load: true
           platforms: linux/amd64
           tags: tld-${{ matrix.component }}:check
@@ -205,6 +364,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Changelog
         run: .github/scripts/check-changelog.sh
@@ -236,7 +396,7 @@ jobs:
           # The bare word "cursor" is left out: it is in every Tailwind class
           # such as cursor-pointer and in the log reader's position code.
           if git grep -in -E 'co-authored-by|generated with|claude|copilot|chatgpt|openai|anthropic' \
-              -- . ':!.github/workflows/test.yml' ':!.github/scripts/check-changelog.sh'; then
+              -- . ':!.github/workflows/checks.yml' ':!.github/scripts/check-changelog.sh'; then
             echo "Attribution and assistant references do not belong in the tree."
             exit 1
           fi
