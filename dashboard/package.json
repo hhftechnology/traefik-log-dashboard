@@ -5,7 +5,7 @@
   "description": "Real-time analytics dashboard for Traefik logs",
   "scripts": {
     "dev": "vite",
-    "build": "npm run type-check && vite build && npm run build:server",
+    "build": "pnpm run type-check && vite build && pnpm run build:server",
     "build:client": "vite build",
     "build:server": "tsc -p tsconfig.server.json",
     "preview": "vite preview",
@@ -13,7 +13,8 @@
     "type-check": "tsc --noEmit",
     "type-check:server": "tsc -p tsconfig.server.json --noEmit",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
-    "test": "vitest run",
+    "test": "pnpm run test:unit",
+    "test:unit": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint ."
   },
@@ -82,11 +83,8 @@
     "vite": "^5.4.11",
     "vitest": "^2.1.4"
   },
-  "overrides": {
-    "glob": "^10.4.5"
-  },
   "engines": {
-    "node": ">=20.0.0",
-    "npm": ">=10.0.0"
-  }
+    "node": "^24.0.0"
+  },
+  "packageManager": "pnpm@12.29.0"
 }
