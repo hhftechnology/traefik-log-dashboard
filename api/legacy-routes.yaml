@@ -1,0 +1,1419 @@
+# Legacy route inventory and v1 replacement map.
+#
+# Every v3 route the dashboard server and the agent declare, every request URL
+# the CLI builds and every "/api/..." call in the web client has an entry here
+# with its auth, consumers, feature IDs, responses and what replaces it in v4.
+# api/tools/check-legacy-routes.sh checks this file against the source.
+#
+# Field notes:
+#   service      dashboard (Express server) or agent (Go agent)
+#   method       the methods the handler serves; agent handlers do not filter
+#                methods unless noted, so match_method ANY is set for them
+#   source       file:line of the registration in the v3 source
+#   consumers    web (dashboard client, through the dashboard server),
+#                web-direct (browser straight to the agent), mobile (private
+#                client, operation names only), mobile-unused (the private
+#                client has a call no screen uses), cli, scheduler (dashboard
+#                alert scheduler), dashboard-server (other server-side calls),
+#                probes (container and Kubernetes health checks), browser
+#                (page loads), none
+#   features     IDs from the T04.2 feature register
+#   disposition  replace (replacement.operation is the planned v1 method and
+#                path; replacement.operationId is filled by T06.4), retire
+#                (retire_reason and decision), keep (keep_reason)
+#   decision     B3 and B4 are the plan's open decisions; "provisional" means
+#                the suggested answer was taken and waits for owner review
+#
+# Path parameters in planned operations use {agentId}, {ruleId},
+# {destinationId} and {fileName}. The agent ID moves from the X-Agent-Id header
+# into the path.
+
+version: 1
+baseline: dev-dashboard bffe87b
+
+routes:
+  # ---------------------------------------------------------------- dashboard
+  - id: L-DASH-CONFIG
+    service: dashboard
+    method: GET
+    path: /api/dashboard-config
+    source: dashboard/server/index.ts:43
+    auth: none
+    request: {}
+    responses:
+      - "200 {basePath, baseDomain, showDemoPage, skipIntroPage, refreshIntervalMs, maxLogsDisplay, maxHistoryLoad, trafficTopItemsLimit, parserTrendWindowMinutes, agentsEnvOnly, hideInternalTrafficDefault, internalNoisePathPrefixes, internalNoiseServicePatterns, chartPalette, density, themeTokens, defaultAgentUrl, defaultAgentConfigured} from DASHBOARD_* and other variables; Cache-Control no-store"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-009]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/settings/client
+      owner: T06.4
+      notes: Runtime UI settings resource; web reads it before sign-in, so it stays public and holds no secrets.
+
+  - id: L-DASH-CONFIG-JSON
+    service: dashboard
+    method: GET
+    path: /api/dashboard-config.json
+    source: dashboard/server/index.ts:48
+    auth: none
+    request: {}
+    responses:
+      - "200 same body as /api/dashboard-config; Cache-Control no-store"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-010]
+    aliases: [L-DASH-CONFIG]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/settings/client
+      owner: T06.4
+      notes: The web client tries this alias first and falls back to /api/dashboard-config; both collapse into one operation.
+
+  - id: L-DASH-RUNTIME-JS
+    service: dashboard
+    method: GET
+    path: /runtime-config.js
+    source: dashboard/server/index.ts:66
+    auth: none
+    request: {}
+    responses:
+      - "200 application/javascript setting window.__DASHBOARD_CONFIG__; Cache-Control no-store"
+    timeout_ms: none
+    consumers: [browser]
+    features: [F-API-011]
+    disposition: replace
+    replacement:
+      operation: GET /runtime-config.js
+      owner: T07.3
+      notes: The Go server keeps serving the script from its config with Cache-Control no-store, out of any cached file (T07.3 step 4); its content matches GET /api/v1/settings/client.
+
+  - id: L-DASH-ASSETS
+    service: dashboard
+    method: GET
+    path: /assets/*
+    source: dashboard/server/index.ts:73
+    auth: none
+    request: {}
+    responses:
+      - "200 built asset, Cache-Control max-age one year, immutable"
+      - "404 unknown asset (falls through to the SPA fallback for GET)"
+    timeout_ms: none
+    consumers: [browser]
+    features: [F-API-012]
+    disposition: keep
+    keep_reason: Static web build, not an API route; the v4 Go server serves the same immutable assets (T07.3).
+
+  - id: L-DASH-STATIC
+    service: dashboard
+    method: GET
+    path: /<static file>
+    source: dashboard/server/index.ts:79
+    auth: none
+    request: {}
+    responses:
+      - "200 file from the web build (index.html is not served here, index false)"
+    timeout_ms: none
+    consumers: [browser]
+    features: [F-API-012]
+    disposition: keep
+    keep_reason: Static web build, not an API route (T07.3).
+
+  - id: L-DASH-SPA
+    service: dashboard
+    method: GET
+    path: "*"
+    source: dashboard/server/index.ts:85
+    auth: none
+    request: {}
+    responses:
+      - "200 index.html for any GET not matched earlier, including unknown /api/... GET paths"
+      - "404 text 'Dashboard not built. Run pnpm run build first.' when the build is missing"
+    timeout_ms: none
+    consumers: [browser]
+    features: [F-API-013]
+    disposition: keep
+    keep_reason: SPA fallback stays for page routes; v4 must answer unknown /api/v1 paths with a JSON 404 instead of index.html (T07.3, T06.2 error convention).
+
+  # agents
+  - id: L-DASH-AGENTS-LIST
+    service: dashboard
+    method: GET
+    path: /api/dashboard/agents
+    source: dashboard/server/routes/agents.ts:30
+    auth: none (no check on any /api/dashboard/agents route)
+    request: {}
+    responses:
+      - "200 array of agent {id, name, url, configuredUrl?, token, source: env|user, location: on-site|off-site, number, status: online|offline|checking, description?, tags?: string[], lastSeen?}; url and token in clear"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-001]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents
+      owner: T06.4
+      implemented_by: T11.2
+      notes: Tokens become write-only (B1, T09.8); env-managed agents marked read-only.
+
+  - id: L-DASH-AGENTS-CREATE
+    service: dashboard
+    method: POST
+    path: /api/dashboard/agents
+    source: dashboard/server/routes/agents.ts:36
+    auth: none
+    request: {body: "name, url required; configuredUrl, token, location (default on-site), description, tags optional"}
+    responses:
+      - "201 agent {id, name, url, configuredUrl?, token, source: env|user, location: on-site|off-site, number, status: online|offline|checking, description?, tags?: string[], lastSeen?}"
+      - "400 {error} name and url are required"
+      - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-002]
+    disposition: replace
+    replacement:
+      operation: POST /api/v1/agents
+      owner: T06.4
+      implemented_by: T11.2
+
+  - id: L-DASH-AGENTS-UPDATE
+    service: dashboard
+    method: PATCH
+    path: /api/dashboard/agents
+    source: dashboard/server/routes/agents.ts:62
+    auth: none
+    request: {body: "id required plus changed fields"}
+    responses:
+      - "200 agent (same fields as the list)"
+      - "400 {error} id is required"
+      - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
+      - "404 {error} Agent not found"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-003]
+    disposition: replace
+    replacement:
+      operation: PATCH /api/v1/agents/{agentId}
+      owner: T06.4
+      implemented_by: T11.2
+      notes: The id moves from the body into the path.
+
+  - id: L-DASH-AGENTS-DELETE
+    service: dashboard
+    method: DELETE
+    path: /api/dashboard/agents
+    source: dashboard/server/routes/agents.ts:84
+    auth: none
+    request: {query: "id required"}
+    responses:
+      - "200 {success: true}"
+      - "400 {error} id query param is required"
+      - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
+      - "404 {error} Agent not found or is env-protected"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-004]
+    disposition: replace
+    replacement:
+      operation: DELETE /api/v1/agents/{agentId}
+      owner: T06.4
+      implemented_by: T11.2
+
+  - id: L-DASH-AGENTS-SELECTED-GET
+    service: dashboard
+    method: GET
+    path: /api/dashboard/agents/selected
+    source: dashboard/server/routes/agents.ts:106
+    auth: none
+    request: {}
+    responses:
+      - "200 agent {id, name, url, configuredUrl?, token, source: env|user, location: on-site|off-site, number, status: online|offline|checking, description?, tags?: string[], lastSeen?} or null (one selection for the whole server)"
+    timeout_ms: none
+    consumers: [none]
+    features: [F-API-005]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/me/agent-selection
+      owner: T06.4
+      notes: No v3 client calls it (the web keeps the selection in session storage). T06.4 lists selection per user; v3's single server-wide selection is not carried over.
+
+  - id: L-DASH-AGENTS-SELECTED-SET
+    service: dashboard
+    method: POST
+    path: /api/dashboard/agents/selected
+    source: dashboard/server/routes/agents.ts:116
+    auth: none
+    request: {body: "id optional; a missing or null id clears the selection"}
+    responses:
+      - "200 {success: true}"
+      - "404 {error} Agent not found (only when an id is given)"
+    timeout_ms: none
+    consumers: [none]
+    features: [F-API-006]
+    disposition: replace
+    replacement:
+      operation: PUT /api/v1/me/agent-selection
+      owner: T06.4
+
+  - id: L-DASH-AGENTS-CHECK-STATUS
+    service: dashboard
+    method: POST
+    path: /api/dashboard/agents/check-status
+    source: dashboard/server/routes/agents.ts:132
+    auth: none
+    request: {body: "id required"}
+    responses:
+      - "200 {online: boolean, error?: string}; an unreachable agent is 200 with online false"
+      - "400 {error} id is required"
+      - "404 {error} Agent not found"
+    timeout_ms: 10000
+    timeout_note: "to the agent: GET /api/logs/status, on 404 GET /api/system/resources"
+    consumers: [web]
+    features: [F-API-007, F-UI-057]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/health
+      owner: T06.4
+      implemented_by: T11.3
+      notes: The background checker (T11.3) owns probing; a POST /api/v1/agents/{agentId}/health/check operation may trigger an immediate check (T11.3 check-now).
+
+  - id: L-DASH-AGENTS-IMPORT
+    service: dashboard
+    method: POST
+    path: /api/dashboard/agents/import
+    source: dashboard/server/routes/agents.ts:190
+    auth: none
+    request: {body: "agents array required (localStorage migration)"}
+    responses:
+      - "200 {imported: number}"
+      - "400 {error} agents array is required"
+      - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-008]
+    disposition: replace
+    replacement:
+      operation: POST /api/v1/agents/import
+      owner: T06.4
+      implemented_by: T11.2
+
+  # alerts
+  - id: L-DASH-WEBHOOKS-LIST
+    service: dashboard
+    method: GET
+    path: /api/dashboard/alerts/webhooks
+    source: dashboard/server/routes/alerts.ts:260
+    auth: none (GET is never checked)
+    request: {}
+    responses:
+      - "200 array of webhook {id, name, type: discord|telegram|webhook, url, enabled, description?, created_at, updated_at}; url (with any token in it) in clear"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-032]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/notifications/destinations
+      owner: T06.4
+      implemented_by: T13.3
+      notes: Secret fields become write-only.
+
+  - id: L-DASH-WEBHOOKS-CREATE
+    service: dashboard
+    method: POST
+    path: /api/dashboard/alerts/webhooks
+    source: dashboard/server/routes/alerts.ts:264
+    auth: ALERTS_API_KEY when set (x-alerts-api-key, x-api-key or Bearer), else none
+    request: {body: "name, type discord|telegram|webhook, url, enabled, description?"}
+    responses:
+      - "201 webhook {id, name, type: discord|telegram|webhook, url, enabled, description?, created_at, updated_at}"
+      - "400 {error} validation message"
+      - "401 {error} alerts API key is required for this operation"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-033, F-API-031]
+    disposition: replace
+    replacement:
+      operation: POST /api/v1/notifications/destinations
+      owner: T06.4
+      implemented_by: T13.3
+      notes: ALERTS_API_KEY is replaced by API tokens and roles (B4, provisional; T09.5, T09.6).
+
+  - id: L-DASH-WEBHOOKS-UPDATE
+    service: dashboard
+    method: PATCH
+    path: /api/dashboard/alerts/webhooks
+    source: dashboard/server/routes/alerts.ts:275
+    auth: ALERTS_API_KEY when set
+    request: {body: "id required plus changed fields"}
+    responses:
+      - "200 webhook (same fields as the list)"
+      - "400 {error}"
+      - "401 {error}"
+      - "404 {error} Webhook not found"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-034, F-API-031]
+    disposition: replace
+    replacement:
+      operation: PATCH /api/v1/notifications/destinations/{destinationId}
+      owner: T06.4
+      implemented_by: T13.3
+
+  - id: L-DASH-WEBHOOKS-DELETE
+    service: dashboard
+    method: DELETE
+    path: /api/dashboard/alerts/webhooks
+    source: dashboard/server/routes/alerts.ts:308
+    auth: ALERTS_API_KEY when set
+    request: {query: "id required"}
+    responses:
+      - "200 {success: true}"
+      - "400 {error} id query param is required"
+      - "401 {error}"
+      - "404 {error} Webhook not found"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-035, F-API-031]
+    disposition: replace
+    replacement:
+      operation: DELETE /api/v1/notifications/destinations/{destinationId}
+      owner: T06.4
+      implemented_by: T13.3
+
+  - id: L-DASH-WEBHOOKS-TEST
+    service: dashboard
+    method: POST
+    path: /api/dashboard/alerts/webhooks/test
+    source: dashboard/server/routes/alerts.ts:325
+    auth: ALERTS_API_KEY when set
+    request: {body: "id of a saved webhook, or a full unsaved webhook payload"}
+    responses:
+      - "200 {success: true}"
+      - "400 {error} validation message (unsaved payload)"
+      - "401 {error}"
+      - "404 {error} Webhook not found"
+      - "502 {success: false, error} delivery failed"
+    timeout_ms: 10000
+    timeout_note: "outbound webhook call (alerts/notifications.ts:218)"
+    consumers: [web]
+    features: [F-API-036, F-API-031]
+    disposition: replace
+    replacement:
+      operation: POST /api/v1/notifications/destinations/{destinationId}/test
+      owner: T06.4
+      implemented_by: T13.3
+      notes: The unsaved-payload case becomes POST /api/v1/notifications/destinations/test with the same body schema as create.
+
+  - id: L-DASH-RULES-LIST
+    service: dashboard
+    method: GET
+    path: /api/dashboard/alerts/rules
+    source: dashboard/server/routes/alerts.ts:368
+    auth: none (GET is never checked)
+    request: {}
+    responses:
+      - "200 array of rule {id, name, description?, enabled, agent_id?, webhook_ids: string[], trigger_type: interval|threshold|daily_summary, interval?, schedule_time_utc?, snapshot_window_minutes, condition_operator: any|all, parameters: [{parameter, enabled, limit?, threshold?}], last_triggered_at?, last_evaluated_at?, created_at, updated_at}"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-037]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/alerts/rules
+      owner: T06.4
+      implemented_by: T13.1
+
+  - id: L-DASH-RULES-CREATE
+    service: dashboard
+    method: POST
+    path: /api/dashboard/alerts/rules
+    source: dashboard/server/routes/alerts.ts:372
+    auth: ALERTS_API_KEY when set
+    request: {body: "name, description?, enabled, agent_id?, webhook_ids, trigger_type, interval?, schedule_time_utc?, snapshot_window_minutes, condition_operator, parameters"}
+    responses:
+      - "201 rule {id, name, description?, enabled, agent_id?, webhook_ids: string[], trigger_type: interval|threshold|daily_summary, interval?, schedule_time_utc?, snapshot_window_minutes, condition_operator: any|all, parameters: [{parameter, enabled, limit?, threshold?}], last_triggered_at?, last_evaluated_at?, created_at, updated_at}"
+      - "400 {error} validation message"
+      - "401 {error}"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-038, F-API-031]
+    disposition: replace
+    replacement:
+      operation: POST /api/v1/alerts/rules
+      owner: T06.4
+      implemented_by: T13.1
+
+  - id: L-DASH-RULES-UPDATE
+    service: dashboard
+    method: PATCH
+    path: /api/dashboard/alerts/rules
+    source: dashboard/server/routes/alerts.ts:383
+    auth: ALERTS_API_KEY when set
+    request: {body: "id required plus changed fields"}
+    responses:
+      - "200 rule (same fields as the list)"
+      - "400 {error}"
+      - "401 {error}"
+      - "404 {error} Alert rule not found"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-039, F-API-031]
+    disposition: replace
+    replacement:
+      operation: PATCH /api/v1/alerts/rules/{ruleId}
+      owner: T06.4
+      implemented_by: T13.1
+
+  - id: L-DASH-RULES-DELETE
+    service: dashboard
+    method: DELETE
+    path: /api/dashboard/alerts/rules
+    source: dashboard/server/routes/alerts.ts:419
+    auth: ALERTS_API_KEY when set
+    request: {query: "id required"}
+    responses:
+      - "200 {success: true}"
+      - "400 {error} id query param is required"
+      - "401 {error}"
+      - "404 {error} Alert rule not found"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-040, F-API-031]
+    disposition: replace
+    replacement:
+      operation: DELETE /api/v1/alerts/rules/{ruleId}
+      owner: T06.4
+      implemented_by: T13.1
+
+  - id: L-DASH-RULES-TEST
+    service: dashboard
+    method: POST
+    path: /api/dashboard/alerts/rules/test
+    source: dashboard/server/routes/alerts.ts:436
+    auth: ALERTS_API_KEY when set
+    request: {body: "id required"}
+    responses:
+      - "200 {success: true}"
+      - "400 {error} id is required | No enabled webhooks configured for this rule"
+      - "401 {error}"
+      - "404 {error} Alert rule not found"
+      - "502 {success: false, error} N webhook notifications failed"
+    timeout_ms: 10000
+    timeout_note: "per webhook call, all sent at once (alerts/notifications.ts:218); no agent fetch"
+    consumers: [web]
+    features: [F-API-041, F-API-031]
+    disposition: replace
+    replacement:
+      operation: POST /api/v1/alerts/rules/{ruleId}/test
+      owner: T06.4
+      implemented_by: T13.1
+
+  - id: L-DASH-ALERT-HISTORY
+    service: dashboard
+    method: GET
+    path: /api/dashboard/alerts/history
+    source: dashboard/server/routes/alerts.ts:501
+    auth: none (GET is never checked)
+    request: {query: "limit, default 100, clamped 1..500"}
+    responses:
+      - "200 array of {id, alert_rule_id?, webhook_id?, agent_id?, status: success|failed, error_message?, payload (JSON string), created_at}, newest first"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-042]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/alerts/history
+      owner: T06.4
+      implemented_by: T13.4
+      notes: Cursor pagination replaces the bare limit (T06.2 convention).
+
+  - id: L-DASH-ALERT-STATS
+    service: dashboard
+    method: GET
+    path: /api/dashboard/alerts/stats
+    source: dashboard/server/routes/alerts.ts:507
+    auth: none (GET is never checked)
+    request: {}
+    responses:
+      - "200 {total, last24h, success, failed} (numbers; success and failed count all time)"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-043]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/alerts/history/stats
+      owner: T06.4
+      implemented_by: T13.4
+
+  - id: L-DASH-ALERT-RUN
+    service: dashboard
+    method: POST
+    path: /api/dashboard/alerts/run
+    source: dashboard/server/routes/alerts.ts:511
+    auth: ALERTS_API_KEY when set
+    request: {}
+    responses:
+      - "200 {success: true, started, skipped, evaluatedRules, triggeredRules, errors: string[]}"
+      - "401 {error}"
+      - "409 {success: false, ...} a cycle is already running"
+      - "500 {success: false, ...} cycle errors"
+    timeout_ms: none
+    timeout_note: "no route limit; the cycle runs in the request with 20000 ms per agent log fetch and 10000 ms per webhook call"
+    consumers: [web]
+    features: [F-API-044, F-API-031]
+    disposition: replace
+    replacement:
+      operation: POST /api/v1/alerts/runs
+      owner: T06.4
+      implemented_by: T13.1
+      notes: Returns 202 with a run id rather than holding the request for the whole cycle.
+
+  # location (also mounted under /api/mobile/location)
+  - id: L-DASH-LOCATION-STATUS
+    service: dashboard
+    method: GET
+    path: /api/location/status
+    source: dashboard/server/routes/location.ts:576
+    auth: none
+    request: {}
+    responses:
+      - "200 {enabled, available, provider, providers: [{base_url, available, cooldown_until, last_error, consecutive_failures, success_count, failure_count}], provider_available, local_db_path, local_db_loaded, local_db_error, timeout_ms, max_ips_per_request, max_concurrent_lookups, cache_ttl_ms, unknown_cache_ttl_ms, cache_entries, max_cache_entries}"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-API-014]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/geography/status
+      owner: T06.4
+      implemented_by: T14.1
+
+  - id: L-DASH-LOCATION-LOOKUP
+    service: dashboard
+    method: POST
+    path: /api/location/lookup
+    source: dashboard/server/routes/location.ts:660
+    auth: none
+    request: {body: "ips array required"}
+    responses:
+      - "200 {locations: [{ipAddress, country, city?, latitude?, longitude?}], count: number}"
+      - "400 {error} ips must be an array of IP strings"
+      - "400 {error} Too many IPs: maximum is N per request"
+    timeout_ms: 3500
+    timeout_note: "per provider call, GEOIP_LOOKUP_TIMEOUT_MS (default 3500, 250..15000); T14.2 bounds the whole request"
+    consumers: [web]
+    features: [F-API-015]
+    disposition: replace
+    replacement:
+      operation: POST /api/v1/geography/lookup
+      owner: T06.4
+      implemented_by: T14.3
+      notes: "Batch size bounded; full IPv6 and nullable coordinates (#232, #237). Also the answer to #144's /api/location/lookup report."
+
+  # mobile (private client; operation names only)
+  - id: L-MOB-LOCATION-STATUS
+    service: dashboard
+    method: GET
+    path: /api/mobile/location/status
+    source: dashboard/server/routes/location.ts:576
+    auth: MOBILE_API_KEY (X-API-Key or Bearer); 503 when unset
+    request: {}
+    responses:
+      - "200 same as /api/location/status"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+    timeout_ms: none
+    consumers: [none]
+    features: [F-API-016]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/geography/status
+      owner: T06.4
+      implemented_by: T14.1
+      notes: One contract for web and mobile; the private client does not call this route today.
+
+  - id: L-MOB-LOCATION-LOOKUP
+    service: dashboard
+    method: POST
+    path: /api/mobile/location/lookup
+    source: dashboard/server/routes/location.ts:660
+    auth: MOBILE_API_KEY
+    request: {body: "ips array required"}
+    responses:
+      - "200 same as /api/location/lookup"
+      - "400 {error} as /api/location/lookup"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+    timeout_ms: 3500
+    timeout_note: "per provider call, GEOIP_LOOKUP_TIMEOUT_MS (default 3500, 250..15000); T14.2 bounds the whole request"
+    consumers: [none]
+    features: [F-API-017]
+    disposition: replace
+    replacement:
+      operation: POST /api/v1/geography/lookup
+      owner: T06.4
+      implemented_by: T14.3
+
+  - id: L-MOB-AGENTS-LIST
+    service: dashboard
+    method: GET
+    path: /api/mobile/agents
+    source: dashboard/server/routes/mobile.ts:96
+    auth: MOBILE_API_KEY
+    request: {}
+    responses:
+      - "200 array of agent {id, name, url, configuredUrl?, source, location, number, status, description?, tags?, lastSeen?} (token removed)"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
+    timeout_ms: none
+    timeout_note: "the private client gives up after 10 s on the connection check"
+    consumers: [mobile]
+    features: [F-API-018, F-MOBILE-023]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents
+      owner: T06.4
+      implemented_by: T11.2
+      notes: The private client uses this as its connection check; v4 clients check the session (T09.2) and then list agents.
+
+  - id: L-MOB-AGENT-DETAIL
+    service: dashboard
+    method: GET
+    path: /api/mobile/agents/:id
+    source: dashboard/server/routes/mobile.ts:107
+    auth: MOBILE_API_KEY
+    request: {path: "id"}
+    responses:
+      - "200 agent {id, name, url, configuredUrl?, source, location, number, status, description?, tags?, lastSeen?} (token removed)"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "404 {error: Agent not found, message}"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
+    timeout_ms: none
+    consumers: [mobile-unused]
+    features: [F-API-019, F-MOBILE-028]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents/{agentId}
+      owner: T06.4
+      implemented_by: T11.2
+
+  - id: L-MOB-RULES
+    service: dashboard
+    method: GET
+    path: /api/mobile/alerts/rules
+    source: dashboard/server/routes/mobile.ts:122
+    auth: MOBILE_API_KEY
+    request: {}
+    responses:
+      - "200 array of rule (same fields as /api/dashboard/alerts/rules)"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
+    timeout_ms: none
+    consumers: [mobile-unused]
+    features: [F-API-021, F-MOBILE-028]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/alerts/rules
+      owner: T06.4
+      implemented_by: T13.1
+      notes: Read-only for mobile becomes a role check (viewer can read, operator can change; T09.6).
+
+  - id: L-MOB-WEBHOOKS
+    service: dashboard
+    method: GET
+    path: /api/mobile/alerts/webhooks
+    source: dashboard/server/routes/mobile.ts:132
+    auth: MOBILE_API_KEY
+    request: {}
+    responses:
+      - "200 array of webhook (same fields as /api/dashboard/alerts/webhooks, url in clear)"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
+    timeout_ms: none
+    consumers: [mobile-unused]
+    features: [F-API-022, F-MOBILE-028]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/notifications/destinations
+      owner: T06.4
+      implemented_by: T13.3
+
+  - id: L-MOB-HISTORY
+    service: dashboard
+    method: GET
+    path: /api/mobile/alerts/history
+    source: dashboard/server/routes/mobile.ts:142
+    auth: MOBILE_API_KEY
+    request: {query: "limit, default 50, clamped 1..500"}
+    responses:
+      - "200 array of {id, alert_rule_id?, webhook_id?, agent_id?, status: success|failed, error_message?, payload (JSON string), created_at}"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
+    timeout_ms: none
+    consumers: [mobile-unused]
+    features: [F-API-023, F-MOBILE-028]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/alerts/history
+      owner: T06.4
+      implemented_by: T13.4
+      notes: v3 web defaults to 100 and mobile to 50; v1 uses one page size default for both.
+
+  - id: L-MOB-STATS
+    service: dashboard
+    method: GET
+    path: /api/mobile/alerts/stats
+    source: dashboard/server/routes/mobile.ts:153
+    auth: MOBILE_API_KEY
+    request: {}
+    responses:
+      - "200 {total, last24h, success, failed}"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
+    timeout_ms: none
+    consumers: [mobile-unused]
+    features: [F-API-024, F-MOBILE-028]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/alerts/history/stats
+      owner: T06.4
+      implemented_by: T13.4
+
+  - id: L-MOB-CONFIG
+    service: dashboard
+    method: GET
+    path: /api/mobile/config
+    source: dashboard/server/routes/mobile.ts:163
+    auth: MOBILE_API_KEY
+    request: {}
+    responses:
+      - "200 same body as /api/dashboard-config; Cache-Control no-store, no-cache, must-revalidate"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+    timeout_ms: none
+    consumers: [none]
+    features: [F-API-025]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/settings/client
+      owner: T06.4
+
+  - id: L-MOB-OVERVIEW
+    service: dashboard
+    method: GET
+    path: /api/mobile/overview
+    source: dashboard/server/routes/mobile.ts:169
+    auth: MOBILE_API_KEY
+    request: {}
+    responses:
+      - "200 {agent: {id, name, status, lastSeen?} | null (the single server-wide selection), agents_summary: {total, online, offline}, alerts_summary: {total_rules, enabled_rules, recent_notifications_24h, failed_notifications_24h}}; failed_notifications_24h counts all failures, not the last 24 h"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
+    timeout_ms: none
+    consumers: [mobile-unused]
+    features: [F-API-026, F-MOBILE-028]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/overview
+      owner: T06.4
+      implemented_by: T12.2
+      notes: v4 overview is built from summaries (T12.2) with interval and complete flags.
+
+  - id: L-MOB-AGENT-GEO
+    service: dashboard
+    method: GET
+    path: /api/mobile/agents/:id/geo
+    source: dashboard/server/routes/mobile.ts:282
+    auth: MOBILE_API_KEY
+    request: {path: "id"}
+    responses:
+      - "200 {stats: [{country, count, percentage}], locations: [{ip, country, city?, latitude?, longitude?, count}] (top 50), hasGeoData, resolverStatus, cacheStats: {size, maxEntries}} from the last 1,000 access lines"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "404 {error: Agent not found, message}"
+      - "passthrough agent non-2xx status with {error: Failed to fetch logs, message: HTTP <status>}"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+      - "500 {error: Internal error, message}"
+      - "504 {error: Agent timeout, message}"
+    timeout_ms: 10000
+    timeout_note: "to the agent GET /api/logs/access?lines=1000; result cached 20 s, cache capped at 500 entries"
+    consumers: [mobile]
+    features: [F-API-020, F-MOBILE-027]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/geography
+      owner: T06.4
+      implemented_by: T14.4
+      notes: Aggregates come from stored summaries, not a fresh 1,000-line read.
+
+  - id: L-MOB-LOGS-PASSTHROUGH
+    service: dashboard
+    method: ANY
+    match_method: ANY
+    path: /api/mobile/logs/*
+    source: dashboard/server/routes/mobile.ts:408
+    auth: MOBILE_API_KEY; agent from X-Agent-Id (400 missing, 404 unknown); dashboard adds the agent's Bearer token
+    request: {header: "X-Agent-Id", note: "any path and query is forwarded to the agent with /api/mobile/ rewritten to /api/"}
+    responses:
+      - "passthrough agent status and body as returned"
+      - "400 {error: Missing agent id, message}"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "404 {error: Agent not found, message}"
+      - "502 {error: Agent unreachable, agentId, message}"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+    timeout_ms: 3600000
+    timeout_note: "proxy and socket timeout, sized for streams"
+    consumers: [mobile]
+    features: [F-API-027, F-API-028, F-MOBILE-024, F-MOBILE-025]
+    disposition: retire
+    retire_reason: >-
+      Untyped passthrough forwards any path to the agent. Each operation the
+      private client uses gets a typed v1 operation instead: access logs
+      (GET /api/v1/agents/{agentId}/logs/access), stream
+      (GET /api/v1/agents/{agentId}/logs/stream), and the unused error and
+      status calls (GET /api/v1/agents/{agentId}/logs/error,
+      GET /api/v1/agents/{agentId}/health). T11.5 forwards only allow-listed
+      operations.
+    decision: B3 (provisional)
+
+  - id: L-MOB-SYSTEM-PASSTHROUGH
+    service: dashboard
+    method: ANY
+    match_method: ANY
+    path: /api/mobile/system/*
+    source: dashboard/server/routes/mobile.ts:408
+    auth: as /api/mobile/logs/*
+    request: {header: "X-Agent-Id"}
+    responses:
+      - "passthrough agent status and body as returned"
+      - "400 {error: Missing agent id, message}"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "404 {error: Agent not found, message}"
+      - "502 {error: Agent unreachable, agentId, message}"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+    timeout_ms: 3600000
+    timeout_note: "proxy and socket timeout"
+    consumers: [mobile]
+    features: [F-API-027, F-MOBILE-026]
+    disposition: retire
+    retire_reason: >-
+      Untyped passthrough; the one used call (system resources) becomes
+      GET /api/v1/agents/{agentId}/system (T11.5).
+    decision: B3 (provisional)
+
+  # passthrough used by the web client
+  - id: L-DASH-LOGS-PASSTHROUGH
+    service: dashboard
+    method: ANY
+    match_method: ANY
+    path: /api/logs/*
+    source: dashboard/server/routes/proxy.ts:66
+    auth: none on the dashboard; agent from X-Agent-Id (400 missing, 404 unknown); dashboard adds the agent's Bearer token
+    request: {header: "X-Agent-Id", note: "any method, path and query under /api/logs is forwarded"}
+    responses:
+      - "passthrough agent status and body as returned"
+      - "400 {error: Missing agent id, message}"
+      - "404 {error: Agent not found, message}"
+      - "502 {error: Agent unreachable, agentId, message}"
+    timeout_ms: 3600000
+    timeout_note: "proxy and socket timeout"
+    consumers: [web]
+    features: [F-API-029]
+    disposition: retire
+    retire_reason: >-
+      Untyped passthrough with no dashboard auth. Each agent operation the web
+      client uses gets a typed v1 operation under /api/v1/agents/{agentId}
+      (see the L-AGENT-* entries); T11.5 forwards only allow-listed operations
+      with per-operation timeouts and TestLegacyAliasesRetired covers removal.
+    decision: B3 (provisional)
+
+  - id: L-DASH-SYSTEM-PASSTHROUGH
+    service: dashboard
+    method: ANY
+    match_method: ANY
+    path: /api/system/*
+    source: dashboard/server/routes/proxy.ts:66
+    auth: as /api/logs/*
+    request: {header: "X-Agent-Id"}
+    responses:
+      - "passthrough agent status and body as returned"
+      - "400 {error: Missing agent id, message}"
+      - "404 {error: Agent not found, message}"
+      - "502 {error: Agent unreachable, agentId, message}"
+    timeout_ms: 3600000
+    timeout_note: "proxy and socket timeout"
+    consumers: [web]
+    features: [F-API-030]
+    disposition: retire
+    retire_reason: >-
+      Untyped passthrough; system resources and log file sizes get typed v1
+      operations (L-AGENT-SYSTEM-RESOURCES, L-AGENT-SYSTEM-LOGS).
+    decision: B3 (provisional)
+
+  # -------------------------------------------------------------------- agent
+  - id: L-AGENT-ROOT
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /
+    source: agent/cmd/agent/main.go:92,119
+    auth: none
+    request: {}
+    responses:
+      - "200 embedded web UI when web/dist is present (SPA fallback, /api/ paths 404, /assets immutable)"
+      - "200 {status: ok, service: traefik-log-dashboard-agent, version} when web/dist is absent"
+    timeout_ms: none
+    consumers: [browser, probes]
+    features: [F-AGENT-001, F-AGENT-002, F-AGENT-003]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/version
+      owner: T06.2
+      implemented_by: T23.1
+      agent_side: "GET /api/v1/health/live and GET /api/v1/version on the agent (T11.3, T23.1)"
+      notes: Version output moves to the version operation (P7 decides whether it is public). The embedded web UI on the agent is not carried into v4; the dashboard is the only UI.
+
+  - id: L-AGENT-LOGS-STATUS
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /api/logs/status
+    source: agent/cmd/agent/main.go:23
+    auth: none (no token check; also shows log paths)
+    request: {}
+    responses:
+      - "200 {status, access_path, access_path_exists, error_path, error_path_exists, system_monitoring, auth_enabled, parser_metrics}"
+      - "429 rate limited (health probes share the limiter)"
+    timeout_ms: none
+    consumers: [web, mobile-unused, scheduler, dashboard-server, probes]
+    features: [F-AGENT-005, F-AGENT-029, F-UI-061, F-JOB-008, F-PLATFORM-009, F-PLATFORM-012, F-PLATFORM-013, F-PLATFORM-017]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/health
+      owner: T06.4
+      implemented_by: T11.5
+      agent_side: "GET /api/v1/health/live (no auth, outside the rate limiter; T11.3) and GET /api/v1/status (token, system scope for paths; T11.5)"
+      notes: "Probes in docker-compose.yml, k8s and the Helm chart move to the agent's /api/v1/health/live (T11.3, T21.3). #144 reports this route working."
+
+  - id: L-AGENT-LOGS-ACCESS
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /api/logs/access
+    source: agent/cmd/agent/main.go:26
+    auth: Bearer token when the agent has one, else open
+    request: {query: "position (-2 tracked default, -1 tail, N byte offset), lines (default 1000), tail"}
+    responses:
+      - "200 {logs: TraefikLog[], positions: [{position: int64, filename?}]} (tracked position moves for every caller)"
+      - "401 text error"
+      - "400 malicious pattern detected"
+      - "429 rate limited with Retry-After"
+      - "500 {error} read failure"
+    timeout_ms: none
+    timeout_note: "none on the agent; the dashboard and mobile passthroughs apply 3600000 ms"
+    consumers: [web, mobile, cli, scheduler]
+    features: [F-AGENT-006, F-AGENT-031, F-AGENT-035, F-CLI-035, F-JOB-007, F-MOBILE-024]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/logs/access
+      owner: T06.4
+      implemented_by: T11.5
+      agent_side: "GET /api/v1/logs/access with an opaque cursor (T10.5); no shared tracked position"
+      notes: >-
+        Cursor pagination replaces byte positions. The scheduler stops polling
+        with position=-1 and reads from the ingest pipeline (T12.1). The CLI
+        moves to the v1 operation in T15.3.
+
+  - id: L-AGENT-LOGS-ERROR
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /api/logs/error
+    source: agent/cmd/agent/main.go:27
+    auth: Bearer token when set
+    request: {query: "position, lines (default 100), tail"}
+    responses:
+      - "200 {logs: TraefikLog[], positions: [{position: int64, filename?}]}"
+      - "401 text error"
+      - "429 rate limited"
+      - "500 {error}"
+    timeout_ms: none
+    consumers: [web, mobile-unused, cli]
+    features: [F-AGENT-007, F-AGENT-035, F-CLI-036]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/logs/error
+      owner: T06.4
+      implemented_by: T11.5
+      agent_side: "GET /api/v1/logs/error"
+
+  - id: L-AGENT-LOGS-GET
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /api/logs/get
+    source: agent/cmd/agent/main.go:28
+    auth: Bearer token when set
+    request: {query: "filename required, position (default 0), lines (default 100)"}
+    responses:
+      - "200 {logs: TraefikLog[], positions: [{position: int64, filename?}]}"
+      - "400 {error} filename is required"
+      - "401 text error"
+      - "404 or 500 {error} read failure"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-AGENT-008]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/log-files/{fileName}
+      owner: T06.4
+      implemented_by: T11.5
+      agent_side: "GET /api/v1/log-files/{fileName}; fileName must be a name the listing returned (T11.5 step 7)"
+      notes: The unused multi-agent client calls this route as if it listed file sizes; that client is dropped (F-UI-063).
+
+  - id: L-AGENT-LOGS-STREAM
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /api/logs/stream
+    source: agent/cmd/agent/main.go:29
+    auth: Bearer token when set
+    request: {query: "position (-2 tracked default, -1 tail, N byte offset)"}
+    responses:
+      - "200 text/event-stream; see streams.comparison"
+      - "401 text error"
+      - "503 {error: too many streaming clients} JSON, before the stream starts"
+    timeout_ms: none
+    timeout_note: "the agent ends the stream after TRAEFIK_LOG_DASHBOARD_STREAM_MAX_DURATION_SEC with event end"
+    consumers: [web, mobile]
+    features: [F-AGENT-009, F-AGENT-010, F-AGENT-033, F-MOBILE-025]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/logs/stream
+      owner: T06.3
+      implemented_by: T10.5
+      agent_side: "GET /api/v1/logs/stream with typed events (T06.3, T10.5); the dashboard fans out one agent stream to many clients (T11.4)"
+
+  - id: L-AGENT-STREAM-ALIAS
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /stream
+    source: agent/cmd/agent/main.go:32
+    auth: Bearer token when set
+    request: {query: "position (-2 tracked default, -1 tail, N byte offset)"}
+    responses:
+      - "200 text/event-stream; see streams.comparison"
+      - "401 text error"
+      - "503 {error: too many streaming clients} JSON, before the stream starts"
+    timeout_ms: none
+    timeout_note: "the agent ends the stream after TRAEFIK_LOG_DASHBOARD_STREAM_MAX_DURATION_SEC with event end"
+    consumers: [none]
+    features: [F-AGENT-011]
+    aliases: [L-AGENT-LOGS-STREAM]
+    disposition: retire
+    retire_reason: Alias of /api/logs/stream with no caller in the web, CLI or private client; removed by T11.5 (TestLegacyAliasesRetired).
+    decision: B3 (provisional)
+
+  - id: L-AGENT-SYSTEM-LOGS
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /api/system/logs
+    source: agent/cmd/agent/main.go:35
+    auth: Bearer token when set
+    request: {}
+    responses:
+      - "200 {files: [{name, size, extension}], summary: {total_size, log_files_size, compressed_files_size, total_files, log_files_count, compressed_files_count}}"
+      - "401 text error"
+      - "500 {error}"
+    timeout_ms: none
+    consumers: [web]
+    features: [F-AGENT-012]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/log-files
+      owner: T06.4
+      implemented_by: T11.5
+      agent_side: "GET /api/v1/log-files"
+
+  - id: L-AGENT-SYSTEM-RESOURCES
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /api/system/resources
+    source: agent/cmd/agent/main.go:36
+    auth: Bearer token when set
+    request: {}
+    responses:
+      - "200 {uptime, timestamp, cpu: {model, cores, speed, usage_percent, coreUsage}, memory: {free, available, used, total, used_percent}, disk: {total, used, free, used_percent} (of /)}"
+      - "200 {status: disabled, system_monitoring: false, message, resources_available: false} when monitoring is off"
+      - "401 text error"
+      - "500 {error} when the system measurement fails"
+    timeout_ms: none
+    consumers: [web, mobile, cli, dashboard-server]
+    features: [F-AGENT-013, F-AGENT-034, F-CLI-037, F-MOBILE-026, F-UI-061]
+    disposition: replace
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/system
+      owner: T06.4
+      implemented_by: T11.5
+      agent_side: "GET /api/v1/system; monitoring off stays 200 with monitoring disabled (#183); configured disk paths (#99)"
+      notes: "Also the answer to #144's /api/system/stats report. check-status's fallback to this route goes away with the T11.3 checker."
+
+  - id: L-AGENT-RESOURCES-ALIAS
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /resources
+    source: agent/cmd/agent/main.go:39
+    auth: Bearer token when set
+    request: {}
+    responses:
+      - "200 {uptime, timestamp, cpu: {model, cores, speed, usage_percent, coreUsage}, memory: {free, available, used, total, used_percent}, disk: {total, used, free, used_percent} (of /)}"
+      - "200 {status: disabled, system_monitoring: false, message, resources_available: false} when monitoring is off"
+      - "401 text error"
+      - "500 {error} when the system measurement fails"
+    timeout_ms: none
+    consumers: [none]
+    features: [F-AGENT-014]
+    aliases: [L-AGENT-SYSTEM-RESOURCES]
+    disposition: retire
+    retire_reason: Alias of /api/system/resources with no caller; removed by T11.5 (TestLegacyAliasesRetired).
+    decision: B3 (provisional)
+
+  - id: L-AGENT-NOTIFY
+    service: agent
+    method: POST
+    match_method: ANY
+    path: /api/notify
+    source: agent/cmd/agent/main.go:42
+    auth: Bearer token when set
+    request: {body: "type discord|telegram, url, message, title"}
+    responses:
+      - "200 {success: true}"
+      - "400 {success: false, error} bad body or type"
+      - "401 text error"
+      - "405 method not allowed (not POST)"
+      - "502 {success: false, error} delivery failed"
+    timeout_ms: 10000
+    timeout_note: "outbound Discord or Telegram call (agent/internal/dashboard/notifications.go:11)"
+    consumers: [web-direct]
+    features: [F-AGENT-015, F-INTEG-006, F-INTEG-007, F-UI-077]
+    disposition: retire
+    retire_reason: >-
+      The browser posts here straight to the agent from the in-browser alert
+      engine, so alerts only fire while a tab is open, and the agent relays
+      to any Discord or Telegram URL it is given. Server-side delivery with a
+      durable outbox replaces it (T13.2, T13.3); the in-browser alert engine
+      (localStorage rules) is retired with it.
+    decision: B3 (provisional)
+
+# Routes the v3 documentation names that no v3 code declares. They are not
+# routes, so they get no entry above; each points at its v1 operation.
+documented_only:
+  - path: /api/webhooks
+    where: QUICK_START_GUIDE.md
+    replacement:
+      operation: GET /api/v1/notifications/destinations
+  - path: /api/webhooks/test
+    where: QUICK_START_GUIDE.md
+    replacement:
+      operation: POST /api/v1/notifications/destinations/test
+  - path: /api/alerts
+    where: QUICK_START_GUIDE.md
+    replacement:
+      operation: GET /api/v1/alerts/rules
+  - path: /api/historical/config
+    where: QUICK_START_GUIDE.md
+    replacement:
+      operation: GET /api/v1/settings
+      notes: "historical settings become part of the settings resource (T12.3)"
+  - path: /api/historical/data
+    where: QUICK_START_GUIDE.md
+    replacement:
+      operation: GET /api/v1/metrics/traffic
+      notes: "with an interval (T12.2)"
+  - path: /api/logs/metrics
+    where: "issue #144"
+    replacement:
+      operation: GET /api/v1/metrics/overview
+      notes: "metrics are computed in the browser in v3"
+  - path: /api/system/stats
+    where: "issue #144"
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/system
+
+# "/api/..." strings in the web client that are not request URLs.
+not_calls:
+  - file: dashboard/src/utils/contexts/ConfigContext.tsx
+    literal: /api/system/resources
+    why: default internal-noise path prefix list (DASHBOARD_INTERNAL_NOISE_PATH_PREFIXES), used to hide the dashboard's own traffic
+  - file: dashboard/src/utils/contexts/ConfigContext.tsx
+    literal: /api/logs/status
+    why: internal-noise path prefix
+  - file: dashboard/src/utils/contexts/ConfigContext.tsx
+    literal: /api/location
+    why: internal-noise path prefix
+  - file: dashboard/src/utils/contexts/ConfigContext.tsx
+    literal: /api/dashboard/agents/check-status
+    why: internal-noise path prefix
+
+# Stream behavior, v3 against v1 (T06.3 owns the schemas, T10.5 the agent side,
+# T11.4 the dashboard fan-out).
+streams:
+  comparison:
+    - aspect: endpoint
+      v3: "agent GET /api/logs/stream (alias /stream); web through the dashboard passthrough with X-Agent-Id; mobile through /api/mobile/logs/stream"
+      v1: "GET /api/v1/agents/{agentId}/logs/stream on the dashboard; agent GET /api/v1/logs/stream is called only by the dashboard"
+    - aspect: start
+      v3: "comment ': stream-start'"
+      v1: "comment heartbeat; no data event before the first log or checkpoint"
+    - aspect: records
+      v3: "event: log, data is one TraefikLog JSON object"
+      v1: "event: log with seq, historical flag and the typed record (T06.3)"
+    - aspect: resume point
+      v3: "event: cursor, data {\"position\": N} (byte offset) after each non-empty batch"
+      v1: "event: checkpoint with an opaque, HMAC-bound cursor (T10.5); event cursor is not kept"
+    - aspect: start position
+      v3: "query position: -2 shared tracked position (default), -1 end of file, N byte offset"
+      v1: "query cursor (opaque) or tail count; no shared server-side position"
+    - aspect: shared state
+      v3: "every stream and every /api/logs/access call moves one tracked position per file, so two readers skip each other's lines"
+      v1: "per-reader cursors; only named durable readers commit (T10.3)"
+    - aspect: batch cap
+      v3: "a batch over STREAM_MAX_BYTES_PER_BATCH drops the rest of the batch while the cursor still moves past it: silent loss"
+      v1: "the batch stops before the record that does not fit; any loss that does happen is an explicit gap event"
+    - aspect: gaps
+      v3: "none; truncation, rotation and expired positions are silent"
+      v1: "event: gap with a reason (cursor_expired, truncated, rotated)"
+    - aspect: keep-alive
+      v3: "comment ': keep-alive'"
+      v1: "comment heartbeat at a fixed interval"
+    - aspect: end
+      v3: "event: end, data is the plain text 'stream timeout' (not JSON); both clients ignore it"
+      v1: "event: end with JSON {reason: max_duration|shutdown|client_limit, resumeCursor}"
+    - aspect: errors after start
+      v3: "RespondError writes a JSON error body into the open 200 event stream, so the stream is malformed"
+      v1: "event: error with a typed code, then event: end"
+    - aspect: too many clients
+      v3: "503 JSON {error: 'too many streaming clients'} before the stream starts"
+      v1: "429 or 503 JSON error (T06.2 convention) before the stream; the dashboard fans out one agent stream (T11.4)"
+    - aspect: reconnect
+      v3: "web: on an error it retries up to 3 times after 2, 4 and 8 s, skips retries on a 404, then polls /api/logs/access every 2 s; after a normal end it neither reconnects nor polls until the tab or agent changes (useLogFetcher.ts:262-300). Private client: reconnects whenever the stream ends, after 2, 4, 8 and 16 s plus up to 0.4 s jitter, then 30 s flat, sending its last cursor; after 5 failures it polls with a x1.5 backoff up to 30 s and probes the stream again every 60 s"
+      v1: "both clients reconnect after end or error with backoff and jitter, resuming from the last checkpoint; end carries a reason and resumeCursor so a normal end reconnects at once (T06.3)"
+    - aspect: end sentinel
+      v3: "the private client skips data '[DONE]', which the agent never sends"
+      v1: "event: end is the only terminator"
+    - aspect: client use
+      v3: "web ignores cursor events and sends no position; the private client tracks cursor events and sends position"
+      v1: "both clients use checkpoint cursors to resume"
+  findings_for_t06_3:
+    - Shared tracked position across readers.
+    - Batch truncation advances the cursor past dropped records.
+    - Errors after headers produce a malformed stream.
+    - The end event carries plain text and is ignored by both clients.
+    - The private client's [DONE] sentinel is never sent.
+    - The web client goes quiet after a normal end (max duration) until the tab or agent changes.
+
+# v3 mobile.test.ts cases mapped to planned v4 tests (names from the T04.6
+# coverage map). The mobile API key and its CORS handling are retired with the
+# single v1 contract (F-MOBILE-012, B4); what each case protects moves to
+# token auth and the shared CORS policy.
+tests:
+  - case: returns 503 when MOBILE_API_KEY is not set
+    file: dashboard/server/routes/mobile.test.ts
+    maps_to: T06.1::mobile_api_key_env_gates_mobile_api
+    v4_test: TestProtectedRoutesUnavailableBeforeSetup
+    v4_owner: T09.1
+    v4_status: named in T09.1
+    v4: "no v1 operation answers before setup"
+  - case: returns 401 when API key is missing from headers
+    file: dashboard/server/routes/mobile.test.ts
+    maps_to: T06.1::mobile_guard_preflight_and_key_check
+    v4_test: TestTokenMissingRejected
+    v4_owner: T09.5
+    v4_status: proposed name, add to T09.5
+    v4: "a missing token gets 401 on every protected v1 operation"
+  - case: returns 401 when API key is incorrect
+    file: dashboard/server/routes/mobile.test.ts
+    maps_to: T06.1::mobile_guard_preflight_and_key_check
+    v4_test: TestTokenWrongRejectedConstantTime
+    v4_owner: T09.5
+    v4_status: proposed name, add to T09.5
+    v4: "a wrong token gets 401, compared in constant time; revoked tokens are TestRevokedTokenEndsActiveStream"
+  - case: calls next() when API key matches via X-API-Key header
+    file: dashboard/server/routes/mobile.test.ts
+    maps_to: T06.1::mobile_guard_preflight_and_key_check
+    v4_test: TestTokenAltHeaderBehindBasicAuth
+    v4_owner: T09.5
+    v4_status: named in T09.5
+    v4: "the alternate header is the only non-Bearer path; X-API-Key itself is not accepted in v1"
+  - case: calls next() when API key matches via Authorization Bearer header
+    file: dashboard/server/routes/mobile.test.ts
+    maps_to: T06.1::mobile_guard_preflight_and_key_check
+    v4_test: TestTokenAcceptedFromBearer
+    v4_owner: T09.5
+    v4_status: named in T09.5
+    v4: "a valid Bearer token reaches the operation"
+  - case: is case-insensitive for Bearer prefix
+    file: dashboard/server/routes/mobile.test.ts
+    maps_to: T06.1::mobile_guard_preflight_and_key_check
+    v4_test: TestTokenBearerSchemeCaseInsensitive
+    v4_owner: T09.5
+    v4_status: proposed name, add to T09.5
+    v4: "the Bearer scheme is matched case-insensitively (RFC 9110)"
+  - case: responds 204 with CORS headers for OPTIONS preflight
+    file: dashboard/server/routes/mobile.test.ts
+    maps_to: T06.1::mobile_guard_preflight_and_key_check
+    v4_test: TestCORSNoWildcardByDefault
+    v4_owner: T09.8
+    v4_status: named in T09.8
+    v4: "preflight answers 204 with the configured origins, never *, without auth"
+  - case: responds 204 with CORS headers for OPTIONS preflight when API key is configured
+    file: dashboard/server/routes/mobile.test.ts
+    maps_to: T06.1::mobile_guard_preflight_and_key_check
+    v4_test: TestCORSPreflightWithTokensConfigured
+    v4_owner: T09.8
+    v4_status: proposed name, add to T09.8
+    v4: "preflight answers the same with tokens configured"
+
+# Issues about missing or broken routes.
+issues:
+  - issue: 144
+    title: Missing/Broken API Endpoints
+    reported: "agent v2.2.3: /api/logs/access and /api/logs/status work; /api/logs/metrics answers 'Only POST method is allowed'; /api/location/lookup and /api/system/stats answer 404"
+    finding: >-
+      None of the three failing paths is an agent route in v3. /api/logs/metrics
+      does not exist (metrics are computed in the browser). /api/location/lookup
+      is a dashboard route that takes POST only. /api/system/stats does not
+      exist; the route is /api/system/resources.
+    disposition: replace
+    replacement:
+      - {path: /api/logs/metrics, operation: GET /api/v1/metrics/overview, owner: T12.2}
+      - {path: /api/location/lookup, operation: POST /api/v1/geography/lookup, owner: T14.3}
+      - {path: /api/system/stats, operation: "GET /api/v1/agents/{agentId}/system", owner: T11.5}
+    regression_test: T06.1/reg-i144-missing-broken-api-endpoints
+    tests_owner: T06.4 (fixtures for each replacement, plus 404 JSON for unknown /api/v1 paths)
+  - issue: 153
+    kind: discussion
+    title: Missing/Broken API Endpoints
+    disposition: duplicate of 144
+    finding: "Same report and text as #144. Issue #144 is closed; discussion #153 is still open and needs an answer that points at the v1 operations once T06.4 lands."
+    regression_test: T06.1/reg-i144-missing-broken-api-endpoints
