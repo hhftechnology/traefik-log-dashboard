@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
 # Checks that no GitHub Actions workflow a pull request can start gets
 # credentials or publishes anything. A workflow fails when it uses the
-# pull_request_target trigger at all, or, when it runs on pull_request:
-#   - it references secrets (secrets.<name> or "secrets: inherit"),
+# pull_request_target trigger at all, or, when it runs on pull_request or
+# workflow_run (which a pull request's own workflows can set off):
+#   - it references secrets in any form (secrets.<name>, secrets['<name>'],
+#     toJSON(secrets) or "secrets: inherit"),
+#   - it references the workflow's GitHub token (github.token),
 #   - it logs in to a registry with docker/login-action,
 #   - a step sets push: to true or to an expression,
-#   - it has no top-level permissions block, or that block grants write
-#     access (write-all, or any scope set to write),
+#   - it has no top-level permissions block, or that block or any job's
+#     permissions grant write access (write-all, or any scope set to write),
 #   - a step or reusable workflow is not pinned to a full 40-character commit
 #     SHA (local ./ paths and docker:// images pinned by digest are allowed),
 #   - an actions/checkout step does not set persist-credentials: false.
 # A workflow whose pull_request trigger lists only the closed type runs on
 # the merged commit, not on the pull request's code; it is still checked,
-# since it is started by a pull request.
+# since it is started by a pull request. One job may be listed in EXEMPT
+# below: such a job may use the GitHub token and write permissions, only when
+# its workflow's pull_request trigger lists the closed type alone. Secrets,
+# logins and pushes are never exempt.
+#
+# Paths given are read relative to the repository root.
 #
 # Usage:
 #   bash scripts/tests/workflow-policy.test.sh [workflow file...]
@@ -48,6 +56,7 @@ if [ "${1:-}" != "--self-test" ]; then
 fi
 
 exec "$python" -I - "$@" <<'PY'
+import os
 import re
 import sys
 
@@ -55,7 +64,18 @@ import yaml
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
-SECRET_REF = re.compile(r"\bsecrets\s*\.")
+EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.S)
+SECRET_REF = re.compile(r"\bsecrets\b")
+TOKEN_REF = re.compile(r"\bgithub\s*(?:\.\s*token\b|\[\s*['\"]token['\"])", re.I)
+# A SHA in a uses: line is written in lower case, as GitHub shows it.
+
+# Jobs that may use the GitHub token and write permissions on a closed pull
+# request, keyed on (workflow file name, job id).
+EXEMPT = {
+    # Tags a merged dev-* pull request into main and starts the image build
+    # on the tag; its if: requires a merged pull request from this repository.
+    ("release.yml", "tag"): "tags merged releases",
+}
 
 
 class Loader(yaml.SafeLoader):
@@ -132,21 +152,49 @@ def action(uses):
     return uses.split("@", 1)[0].lower() if isinstance(uses, str) else ""
 
 
-def check(text):
-    """Returns (runs_on_pull_request, findings) for one workflow's text."""
+def closed_only(on):
+    spec = on.get("pull_request")
+    types = spec.get("types") if isinstance(spec, dict) else None
+    if isinstance(types, str):
+        types = [types]
+    return types == ["closed"] and "pull_request_target" not in on
+
+
+def references(node, where, findings):
+    for value in strings(node):
+        for expression in EXPRESSION.findall(value):
+            if SECRET_REF.search(expression):
+                findings.append(f"references a secret{where}: {value.strip()[:80]}")
+            if TOKEN_REF.search(expression):
+                findings.append(f"references the GitHub token{where}: {value.strip()[:80]}")
+
+
+def check(text, name="workflow.yml"):
+    """Returns (runs_on_pull_request, findings, exempt jobs) for one workflow."""
     doc = yaml.load(text, Loader=Loader) or {}
     if not isinstance(doc, dict):
-        return False, ["is not a workflow (the top level is not a mapping)"]
+        return False, ["is not a workflow (the top level is not a mapping)"], []
     on = triggers(doc)
     findings = []
     if "pull_request_target" in on:
         findings.append("uses the pull_request_target trigger")
-    if "pull_request" not in on and "pull_request_target" not in on:
-        return False, findings
+    if not {"pull_request", "pull_request_target", "workflow_run"} & set(on):
+        return False, findings, []
 
-    for value in strings(doc):
-        if SECRET_REF.search(value):
-            findings.append(f"references a secret: {value.strip()[:80]}")
+    jobs = doc.get("jobs") or {}
+    references({k: v for k, v in doc.items() if k != "jobs"}, "", findings)
+    exempt = []
+    for job_id, job in jobs.items():
+        job_findings = []
+        references(job, f" (jobs.{job_id})", job_findings)
+        if isinstance(job, dict) and grants_write(job.get("permissions")):
+            job_findings.append(f"grants write access (jobs.{job_id}): {job['permissions']}")
+        if (name, job_id) in EXEMPT and closed_only(on):
+            kept = [f for f in job_findings if "secret" in f]
+            if kept != job_findings:
+                exempt.append(f"jobs.{job_id} {EXEMPT[(name, job_id)]}")
+            job_findings = kept
+        findings.extend(job_findings)
     for path, key, value in walk(doc):
         if key == "secrets" and value == "inherit":
             findings.append(f"passes every secret on ({path})")
@@ -164,7 +212,7 @@ def check(text):
     elif grants_write(doc["permissions"]):
         findings.append(f"grants write access at the top level: {doc['permissions']}")
 
-    for job_id, job in (doc.get("jobs") or {}).items():
+    for job_id, job in jobs.items():
         for index, step in enumerate((job or {}).get("steps") or []):
             if action((step or {}).get("uses")) == "actions/checkout":
                 persist = (step.get("with") or {}).get("persist-credentials")
@@ -172,7 +220,7 @@ def check(text):
                     findings.append(
                         f"checks out without persist-credentials: false (jobs.{job_id}.steps[{index}])"
                     )
-    return True, list(dict.fromkeys(findings))
+    return True, list(dict.fromkeys(findings)), exempt
 
 
 def run(paths):
@@ -180,7 +228,7 @@ def run(paths):
     for path in paths:
         try:
             with open(path, encoding="utf-8") as handle:
-                on_pr, findings = check(handle.read())
+                on_pr, findings, exempt = check(handle.read(), os.path.basename(path))
         except (OSError, yaml.YAMLError) as error:
             print(f"FAIL {path}: cannot be read: {error}")
             failed += 1
@@ -189,6 +237,8 @@ def run(paths):
             failed += 1
             for finding in findings:
                 print(f"FAIL {path}: {finding}")
+        elif on_pr and exempt:
+            print(f"ok   {path}: runs on pull requests; exempt: {'; '.join(exempt)}")
         elif on_pr:
             print(f"ok   {path}: runs on pull requests without credentials or publishing")
         else:
@@ -219,6 +269,15 @@ jobs:
 BAD = {
     "pull_request_target": GOOD.replace("  pull_request:", "  pull_request_target:"),
     "secret reference": GOOD.replace("echo ok", "echo ${{ secrets.TOKEN }}"),
+    "secret by index": GOOD.replace("echo ok", "echo ${{ secrets['TOKEN'] }}"),
+    "all secrets": GOOD.replace("echo ok", "echo ${{ toJSON(secrets) }}"),
+    "workflow-level secret": GOOD.replace("jobs:\n", "env:\n  T: ${{ secrets.TOKEN }}\njobs:\n"),
+    "GitHub token": GOOD.replace("echo ok", "echo ${{ github.token }}"),
+    "job write permission": GOOD.replace("    runs-on:", "    permissions:\n      packages: write\n    runs-on:"),
+    "job write-all": GOOD.replace("    runs-on:", "    permissions: write-all\n    runs-on:"),
+    "workflow_run with a secret": GOOD.replace("  pull_request:", "  workflow_run:").replace(
+        "echo ok", "echo ${{ secrets.TOKEN }}"
+    ),
     "secrets inherit": GOOD.replace(
         "jobs:\n", "jobs:\n  call:\n    uses: ./.github/workflows/x.yml\n    secrets: inherit\n"
     ),
@@ -244,15 +303,36 @@ BAD = {
 }
 
 
+RELEASE = GOOD.replace("    branches: [main]", "    types: [closed]\n    branches: [main]").replace(
+    "  build:", "  tag:"
+).replace("    runs-on:", "    permissions:\n      contents: write\n    runs-on:").replace(
+    "echo ok", "echo ${{ github.token }}"
+)
+
+
 def self_test():
     failed = 0
-    on_pr, findings = check(GOOD)
+    cases = [
+        ("exempt job on a closed pull request passes", check(RELEASE, "release.yml")[1], 0),
+        ("exempt job still fails on a secret", check(
+            RELEASE.replace("github.token", "secrets.TOKEN"), "release.yml")[1], 1),
+        ("exempt job fails on an opened pull request", check(
+            RELEASE.replace("types: [closed]", "types: [closed, opened]"), "release.yml")[1], 2),
+        ("unlisted job is not exempt", check(RELEASE, "other.yml")[1], 2),
+    ]
+    for name, findings, expected in cases:
+        if len(findings) == expected:
+            print(f"ok   {name}")
+        else:
+            print(f"FAIL {name}: expected {expected} findings, got {findings}")
+            failed += 1
+    on_pr, findings, _ = check(GOOD)
     if on_pr and not findings:
         print("ok   good workflow passes")
     else:
         print(f"FAIL good workflow: {findings}")
         failed += 1
-    on_pr, findings = check(GOOD.replace("  pull_request:", "  push:"))
+    on_pr, findings, _ = check(GOOD.replace("  pull_request:", "  push:"))
     if not on_pr and not findings:
         print("ok   push-only workflow is not checked")
     else:
@@ -263,13 +343,13 @@ def self_test():
             print(f"FAIL {name}: the fixture did not change the good workflow")
             failed += 1
             continue
-        _, findings = check(text)
+        _, findings, _ = check(text)
         if len(findings) == 1:
             print(f"ok   {name}: {findings[0]}")
         else:
             print(f"FAIL {name}: expected one finding, got {findings}")
             failed += 1
-    total = len(BAD) + 2
+    total = len(BAD) + 2 + len(cases)
     print(f"{total - failed} passed, {failed} failed")
     return 1 if failed else 0
 

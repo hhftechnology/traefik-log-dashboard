@@ -28,9 +28,10 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels the checks still running for it.
+# Pushes to a branch are never cancelled, so every commit there gets a result.
 concurrency:
   group: checks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   guard:
