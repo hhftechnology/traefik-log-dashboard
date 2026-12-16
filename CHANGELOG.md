@@ -1,9 +1,28 @@
----
-title: Changelog
-description: Release history and version updates
----
+# Changelog
 
-import { Callout } from 'fumadocs-ui/components/callout';
+All notable changes to Traefik Log Dashboard are recorded in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Work merged into `dev-dashboard` is listed under **Unreleased** until it ships in a tagged release.
+
+## [Unreleased]
+
+### Removed
+
+- **Documentation site (`docs/`)**: Removed the Fumadocs/Next.js documentation site from the repository. The project no longer builds or maintains a separate docs site. This removes the `docs/` app (pages, MDX content, search API, Open Graph images, sitemap and robots routes) and its separate `package.json` and `package-lock.json`, which also drops the Next.js and Fumadocs dependency tree that only the docs site used.
+- **v1 to v2 migration guide (`docs/MigrationV1toV2.md`)**: Removed with the docs folder. The guide is still available in the `v3.1.1` tag and earlier release tags.
+
+### Changed
+
+- **Changelog location**: The release history that lived in `docs/content/docs/changelog.mdx` now lives in this `CHANGELOG.md` at the repository root, converted from MDX to plain Markdown. Entries below this section are carried over unchanged apart from that conversion; releases v2.5.0 to v3.1.1 were not recorded in the old docs changelog.
+- **Release notes**: The changelog link in the GitHub release body written by `.github/workflows/build-and-publish.yml` now points to `CHANGELOG.md` in the repository at the released tag, instead of the docs site's changelog page.
+- **README**: The Documentation section now points to the guides kept in the repository (the main README, `QUICK_START_GUIDE.md`, the agent, dashboard and CLI READMEs and this changelog). The documentation site links and the `cd docs && npm install && npm run dev` instructions were removed.
+
+### Notes
+
+- No application code, container image, Helm chart, Kubernetes manifest or CI build path depended on `docs/`, so the agent, dashboard and CLI builds are unaffected. The CI workflow never built or deployed the docs site.
+- If the site at `traefik-log-dashboard.hhf.technology` is hosted outside this repository (for example a Pages project that builds from `docs/`), that deployment needs to be switched off or redirected separately.
+
+---
 
 ## v2.4.1 (2026-01)
 
@@ -75,9 +94,7 @@ import { Callout } from 'fumadocs-ui/components/callout';
 
 ## v2.3.0 (2025-12-14)
 
-<Callout title="Major Release" type="warn">
-This release includes critical security patches and significant feature improvements.
-</Callout>
+> **Major Release:** This release includes critical security patches and significant feature improvements.
 
 ### Security
 
@@ -177,9 +194,7 @@ This release includes critical security patches and significant feature improvem
 
 ## v2.0.0 (2024)
 
-<Callout title="Breaking Changes" type="error">
-Major architectural changes. See Migration Guide for upgrade instructions.
-</Callout>
+> **Breaking Changes:** Major architectural changes. See the v1 to v2 migration guide under Upgrade Notes.
 
 ### Features
 
@@ -247,7 +262,7 @@ docker compose up -d
 
 ### Upgrading from v1.x to v2.x
 
-See the Migration Guide in docs/MigrationV1toV2.md for detailed instructions.
+See the [v1 to v2 migration guide](https://github.com/hhftechnology/traefik-log-dashboard/blob/v3.1.1/docs/MigrationV1toV2.md) (kept in the v3.1.1 tag) for detailed instructions.
 
 ---
 
@@ -261,6 +276,5 @@ We follow [Semantic Versioning](https://semver.org/):
 
 ## Support
 
-- [Documentation](/docs)
 - [Discord Community](https://discord.gg/HDCt9MjyMJ)
 - [GitHub Issues](https://github.com/hhftechnology/traefik-log-dashboard/issues)

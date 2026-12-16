@@ -455,7 +455,7 @@ jobs:
           
           ## 📋 Changelog
           
-          See [CHANGELOG.md](https://traefik-log-dashboard.hhf.technology/docs/changelog) for details.
+          See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${VERSION}/CHANGELOG.md) for details.
           
           ## 🔧 Docker Compose
           
