@@ -8,11 +8,13 @@
 #   --base             revision to start from (default origin/dev-dashboard)
 #
 # Creates ../<clone folder>-<name> on branch <prefix><name> from the base after
-# fetching origin, and turns on the hooks in .githooks for it.
+# fetching origin, and turns on the hooks in .githooks for the whole clone
+# (core.hooksPath is shared by every worktree).
 #
 # Optional environment:
-#   CHANGE_GIT_NAME    sets user.name for the clone when set
-#   CHANGE_GIT_EMAIL   sets user.email for the clone when set
+#   CHANGE_GIT_NAME    sets user.name for the new worktree only when set
+#   CHANGE_GIT_EMAIL   sets user.email for the new worktree only when set
+#                      (either one turns on extensions.worktreeConfig)
 #   CHANGE_POST_CREATE an executable run with the new worktree's path as its
 #                      only argument, for local setup steps
 set -euo pipefail
@@ -60,7 +62,10 @@ if git -C "$top" show-ref --verify --quiet "refs/heads/$branch"; then
 	exit 1
 fi
 
-git -C "$top" fetch --quiet origin
+git -C "$top" fetch --quiet origin || {
+	echo "${0##*/}: could not fetch origin; check the remote and the network, or pass --base <local ref>." >&2
+	exit 1
+}
 git -C "$top" rev-parse --verify --quiet "$base^{commit}" >/dev/null || {
 	echo "${0##*/}: base $base not found after fetching origin." >&2
 	exit 1

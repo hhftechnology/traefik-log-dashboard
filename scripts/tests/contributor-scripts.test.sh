@@ -183,7 +183,7 @@ check 'the summary is written to the git directory' \
 run env STUB_FAIL=lint scripts/check.sh web
 check 'a failing suite makes check.sh exit non-zero and lists it' eval '[ "$rc" -eq 1 ] && has "web:lint +FAIL"'
 
-sed -i '/"test:unit"/d' dashboard/package.json
+grep -v '"test:unit"' dashboard/package.json >dashboard/package.json.new && mv dashboard/package.json.new dashboard/package.json
 run scripts/check.sh web
 check 'a missing required script is a failure' eval '[ "$rc" -eq 1 ] && has "web:test:unit +FAIL.*missing"'
 git checkout -q -- dashboard/package.json
@@ -231,9 +231,9 @@ evidence="$tmp/evidence"
 run bash -c "cd '$wt2' && scripts/handoff.sh"
 check 'handoff.sh refuses to run without CHANGE_EVIDENCE_DIR' eval '[ "$rc" -ne 0 ] && has CHANGE_EVIDENCE_DIR'
 run bash -c "cd '$wt2' && CHANGE_EVIDENCE_DIR='$wt2/evidence' scripts/handoff.sh"
-check 'handoff.sh refuses a directory inside the repository' eval '[ "$rc" -ne 0 ] && [ ! -e "$wt2/evidence" ]'
+check 'handoff.sh refuses a directory inside the repository' eval '[ "$rc" -ne 0 ] && has "is inside" && [ ! -e "$wt2/evidence" ]'
 run bash -c "cd '$wt2' && CHANGE_EVIDENCE_DIR='$clone/evidence' scripts/handoff.sh"
-check 'handoff.sh refuses a directory inside another worktree' eval '[ "$rc" -ne 0 ] && [ ! -e "$clone/evidence" ]'
+check 'handoff.sh refuses a directory inside another worktree' eval '[ "$rc" -ne 0 ] && has "is inside" && [ ! -e "$clone/evidence" ]'
 run bash -c "cd '$wt2' && CHANGE_EVIDENCE_DIR='$evidence' scripts/handoff.sh"
 file="$evidence/v4-T05.6-demo.md"
 check 'handoff.sh writes <dir>/<branch>.md outside the repository' eval '[ "$rc" -eq 0 ] && [ -f "$file" ]'
@@ -245,6 +245,9 @@ check 'the skeleton carries the last check summary and empty review sections' \
 [ ! -f "$file" ] || echo keep >>"$file"
 run bash -c "cd '$wt2' && CHANGE_EVIDENCE_DIR='$evidence' scripts/handoff.sh"
 check 'handoff.sh never overwrites an existing file' eval '[ "$rc" -ne 0 ] && [ "$(tail -n 1 "$file" 2>/dev/null)" = keep ]'
+run bash -c "cd '$wt2' && CHANGE_EVIDENCE_DIR='$tmp/new notes/' scripts/handoff.sh"
+check 'a new folder given with a trailing slash gets the file inside it' \
+	eval '[ "$rc" -eq 0 ] && [ -f "$tmp/new notes/v4-T05.6-demo.md" ]'
 
 printf '\n%d passed, %d failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]

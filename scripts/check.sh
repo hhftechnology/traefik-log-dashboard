@@ -189,7 +189,7 @@ scope_go() {
 		run_suite "go:$name:test" "$module" go test -race -count=1 -coverprofile="$state/coverage-${name//\//_}.out" ./...
 		run_suite "go:$name:vulncheck" "$module" govulncheck ./...
 		run_suite "go:$name:build" "$module" go build -trimpath -o "$state/bin/" ./...
-	done < <(git ls-files -- 'go.mod' '*/go.mod' | xargs -r -n 1 dirname | sort -u)
+	done < <(git ls-files -z -- 'go.mod' '*/go.mod' | xargs -0 -r -n 1 dirname | sort -u)
 }
 
 # --- web ---------------------------------------------------------------------
@@ -292,7 +292,7 @@ failed=0
 {
 	echo "Checks on $(git rev-parse --abbrev-ref HEAD) at $(git rev-parse --short HEAD), $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 	printf '%-32s %-8s %6s  %s\n' SUITE STATUS TIME NOTE
-	for i in "${!names[@]}"; do
+	for ((i = 0; i < ${#names[@]}; i++)); do
 		printf '%-32s %-8s %5ss  %s\n' "${names[$i]}" "${statuses[$i]}" "${times[$i]}" "${notes[$i]}"
 		[ "${statuses[$i]}" != FAIL ] || failed=$((failed + 1))
 	done

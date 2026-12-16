@@ -26,6 +26,7 @@ fi
 abs_path() { # abs_path <path>: physical absolute path, also for a path that does not exist yet
 	local p="$1" rest=''
 	[[ $p == /* ]] || p="$PWD/$p"
+	while [[ $p == */ && $p != / ]]; do p="${p%/}"; done
 	while [ ! -d "$p" ]; do
 		case "${p##*/}" in
 		.. | .) echo "$me: $1 has a '..' or '.' part in a folder that does not exist yet; use a plain path." >&2; return 1 ;;
@@ -68,7 +69,7 @@ fi
 head_sha="$(git rev-parse HEAD)"
 if base_sha="$(git rev-parse --verify --quiet "$base^{commit}")"; then
 	merge_base="$(git merge-base "$base_sha" HEAD || echo 'none')"
-	changed="$(git diff --name-only "$base_sha...HEAD")"
+	changed="$(git diff --name-only "$base_sha...HEAD" 2>/dev/null || true)"
 else
 	base_sha="not found (run git fetch origin)"
 	merge_base='unknown'

@@ -29,13 +29,13 @@ cd traefik-log-dashboard
 scripts/new-change.sh fix-log-table-sort
 ```
 
-`scripts/new-change.sh <name>` fetches `origin`, creates the branch `change/<name>` from `origin/dev-dashboard` in a new worktree next to your clone (`../traefik-log-dashboard-<name>`), and turns on the repository's hooks there. The name may use letters, digits, dots and dashes.
+`scripts/new-change.sh <name>` fetches `origin`, creates the branch `change/<name>` from `origin/dev-dashboard` in a new worktree next to your clone (`../traefik-log-dashboard-<name>`), and turns on the repository's hooks for the clone and all its worktrees. The name may use letters, digits, dots and dashes.
 
 | Option | Effect |
 | --- | --- |
 | `--branch-prefix <prefix>` | use another prefix than `change/`, for example `--branch-prefix feat/` |
 | `--base <ref>` | start from another ref than `origin/dev-dashboard` |
-| `CHANGE_GIT_NAME`, `CHANGE_GIT_EMAIL` | set the commit name and email for this worktree only |
+| `CHANGE_GIT_NAME`, `CHANGE_GIT_EMAIL` | set the commit name and email for the new worktree only; this turns on Git's `extensions.worktreeConfig` setting in the clone |
 | `CHANGE_POST_CREATE` | an executable that runs with the new worktree's path once it exists, for your own set-up steps |
 
 Work, commit and push from the new worktree. When the change is merged, remove it with `git worktree remove ../traefik-log-dashboard-<name>`.
@@ -96,7 +96,7 @@ Run `scripts/check.sh` before you push and fix every `FAIL`.
 2. Give it a Conventional title, in the same format as a commit subject.
 3. Add an entry to `CHANGELOG.md` under **Unreleased**, in the section that fits (`Added`, `Changed`, `Fixed`, `Removed` or `Security`). Say what changed for someone running the dashboard, not how the code changed.
 4. In the description, say what a user would see before and after the change and how you tested it.
-5. `scripts/handoff.sh` can write that summary for you: the branch, the commits it compares, the changed paths, the tool versions and the last check summary. It writes to a folder outside the repository, so none of it is committed by accident:
+5. `scripts/handoff.sh` starts that summary for you with the branch, the commits it compares, the changed paths, the tool versions and the last check summary. It writes to a folder outside the repository, so none of it is committed by accident:
 
    ```bash
    CHANGE_EVIDENCE_DIR=~/change-notes scripts/handoff.sh
