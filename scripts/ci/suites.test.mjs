@@ -1,0 +1,239 @@
+// Checks that the CI workflows run every required suite and follow the
+// pipeline rules. Built-ins only; the workflows are read line by line.
+//
+//   node --test scripts/ci/suites.test.mjs
+//
+// It checks that:
+//   - the go job's module matrix lists every Go module in the repository,
+//   - the web job runs each required dashboard script,
+//   - the images job builds both images for their platforms without pushing,
+//   - every uses: is a local workflow or a full commit SHA with a # vX.Y.Z
+//     comment, and every checkout keeps no credentials (and, in checks.yml,
+//     checks out the revision it was given),
+//   - neither workflow reads a secret, asks for write access or pushes,
+//   - main.yml cancels superseded pull request and dev-dashboard runs and
+//     never cancels a run on main,
+//   - the gate job waits for every other job,
+//   - every suite in scripts/check-pending.txt is really still missing.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = (path) => readFileSync(join(root, path), 'utf8');
+const exists = (path) => existsSync(join(root, path));
+
+const MAIN = '.github/workflows/main.yml';
+const CHECKS = '.github/workflows/checks.yml';
+const WEB_SCRIPTS = ['type-check', 'lint', 'test:unit', 'test:components', 'build', 'test:e2e'];
+const PLATFORMS = {
+  agent: ['linux/amd64', 'linux/arm64', 'linux/arm/v7'],
+  // Node 24 publishes no linux/arm/v7 image, so the dashboard image is
+  // built for amd64 and arm64 only.
+  dashboard: ['linux/amd64', 'linux/arm64'],
+};
+const CLI_TARGETS = [
+  'linux/amd64', 'linux/arm64', 'linux/arm/7', 'linux/386',
+  'darwin/amd64', 'darwin/arm64', 'freebsd/amd64', 'freebsd/arm64',
+  'windows/amd64', 'windows/arm64', 'windows/386',
+];
+
+// Returns { id: [lines] } for every job under the top-level jobs: key.
+function jobs(text) {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line === 'jobs:');
+  assert.notEqual(start, -1, 'the workflow has no top-level jobs: key');
+  const found = {};
+  let current = null;
+  for (const line of lines.slice(start + 1)) {
+    const key = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line);
+    if (key) {
+      current = key[1];
+      found[current] = [];
+    } else if (/^#/.test(line)) {
+      continue;
+    } else if (/^\S/.test(line)) {
+      break;
+    } else if (current) {
+      found[current].push(line);
+    }
+  }
+  return found;
+}
+
+// Splits a job's lines into steps, each starting at its "- " line.
+function steps(lines) {
+  const out = [];
+  for (const line of lines) {
+    if (/^ {6}- /.test(line)) out.push([line]);
+    else if (out.length && (/^ {8}/.test(line) || line.trim() === '')) out.at(-1).push(line);
+  }
+  return out;
+}
+
+// A step may be limited to one matrix entry or run after a failure; any
+// other if: could switch a required command off.
+const ALLOWED_IF = /^(always\(\)|failure\(\)|matrix\.[a-z]+ == '[a-z0-9-]+')$/;
+
+// Returns the commands a job always runs: the run: text of every step whose
+// if: is absent or allowed, without shell comments.
+function commands(lines) {
+  const out = [];
+  for (const step of steps(lines)) {
+    const condition = step.map((l) => /^ {6}(?:- | {2})if: (.*)$/.exec(l)).find(Boolean);
+    if (condition && !ALLOWED_IF.test(condition[1].trim())) continue;
+    const start = step.findIndex((l) => /^ {6}(?:- | {2})run:/.test(l));
+    if (start === -1) continue;
+    const inline = step[start].replace(/^.*?run:\s*/, '');
+    const body = inline === '|' ? step.slice(start + 1).filter((l) => /^ {10}/.test(l)) : [inline];
+    out.push(...body.map((l) => l.replace(/(^|\s)#.*$/, '').trim()).filter(Boolean));
+  }
+  return out.join('\n');
+}
+
+function goModules(dir = root) {
+  const found = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (['.git', 'node_modules', 'vendor', '.agents'].includes(entry.name)) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...goModules(path));
+    else if (entry.name === 'go.mod') found.push(relative(root, dir));
+  }
+  return found.sort();
+}
+
+function listValue(lines, key) {
+  const line = lines.find((l) => new RegExp(`^\\s+${key}:\\s*\\[`).test(l));
+  assert.ok(line, `no ${key}: [...] list`);
+  return line.replace(/^.*\[/, '').replace(/\].*$/, '').split(',').map((v) => v.trim()).filter(Boolean);
+}
+
+test('both workflows exist and checks.yml is a reusable workflow', () => {
+  assert.ok(exists(MAIN), `${MAIN} is missing`);
+  assert.ok(exists(CHECKS), `${CHECKS} is missing`);
+  const checks = read(CHECKS);
+  assert.match(checks, /^ {2}workflow_call:/m, 'checks.yml is not called with workflow_call');
+  assert.doesNotMatch(checks, /^ {2}(pull_request|push|pull_request_target|workflow_run):/m,
+    'checks.yml must only run when main.yml calls it');
+  assert.match(checks, /^ {6}revision:/m, 'checks.yml has no revision input');
+  assert.match(checks, /^ {6}publish:/m, 'checks.yml has no publish input');
+});
+
+test('the go job covers every Go module', () => {
+  const go = jobs(read(CHECKS)).go;
+  assert.ok(go, 'checks.yml has no go job');
+  const matrix = listValue(go, 'module');
+  for (const module of goModules()) {
+    assert.ok(matrix.includes(module), `Go module ${module} is not in the go matrix ${JSON.stringify(matrix)}`);
+  }
+  const text = commands(go);
+  for (const command of ['go mod verify', 'go mod tidy -diff', 'gofmt -l', 'go vet ./...', 'golangci-lint run',
+    'go test -race -shuffle=on', 'govulncheck ./...', 'go build -trimpath ./...', '-fuzztime=30s']) {
+    assert.ok(text.includes(command), `the go job does not run ${command}`);
+  }
+  for (const target of CLI_TARGETS) {
+    assert.ok(text.includes(target), `the CLI cross-build does not list ${target}`);
+  }
+});
+
+test('the web job runs every required dashboard script', () => {
+  const web = jobs(read(CHECKS)).web;
+  assert.ok(web, 'checks.yml has no web job');
+  const text = commands(web);
+  assert.ok(text.includes('pnpm install --frozen-lockfile'), 'the web job does not install from the lockfile');
+  for (const script of WEB_SCRIPTS) {
+    assert.ok(new RegExp(`run-suite\\.sh web:${script.replace(':', '\\:')}$`, 'm').test(text),
+      `the web job does not run ${script}`);
+  }
+});
+
+test('the images job builds both images for their platforms without pushing', () => {
+  const images = jobs(read(CHECKS)).images;
+  assert.ok(images, 'checks.yml has no images job');
+  const text = images.join('\n');
+  assert.match(text, /if: \$\{\{ !inputs\.publish \}\}/, 'the images job does not depend on the publish input');
+  for (const [component, platforms] of Object.entries(PLATFORMS)) {
+    const entry = text.indexOf(`component: ${component}`);
+    assert.notEqual(entry, -1, `the images matrix has no ${component}`);
+    const line = text.slice(entry).split('\n').find((l) => l.includes('platforms:'));
+    assert.equal(line?.split('platforms:')[1].trim(), platforms.join(','), `${component} platforms`);
+  }
+  assert.doesNotMatch(text, /push:\s*(true|\$\{\{)|type=registry|push=true/, 'the images job pushes');
+});
+
+test('every action is pinned to a full commit SHA with its version', () => {
+  for (const file of [MAIN, CHECKS]) {
+    for (const line of read(file).split('\n').filter((l) => /^\s*(- )?uses:/.test(l))) {
+      const uses = line.replace(/^\s*(- )?uses:\s*/, '');
+      if (uses.startsWith('./')) continue;
+      assert.match(uses, /^[\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/, `${file}: ${uses}`);
+    }
+  }
+});
+
+test('every checkout keeps no credentials and checks.yml checks out its revision', () => {
+  for (const file of [MAIN, CHECKS]) {
+    for (const [id, lines] of Object.entries(jobs(read(file)))) {
+      for (const step of steps(lines).filter((s) => s.join('\n').includes('uses: actions/checkout@'))) {
+        const text = step.join('\n');
+        assert.match(text, /persist-credentials: false/, `${file} ${id}: checkout keeps credentials`);
+        if (file === CHECKS) {
+          assert.match(text, /ref: \$\{\{ inputs\.revision \}\}/, `${file} ${id}: checkout ignores the revision`);
+        }
+      }
+    }
+  }
+});
+
+test('no secret, write permission or push in either workflow', () => {
+  for (const file of [MAIN, CHECKS]) {
+    const text = read(file);
+    assert.doesNotMatch(text, /\$\{\{[^}]*\bsecrets\b/, `${file} reads a secret`);
+    assert.doesNotMatch(text, /secrets:\s*inherit/, `${file} passes secrets on`);
+    assert.doesNotMatch(text, /:\s*write\b|write-all/, `${file} asks for write access`);
+    assert.doesNotMatch(text, /\bpull_request_target\b|\bworkflow_run\b/, `${file} uses a privileged trigger`);
+    assert.doesNotMatch(text, /docker\/login-action|docker push|continue-on-error/, `${file} logs in, pushes or ignores a failure`);
+    assert.match(text, /^permissions:\n {2}contents: read$/m, `${file} has no read-only top-level permissions`);
+  }
+});
+
+test('main.yml routes events and cancels only superseded runs', () => {
+  const text = read(MAIN);
+  assert.match(text, /^ {2}pull_request:\n {4}branches: \[dev-dashboard, main\]$/m);
+  assert.match(text, /^ {2}push:\n {4}branches: \[dev-dashboard, main\]$/m);
+  assert.match(text, /group: build-\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}/);
+  assert.match(text,
+    /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \|\| github\.ref == 'refs\/heads\/dev-dashboard' \}\}/);
+  assert.doesNotMatch(text, /queue:/);
+  const checks = jobs(text).checks?.join('\n') ?? '';
+  assert.match(checks, /uses: \.\/\.github\/workflows\/checks\.yml/);
+  assert.match(checks, /revision: \$\{\{ github\.sha \}\}/);
+});
+
+test('the gate job waits for every other job', () => {
+  const all = jobs(read(CHECKS));
+  assert.ok(all.gate, 'checks.yml has no gate job');
+  const needs = listValue(all.gate, 'needs');
+  for (const id of Object.keys(all).filter((id) => id !== 'gate')) {
+    assert.ok(needs.includes(id), `gate does not wait for ${id}`);
+  }
+  assert.match(all.gate.join('\n'), /if: always\(\)/);
+});
+
+test('every pending suite is still missing', () => {
+  const pkg = JSON.parse(read('dashboard/package.json'));
+  const lines = read('scripts/check-pending.txt').split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));
+  for (const line of lines) {
+    const [suite, owner] = line.split('|').map((part) => part.trim());
+    assert.match(owner ?? '', /^T\d+\.\d+\b/, `${suite} names no owning change`);
+    if (suite.startsWith('web:')) {
+      assert.equal(pkg.scripts?.[suite.slice(4)], undefined, `${suite} exists now; remove it from scripts/check-pending.txt`);
+    } else if (suite === 'contract:check') {
+      assert.ok(!exists('scripts/check-contract.sh'), 'the contract check exists now; remove it from scripts/check-pending.txt');
+    } else {
+      assert.fail(`unknown pending suite ${suite}`);
+    }
+  }
+});
