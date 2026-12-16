@@ -1,0 +1,23 @@
+{
+  "name": "traefik-log-dashboard-runtime",
+  "private": true,
+  "version": "3.1.0",
+  "description": "Runtime dependencies of the dashboard server, installed into the image",
+  "dependencies": {
+    "better-sqlite3": "11.10.0",
+    "express": "4.22.1",
+    "http-proxy-middleware": "3.0.5",
+    "maxmind": "5.0.5"
+  },
+  "engines": {
+    "node": "^24.0.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "error"
+    }
+  },
+  "packageManager": "pnpm@12.29.0"
+}

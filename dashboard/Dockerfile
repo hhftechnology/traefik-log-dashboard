@@ -1,34 +1,86 @@
-# Stage 1: Build the Vite application + server
-FROM node:20-alpine AS build
+# The dashboard image builds from locked inputs only:
+#   - every base image is pinned by digest,
+#   - pnpm is the 12.29.0 release binary, checked against its published
+#     checksum; the version must equal packageManager in package.json and in
+#     runtime/package.json,
+#   - every install runs against a pnpm-lock.yaml with --frozen-lockfile, so
+#     a package.json that no longer matches its lock fails the build.
+# The compiler packages (python3, make, g++) come from the Alpine 3.25
+# repository unpinned; they stay in the build stages.
+# The Node 24 images are published for linux/amd64 and linux/arm64 (and
+# s390x); pnpm stages exist for amd64 and arm64. Building needs BuildKit
+# (Docker 25 or later) for ADD --checksum.
+
+ARG TARGETARCH
+
+# pnpm 12.29.0 for musl (Alpine), one stage per architecture. ADD checks the
+# download against the checksum, and the build cache keeps it for offline
+# rebuilds. The checksums are the SHA-256 of the npm registry tarballs, whose
+# sha512 integrity matches the registry's published value.
+FROM scratch AS pnpm-amd64
+ADD --checksum=sha256:4b963d7187e4608c82466f26328bce5aefc2986e4941adc439539580cb178ab4 \
+    https://registry.npmjs.org/@pnpm/exe.linux-x64-musl/-/exe.linux-x64-musl-12.29.0.tgz /pnpm.tgz
+
+FROM scratch AS pnpm-arm64
+ADD --checksum=sha256:a23699500ece22d25ca648aba9965d7f1f501265b0ffe18b27fca58c67eb3dc7 \
+    https://registry.npmjs.org/@pnpm/exe.linux-arm64-musl/-/exe.linux-arm64-musl-12.29.0.tgz /pnpm.tgz
+
+FROM pnpm-${TARGETARCH} AS pnpm
+
+# Node 24.24.0 on Alpine 3.25 with pnpm on the PATH, for the build stages.
+FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS node-pnpm
+COPY --from=pnpm /pnpm.tgz /tmp/pnpm.tgz
+RUN tar -xzf /tmp/pnpm.tgz -C /tmp package/pnpm \
+  && install -m 0755 /tmp/package/pnpm /usr/local/bin/pnpm \
+  && rm -rf /tmp/pnpm.tgz /tmp/package \
+  && test "$(pnpm --version)" = 12.29.0
+
+# Stage 1: build the client (Vite) and the server (TypeScript).
+FROM node-pnpm AS build
 
 WORKDIR /app
 
-# Copy package files first for better layer caching
-COPY package.json package-lock.json ./
+# Package files first, so the install layer is reused until they change.
+# The build needs no install scripts: esbuild finds its platform package
+# without one, and the compiled SQLite module is only needed at runtime.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --ignore-scripts
 
-# Install all dependencies (including dev for building)
-RUN npm ci
-
-# Copy source code
 COPY . .
 
 # Accept build-time base path (defaults to /)
 ARG VITE_BASE_PATH=/
 ENV VITE_BASE_PATH=${VITE_BASE_PATH}
 
-# Build client (Vite) and server (TypeScript)
-RUN npm run build
+RUN pnpm run build
 
-# Stage 2: Production Node.js runtime
-FROM node:20-alpine
+# Stage 2: the server's runtime dependencies only, from their own lock in
+# runtime/, so the image does not carry the client's packages.
+FROM node-pnpm AS runtime-deps
+
+# better-sqlite3 11.10.0 publishes no prebuilt binary for Node 24 on musl,
+# so it compiles here. The compiler stays in this stage. node-gyp is the
+# copy inside the pinned Node image and the headers are the image's own
+# (npm_config_nodedir), and build_from_source skips the prebuilt-binary
+# download, so the compile downloads nothing.
+RUN apk add --no-cache python3 make g++ \
+  && ln -s /usr/local/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js /usr/local/bin/node-gyp
+ENV npm_config_nodedir=/usr/local \
+    npm_config_build_from_source=true
+
+WORKDIR /app
+COPY runtime/package.json runtime/pnpm-lock.yaml runtime/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --prod \
+  && node -e "new (require('better-sqlite3'))(':memory:').exec('select 1')"
+
+# Stage 3: the Node runtime. pnpm is not part of it.
+FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
 WORKDIR /app
 ENV NODE_ENV=production
 
-# Install only runtime server dependencies (no frontend bundle deps)
-COPY package.runtime.json ./package.json
-RUN npm install --omit=dev --omit=optional --no-audit --no-fund \
-  && npm cache clean --force
+COPY --from=runtime-deps /app/package.json ./package.json
+COPY --from=runtime-deps /app/node_modules ./node_modules
 
 # Copy built client assets
 COPY --from=build /app/dist ./dist

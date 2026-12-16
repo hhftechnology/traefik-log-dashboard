@@ -26,14 +26,14 @@ Real-time analytics and monitoring dashboard for Traefik reverse proxy logs buil
 
 ## Prerequisites
 
-- Node.js 18.x or higher
-- npm 9.x or higher
+- Node.js 24.x
+- pnpm 12.29.0, the version pinned in `packageManager` in `package.json` (npm and yarn are not used)
 - Traefik Log Dashboard Agent running (for live data)
 
 ## Installation
 
 ```bash
-npm install
+pnpm install --frozen-lockfile
 ```
 
 ## Configuration
@@ -55,7 +55,7 @@ DASHBOARD_AGENTS_ENV_ONLY=true
 Start the development server:
 
 ```bash
-npm run dev
+pnpm run dev
 ```
 
 The dashboard will be available at `http://localhost:3000`
@@ -65,13 +65,13 @@ The dashboard will be available at `http://localhost:3000`
 Build the application:
 
 ```bash
-npm run build
+pnpm run build
 ```
 
 Start the production server:
 
 ```bash
-npm start
+pnpm start
 ```
 
 ## Docker Deployment

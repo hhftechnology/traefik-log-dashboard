@@ -1,0 +1,18 @@
+# pnpm settings for the runtime dependencies that the dashboard image
+# installs beside the built server. This is a project of its own, with its
+# own lock, so the image carries only these four packages and not the
+# client's. pnpm 11 and later read overrides and build-script approvals only
+# from this file, never from package.json.
+
+overrides:
+  # Security floors, kept the same as the dashboard's own. Neither package is
+  # a runtime dependency today; the floor applies if one brings it in.
+  esbuild: ^0.28.1
+  launch-editor: ^2.14.2
+
+# Dependencies whose install scripts may run. pnpm fails the install when a
+# dependency with an install script is missing from this list.
+allowBuilds:
+  # Native SQLite module used by the server: downloads a prebuilt binary
+  # for the running Node, or compiles one with node-gyp.
+  better-sqlite3: true
