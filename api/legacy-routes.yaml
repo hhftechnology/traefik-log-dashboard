@@ -42,7 +42,7 @@ routes:
     request: {}
     responses:
       - "200 {basePath, baseDomain, showDemoPage, skipIntroPage, refreshIntervalMs, maxLogsDisplay, maxHistoryLoad, trafficTopItemsLimit, parserTrendWindowMinutes, agentsEnvOnly, hideInternalTrafficDefault, internalNoisePathPrefixes, internalNoiseServicePatterns, chartPalette, density, themeTokens, defaultAgentUrl, defaultAgentConfigured} from DASHBOARD_* and other variables; Cache-Control no-store"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-009]
     disposition: replace
@@ -60,7 +60,7 @@ routes:
     request: {}
     responses:
       - "200 same body as /api/dashboard-config; Cache-Control no-store"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-010]
     aliases: [L-DASH-CONFIG]
@@ -79,7 +79,7 @@ routes:
     request: {}
     responses:
       - "200 application/javascript setting window.__DASHBOARD_CONFIG__; Cache-Control no-store"
-    timeout: none
+    timeout_ms: none
     consumers: [browser]
     features: [F-API-011]
     disposition: replace
@@ -98,7 +98,7 @@ routes:
     responses:
       - "200 built asset, Cache-Control max-age one year, immutable"
       - "404 unknown asset (falls through to the SPA fallback for GET)"
-    timeout: none
+    timeout_ms: none
     consumers: [browser]
     features: [F-API-012]
     disposition: keep
@@ -113,7 +113,7 @@ routes:
     request: {}
     responses:
       - "200 file from the web build (index.html is not served here, index false)"
-    timeout: none
+    timeout_ms: none
     consumers: [browser]
     features: [F-API-012]
     disposition: keep
@@ -129,7 +129,7 @@ routes:
     responses:
       - "200 index.html for any GET not matched earlier, including unknown /api/... GET paths"
       - "404 text 'Dashboard not built. Run pnpm run build first.' when the build is missing"
-    timeout: none
+    timeout_ms: none
     consumers: [browser]
     features: [F-API-013]
     disposition: keep
@@ -145,7 +145,7 @@ routes:
     request: {}
     responses:
       - "200 array of agent {id, name, url, configuredUrl?, token, source: env|user, location: on-site|off-site, number, status: online|offline|checking, description?, tags?: string[], lastSeen?}; url and token in clear"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-001]
     disposition: replace
@@ -166,7 +166,7 @@ routes:
       - "201 agent {id, name, url, configuredUrl?, token, source: env|user, location: on-site|off-site, number, status: online|offline|checking, description?, tags?: string[], lastSeen?}"
       - "400 {error} name and url are required"
       - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-002]
     disposition: replace
@@ -187,7 +187,7 @@ routes:
       - "400 {error} id is required"
       - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
       - "404 {error} Agent not found"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-003]
     disposition: replace
@@ -209,7 +209,7 @@ routes:
       - "400 {error} id query param is required"
       - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
       - "404 {error} Agent not found or is env-protected"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-004]
     disposition: replace
@@ -227,7 +227,7 @@ routes:
     request: {}
     responses:
       - "200 agent {id, name, url, configuredUrl?, token, source: env|user, location: on-site|off-site, number, status: online|offline|checking, description?, tags?: string[], lastSeen?} or null (one selection for the whole server)"
-    timeout: none
+    timeout_ms: none
     consumers: [none]
     features: [F-API-005]
     disposition: replace
@@ -246,7 +246,7 @@ routes:
     responses:
       - "200 {success: true}"
       - "404 {error} Agent not found (only when an id is given)"
-    timeout: none
+    timeout_ms: none
     consumers: [none]
     features: [F-API-006]
     disposition: replace
@@ -265,7 +265,8 @@ routes:
       - "200 {online: boolean, error?: string}; an unreachable agent is 200 with online false"
       - "400 {error} id is required"
       - "404 {error} Agent not found"
-    timeout: "10 s to the agent: GET /api/logs/status, on 404 GET /api/system/resources"
+    timeout_ms: 10000
+    timeout_note: "to the agent: GET /api/logs/status, on 404 GET /api/system/resources"
     consumers: [web]
     features: [F-API-007, F-UI-057]
     disposition: replace
@@ -286,7 +287,7 @@ routes:
       - "200 {imported: number}"
       - "400 {error} agents array is required"
       - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-008]
     disposition: replace
@@ -305,7 +306,7 @@ routes:
     request: {}
     responses:
       - "200 array of webhook {id, name, type: discord|telegram|webhook, url, enabled, description?, created_at, updated_at}; url (with any token in it) in clear"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-032]
     disposition: replace
@@ -326,7 +327,7 @@ routes:
       - "201 webhook {id, name, type: discord|telegram|webhook, url, enabled, description?, created_at, updated_at}"
       - "400 {error} validation message"
       - "401 {error} alerts API key is required for this operation"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-033, F-API-031]
     disposition: replace
@@ -348,7 +349,7 @@ routes:
       - "400 {error}"
       - "401 {error}"
       - "404 {error} Webhook not found"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-034, F-API-031]
     disposition: replace
@@ -369,7 +370,7 @@ routes:
       - "400 {error} id query param is required"
       - "401 {error}"
       - "404 {error} Webhook not found"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-035, F-API-031]
     disposition: replace
@@ -391,7 +392,8 @@ routes:
       - "401 {error}"
       - "404 {error} Webhook not found"
       - "502 {success: false, error} delivery failed"
-    timeout: "10 s for the outbound webhook call (alerts/notifications.ts:218)"
+    timeout_ms: 10000
+    timeout_note: "outbound webhook call (alerts/notifications.ts:218)"
     consumers: [web]
     features: [F-API-036, F-API-031]
     disposition: replace
@@ -410,7 +412,7 @@ routes:
     request: {}
     responses:
       - "200 array of rule {id, name, description?, enabled, agent_id?, webhook_ids: string[], trigger_type: interval|threshold|daily_summary, interval?, schedule_time_utc?, snapshot_window_minutes, condition_operator: any|all, parameters: [{parameter, enabled, limit?, threshold?}], last_triggered_at?, last_evaluated_at?, created_at, updated_at}"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-037]
     disposition: replace
@@ -430,7 +432,7 @@ routes:
       - "201 rule {id, name, description?, enabled, agent_id?, webhook_ids: string[], trigger_type: interval|threshold|daily_summary, interval?, schedule_time_utc?, snapshot_window_minutes, condition_operator: any|all, parameters: [{parameter, enabled, limit?, threshold?}], last_triggered_at?, last_evaluated_at?, created_at, updated_at}"
       - "400 {error} validation message"
       - "401 {error}"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-038, F-API-031]
     disposition: replace
@@ -451,7 +453,7 @@ routes:
       - "400 {error}"
       - "401 {error}"
       - "404 {error} Alert rule not found"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-039, F-API-031]
     disposition: replace
@@ -472,7 +474,7 @@ routes:
       - "400 {error} id query param is required"
       - "401 {error}"
       - "404 {error} Alert rule not found"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-040, F-API-031]
     disposition: replace
@@ -494,7 +496,8 @@ routes:
       - "401 {error}"
       - "404 {error} Alert rule not found"
       - "502 {success: false, error} N webhook notifications failed"
-    timeout: "10 s per webhook call, all sent at once (alerts/notifications.ts:218); no agent fetch"
+    timeout_ms: 10000
+    timeout_note: "per webhook call, all sent at once (alerts/notifications.ts:218); no agent fetch"
     consumers: [web]
     features: [F-API-041, F-API-031]
     disposition: replace
@@ -512,7 +515,7 @@ routes:
     request: {query: "limit, default 100, clamped 1..500"}
     responses:
       - "200 array of {id, alert_rule_id?, webhook_id?, agent_id?, status: success|failed, error_message?, payload (JSON string), created_at}, newest first"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-042]
     disposition: replace
@@ -531,7 +534,7 @@ routes:
     request: {}
     responses:
       - "200 {total, last24h, success, failed} (numbers; success and failed count all time)"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-043]
     disposition: replace
@@ -552,7 +555,8 @@ routes:
       - "401 {error}"
       - "409 {success: false, ...} a cycle is already running"
       - "500 {success: false, ...} cycle errors"
-    timeout: "no route limit; the cycle runs in the request with 20 s per agent log fetch and 10 s per webhook call"
+    timeout_ms: none
+    timeout_note: "no route limit; the cycle runs in the request with 20000 ms per agent log fetch and 10000 ms per webhook call"
     consumers: [web]
     features: [F-API-044, F-API-031]
     disposition: replace
@@ -572,7 +576,7 @@ routes:
     request: {}
     responses:
       - "200 {enabled, available, provider, providers: [{base_url, available, cooldown_until, last_error, consecutive_failures, success_count, failure_count}], provider_available, local_db_path, local_db_loaded, local_db_error, timeout_ms, max_ips_per_request, max_concurrent_lookups, cache_ttl_ms, unknown_cache_ttl_ms, cache_entries, max_cache_entries}"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-API-014]
     disposition: replace
@@ -592,7 +596,8 @@ routes:
       - "200 {locations: [{ipAddress, country, city?, latitude?, longitude?}], count: number}"
       - "400 {error} ips must be an array of IP strings"
       - "400 {error} Too many IPs: maximum is N per request"
-    timeout: per provider call inside the resolver (T14.2 bounds it)
+    timeout_ms: 3500
+    timeout_note: "per provider call, GEOIP_LOOKUP_TIMEOUT_MS (default 3500, 250..15000); T14.2 bounds the whole request"
     consumers: [web]
     features: [F-API-015]
     disposition: replace
@@ -615,7 +620,7 @@ routes:
       - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
-    timeout: none
+    timeout_ms: none
     consumers: [none]
     features: [F-API-016]
     disposition: replace
@@ -638,7 +643,8 @@ routes:
       - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
-    timeout: as /api/location/lookup
+    timeout_ms: 3500
+    timeout_note: "per provider call, GEOIP_LOOKUP_TIMEOUT_MS (default 3500, 250..15000); T14.2 bounds the whole request"
     consumers: [none]
     features: [F-API-017]
     disposition: replace
@@ -660,7 +666,8 @@ routes:
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
       - "500 {error: Internal error, message}"
-    timeout: none (the private client gives up after 10 s on the connection check)
+    timeout_ms: none
+    timeout_note: "the private client gives up after 10 s on the connection check"
     consumers: [mobile]
     features: [F-API-018, F-MOBILE-023]
     disposition: replace
@@ -684,7 +691,7 @@ routes:
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
       - "500 {error: Internal error, message}"
-    timeout: none
+    timeout_ms: none
     consumers: [mobile-unused]
     features: [F-API-019, F-MOBILE-028]
     disposition: replace
@@ -706,7 +713,7 @@ routes:
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
       - "500 {error: Internal error, message}"
-    timeout: none
+    timeout_ms: none
     consumers: [mobile-unused]
     features: [F-API-021, F-MOBILE-028]
     disposition: replace
@@ -729,7 +736,7 @@ routes:
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
       - "500 {error: Internal error, message}"
-    timeout: none
+    timeout_ms: none
     consumers: [mobile-unused]
     features: [F-API-022, F-MOBILE-028]
     disposition: replace
@@ -751,7 +758,7 @@ routes:
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
       - "500 {error: Internal error, message}"
-    timeout: none
+    timeout_ms: none
     consumers: [mobile-unused]
     features: [F-API-023, F-MOBILE-028]
     disposition: replace
@@ -774,7 +781,7 @@ routes:
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
       - "500 {error: Internal error, message}"
-    timeout: none
+    timeout_ms: none
     consumers: [mobile-unused]
     features: [F-API-024, F-MOBILE-028]
     disposition: replace
@@ -795,7 +802,7 @@ routes:
       - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
-    timeout: none
+    timeout_ms: none
     consumers: [none]
     features: [F-API-025]
     disposition: replace
@@ -816,7 +823,7 @@ routes:
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
       - "500 {error: Internal error, message}"
-    timeout: none
+    timeout_ms: none
     consumers: [mobile-unused]
     features: [F-API-026, F-MOBILE-028]
     disposition: replace
@@ -837,12 +844,13 @@ routes:
       - "200 {stats: [{country, count, percentage}], locations: [{ip, country, city?, latitude?, longitude?, count}] (top 50), hasGeoData, resolverStatus, cacheStats: {size, maxEntries}} from the last 1,000 access lines"
       - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
       - "404 {error: Agent not found, message}"
-      - "agent status passed through with {error: Failed to fetch logs, message: HTTP <status>} when the agent answers non-2xx"
+      - "passthrough agent non-2xx status with {error: Failed to fetch logs, message: HTTP <status>}"
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
       - "500 {error: Internal error, message}"
       - "504 {error: Agent timeout, message}"
-    timeout: "10 s to the agent GET /api/logs/access?lines=1000; result cached 20 s, cache capped at 500 entries"
+    timeout_ms: 10000
+    timeout_note: "to the agent GET /api/logs/access?lines=1000; result cached 20 s, cache capped at 500 entries"
     consumers: [mobile]
     features: [F-API-020, F-MOBILE-027]
     disposition: replace
@@ -861,14 +869,15 @@ routes:
     auth: MOBILE_API_KEY; agent from X-Agent-Id (400 missing, 404 unknown); dashboard adds the agent's Bearer token
     request: {header: "X-Agent-Id", note: "any path and query is forwarded to the agent with /api/mobile/ rewritten to /api/"}
     responses:
-      - "agent status and body as returned"
+      - "passthrough agent status and body as returned"
       - "400 {error: Missing agent id, message}"
       - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
       - "404 {error: Agent not found, message}"
       - "502 {error: Agent unreachable, agentId, message}"
       - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
       - "204 OPTIONS preflight with CORS headers, answered before the key check"
-    timeout: 3,600,000 ms proxy and socket timeout (for streams)
+    timeout_ms: 3600000
+    timeout_note: "proxy and socket timeout, sized for streams"
     consumers: [mobile]
     features: [F-API-027, F-API-028, F-MOBILE-024, F-MOBILE-025]
     disposition: retire
@@ -891,8 +900,15 @@ routes:
     auth: as /api/mobile/logs/*
     request: {header: "X-Agent-Id"}
     responses:
-      - "as /api/mobile/logs/*"
-    timeout: 3,600,000 ms
+      - "passthrough agent status and body as returned"
+      - "400 {error: Missing agent id, message}"
+      - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
+      - "404 {error: Agent not found, message}"
+      - "502 {error: Agent unreachable, agentId, message}"
+      - "503 {error: Mobile API disabled, message} when MOBILE_API_KEY is unset"
+      - "204 OPTIONS preflight with CORS headers, answered before the key check"
+    timeout_ms: 3600000
+    timeout_note: "proxy and socket timeout"
     consumers: [mobile]
     features: [F-API-027, F-MOBILE-026]
     disposition: retire
@@ -911,11 +927,12 @@ routes:
     auth: none on the dashboard; agent from X-Agent-Id (400 missing, 404 unknown); dashboard adds the agent's Bearer token
     request: {header: "X-Agent-Id", note: "any method, path and query under /api/logs is forwarded"}
     responses:
-      - "agent status and body as returned"
+      - "passthrough agent status and body as returned"
       - "400 {error: Missing agent id, message}"
       - "404 {error: Agent not found, message}"
       - "502 {error: Agent unreachable, agentId, message}"
-    timeout: 3,600,000 ms proxy and socket timeout
+    timeout_ms: 3600000
+    timeout_note: "proxy and socket timeout"
     consumers: [web]
     features: [F-API-029]
     disposition: retire
@@ -935,8 +952,12 @@ routes:
     auth: as /api/logs/*
     request: {header: "X-Agent-Id"}
     responses:
-      - "as /api/logs/*"
-    timeout: 3,600,000 ms
+      - "passthrough agent status and body as returned"
+      - "400 {error: Missing agent id, message}"
+      - "404 {error: Agent not found, message}"
+      - "502 {error: Agent unreachable, agentId, message}"
+    timeout_ms: 3600000
+    timeout_note: "proxy and socket timeout"
     consumers: [web]
     features: [F-API-030]
     disposition: retire
@@ -955,9 +976,9 @@ routes:
     auth: none
     request: {}
     responses:
-      - "with web/dist present: 200 embedded web UI, SPA fallback, /api/ paths 404, /assets immutable"
-      - "otherwise: 200 {status: ok, service: traefik-log-dashboard-agent, version}"
-    timeout: none
+      - "200 embedded web UI when web/dist is present (SPA fallback, /api/ paths 404, /assets immutable)"
+      - "200 {status: ok, service: traefik-log-dashboard-agent, version} when web/dist is absent"
+    timeout_ms: none
     consumers: [browser, probes]
     features: [F-AGENT-001, F-AGENT-002, F-AGENT-003]
     disposition: replace
@@ -979,7 +1000,7 @@ routes:
     responses:
       - "200 {status, access_path, access_path_exists, error_path, error_path_exists, system_monitoring, auth_enabled, parser_metrics}"
       - "429 rate limited (health probes share the limiter)"
-    timeout: none
+    timeout_ms: none
     consumers: [web, mobile-unused, scheduler, dashboard-server, probes]
     features: [F-AGENT-005, F-AGENT-029, F-UI-061, F-JOB-008, F-PLATFORM-009, F-PLATFORM-012, F-PLATFORM-013, F-PLATFORM-017]
     disposition: replace
@@ -1004,7 +1025,8 @@ routes:
       - "400 malicious pattern detected"
       - "429 rate limited with Retry-After"
       - "500 {error} read failure"
-    timeout: none on the agent
+    timeout_ms: none
+    timeout_note: "none on the agent; the dashboard and mobile passthroughs apply 3600000 ms"
     consumers: [web, mobile, cli, scheduler]
     features: [F-AGENT-006, F-AGENT-031, F-AGENT-035, F-CLI-035, F-JOB-007, F-MOBILE-024]
     disposition: replace
@@ -1031,7 +1053,7 @@ routes:
       - "401 text error"
       - "429 rate limited"
       - "500 {error}"
-    timeout: none
+    timeout_ms: none
     consumers: [web, mobile-unused, cli]
     features: [F-AGENT-007, F-AGENT-035, F-CLI-036]
     disposition: replace
@@ -1054,7 +1076,7 @@ routes:
       - "400 {error} filename is required"
       - "401 text error"
       - "404 or 500 {error} read failure"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-AGENT-008]
     disposition: replace
@@ -1077,7 +1099,8 @@ routes:
       - "200 text/event-stream; see streams.comparison"
       - "401 text error"
       - "503 {error: too many streaming clients} JSON, before the stream starts"
-    timeout: "stream ends after TRAEFIK_LOG_DASHBOARD_STREAM_MAX_DURATION_SEC with event end"
+    timeout_ms: none
+    timeout_note: "the agent ends the stream after TRAEFIK_LOG_DASHBOARD_STREAM_MAX_DURATION_SEC with event end"
     consumers: [web, mobile]
     features: [F-AGENT-009, F-AGENT-010, F-AGENT-033, F-MOBILE-025]
     disposition: replace
@@ -1094,10 +1117,13 @@ routes:
     path: /stream
     source: agent/cmd/agent/main.go:32
     auth: Bearer token when set
-    request: {query: "as /api/logs/stream"}
+    request: {query: "position (-2 tracked default, -1 tail, N byte offset)"}
     responses:
-      - "as /api/logs/stream"
-    timeout: as /api/logs/stream
+      - "200 text/event-stream; see streams.comparison"
+      - "401 text error"
+      - "503 {error: too many streaming clients} JSON, before the stream starts"
+    timeout_ms: none
+    timeout_note: "the agent ends the stream after TRAEFIK_LOG_DASHBOARD_STREAM_MAX_DURATION_SEC with event end"
     consumers: [none]
     features: [F-AGENT-011]
     aliases: [L-AGENT-LOGS-STREAM]
@@ -1117,7 +1143,7 @@ routes:
       - "200 {files: [{name, size, extension}], summary: {total_size, log_files_size, compressed_files_size, total_files, log_files_count, compressed_files_count}}"
       - "401 text error"
       - "500 {error}"
-    timeout: none
+    timeout_ms: none
     consumers: [web]
     features: [F-AGENT-012]
     disposition: replace
@@ -1140,7 +1166,7 @@ routes:
       - "200 {status: disabled, system_monitoring: false, message, resources_available: false} when monitoring is off"
       - "401 text error"
       - "500 {error} when the system measurement fails"
-    timeout: none
+    timeout_ms: none
     consumers: [web, mobile, cli, dashboard-server]
     features: [F-AGENT-013, F-AGENT-034, F-CLI-037, F-MOBILE-026, F-UI-061]
     disposition: replace
@@ -1160,8 +1186,11 @@ routes:
     auth: Bearer token when set
     request: {}
     responses:
-      - "as /api/system/resources"
-    timeout: none
+      - "200 {uptime, timestamp, cpu: {model, cores, speed, usage_percent, coreUsage}, memory: {free, available, used, total, used_percent}, disk: {total, used, free, used_percent} (of /)}"
+      - "200 {status: disabled, system_monitoring: false, message, resources_available: false} when monitoring is off"
+      - "401 text error"
+      - "500 {error} when the system measurement fails"
+    timeout_ms: none
     consumers: [none]
     features: [F-AGENT-014]
     aliases: [L-AGENT-SYSTEM-RESOURCES]
@@ -1183,7 +1212,8 @@ routes:
       - "401 text error"
       - "405 method not allowed (not POST)"
       - "502 {success: false, error} delivery failed"
-    timeout: "10 s for the outbound Discord or Telegram call (agent/internal/dashboard/notifications.go:11)"
+    timeout_ms: 10000
+    timeout_note: "outbound Discord or Telegram call (agent/internal/dashboard/notifications.go:11)"
     consumers: [web-direct]
     features: [F-AGENT-015, F-INTEG-006, F-INTEG-007, F-UI-077]
     disposition: retire
@@ -1200,25 +1230,35 @@ routes:
 documented_only:
   - path: /api/webhooks
     where: QUICK_START_GUIDE.md
-    replacement: GET /api/v1/notifications/destinations
+    replacement:
+      operation: GET /api/v1/notifications/destinations
   - path: /api/webhooks/test
     where: QUICK_START_GUIDE.md
-    replacement: POST /api/v1/notifications/destinations/test
+    replacement:
+      operation: POST /api/v1/notifications/destinations/test
   - path: /api/alerts
     where: QUICK_START_GUIDE.md
-    replacement: GET /api/v1/alerts/rules
+    replacement:
+      operation: GET /api/v1/alerts/rules
   - path: /api/historical/config
     where: QUICK_START_GUIDE.md
-    replacement: none (historical settings become part of /api/v1/settings, T12.3)
+    replacement:
+      operation: GET /api/v1/settings
+      notes: "historical settings become part of the settings resource (T12.3)"
   - path: /api/historical/data
     where: QUICK_START_GUIDE.md
-    replacement: GET /api/v1/metrics/traffic with an interval (T12.2)
+    replacement:
+      operation: GET /api/v1/metrics/traffic
+      notes: "with an interval (T12.2)"
   - path: /api/logs/metrics
     where: "issue #144"
-    replacement: GET /api/v1/metrics/overview (metrics are computed in the browser in v3)
+    replacement:
+      operation: GET /api/v1/metrics/overview
+      notes: "metrics are computed in the browser in v3"
   - path: /api/system/stats
     where: "issue #144"
-    replacement: GET /api/v1/agents/{agentId}/system
+    replacement:
+      operation: GET /api/v1/agents/{agentId}/system
 
 # "/api/..." strings in the web client that are not request URLs.
 not_calls:
@@ -1366,9 +1406,9 @@ issues:
       exist; the route is /api/system/resources.
     disposition: replace
     replacement:
-      - "/api/logs/metrics -> GET /api/v1/metrics/overview (T12.2)"
-      - "/api/location/lookup -> POST /api/v1/geography/lookup (T14.3)"
-      - "/api/system/stats -> GET /api/v1/agents/{agentId}/system (T11.5)"
+      - {path: /api/logs/metrics, operation: GET /api/v1/metrics/overview, owner: T12.2}
+      - {path: /api/location/lookup, operation: POST /api/v1/geography/lookup, owner: T14.3}
+      - {path: /api/system/stats, operation: "GET /api/v1/agents/{agentId}/system", owner: T11.5}
     regression_test: T06.1/reg-i144-missing-broken-api-endpoints
     tests_owner: T06.4 (fixtures for each replacement, plus 404 JSON for unknown /api/v1 paths)
   - issue: 153
