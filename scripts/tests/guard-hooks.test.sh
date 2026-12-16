@@ -90,12 +90,14 @@ echo '# staged paths (pre-commit)'
 for p in 'x/.hidden-tool/a.md' 'sub/TOOLNOTES.md' 'skills/a/SKILL.md' 'team-session/x' \
 	'a.db-wal' 'k.keystore' '.env' '.env.local' 'agent/data/new.db' 'cache/app.sqlite3' \
 	'certs/site.key' 'certs/site.pem' 'store.p12' 'plan/agent-tasks/T1.md' 'superpowers/x' \
-	'my dir/.env' 'APP.DB' 'docs/NOTES.MD'; do
+	'my dir/.env' 'APP.DB' 'docs/NOTES.MD' 'SESSION-NOTES.md' 'PLAN.v2.md' \
+	'certs/server.crt' 'server.pfx' 'home/id_ed25519'; do
 	expect reject "rejects $p" commit_path "$(new_repo)" "$p"
 done
 for p in '.env.example' '.github/workflows/x.yml' 'README.md' 'CHANGELOG.md' \
 	'QUICK_START_GUIDE.md' 'agent/.env.example' 'dashboard/.dockerignore' \
-	'charts/x/.helmignore' 'docs/guide.md' 'agent/cmd/main.go' 'dir with space/file name.txt'; do
+	'charts/x/.helmignore' 'docs/guide.md' 'agent/cmd/main.go' 'dir with space/file name.txt' \
+	'docs/release-notes-v2.md' 'docs/v1.2.md'; do
 	expect pass "accepts $p" commit_path "$(new_repo)" "$p"
 done
 

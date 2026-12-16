@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rejects paths that must stay out of the repository: hidden tool and editor
 # folders, upper-case Markdown note files, planning and session folders,
-# runtime databases, environment files, and keys or keystores.
+# runtime databases, environment files, and keys, certificates or keystores.
 #
 # Usage:
 #   scripts/guard-paths.sh --staged         paths added or changed in the index
@@ -17,6 +17,10 @@
 #
 # Exit status: 0 nothing rejected, 1 paths rejected, 2 usage error.
 set -euo pipefail
+if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3))); then
+	echo "${0##*/}: needs bash 4.3 or later (this is $BASH_VERSION)." >&2
+	exit 2
+fi
 
 # Hidden names that a reviewed change needs. Anything else starting with a dot
 # is rejected.
@@ -26,7 +30,8 @@ allowed_hidden='^(\.github|\.githooks|\.gitignore|\.gitattributes|\.dockerignore
 allowed_upper_md='^(README|CONTRIBUTING|LICENSE|SECURITY|CODE_OF_CONDUCT|QUICK_START_GUIDE|CHANGELOG)\.md$'
 blocked_folder='^(skills|team-session|superpowers|agent-tasks)$'
 database='\.(db(-wal|-shm)?|sqlite[^/]*)$'
-key_file='\.(jks|keystore|p12|mobileprovision|pem|key)$'
+key_file='\.(jks|keystore|p12|pfx|p8|ppk|mobileprovision|pem|key|crt|cer|der)$'
+ssh_key='^id_(rsa|dsa|ecdsa|ed25519)$'
 
 usage() {
 	echo "usage: $0 --staged | --range REV... | --tree [REV]" >&2
@@ -78,7 +83,7 @@ reason_for() { # reason_for <path>: prints why the path is rejected, or nothing
 		echo 'runtime database'
 		return
 	fi
-	if [[ $lower =~ $key_file ]]; then
+	if [[ $lower =~ $key_file || $lower =~ $ssh_key ]]; then
 		echo 'key or keystore'
 		return
 	fi
@@ -96,7 +101,7 @@ reason_for() { # reason_for <path>: prints why the path is rejected, or nothing
 		[[ $rest == */* ]] || break
 		rest="${rest#*/}"
 	done
-	if [[ $base == *.* && ${lower##*.} == md && ${base%.*} =~ ^[A-Z0-9_]+$ && ! $base =~ $allowed_upper_md ]]; then
+	if [[ $base == *.* && ${lower##*.} == md && ${base%%.*} =~ ^[A-Z0-9_-]+$ && ${base%%.*} =~ [A-Z] && ! $base =~ $allowed_upper_md ]]; then
 		echo 'upper-case Markdown note file'
 		return
 	fi

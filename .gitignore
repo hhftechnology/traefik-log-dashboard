@@ -143,3 +143,15 @@ dist
 *.jks
 *.keystore
 *.p12
+*.pfx
+*.p8
+*.ppk
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519

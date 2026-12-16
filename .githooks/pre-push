@@ -8,8 +8,12 @@
 # being updated nor any remote-tracking branch of the target remote (such as
 # origin/dev-dashboard) already has. Commits from other remotes are checked.
 # With no remote-tracking branches (a clone that was never fetched) the whole
-# history of the ref is checked, so run git fetch first.
+# history of the ref is checked, so run git fetch <remote> first.
 set -euo pipefail
+if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3))); then
+	echo "${0##*/}: needs bash 4.3 or later (this is $BASH_VERSION)." >&2
+	exit 2
+fi
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 guard="$here/../scripts/guard-paths.sh"
@@ -29,7 +33,12 @@ else
 	done
 fi
 known=()
-[ -z "$target" ] || known=(--not --remotes="$target/*")
+if [ -n "$target" ] && [ -n "$(git for-each-ref --count=1 "refs/remotes/$target/")" ]; then
+	known=(--not --remotes="$target/*")
+else
+	echo "pre-push: no remote-tracking branches found for ${target:-$remote_url}, so the whole history of each pushed branch is checked." >&2
+fi
+fetch_hint="git fetch ${target:-<remote>}"
 identity_file="$(git rev-parse --git-path info/local-identity)"
 msg="$(mktemp)"
 trap 'rm -f "$msg"' EXIT
@@ -71,7 +80,7 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
 		fi
 	done
 	if [ "$ref_status" -ne 0 ]; then
-		echo "pre-push: fix the commits above on $local_ref, then push again. If they are already upstream, run git fetch first." >&2
+		echo "pre-push: fix the commits above on $local_ref, then push again. If they are already upstream, run $fetch_hint first." >&2
 		status=1
 	fi
 done
