@@ -1,0 +1,16 @@
+{
+  "allow": [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "0BSD",
+    "MPL-2.0",
+    "CC0-1.0",
+    "BlueOak-1.0.0"
+  ],
+  "ownModules": [
+    "github.com/hhftechnology/traefik-log-dashboard"
+  ]
+}

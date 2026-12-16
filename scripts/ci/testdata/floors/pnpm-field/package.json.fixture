@@ -1,0 +1,8 @@
+{
+  "name": "field",
+  "private": true,
+  "packageManager": "pnpm@12.0.0-alpha.3",
+  "pnpm": {
+    "overrides": { "esbuild": "^0.28.1" }
+  }
+}

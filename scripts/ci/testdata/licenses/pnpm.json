@@ -1,0 +1,8 @@
+{
+  "MIT": [{ "name": "example-mit", "versions": ["1.0.0"] }],
+  "(MIT OR CC0-1.0)": [{ "name": "example-either", "versions": ["1.0.0"] }],
+  "MIT AND ISC": [{ "name": "example-both", "versions": ["1.0.0"] }],
+  "MIT AND GPL-3.0-only": [{ "name": "example-mixed", "versions": ["1.0.0"] }],
+  "GPL-3.0-only": [{ "name": "example-gpl", "versions": ["1.0.0", "1.1.0"] }],
+  "Unknown": [{ "name": "example-unknown", "versions": ["0.1.0"] }]
+}

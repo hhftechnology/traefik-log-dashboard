@@ -1,0 +1,18 @@
+lockfileVersion: '9.0'
+
+packages:
+
+  '@playwright/mcp@0.0.84':
+    resolution: {integrity: sha512-AAAA}
+
+  '@vitest/ui@5.1.2':
+    resolution: {integrity: sha512-AAAA}
+
+  esbuild@0.28.2:
+    resolution: {integrity: sha512-AAAA}
+
+  react-server-dom-webpack@19.1.10:
+    resolution: {integrity: sha512-AAAA}
+
+  vite@8.4.3:
+    resolution: {integrity: sha512-AAAA}

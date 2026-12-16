@@ -6,7 +6,10 @@
 // It checks that:
 //   - the go job's module matrix lists every Go module in the repository,
 //   - the web job runs each required dashboard script,
-//   - the images job builds both images for their platforms without pushing,
+//   - the images job builds both images for each of their platforms without
+//     pushing and scans every build, and the gate checks every scan report,
+//   - the deps and secrets jobs run the floors, audit, license and secret
+//     checks with nothing ignored,
 //   - every uses: is a local workflow or a full commit SHA with a # vX.Y.Z
 //     comment, and every checkout keeps no credentials (and, in checks.yml,
 //     checks out the revision it was given),
@@ -149,18 +152,52 @@ test('the web job runs every required dashboard script', () => {
   }
 });
 
-test('the images job builds both images for their platforms without pushing', () => {
-  const images = jobs(read(CHECKS)).images;
+test('the images job builds and scans both images for each of their platforms without pushing', () => {
+  const all = jobs(read(CHECKS));
+  const images = all.images;
   assert.ok(images, 'checks.yml has no images job');
   const text = images.join('\n');
   assert.match(text, /if: \$\{\{ !inputs\.publish \}\}/, 'the images job does not depend on the publish input');
-  for (const [component, platforms] of Object.entries(PLATFORMS)) {
-    const entry = text.indexOf(`component: ${component}`);
-    assert.notEqual(entry, -1, `the images matrix has no ${component}`);
-    const line = text.slice(entry).split('\n').find((l) => l.includes('platforms:'));
-    assert.equal(line?.split('platforms:')[1].trim(), platforms.join(','), `${component} platforms`);
+  const built = [];
+  let component = null;
+  for (const line of images) {
+    const name = line.match(/^\s*- component: (\S+)$/);
+    if (name) component = name[1];
+    const platform = line.match(/^\s*platform: (\S+)$/);
+    if (platform && component) built.push(`${component} ${platform[1]}`);
   }
+  const want = Object.entries(PLATFORMS).flatMap(([name, platforms]) => platforms.map((p) => `${name} ${p}`));
+  assert.deepEqual(built.sort(), want.sort(), 'the images matrix does not list each component and platform once');
   assert.doesNotMatch(text, /push:\s*(true|\$\{\{)|type=registry|push=true/, 'the images job pushes');
+  assert.match(text, /scripts\/ci\/scan-image\.sh/, 'the images job does not scan the build');
+  assert.doesNotMatch(text, /continue-on-error/, 'a failed scan must fail the job');
+  const gate = all.gate.join('\n');
+  for (const report of want.map((entry) => entry.replace(' linux/', '-').replace('/v7', 'v7').replace('/', ''))) {
+    assert.ok(gate.includes(report), `the gate does not check the ${report} scan report`);
+  }
+});
+
+test('the deps and secrets jobs check every project with nothing ignored', () => {
+  const all = jobs(read(CHECKS));
+  const deps = all.deps?.join('\n') ?? '';
+  assert.ok(deps, 'checks.yml has no deps job');
+  for (const script of ['floors.mjs', 'audit.mjs', 'licenses.mjs']) {
+    assert.ok(deps.includes(`scripts/ci/${script}`), `the deps job does not run ${script}`);
+  }
+  const projects = deps.match(/^\s*PROJECTS: (.*)$/m)?.[1].trim().split(/\s+/) ?? [];
+  for (const project of ['dashboard', 'dashboard/runtime', 'tests/baseline/capture']) {
+    assert.ok(projects.includes(project), `the deps job does not check ${project}`);
+  }
+  assert.match(deps, /pnpm install --frozen-lockfile/);
+  const secrets = all.secrets?.join('\n') ?? '';
+  assert.ok(secrets, 'checks.yml has no secrets job');
+  assert.match(secrets, /gitleaks git /);
+  assert.match(secrets, /gitleaks dir /);
+  assert.equal(secrets.match(/--ignore-gitleaks-allow --gitleaks-ignore-path "\$empty"/g)?.length, 2,
+    'gitleaks must read no ignore file and honour no inline allow');
+  for (const file of ['.trivyignore', '.trivyignore.yaml', '.gitleaksignore', '.gitleaks.toml']) {
+    assert.ok(!exists(file), `${file} must not exist`);
+  }
 });
 
 test('every action is pinned to a full commit SHA with its version', () => {

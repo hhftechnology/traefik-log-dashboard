@@ -1,0 +1,26 @@
+{
+  "advisories": {
+    "1001": {
+      "github_advisory_id": "GHSA-aaaa-bbbb-cccc",
+      "module_name": "example-high",
+      "severity": "high",
+      "title": "Synthetic high advisory",
+      "findings": [{ "version": "1.0.0", "paths": [".>example-high"] }]
+    },
+    "1002": {
+      "github_advisory_id": "GHSA-dddd-eeee-ffff",
+      "module_name": "example-critical",
+      "severity": "critical",
+      "title": "Synthetic critical advisory",
+      "findings": [{ "version": "2.0.0", "paths": [".>a>example-critical"] }, { "version": "2.1.0", "paths": [".>b>example-critical"] }]
+    },
+    "1003": {
+      "github_advisory_id": "GHSA-gggg-hhhh-iiii",
+      "module_name": "example-moderate",
+      "severity": "moderate",
+      "title": "Synthetic moderate advisory",
+      "findings": [{ "version": "3.0.0", "paths": [".>example-moderate"] }]
+    }
+  },
+  "metadata": { "vulnerabilities": { "info": 0, "low": 0, "moderate": 1, "high": 1, "critical": 1 } }
+}
