@@ -93,7 +93,7 @@ jobs:
 
       - name: No npm or yarn lockfiles
         run: |
-          found="$(git ls-files -- '*package-lock.json' '*yarn.lock' '*npm-shrinkwrap.json' ':!docs/**')"
+          found="$(git ls-files -- '*package-lock.json' '*yarn.lock' '*npm-shrinkwrap.json')"
           if [ -n "$found" ]; then
             echo "Only pnpm-lock.yaml is used; remove these files:"
             echo "$found"
@@ -136,7 +136,7 @@ jobs:
       - name: Run yamllint
         run: |
           yamllint --strict --format github \
-            -d '{extends: default, rules: {line-length: disable, document-start: disable, truthy: {check-keys: false}, comments: {min-spaces-from-content: 1}}}' \
+            -d '{extends: default, rules: {line-length: disable, document-start: disable, truthy: {check-keys: false}, comments: {min-spaces-from-content: 1}, braces: {max-spaces-inside: 1}}}' \
             .github/workflows
 
       - name: Check that pull requests get no credentials and publish nothing
