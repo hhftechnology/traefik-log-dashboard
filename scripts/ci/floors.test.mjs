@@ -18,6 +18,7 @@ import { checkModulesState, checkTree, compareVersions, packageViolation } from 
 import { auditFindings } from './audit.mjs';
 import { allowed, goFindings, pnpmFindings } from './licenses.mjs';
 import { applyExceptions } from './exceptions.mjs';
+import { imageExceptions, imageFindings } from './image-findings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const testdata = join(here, 'testdata');
@@ -160,6 +161,26 @@ test('exceptions need an expiry, lapse on that date and must be removed once unu
   assert.equal(result.failures.length, 2, 'an exception applies to its own check only');
 });
 
+test('image findings are keyed by image, package and version, once each', () => {
+  const report = JSON.stringify({ Results: [
+    { Target: 'Node.js', Vulnerabilities: [
+      { VulnerabilityID: 'CVE-1', PkgName: 'tar', InstalledVersion: '7.5.22', PkgPath: 'usr/lib/npm/tar/package.json', Severity: 'HIGH', FixedVersion: '8.0.0' },
+      { VulnerabilityID: 'CVE-1', PkgName: 'tar', InstalledVersion: '7.5.22', PkgPath: 'usr/lib/other/tar/package.json', Severity: 'HIGH' },
+    ] },
+    { Target: 'app/main', Vulnerabilities: null },
+  ] });
+  assert.deepEqual(imageFindings(report, 'dashboard').map((f) => f.key), ['dashboard: CVE-1 tar@7.5.22']);
+  assert.deepEqual(imageFindings('{"Results":null}', 'agent'), []);
+  assert.throws(() => imageFindings('not json', 'agent'), /not JSON/);
+  const entries = [
+    { check: 'images', key: 'dashboard: CVE-1 tar@7.5.22' },
+    { check: 'images', key: 'agent: CVE-2 x@1' },
+    { check: 'audit', key: 'dashboard: GHSA-1 y@1' },
+  ];
+  assert.deepEqual(imageExceptions(entries, 'dashboard').map((e) => e.key),
+    ['dashboard: CVE-1 tar@7.5.22', 'dashboard: GHSA-1 y@1']);
+});
+
 test('the command-line checks exit 1 on a finding and 0 on a clean input', () => {
   const dir = mkdtempSync(join(tmpdir(), 'checks-'));
   const empty = join(dir, 'exceptions.json');
@@ -196,7 +217,7 @@ test('the command-line checks exit 1 on a finding and 0 on a clean input', () =>
 test('every exception in the repository has an owner decision field and expires', () => {
   const { exceptions } = JSON.parse(readFileSync(join(here, 'security-exceptions.json'), 'utf8'));
   for (const entry of exceptions) {
-    assert.ok(['floors', 'audit', 'licenses'].includes(entry.check), JSON.stringify(entry));
+    assert.ok(['floors', 'audit', 'licenses', 'images'].includes(entry.check), JSON.stringify(entry));
     assert.match(entry.expires, /^\d{4}-\d{2}-\d{2}$/);
     assert.equal(typeof entry.approvedBy, 'string');
     assert.ok(entry.until, `${entry.key} names no change that removes it`);

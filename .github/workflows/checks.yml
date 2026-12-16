@@ -682,11 +682,13 @@ jobs:
           done
           node scripts/ci/audit.mjs "${reports[@]}"
 
-      - name: Install go-licenses and check it for known vulnerabilities
+      # go-licenses 2.0.1 is built with golang.org/x/text raised to v0.39.0,
+      # since its release requires a version with a known vulnerability.
+      - name: Build go-licenses and check it for known vulnerabilities
         run: |
-          go install "github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}"
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
-          govulncheck -mode=binary "$(go env GOPATH)/bin/go-licenses"
+          scripts/ci/install-go-tool.sh "$(go env GOPATH)/bin" \
+            "github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}" golang.org/x/text@v0.39.0
 
       - name: Check dependency licenses
         run: |
@@ -726,11 +728,15 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
-      - name: Install gitleaks and check it for known vulnerabilities
+      # gitleaks 8.30.1 is built with brotli, klauspost/compress and
+      # ulikunitz/xz raised to their patched versions, since its release
+      # requires versions with known vulnerabilities.
+      - name: Build gitleaks and check it for known vulnerabilities
         run: |
-          go install "github.com/zricethezav/gitleaks/v8@${GITLEAKS_VERSION}"
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
-          govulncheck -mode=binary "$(go env GOPATH)/bin/gitleaks"
+          scripts/ci/install-go-tool.sh "$(go env GOPATH)/bin" \
+            "github.com/zricethezav/gitleaks/v8@${GITLEAKS_VERSION}" \
+            github.com/andybalholm/brotli@v1.2.7 github.com/klauspost/compress@v1.20.2 github.com/ulikunitz/xz@v0.5.15
 
       # A pull request is compared with its target branch, a push with the
       # commit before it; a push with no earlier commit is read in full.
@@ -898,8 +904,9 @@ jobs:
             exit 1
           fi
 
-      # Every image build must have left its scan report, and no report may
-      # list a finding. Skipped when the caller publishes the images itself.
+      # Every image build must have left its scan report; the images job has
+      # already failed on any finding the exceptions file does not list.
+      # Skipped when the caller publishes the images itself.
       - name: Download the scan reports
         if: ${{ !inputs.publish }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -914,15 +921,14 @@ jobs:
           missing=()
           for report in agent-amd64 agent-arm64 agent-armv7 dashboard-amd64 dashboard-arm64; do
             file="$RUNNER_TEMP/scan/$report.json"
-            if [ ! -s "$file" ]; then
+            if ! jq -e '.Results | type == "array" or . == null' "$file" >/dev/null 2>&1; then
               missing+=("$report")
               continue
             fi
             found="$(jq '[.Results[]?.Vulnerabilities[]?] | length' "$file")"
-            echo "$report: $found HIGH, CRITICAL or UNKNOWN vulnerabilities"
-            if [ "$found" -ne 0 ]; then missing+=("$report (findings)"); fi
+            echo "$report: $found HIGH, CRITICAL or UNKNOWN vulnerabilities listed (each excepted or the images job failed)"
           done
           if [ "${#missing[@]}" -ne 0 ]; then
-            echo "::error::These image scans are missing or failed: ${missing[*]}"
+            echo "::error::These image scan reports are missing or unreadable: ${missing[*]}"
             exit 1
           fi

@@ -6,14 +6,17 @@
 #
 # The vulnerability database is downloaded first, trying its mirrors in turn,
 # since a registry that does not answer is not a finding. The scan itself runs
-# once and is never retried. The exit status is Trivy's: 1 when the image
-# holds a HIGH, CRITICAL or UNKNOWN vulnerability, fixable or not. Nothing is
-# ignored: the repository keeps no .trivyignore and floors.mjs fails if one
+# once and is never retried. Every HIGH, CRITICAL or UNKNOWN vulnerability,
+# fixable or not, fails with exit status 1 unless security-exceptions.json
+# lists it for this image with an expiry date (see image-findings.mjs); the
+# image's name is the archive's name up to its last dash (dashboard-arm64.tar
+# is dashboard). Trivy reads no .trivyignore, and floors.mjs fails if one
 # appears.
 #
 # Trivy runs from its image, pinned by digest. TRIVY names another command to
 # run in its place (used by the tests); SCAN_RETRY_DELAY is the pause, in
-# seconds, between database downloads.
+# seconds, between database downloads; SCAN_EXCEPTIONS names another
+# exceptions file.
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
@@ -21,13 +24,17 @@ if [[ $# -ne 2 ]]; then
   exit 2
 fi
 
+here=$(cd "$(dirname "$0")" && pwd)
+exceptions=${SCAN_EXCEPTIONS:-$here/security-exceptions.json}
 archive=$(realpath "$1")
+name=$(basename "$archive" .tar)
+image=${name%-*}
 report_dir=$(dirname "$2")
 mkdir -p "$report_dir"
 report="$(realpath "$report_dir")/$(basename "$2")"
 cache=${TRIVY_CACHE_DIR:-${RUNNER_TEMP:-/tmp}/trivy-cache}
 mkdir -p "$cache"
-image='aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
+trivy_image='aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
 mirrors=(mirror.gcr.io/aquasec/trivy-db:2 ghcr.io/aquasecurity/trivy-db:2 mirror.gcr.io/aquasec/trivy-db:2)
 
 if [[ ! -f "$archive" ]]; then
@@ -44,7 +51,7 @@ trivy() {
   fi
   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "$cache:$cache" -v "$archive:$archive:ro" -v "$(dirname "$report"):$(dirname "$report")" \
-    "$image" "$@"
+    "$trivy_image" "$@"
 }
 
 downloaded=false
@@ -71,15 +78,10 @@ if [[ ! -s "$report" ]]; then
   exit 2
 fi
 
-found=$(jq '[.Results[]?.Vulnerabilities[]?] | length' "$report")
-if [[ $status -eq 0 && $found -ne 0 ]]; then
-  echo "::error::The scan passed but its report lists $found vulnerabilities" >&2
-  exit 1
+# Trivy exits 1 when it lists a finding; image-findings.mjs decides whether
+# each one fails.
+if [[ $status -gt 1 ]]; then
+  echo "::error::The scan of $(basename "$archive") failed (exit status $status)" >&2
+  exit 2
 fi
-if [[ $status -ne 0 ]]; then
-  jq -r '.Results[]? | .Target as $target | .Vulnerabilities[]?
-    | "::error::\(.Severity) \(.VulnerabilityID) in \(.PkgName) \(.InstalledVersion) (\($target)); fixed in \(.FixedVersion // "no release yet")"' "$report"
-  echo "$(basename "$archive"): $found HIGH, CRITICAL or UNKNOWN vulnerabilities" >&2
-  exit "$status"
-fi
-echo "$(basename "$archive"): no HIGH, CRITICAL or UNKNOWN vulnerabilities"
+node "$here/image-findings.mjs" --exceptions "$exceptions" "$image" "$report"

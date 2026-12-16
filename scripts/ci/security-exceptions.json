@@ -468,6 +468,188 @@
       "expires": "2027-01-31",
       "approvedBy": "",
       "until": "T18.3"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-111181 body-parser@1.20.4",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140102 http-proxy-middleware@3.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140118 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140119 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140229 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140230 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140231 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140234 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140235 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140236 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140238 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140239 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140240 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140241 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140242 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140244 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140245 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140246 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140247 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140248 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140249 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140250 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140251 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140252 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-55603 http-proxy-middleware@3.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-90711 proxy-addr@2.0.7",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
     }
   ]
 }

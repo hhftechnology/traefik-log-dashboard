@@ -1,8 +1,8 @@
-// Owner-approved exceptions for the dependency checks (floors, audit,
-// licenses). Built-ins only.
+// Owner-approved exceptions for the dependency and image checks (floors,
+// audit, licenses, images). Built-ins only.
 //
 // scripts/ci/security-exceptions.json holds a list of entries:
-//   { "check": "floors" | "audit" | "licenses",
+//   { "check": "floors" | "audit" | "licenses" | "images",
 //     "key": the exact key the check prints for one finding,
 //     "expires": "YYYY-MM-DD",
 //     "approvedBy": the owner who accepted it, or "" while it waits,
