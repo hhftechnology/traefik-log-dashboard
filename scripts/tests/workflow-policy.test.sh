@@ -1,0 +1,359 @@
+#!/usr/bin/env bash
+# Checks that no GitHub Actions workflow a pull request can start gets
+# credentials or publishes anything. A workflow fails when it uses the
+# pull_request_target trigger at all, or, when it runs on pull_request or
+# workflow_run (which a pull request's own workflows can set off):
+#   - it references secrets in any form (secrets.<name>, secrets['<name>'],
+#     toJSON(secrets) or "secrets: inherit"),
+#   - it references the workflow's GitHub token (github.token),
+#   - it logs in to a registry with docker/login-action,
+#   - a step sets push: to true or to an expression,
+#   - it has no top-level permissions block, or that block or any job's
+#     permissions grant write access (write-all, or any scope set to write),
+#   - a step or reusable workflow is not pinned to a full 40-character commit
+#     SHA (local ./ paths and docker:// images pinned by digest are allowed),
+#   - an actions/checkout step does not set persist-credentials: false.
+# A workflow whose pull_request trigger lists only the closed type runs on
+# the merged commit, not on the pull request's code; it is still checked,
+# since it is started by a pull request. One job may be listed in EXEMPT
+# below: such a job may use the GitHub token and write permissions, only when
+# its workflow's pull_request trigger lists the closed type alone. Secrets,
+# logins and pushes are never exempt.
+#
+# Paths given are read relative to the repository root.
+#
+# Usage:
+#   bash scripts/tests/workflow-policy.test.sh [workflow file...]
+#       checks the files given, or every .github/workflows/*.yml and *.yaml
+#   bash scripts/tests/workflow-policy.test.sh --self-test
+#       runs each rule against a small workflow that breaks only that rule
+#       and checks that the rule, and only that rule, fails it
+#
+# Needs python3 with PyYAML (set PYTHON to use another interpreter). Exits 1
+# and lists every finding when a check fails, 2 on a usage or setup error.
+
+set -euo pipefail
+
+python="${PYTHON:-python3}"
+if ! "$python" -I -c 'import yaml' > /dev/null 2>&1; then
+  echo "workflow policy: needs $python with PyYAML" >&2
+  exit 2
+fi
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+if [ "${1:-}" != "--self-test" ]; then
+  if [ "$#" -eq 0 ]; then
+    shopt -s nullglob
+    set -- .github/workflows/*.yml .github/workflows/*.yaml
+    shopt -u nullglob
+  fi
+  if [ "$#" -eq 0 ]; then
+    echo "workflow policy: no workflow files found" >&2
+    exit 2
+  fi
+fi
+
+exec "$python" -I - "$@" <<'PY'
+import os
+import re
+import sys
+
+import yaml
+
+SHA = re.compile(r"^[0-9a-f]{40}$")
+DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
+EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.S)
+SECRET_REF = re.compile(r"\bsecrets\b")
+TOKEN_REF = re.compile(r"\bgithub\s*(?:\.\s*token\b|\[\s*['\"]token['\"])", re.I)
+# A SHA in a uses: line is written in lower case, as GitHub shows it.
+
+# Jobs that may use the GitHub token and write permissions on a closed pull
+# request, keyed on (workflow file name, job id).
+EXEMPT = {
+    # Tags a merged dev-* pull request into main and starts the image build
+    # on the tag; its if: requires a merged pull request from this repository.
+    ("release.yml", "tag"): "tags merged releases",
+}
+
+
+class Loader(yaml.SafeLoader):
+    """Keeps 'on' as a string key (YAML 1.1 reads a bare on as true)."""
+
+
+Loader.yaml_implicit_resolvers = {
+    first: [(tag, regexp) for tag, regexp in resolvers if tag != "tag:yaml.org,2002:bool"]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+
+
+def is_true(value):
+    return value is True or (isinstance(value, str) and value.strip().lower() == "true")
+
+
+def is_false(value):
+    return value is False or (isinstance(value, str) and value.strip().lower() == "false")
+
+
+def triggers(doc):
+    on = doc.get("on", {})
+    if isinstance(on, str):
+        return {on: None}
+    if isinstance(on, list):
+        return {name: None for name in on}
+    if isinstance(on, dict):
+        return on
+    return {}
+
+
+def walk(node, path=""):
+    """Yields (path, key, value) for every mapping entry, depth first."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            here = f"{path}.{key}" if path else str(key)
+            yield here, key, value
+            yield from walk(value, here)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from walk(value, f"{path}[{index}]")
+
+
+def strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            yield from strings(key)
+            yield from strings(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from strings(value)
+
+
+def grants_write(permissions):
+    if isinstance(permissions, str):
+        return permissions.strip() == "write-all"
+    if isinstance(permissions, dict):
+        return any(str(value).strip() == "write" for value in permissions.values())
+    return False
+
+
+def pinned(uses):
+    if uses.startswith("./"):
+        return True
+    if uses.startswith("docker://"):
+        return bool(DIGEST.search(uses))
+    ref = uses.rpartition("@")[2] if "@" in uses else ""
+    return bool(SHA.match(ref))
+
+
+def action(uses):
+    return uses.split("@", 1)[0].lower() if isinstance(uses, str) else ""
+
+
+def closed_only(on):
+    spec = on.get("pull_request")
+    types = spec.get("types") if isinstance(spec, dict) else None
+    if isinstance(types, str):
+        types = [types]
+    return types == ["closed"] and "pull_request_target" not in on
+
+
+def references(node, where, findings):
+    for value in strings(node):
+        for expression in EXPRESSION.findall(value):
+            if SECRET_REF.search(expression):
+                findings.append(f"references a secret{where}: {value.strip()[:80]}")
+            if TOKEN_REF.search(expression):
+                findings.append(f"references the GitHub token{where}: {value.strip()[:80]}")
+
+
+def check(text, name="workflow.yml"):
+    """Returns (runs_on_pull_request, findings, exempt jobs) for one workflow."""
+    doc = yaml.load(text, Loader=Loader) or {}
+    if not isinstance(doc, dict):
+        return False, ["is not a workflow (the top level is not a mapping)"], []
+    on = triggers(doc)
+    findings = []
+    if "pull_request_target" in on:
+        findings.append("uses the pull_request_target trigger")
+    if not {"pull_request", "pull_request_target", "workflow_run"} & set(on):
+        return False, findings, []
+
+    jobs = doc.get("jobs") or {}
+    references({k: v for k, v in doc.items() if k != "jobs"}, "", findings)
+    exempt = []
+    for job_id, job in jobs.items():
+        job_findings = []
+        references(job, f" (jobs.{job_id})", job_findings)
+        if isinstance(job, dict) and grants_write(job.get("permissions")):
+            job_findings.append(f"grants write access (jobs.{job_id}): {job['permissions']}")
+        if (name, job_id) in EXEMPT and closed_only(on):
+            kept = [f for f in job_findings if "secret" in f]
+            if kept != job_findings:
+                exempt.append(f"jobs.{job_id} {EXEMPT[(name, job_id)]}")
+            job_findings = kept
+        findings.extend(job_findings)
+    for path, key, value in walk(doc):
+        if key == "secrets" and value == "inherit":
+            findings.append(f"passes every secret on ({path})")
+        if key == "uses" and isinstance(value, str):
+            if action(value) == "docker/login-action":
+                findings.append(f"logs in to a registry ({path})")
+            if not pinned(value):
+                findings.append(f"is not pinned to a commit SHA: {value} ({path})")
+        if key == "push" and path.endswith(".with.push"):
+            if is_true(value) or (isinstance(value, str) and "${{" in value):
+                findings.append(f"pushes an image: push: {value} ({path})")
+
+    if "permissions" not in doc:
+        findings.append("has no top-level permissions block")
+    elif grants_write(doc["permissions"]):
+        findings.append(f"grants write access at the top level: {doc['permissions']}")
+
+    for job_id, job in jobs.items():
+        for index, step in enumerate((job or {}).get("steps") or []):
+            if action((step or {}).get("uses")) == "actions/checkout":
+                persist = (step.get("with") or {}).get("persist-credentials")
+                if not is_false(persist):
+                    findings.append(
+                        f"checks out without persist-credentials: false (jobs.{job_id}.steps[{index}])"
+                    )
+    return True, list(dict.fromkeys(findings)), exempt
+
+
+def run(paths):
+    failed = 0
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                on_pr, findings, exempt = check(handle.read(), os.path.basename(path))
+        except (OSError, yaml.YAMLError) as error:
+            print(f"FAIL {path}: cannot be read: {error}")
+            failed += 1
+            continue
+        if findings:
+            failed += 1
+            for finding in findings:
+                print(f"FAIL {path}: {finding}")
+        elif on_pr and exempt:
+            print(f"ok   {path}: runs on pull requests; exempt: {'; '.join(exempt)}")
+        elif on_pr:
+            print(f"ok   {path}: runs on pull requests without credentials or publishing")
+        else:
+            print(f"ok   {path}: does not run on pull requests")
+    print(f"{len(paths) - failed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+GOOD = """\
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          push: false
+      - run: echo ok
+"""
+
+BAD = {
+    "pull_request_target": GOOD.replace("  pull_request:", "  pull_request_target:"),
+    "secret reference": GOOD.replace("echo ok", "echo ${{ secrets.TOKEN }}"),
+    "secret by index": GOOD.replace("echo ok", "echo ${{ secrets['TOKEN'] }}"),
+    "all secrets": GOOD.replace("echo ok", "echo ${{ toJSON(secrets) }}"),
+    "workflow-level secret": GOOD.replace("jobs:\n", "env:\n  T: ${{ secrets.TOKEN }}\njobs:\n"),
+    "GitHub token": GOOD.replace("echo ok", "echo ${{ github.token }}"),
+    "job write permission": GOOD.replace("    runs-on:", "    permissions:\n      packages: write\n    runs-on:"),
+    "job write-all": GOOD.replace("    runs-on:", "    permissions: write-all\n    runs-on:"),
+    "workflow_run with a secret": GOOD.replace("  pull_request:", "  workflow_run:").replace(
+        "echo ok", "echo ${{ secrets.TOKEN }}"
+    ),
+    "secrets inherit": GOOD.replace(
+        "jobs:\n", "jobs:\n  call:\n    uses: ./.github/workflows/x.yml\n    secrets: inherit\n"
+    ),
+    "registry login": GOOD.replace(
+        "      - run: echo ok",
+        "      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0\n"
+        "      - run: echo ok",
+    ),
+    "push true": GOOD.replace("push: false", "push: true"),
+    "push expression": GOOD.replace("push: false", "push: ${{ github.event_name != 'pull_request' }}"),
+    "no permissions": GOOD.replace("permissions:\n  contents: read\n", ""),
+    "write permission": GOOD.replace("contents: read", "contents: write"),
+    "write-all": GOOD.replace("permissions:\n  contents: read", "permissions: write-all"),
+    "tag instead of a SHA": GOOD.replace(
+        "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "actions/checkout@v7"
+    ),
+    "short SHA": GOOD.replace(
+        "docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc", "docker/build-push-action@c3c9e26"
+    ),
+    "unpinned docker image": GOOD.replace("      - run: echo ok", "      - uses: docker://alpine:3.25"),
+    "persisted credentials": GOOD.replace("persist-credentials: false", "persist-credentials: true"),
+    "checkout without with": GOOD.replace("        with:\n          persist-credentials: false\n", ""),
+}
+
+
+RELEASE = GOOD.replace("    branches: [main]", "    types: [closed]\n    branches: [main]").replace(
+    "  build:", "  tag:"
+).replace("    runs-on:", "    permissions:\n      contents: write\n    runs-on:").replace(
+    "echo ok", "echo ${{ github.token }}"
+)
+
+
+def self_test():
+    failed = 0
+    cases = [
+        ("exempt job on a closed pull request passes", check(RELEASE, "release.yml")[1], 0),
+        ("exempt job still fails on a secret", check(
+            RELEASE.replace("github.token", "secrets.TOKEN"), "release.yml")[1], 1),
+        ("exempt job fails on an opened pull request", check(
+            RELEASE.replace("types: [closed]", "types: [closed, opened]"), "release.yml")[1], 2),
+        ("unlisted job is not exempt", check(RELEASE, "other.yml")[1], 2),
+    ]
+    for name, findings, expected in cases:
+        if len(findings) == expected:
+            print(f"ok   {name}")
+        else:
+            print(f"FAIL {name}: expected {expected} findings, got {findings}")
+            failed += 1
+    on_pr, findings, _ = check(GOOD)
+    if on_pr and not findings:
+        print("ok   good workflow passes")
+    else:
+        print(f"FAIL good workflow: {findings}")
+        failed += 1
+    on_pr, findings, _ = check(GOOD.replace("  pull_request:", "  push:"))
+    if not on_pr and not findings:
+        print("ok   push-only workflow is not checked")
+    else:
+        print(f"FAIL push-only workflow: {findings}")
+        failed += 1
+    for name, text in BAD.items():
+        if text == GOOD:
+            print(f"FAIL {name}: the fixture did not change the good workflow")
+            failed += 1
+            continue
+        _, findings, _ = check(text)
+        if len(findings) == 1:
+            print(f"ok   {name}: {findings[0]}")
+        else:
+            print(f"FAIL {name}: expected one finding, got {findings}")
+            failed += 1
+    total = len(BAD) + 2 + len(cases)
+    print(f"{total - failed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+args = sys.argv[1:]
+sys.exit(self_test() if args == ["--self-test"] else run(args))
+PY
