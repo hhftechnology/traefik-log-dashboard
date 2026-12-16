@@ -688,7 +688,7 @@ jobs:
         run: |
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
           scripts/ci/install-go-tool.sh "$(go env GOPATH)/bin" \
-            "github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}" golang.org/x/text@v0.39.0
+            "github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}" golang.org/x/text@v0.45.0
 
       - name: Check dependency licenses
         run: |
@@ -736,7 +736,9 @@ jobs:
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
           scripts/ci/install-go-tool.sh "$(go env GOPATH)/bin" \
             "github.com/zricethezav/gitleaks/v8@${GITLEAKS_VERSION}" \
-            github.com/andybalholm/brotli@v1.2.7 github.com/klauspost/compress@v1.20.2 github.com/ulikunitz/xz@v0.5.15
+            github.com/andybalholm/brotli@v1.2.7 github.com/klauspost/compress@v1.20.2 github.com/ulikunitz/xz@v0.5.15 \
+            golang.org/x/crypto@v0.62.0 golang.org/x/text@v0.45.0 \
+            github.com/nwaples/rardecode/v2@v2.4.6
 
       # A pull request is compared with its target branch, a push with the
       # commit before it; a push with no earlier commit is read in full.

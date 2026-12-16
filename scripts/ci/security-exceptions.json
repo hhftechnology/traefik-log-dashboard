@@ -470,6 +470,13 @@
       "until": "T18.3"
     },
     {
+      "check": "audit",
+      "key": "dashboard: GHSA-p4f5-76q4-ffq7 vite@5.4.21",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
       "check": "images",
       "key": "dashboard: CVE-2026-111181 body-parser@1.20.4",
       "expires": "2027-01-31",
