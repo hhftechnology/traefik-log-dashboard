@@ -165,7 +165,7 @@ routes:
     responses:
       - "201 agent {id, name, url, configuredUrl?, token, source: env|user, location: on-site|off-site, number, status: online|offline|checking, description?, tags?: string[], lastSeen?}"
       - "400 {error} name and url are required"
-      - "403 {error} when DASHBOARD_AGENTS_ENV_ONLY is set"
+      - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
     timeout: none
     consumers: [web]
     features: [F-API-002]
@@ -185,7 +185,7 @@ routes:
     responses:
       - "200 agent (same fields as the list)"
       - "400 {error} id is required"
-      - "403 {error} env-only mode"
+      - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
       - "404 {error} Agent not found"
     timeout: none
     consumers: [web]
@@ -206,8 +206,8 @@ routes:
     request: {query: "id required"}
     responses:
       - "200 {success: true}"
-      - "400 {error} id is required"
-      - "403 {error} env-only mode"
+      - "400 {error} id query param is required"
+      - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
       - "404 {error} Agent not found or is env-protected"
     timeout: none
     consumers: [web]
@@ -285,7 +285,7 @@ routes:
     responses:
       - "200 {imported: number}"
       - "400 {error} agents array is required"
-      - "403 {error} env-only mode"
+      - "403 {error, hint} env-only mode (DASHBOARD_AGENTS_ENV_ONLY set)"
     timeout: none
     consumers: [web]
     features: [F-API-008]
@@ -366,7 +366,7 @@ routes:
     request: {query: "id required"}
     responses:
       - "200 {success: true}"
-      - "400 {error} id is required"
+      - "400 {error} id query param is required"
       - "401 {error}"
       - "404 {error} Webhook not found"
     timeout: none
@@ -469,7 +469,7 @@ routes:
     request: {query: "id required"}
     responses:
       - "200 {success: true}"
-      - "400 {error} id is required"
+      - "400 {error} id query param is required"
       - "401 {error}"
       - "404 {error} Alert rule not found"
     timeout: none
@@ -834,7 +834,7 @@ routes:
     auth: MOBILE_API_KEY
     request: {path: "id"}
     responses:
-      - "200 {stats: [{country, count, percentage}], locations: [{country, city?, latitude?, longitude?, count}] (top 50), hasGeoData, resolverStatus, cacheStats: {size, maxEntries}} from the last 1,000 access lines"
+      - "200 {stats: [{country, count, percentage}], locations: [{ip, country, city?, latitude?, longitude?, count}] (top 50), hasGeoData, resolverStatus, cacheStats: {size, maxEntries}} from the last 1,000 access lines"
       - "401 {error: Unauthorized, message} key missing or wrong (X-API-Key or Bearer)"
       - "404 {error: Agent not found, message}"
       - "agent status passed through with {error: Failed to fetch logs, message: HTTP <status>} when the agent answers non-2xx"
@@ -1139,6 +1139,7 @@ routes:
       - "200 {uptime, timestamp, cpu: {model, cores, speed, usage_percent, coreUsage}, memory: {free, available, used, total, used_percent}, disk: {total, used, free, used_percent} (of /)}"
       - "200 {status: disabled, system_monitoring: false, message, resources_available: false} when monitoring is off"
       - "401 text error"
+      - "500 {error} when the system measurement fails"
     timeout: none
     consumers: [web, mobile, cli, dashboard-server]
     features: [F-AGENT-013, F-AGENT-034, F-CLI-037, F-MOBILE-026, F-UI-061]
@@ -1275,7 +1276,7 @@ streams:
       v3: "503 JSON {error: 'too many streaming clients'} before the stream starts"
       v1: "429 or 503 JSON error (T06.2 convention) before the stream; the dashboard fans out one agent stream (T11.4)"
     - aspect: reconnect
-      v3: "web: on an error it retries up to 3 times after 2, 4 and 8 s, skips retries on a 404, then polls /api/logs/access every 2 s; after a normal end it neither reconnects nor polls until the tab or agent changes (useLogFetcher.ts:262-300). Private client: reconnects whenever the stream ends, after 2, 4, 8, 16 then 30 s plus up to 0.4 s jitter, sending its last cursor; after 5 failures it polls with a x1.5 backoff up to 30 s and probes the stream again every 60 s"
+      v3: "web: on an error it retries up to 3 times after 2, 4 and 8 s, skips retries on a 404, then polls /api/logs/access every 2 s; after a normal end it neither reconnects nor polls until the tab or agent changes (useLogFetcher.ts:262-300). Private client: reconnects whenever the stream ends, after 2, 4, 8 and 16 s plus up to 0.4 s jitter, then 30 s flat, sending its last cursor; after 5 failures it polls with a x1.5 backoff up to 30 s and probes the stream again every 60 s"
       v1: "both clients reconnect after end or error with backoff and jitter, resuming from the last checkpoint; end carries a reason and resumeCursor so a normal end reconnects at once (T06.3)"
     - aspect: end sentinel
       v3: "the private client skips data '[DONE]', which the agent never sends"
