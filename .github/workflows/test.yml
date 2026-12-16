@@ -12,7 +12,7 @@ on:
 # are built from source with it rather than downloaded as binaries.
 env:
   GO_VERSION: '1.27.5'
-  NODE_VERSION: '20'
+  NODE_VERSION: '24.24.0'
 
 # Every job only reads the repository. Actions are pinned to the commit of
 # the release named beside each, so a moved tag cannot change what runs.
@@ -111,30 +111,41 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # pnpm comes from the dashboard's packageManager field, so the version
+      # is declared once, in dashboard/package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: dashboard/package.json
+
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: dashboard/package-lock.json
+          cache: pnpm
+          cache-dependency-path: dashboard/pnpm-lock.yaml
+
+      - name: Check that the dashboard uses pnpm only
+        working-directory: .
+        run: bash scripts/tests/pnpm-migration.test.sh dashboard
 
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: pnpm install --frozen-lockfile
 
       - name: Type check the client
-        run: npm run type-check
+        run: pnpm run type-check
 
       - name: Type check the server
-        run: npm run type-check:server
+        run: pnpm run type-check:server
 
       - name: Lint
-        run: npm run lint
+        run: pnpm run lint
 
       - name: Unit tests
-        run: npm test
+        run: pnpm run test:unit
 
       - name: Build
-        run: npm run build
+        run: pnpm run build
 
   deploy-manifests:
     name: Helm chart and Kubernetes manifests
