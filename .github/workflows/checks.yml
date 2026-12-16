@@ -688,7 +688,8 @@ jobs:
         run: |
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
           scripts/ci/install-go-tool.sh "$(go env GOPATH)/bin" \
-            "github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}" golang.org/x/text@v0.45.0
+            "github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}" golang.org/x/text@v0.45.0 \
+            golang.org/x/net@v0.64.0
 
       - name: Check dependency licenses
         run: |
