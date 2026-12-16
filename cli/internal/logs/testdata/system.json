@@ -1,0 +1,19 @@
+{
+  "cpu": {
+    "usagePercent": 37.5,
+    "cores": 4
+  },
+  "memory": {
+    "total": 8589934592,
+    "available": 3221225472,
+    "used": 5368709120,
+    "usedPercent": 62.5,
+    "free": 3221225472
+  },
+  "disk": {
+    "total": 107374182400,
+    "used": 85899345920,
+    "free": 21474836480,
+    "usedPercent": 80.0
+  }
+}
