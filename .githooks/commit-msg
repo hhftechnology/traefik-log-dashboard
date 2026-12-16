@@ -7,14 +7,16 @@
 #     $(git rev-parse --git-path info/local-message-patterns)
 #   - where the optional local file $(git rev-parse --git-path info/local-identity)
 #     exists, the author and committer are lines of it ("Name <email>")
+# Local fixup!, squash! and amend! commits pass here; pre-push refuses them.
 # The pre-push hook calls this script for each pushed commit with
-# GUARD_MESSAGE_ONLY=1, which skips the identity check (it checks each
-# commit's own author and committer instead).
+# GUARD_MESSAGE_ONLY=1: the file is then a stored message checked as it is,
+# fixup!-style subjects are refused, and the identity check is skipped (pre-push
+# checks each commit's own author and committer instead).
 set -euo pipefail
 
 msg_file="${1:?usage: commit-msg <message-file>}"
 types='feat|fix|perf|refactor|test|docs|build|ci|chore|revert'
-subject_re="^(${types})(\([a-z0-9][a-z0-9-]*\))?!?: [^[:space:]].{2,}$"
+subject_re="^(${types})(\([a-z0-9][a-z0-9-]*\))?!?: [^[:space:]].*$"
 coauthor_re='co[-[:space:]]?authored[-[:space:]]?by[[:space:]]*:'
 generator_re='^[^[:alnum:]]*generated[[:space:]]+(with|by)([^[:alnum:]]|$)'
 status=0
@@ -24,35 +26,52 @@ fail() {
 	status=1
 }
 
-# Drop comment lines and everything below the scissors line, as git does.
-comment_char="$(git config core.commentChar 2>/dev/null || true)"
-[ "${#comment_char}" -eq 1 ] || comment_char='#'
-message="$(awk -v c="$comment_char" '
-	$0 == c " ------------------------ >8 ------------------------" { exit }
-	substr($0, 1, 1) == c { next }
-	{ print }
-' "$msg_file")"
+raw="$(cat "$msg_file")"
+if [ -n "${GUARD_MESSAGE_ONLY:-}" ]; then
+	# A stored commit message: git has already cleaned it up, so every line is
+	# part of the commit.
+	message="$raw"
+	checked="$raw"
+else
+	# At commit time git may or may not drop comment lines afterwards (it keeps
+	# them with -m and -F), so the subject is read without them but the
+	# attribution and word checks also read them. Below the scissors line is
+	# only the diff shown by "git commit -v", which git always drops.
+	comment_char="$(git config core.commentChar 2>/dev/null || true)"
+	[ "${#comment_char}" -eq 1 ] || comment_char='#'
+	checked="$(awk -v c="$comment_char" '$0 == c " ------------------------ >8 ------------------------" { exit } { print }' <<<"$raw")"
+	message="$(awk -v c="$comment_char" 'substr($0, 1, 1) != c' <<<"$checked")"
+fi
 
-subject="$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/{p;q;}')"
-if ! grep -Eq "$subject_re" <<<"$subject" && ! grep -Eq '^(Merge|Revert) .+' <<<"$subject"; then
+subject="$(sed -n '/[^[:space:]]/{p;q;}' <<<"$message")"
+if [ -z "${GUARD_MESSAGE_ONLY:-}" ] && grep -Eq '^(fixup|squash|amend)! .+' <<<"$subject"; then
+	: # local autosquash commits; pre-push refuses them until they are squashed
+elif ! grep -Eq "$subject_re" <<<"$subject" && ! grep -Eq '^(Merge|Revert) .+' <<<"$subject"; then
 	fail "the subject must read type(scope): description, for example
   fix(agent): handle ipv6 hosts
 Types: ${types//|/, }. The scope is optional and lower case; add ! for a breaking change.
+fixup!, squash! and amend! commits have to be squashed (git rebase -i --autosquash) before a push.
 Got: $subject"
 fi
 
-if grep -Eiq "$coauthor_re" <<<"$message"; then
+if grep -Eiq "$coauthor_re" <<<"$checked"; then
 	fail 'remove the co-author trailer: commits carry only their author.'
 fi
-if grep -Eiq "$generator_re" <<<"$message"; then
+if grep -Eiq "$generator_re" <<<"$checked"; then
 	fail 'remove the line that credits a generator: describe the change instead.'
 fi
 
 patterns_file="$(git rev-parse --git-path info/local-message-patterns)"
 if [ -s "$patterns_file" ]; then
 	patterns="$(grep -Ev '^[[:space:]]*(#|$)' "$patterns_file" | tr -d '\r' || true)"
-	if [ -n "$patterns" ] && grep -Eiq -e "$patterns" <<<"$message"; then
-		fail "the message uses a word listed in $patterns_file; reword it."
+	if [ -n "$patterns" ]; then
+		rc=0
+		grep -Eiq -e "$patterns" <<<"$checked" || rc=$?
+		if [ "$rc" -eq 0 ]; then
+			fail "the message uses a word listed in $patterns_file; reword it."
+		elif [ "$rc" -ne 1 ]; then
+			fail "$patterns_file holds a pattern that is not a valid extended regular expression; fix that file."
+		fi
 	fi
 fi
 

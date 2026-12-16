@@ -4,15 +4,13 @@
 # $(git rev-parse --git-path info/local-identity) exists, an author and
 # committer listed in it.
 #
-# The commits checked for each pushed ref are those the remote does not have:
-# remote..local when the remote ref exists here, otherwise those after the
-# merge base with <remote>/dev-dashboard, otherwise those on no remote-tracking
-# branch.
+# The commits checked for each pushed ref are those that neither the remote ref
+# being updated nor any remote-tracking branch (such as origin/dev-dashboard)
+# already has.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 guard="$here/../scripts/guard-paths.sh"
-remote="${1:-origin}"
 identity_file="$(git rev-parse --git-path info/local-identity)"
 msg="$(mktemp)"
 trap 'rm -f "$msg"' EXIT
@@ -25,34 +23,37 @@ fi
 
 while read -r local_ref local_sha _remote_ref remote_sha; do
 	[[ $local_sha =~ ^0+$ ]] && continue # deleting a remote ref
+	# Only commits that no remote-tracking branch has yet: commits already
+	# upstream (for example after merging dev-dashboard in) are not checked again.
 	if [[ ! $remote_sha =~ ^0+$ ]] && git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
-		range=("$remote_sha..$local_sha")
-	elif base="$(git merge-base "$local_sha" "refs/remotes/$remote/dev-dashboard" 2>/dev/null)"; then
-		range=("$base..$local_sha")
+		range=("$local_sha" "^$remote_sha" --not --remotes)
 	else
 		range=("$local_sha" --not --remotes)
 	fi
 
-	"$guard" --range "${range[@]}" || status=1
+	ref_status=0
+	"$guard" --range "${range[@]}" || ref_status=1
 
-	for commit in $(git rev-list "${range[@]}"); do
+	commits="$(git rev-list "${range[@]}")"
+	for commit in $commits; do
 		short="$(git rev-parse --short "$commit")"
 		git log -1 --format=%B "$commit" >"$msg"
 		if ! GUARD_MESSAGE_ONLY=1 "$here/commit-msg" "$msg" 2>&1 | sed "s/^/pre-push: commit $short: /" >&2 ||
 			[ "${PIPESTATUS[0]}" -ne 0 ]; then
-			status=1
+			ref_status=1
 		fi
 		if [ -n "$identities" ]; then
 			for who in "$(git log -1 --format='%an <%ae>' "$commit")" "$(git log -1 --format='%cn <%ce>' "$commit")"; do
 				if ! grep -Fxq -- "$who" <<<"$identities"; then
 					echo "pre-push: commit $short: '$who' is not listed in $identity_file." >&2
-					status=1
+					ref_status=1
 				fi
 			done
 		fi
 	done
-	if [ "$status" -ne 0 ]; then
-		echo "pre-push: fix the commits above on $local_ref, then push again." >&2
+	if [ "$ref_status" -ne 0 ]; then
+		echo "pre-push: fix the commits above on $local_ref, then push again. If they are already upstream, run git fetch first." >&2
+		status=1
 	fi
 done
 

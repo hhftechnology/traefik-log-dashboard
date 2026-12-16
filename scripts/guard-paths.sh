@@ -34,13 +34,19 @@ usage() {
 }
 
 read_patterns() { # read_patterns <file> <array name>: load non-comment lines
-	local file="$1" line
+	local file="$1" line rc
 	local -n into="$2"
 	into=()
 	[ -f "$file" ] || return 0
 	while IFS= read -r line || [ -n "$line" ]; do
 		line="${line%$'\r'}"
 		[[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+		rc=0
+		[[ '' =~ $line ]] || rc=$?
+		if [ "$rc" -eq 2 ]; then
+			echo "guard-paths: '$line' in $file is not a valid extended regular expression; fix that file." >&2
+			exit 2
+		fi
 		into+=("$line")
 	done <"$file"
 }
@@ -52,16 +58,10 @@ allow_patterns=()
 read_patterns "$local_paths_file" local_patterns
 
 matches_any() { # matches_any <path> <pattern...>
-	local path="$1" pattern rc
+	local path="$1" pattern
 	shift
 	for pattern in "$@"; do
-		rc=0
-		[[ $path =~ $pattern ]] || rc=$?
-		if [ "$rc" -eq 0 ]; then
-			return 0
-		elif [ "$rc" -eq 2 ]; then
-			echo "guard-paths: ignoring the invalid pattern '$pattern' in a local pattern file" >&2
-		fi
+		[[ $path =~ $pattern ]] && return 0
 	done
 	return 1
 }
@@ -86,7 +86,7 @@ reason_for() { # reason_for <path>: prints why the path is rejected, or nothing
 	while :; do
 		segment="${rest%%/*}"
 		if [[ $segment == .* && ! $segment =~ $allowed_hidden ]]; then
-			echo 'hidden file or folder that is not on the allowed list'
+			echo 'hidden name not on the allowed list in scripts/guard-paths.sh'
 			return
 		fi
 		if [[ $rest == */* && $segment =~ $blocked_folder ]]; then
@@ -96,7 +96,7 @@ reason_for() { # reason_for <path>: prints why the path is rejected, or nothing
 		[[ $rest == */* ]] || break
 		rest="${rest#*/}"
 	done
-	if [[ ${lower##*.} == md && ${base%.*} =~ ^[A-Z0-9_]+$ && ! $base =~ $allowed_upper_md ]]; then
+	if [[ $base == *.* && ${lower##*.} == md && ${base%.*} =~ ^[A-Z0-9_]+$ && ! $base =~ $allowed_upper_md ]]; then
 		echo 'upper-case Markdown note file'
 		return
 	fi
