@@ -556,6 +556,49 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # A scanner that finds nothing proves nothing. This job builds two tiny
+  # images from scratch, one holding a package with known HIGH findings
+  # (lodash 4.17.15) and one holding nothing, and checks that
+  # scripts/ci/scan-image.sh fails the first with exit status 1 and passes
+  # the second.
+  scanner:
+    name: scanner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+
+      - name: Build the known-finding and clean images
+        run: |
+          mkdir -p "$RUNNER_TEMP/finding/node_modules/lodash" "$RUNNER_TEMP/clean"
+          printf '{"name":"lodash","version":"4.17.15","license":"MIT"}\n' \
+            > "$RUNNER_TEMP/finding/node_modules/lodash/package.json"
+          printf 'empty\n' > "$RUNNER_TEMP/clean/empty.txt"
+          printf 'FROM scratch\nCOPY node_modules /app/node_modules\n' \
+            | docker build --quiet --tag tld-scan:finding --file - "$RUNNER_TEMP/finding"
+          printf 'FROM scratch\nCOPY empty.txt /empty.txt\n' \
+            | docker build --quiet --tag tld-scan:clean --file - "$RUNNER_TEMP/clean"
+          docker save --output "$RUNNER_TEMP/finding.tar" tld-scan:finding
+          docker save --output "$RUNNER_TEMP/clean.tar" tld-scan:clean
+
+      - name: Check that a known finding fails the scan
+        run: |
+          status=0
+          scripts/ci/scan-image.sh "$RUNNER_TEMP/finding.tar" "$RUNNER_TEMP/finding.json" || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "::error::The scan of an image with known findings exited $status, not 1"
+            exit 1
+          fi
+          jq -e '[.Results[]?.Vulnerabilities[]? | select(.PkgName == "lodash")] | length > 0' "$RUNNER_TEMP/finding.json"
+
+      - name: Check that a clean image passes the scan
+        run: scripts/ci/scan-image.sh "$RUNNER_TEMP/clean.tar" "$RUNNER_TEMP/clean.json"
+
   # The installed dependencies of every pnpm project and the Go modules are
   # checked against the security floors in scripts/ci/floors.json, the
   # advisories pnpm knows of (HIGH and CRITICAL fail) and the license policy
@@ -834,7 +877,7 @@ jobs:
   gate:
     name: gate
     if: always()
-    needs: [guard, scripts, go, web, deploy, images, deps, secrets, contract, hygiene]
+    needs: [guard, scripts, go, web, deploy, images, scanner, deps, secrets, contract, hygiene]
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
