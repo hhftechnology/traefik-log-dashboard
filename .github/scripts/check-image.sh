@@ -48,7 +48,8 @@ if [[ "$component" == agent ]]; then
   fi
   echo "The agent image starts and reports version $got."
 else
-  curl -fsS "http://127.0.0.1:${host_port}/" | grep -q '<div id="root"' \
+  page="$(curl -fsS "http://127.0.0.1:${host_port}/")" || page=""
+  grep -q '<div id="root"' <<< "$page" \
     || { echo "The dashboard did not serve its page at /." >&2; exit 1; }
   echo "The dashboard image starts and serves its configuration and page."
 fi

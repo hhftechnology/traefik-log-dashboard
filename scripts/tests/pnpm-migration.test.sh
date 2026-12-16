@@ -78,7 +78,7 @@ else
   fi
   callers=0
   while IFS=$'\t' read -r name command; do
-    if printf '%s\n' "$command" | grep -q -E '(^|[^[:alnum:]_.@/-])(npm|npx|yarn)([^[:alnum:]_.@/-]|$)'; then
+    if grep -q -E '(^|[^[:alnum:]_.@/-])(npm|npx|yarn)([^[:alnum:]_.@/-]|$)' <<< "$command"; then
       fail "$project/package.json" "script \"$name\" calls npm, npx or yarn: $command"
       callers=$((callers + 1))
     fi

@@ -34,7 +34,7 @@ fi
 if [ "$(grep -c '^## \[Unreleased\]' "$CHANGELOG" || true)" -gt 1 ]; then
 	err "more than one [Unreleased] section"
 fi
-if grep -n '^## \[Unreleased\]' "$CHANGELOG" | grep -qv '^[0-9]*:## \[Unreleased\]$'; then
+if grep -qv '^[0-9]*:## \[Unreleased\]$' < <(grep -n '^## \[Unreleased\]' "$CHANGELOG"); then
 	err "the [Unreleased] heading carries text after it"
 fi
 first_line="$(grep -n -m1 -E '^## \[' "$CHANGELOG" | cut -d: -f1 || true)"
@@ -45,7 +45,7 @@ fi
 
 # --- release heading shape and ISO dates ------------------------------------
 while IFS= read -r heading; do
-	if ! printf '%s' "$heading" | grep -qE '^## \[[0-9]+\.[0-9]+\.[0-9]+\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
+	if ! grep -qE '^## \[[0-9]+\.[0-9]+\.[0-9]+\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$' <<< "$heading"; then
 		err "release heading is not '## [X.Y.Z] - YYYY-MM-DD': $heading"
 		continue
 	fi
@@ -75,7 +75,7 @@ while IFS=: read -r lineno line; do
 	esac
 
 	name="${line##*# }"
-	if ! printf '%s\n' $allowed | grep -qx "$name"; then
+	if ! grep -qx "$name" < <(printf '%s\n' $allowed); then
 		err "line $lineno: '$name' is not an allowed section (allowed: $allowed)"
 		continue
 	fi
