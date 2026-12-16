@@ -31,7 +31,7 @@ else
 		'dashboard/src/TOOLNOTES.md'
 		'cli/.state/s.json'
 		'dashboard/skills/a/SKILL.md'
-		'agent/data/x.db-wal'
+		'agent/internal/store/x.db-wal'
 	)
 fi
 contexts=(agent dashboard)
