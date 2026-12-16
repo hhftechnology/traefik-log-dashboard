@@ -1,0 +1,104 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Dependency updates arrive as pull requests into dev-dashboard, one grouped pull request per ecosystem, at most one open at a time.",
+    "Toolchain updates (Go, Node, pnpm) and every major update wait for approval on the dependency dashboard, because each one moves a security floor.",
+    "Nothing merges automatically. scripts/ci/renovate-scope.test.mjs checks that every dependency source in the tree is covered here or listed as ignored."
+  ],
+  "extends": ["config:best-practices", ":semanticCommits", ":dependencyDashboard"],
+  "baseBranchPatterns": ["dev-dashboard"],
+  "timezone": "UTC",
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 1,
+  "automerge": false,
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps",
+  "postUpdateOptions": ["gomodTidy"],
+  "ignoreDeps": [
+    "hhftechnology/traefik-log-dashboard",
+    "hhftechnology/traefik-log-dashboard-agent",
+    "hhftechnology/.github"
+  ],
+  "kubernetes": {
+    "managerFilePatterns": ["/^k8s/[^/]+\\.ya?ml$/"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Fixed images in Helm chart templates, which the helm-values manager does not read.",
+      "managerFilePatterns": ["/^charts/[^/]+/templates/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "image:\\s*\"?(?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[A-Za-z0-9._-]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Go modules of the agent and the CLI.",
+      "matchManagers": ["gomod"],
+      "groupName": "go modules"
+    },
+    {
+      "description": "pnpm projects: the dashboard, its runtime and the baseline capture tool. The npm manager updates each pnpm-lock.yaml.",
+      "matchManagers": ["npm"],
+      "groupName": "pnpm dependencies"
+    },
+    {
+      "description": "GitHub Actions, pinned to commit SHAs.",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions"
+    },
+    {
+      "description": "Python tools for the workflow lint job, pinned with SHA-256 hashes.",
+      "matchManagers": ["pip_requirements"],
+      "groupName": "workflow lint tools"
+    },
+    {
+      "description": "Container base images, pinned by digest. Traefik has its own group.",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["!traefik"],
+      "groupName": "container images"
+    },
+    {
+      "description": "Each new stable Traefik release, as soon as it is published, with tag and digest together.",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["traefik"],
+      "groupName": "traefik stable",
+      "schedule": ["at any time"],
+      "prConcurrentLimit": 0,
+      "prPriority": 5,
+      "minimumReleaseAge": null,
+      "ignoreUnstable": true
+    },
+    {
+      "description": "Major updates need a packet of their own.",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The Go toolchain (go directive, toolchain line and golang images) moves the Go security floor.",
+      "matchDepNames": ["go", "golang"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Node and pnpm move security floors. pnpm also has a checksummed download in dashboard/Dockerfile that must change with it.",
+      "matchDepNames": ["node", "pnpm"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Node stays on 24: the SQLite module does not build on later majors yet.",
+      "matchDepNames": ["node"],
+      "allowedVersions": "<25"
+    },
+    {
+      "description": "Digest pins need no waiting period.",
+      "matchUpdateTypes": ["pinDigest"],
+      "minimumReleaseAge": null
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "schedule": ["at any time"],
+    "labels": ["security"]
+  }
+}
