@@ -1,0 +1,9 @@
+# Required check suites that do not exist yet. scripts/check.sh reports a suite
+# listed here as BLOCKED, never as passed, until the owning change adds it and
+# removes its line. A suite missing from this list and from the project is a
+# failure.
+#
+# Format: suite | owning change | reason
+web:test:components | T16.2 component and end-to-end test harness | the dashboard has no component tests yet
+web:test:e2e | T16.2 component and end-to-end test harness | the dashboard has no end-to-end tests yet
+contract:check | T06.5 Go and TypeScript generation with drift check | the API contract and its drift check do not exist yet
