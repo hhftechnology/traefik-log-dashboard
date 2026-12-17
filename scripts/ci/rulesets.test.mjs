@@ -40,7 +40,7 @@ function jobNames(file, prefix = '') {
     if (/^\S/.test(line)) break;
     const id = line.match(/^ {2}([A-Za-z0-9_-]+):\s*$/);
     if (id) {
-      job = { id: id[1], name: id[1], matrix: {} };
+      job = { id: id[1], name: id[1], matrix: {}, include: [] };
       jobs.push(job);
       continue;
     }
@@ -49,12 +49,27 @@ function jobNames(file, prefix = '') {
     if (name) job.name = name[1].replace(/^(['"])(.*)\1$/, '$2');
     const list = line.match(/^ {8}([A-Za-z0-9_-]+):\s*\[(.*)\]\s*$/);
     if (list) job.matrix[list[1]] = list[2].split(',').map((v) => v.trim()).filter(Boolean);
-    const include = line.match(/^ {10}- ([A-Za-z0-9_-]+):\s*(\S+)\s*$/);
-    if (include) (job.matrix[include[1]] ??= []).push(include[2]);
+    // An include-only matrix runs one job per entry, so its keys are kept
+    // together rather than crossed with each other.
+    const entry = line.match(/^ {10}- ([A-Za-z0-9_-]+):\s*(\S+)\s*$/);
+    if (entry) job.include.push({ [entry[1]]: entry[2] });
+    const more = line.match(/^ {12}([A-Za-z0-9_-]+):\s*(\S+)\s*$/);
+    if (more && job.include.length) job.include.at(-1)[more[1]] = more[2];
   }
   const names = [];
-  for (const { name, matrix } of jobs) {
+  for (const { name, matrix, include } of jobs) {
     const keys = [...name.matchAll(/\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}/g)].map((m) => m[1]);
+    if (keys.length && include.length && !Object.keys(matrix).length) {
+      for (const values of include) {
+        let n = name;
+        for (const key of keys) {
+          assert.ok(values[key], `${file}: an include entry of "${name}" has no ${key}`);
+          n = n.replace(new RegExp(`\\$\\{\\{\\s*matrix\\.${key}\\s*\\}\\}`, 'g'), values[key]);
+        }
+        names.push(prefix + n);
+      }
+      continue;
+    }
     let expanded = [name];
     for (const key of new Set(keys)) {
       assert.ok(matrix[key]?.length, `${file}: cannot expand matrix.${key} in "${name}"`);

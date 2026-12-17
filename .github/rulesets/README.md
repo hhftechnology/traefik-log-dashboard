@@ -17,14 +17,14 @@ Nobody is on any bypass list, and no approving review is required, because the p
 | `checks / guard` | yes | yes |
 | `checks / go (agent)`, `checks / go (cli)` | yes | yes |
 | `checks / web` | yes | yes |
-| `checks / images (agent)`, `checks / images (dashboard)` | yes | yes |
+| `checks / images (agent amd64)`, `(agent arm64)`, `(agent armv7)`, `(dashboard amd64)`, `(dashboard arm64)` | yes | yes |
 | `checks / contract` | yes | yes |
 | `checks / gate` | yes | yes |
 | `pr-title` | yes | no |
 | `attribution` | yes | yes |
 | `promotion-source` | no | yes |
 
-`checks / gate` already fails unless every job of the Checks workflow succeeded, so it covers `scripts`, `deploy` and `hygiene` too; the other jobs are listed so that the pull request page shows exactly which one blocks a merge. The names are the ones GitHub showed on a real pull request (`scripts/ci/testdata/check-names.json`). The test fails when a workflow job is renamed, removed or gains a matrix entry, until the recorded names and these files are updated. A required check that never runs leaves every pull request waiting, so update both together.
+`checks / gate` already fails unless every job of the Checks workflow succeeded, so it covers `scripts`, `deploy`, `hygiene`, `deps`, `secrets` and `scanner` too; the other jobs are listed so that the pull request page shows exactly which one blocks a merge. The names are the ones GitHub showed on a real pull request (`scripts/ci/testdata/check-names.json`). The test fails when a workflow job is renamed, removed or gains a matrix entry, until the recorded names and these files are updated. A required check that never runs leaves every pull request waiting, so update both together.
 
 Why `main` is not strict: strict mode needs the pull request to contain `main`'s newest commit. After the first release, `main`'s newest commit is a merge commit that `dev-dashboard` does not contain, and bringing it back would mean pushing a merge commit to `dev-dashboard`, which its own ruleset (pull requests only, squash only) blocks. Strict mode on `main` would therefore block every release after the first. The release script checks instead that `main`'s merge tree equals the `dev-dashboard` tree it came from.
 

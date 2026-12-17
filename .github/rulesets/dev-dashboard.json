@@ -54,11 +54,23 @@
             "integration_id": 15368
           },
           {
-            "context": "checks / images (agent)",
+            "context": "checks / images (agent amd64)",
             "integration_id": 15368
           },
           {
-            "context": "checks / images (dashboard)",
+            "context": "checks / images (agent arm64)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (agent armv7)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (dashboard amd64)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (dashboard arm64)",
             "integration_id": 15368
           },
           {
