@@ -15,7 +15,7 @@ Nobody is on any bypass list, and no approving review is required, because the p
 | Check | `dev-dashboard` | `main` |
 |---|---|---|
 | `checks / guard` | yes | yes |
-| `checks / go (agent)`, `checks / go (cli)` | yes | yes |
+| `checks / go (agent)`, `checks / go (cli)`, `checks / go (api/tools/validate)` | yes | yes |
 | `checks / web` | yes | yes |
 | `checks / images (agent)`, `checks / images (dashboard)` | yes | yes |
 | `checks / contract` | yes | yes |
