@@ -1,0 +1,13 @@
+{
+  "description": "Liveness probe: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/health/live"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status": "ok"
+    }
+  }
+}

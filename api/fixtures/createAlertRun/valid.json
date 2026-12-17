@@ -1,0 +1,22 @@
+{
+  "description": "Queues a run of every enabled rule and answers 202 at once.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/alerts/runs",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "id": "res_01",
+      "status": "queued",
+      "ruleIds": [],
+      "queuedAt": "2026-01-02T03:04:05.678Z",
+      "startedAt": null,
+      "finishedAt": null,
+      "triggered": null
+    }
+  }
+}

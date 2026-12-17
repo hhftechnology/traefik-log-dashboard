@@ -7,8 +7,10 @@ server and the clients are written to match it, so an API change starts here.
 | --- | --- |
 | `openapi.yaml` | The v1 contract (OpenAPI 3.1). |
 | `redocly.yaml` | Lint rules for the contract. |
-| `tools/lint.sh` | Lints the contract and checks the conventions below. |
-| `legacy-routes.yaml` | Map of the v3 routes and what replaces each one. |
+| `tools/lint.sh` | Lints the contract, checks the conventions below and runs the fixture check. |
+| `tools/check-fixtures.sh` | Checks the fixtures and the legacy route map against the contract. |
+| `fixtures/` | Example requests and answers for every operation (`fixtures/README.md`). |
+| `legacy-routes.yaml` | Map of the v3 routes and the v1 operation that replaces each one. |
 
 ## Checking the contract
 
@@ -16,9 +18,19 @@ server and the clients are written to match it, so an API change starts here.
 bash api/tools/lint.sh            # or: scripts/check.sh contract
 ```
 
-It needs Node 24 and pnpm 12. It runs Redocly CLI 2.92.0 through `pnpm dlx`
-with telemetry off, then a convention check in plain Python. It exits 1 when
-the contract breaks a rule and 2 when a tool is missing.
+It needs Node 24, pnpm 12 and Python 3 with PyYAML. It runs Redocly CLI
+2.92.0 through `pnpm dlx` with telemetry off, then a convention check in plain
+Python, then `tools/check-fixtures.sh`. It exits 1 when the contract breaks a
+rule and 2 when a tool is missing.
+
+`tools/check-fixtures.sh` fails when a replaced v3 route has no
+`replacement.operationId` or names one the contract lacks, when an operation
+has no `valid` fixture or a protected one no `unauthorized` fixture, when a
+fixture's request or answer does not fit its operation's schemas, and when a
+response schema could show a secret (a property named like a password, token,
+secret or webhook URL that is not `writeOnly`). A legacy entry whose
+operation another change specifies carries `pending: <change>`; it is listed,
+and fails once the operation exists so the marker is removed.
 
 ## Conventions
 
@@ -81,8 +93,39 @@ measured zero.
 A public operation sets `security: []` and `x-permission: public`.
 
 **Permissions.** `x-permission` names what an operation needs, as
-`resource:action` (for example `system:read`). Which roles hold each
-permission is decided with the role and permission work.
+`resource:action` (for example `system:read`). Every permission is declared in
+`x-permissions` at the top of the contract with the roles that hold it. The
+roles `viewer`, `operator` and `admin` and their permissions are provisional
+until the role and permission work confirms them. A permission no role holds,
+such as `logs:export` or `logs:read-sensitive`, is granted to a user by an
+administrator.
+
+| Role | Holds |
+| --- | --- |
+| `viewer` | Own account, assigned agents and their health, records without sensitive details, metrics, geography, alert rules and history, versions. |
+| `operator` | What a viewer holds, plus alert rule changes and runs, and reading notification destinations and deliveries. |
+| `admin` | Everything except the explicit grants: users, agents, log files, notification destinations and settings. |
+
+**Agent access.** `x-agent-authorization` says how an operation checks the
+agents it touches: `path` (the agent in the path), `each` (every agent named,
+before anything is read or aggregated), `filter` (the answer holds only agents
+the caller may see) or `none`. An agent the caller may not see answers 403.
+Several agents are named by repeating the `agentId` query.
+
+**Secrets.** Agent tokens, passwords, authenticator codes, webhook URLs and
+bot tokens are `writeOnly`: they are accepted in requests and never returned.
+Answers say whether one is stored (`tokenSet`, `secretSet`) and may show a
+redacted target. An access record's request headers keep their names but
+show `[redacted]` for `Authorization`, `Cookie`, `Set-Cookie` and `X-API-Key`.
+
+**Version.** `GET /version` is public and returns only the release and the
+API version, so a client can check compatibility before it signs in. Build
+details, the tested Traefik versions and agent versions are in
+`GET /versions`, which needs `system:read`.
+
+**Totals and top lists.** A top list holds the largest entries up to `top`,
+and `otherRequests` counts the rest, so totals never depend on how many
+entries are shown.
 
 **Timeouts.** `x-timeout-class` is `read`, `stream` or `export`, and the
 limits are in `x-timeout-classes` at the top of the contract. A request past

@@ -1,0 +1,32 @@
+{
+  "description": "List deliveries: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/notifications/deliveries",
+    "query": {
+      "limit": 50
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "res_01",
+          "destinationId": null,
+          "alertHistoryId": null,
+          "status": "pending",
+          "attempts": 42,
+          "createdAt": "2026-01-02T03:04:05.678Z",
+          "lastAttemptAt": null,
+          "nextAttemptAt": null,
+          "lastError": null
+        }
+      ],
+      "nextCursor": null
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "description": "Evaluate a rule without sending: no session or API token.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/alerts/rules/rul_01/test"
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

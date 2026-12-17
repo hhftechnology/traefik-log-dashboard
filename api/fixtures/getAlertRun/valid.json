@@ -1,0 +1,24 @@
+{
+  "description": "Get an alert run: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/alerts/runs/run_01",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "res_01",
+      "status": "queued",
+      "ruleIds": [
+        "rul_01"
+      ],
+      "queuedAt": "2026-01-02T03:04:05.678Z",
+      "startedAt": "2026-01-02T03:04:05.678Z",
+      "finishedAt": "2026-01-02T03:04:05.678Z",
+      "triggered": 42
+    }
+  }
+}

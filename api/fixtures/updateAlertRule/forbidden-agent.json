@@ -1,0 +1,38 @@
+{
+  "description": "Change an alert rule: the caller may not see the agent named.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/alerts/rules/rul_01",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "name": "edge-01",
+      "enabled": true,
+      "agentIds": [
+        "agt_01"
+      ],
+      "conditions": [
+        {
+          "metric": "request_rate",
+          "operator": "gt",
+          "threshold": 5,
+          "windowMs": 1250
+        }
+      ],
+      "match": "any",
+      "destinationIds": [
+        "dst_01"
+      ],
+      "cooldownMs": 1250
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You may not see this agent.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

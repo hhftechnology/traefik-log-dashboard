@@ -1,0 +1,29 @@
+{
+  "description": "List error records: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/logs/error",
+    "query": {
+      "limit": 50,
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "time": "2026-01-02T03:04:05.678Z",
+          "level": "debug",
+          "message": "Synthetic message.",
+          "source": "dashboard"
+        }
+      ],
+      "nextCursor": "c2VxPTEwNTA"
+    }
+  }
+}

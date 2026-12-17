@@ -1,0 +1,22 @@
+{
+  "description": "Check an agent now: a successful call.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/agents/agt_01/health/check",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "agentId": "agt_01",
+      "status": "online",
+      "checkedAt": "2026-01-02T03:04:05.678Z",
+      "latencyMs": 1250,
+      "version": "4.0.0",
+      "error": "agent_unreachable",
+      "message": "Synthetic message."
+    }
+  }
+}

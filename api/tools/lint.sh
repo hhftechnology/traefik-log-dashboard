@@ -19,7 +19,15 @@
 #      - an error response (4XX or 5XX) is not a $ref into
 #        #/components/responses;
 #      - a response does not send the X-Request-Id header, or an operation
-#        does not accept it as a parameter.
+#        does not accept it as a parameter;
+#      - a protected operation's x-permission is not declared in the
+#        top-level x-permissions map, or a declared permission names a role
+#        not in `roles` below;
+#      - x-agent-authorization is missing or not path, each, filter or none,
+#        an operation with {agentId} in its path does not use path, or one
+#        that takes the agentId query does not use each.
+#   3. api/tools/check-fixtures.sh checks the fixtures and the legacy route
+#      map against the bundled document (only when linting api/openapi.yaml).
 #
 # Usage: api/tools/lint.sh [file]   (default: api/openapi.yaml)
 # Exit status: 0 clean, 1 lint or convention failure, 2 setup problem.
@@ -93,6 +101,8 @@ shared = {
     "securitySchemes": ["session", "apiToken", "agentToken"],
 }
 methods = ["get", "put", "post", "delete", "options", "head", "patch", "trace"]
+roles = {"viewer", "operator", "admin"}
+agent_authorization = {"path", "each", "filter", "none"}
 permission_re = re.compile(r"^(public|[a-z][a-z0-9-]*:[a-z][a-z0-9-]*)$")
 operation_id_re = re.compile(r"^[a-z][A-Za-z0-9]*$")
 
@@ -112,6 +122,18 @@ for kind, names in shared.items():
 timeout_classes = doc.get("x-timeout-classes") or {}
 if not timeout_classes:
     problems.append("x-timeout-classes is missing")
+declared = doc.get("x-permissions") or {}
+if not declared:
+    problems.append("x-permissions is missing")
+for name, entry in declared.items():
+    if not permission_re.match(name) or name == "public":
+        problems.append(f"x-permissions.{name}: not resource:action")
+    if not isinstance(entry, dict) or not entry.get("description"):
+        problems.append(f"x-permissions.{name}: has no description")
+        continue
+    unknown_roles = sorted(set(entry.get("roles") or []) - roles)
+    if not isinstance(entry.get("roles"), list) or unknown_roles:
+        problems.append(f"x-permissions.{name}: roles must be a list of {sorted(roles)}")
 
 
 def resolve(node):
@@ -144,6 +166,8 @@ for path, item in (doc.get("paths") or {}).items():
         permission = op.get("x-permission")
         if not isinstance(permission, str) or not permission_re.match(permission):
             problems.append(f"{where}: x-permission {permission!r} is missing or not resource:action or public")
+        if isinstance(permission, str) and permission != "public" and permission not in declared:
+            problems.append(f"{where}: x-permission {permission!r} is not declared in x-permissions")
         timeout_class = op.get("x-timeout-class")
         if not isinstance(timeout_class, str) or timeout_class not in timeout_classes:
             problems.append(f"{where}: x-timeout-class {timeout_class!r} is not one of {sorted(timeout_classes)}")
@@ -161,6 +185,13 @@ for path, item in (doc.get("paths") or {}).items():
         params = [resolve(p) for p in shared_params + op.get("parameters", [])]
         if not any(p.get("in") == "header" and str(p.get("name", "")).lower() == "x-request-id" for p in params):
             problems.append(f"{where}: does not accept the X-Request-Id header")
+        scope = op.get("x-agent-authorization")
+        if scope not in agent_authorization:
+            problems.append(f"{where}: x-agent-authorization {scope!r} is not one of {sorted(agent_authorization)}")
+        elif "{agentId}" in path and scope != "path":
+            problems.append(f"{where}: has {{agentId}} in its path but x-agent-authorization is {scope!r}, not path")
+        elif "{agentId}" not in path and any(p.get("in") == "query" and p.get("name") == "agentId" for p in params) and scope != "each":
+            problems.append(f"{where}: takes the agentId query but x-agent-authorization is {scope!r}, not each")
         responses = op.get("responses", {})
         if "500" not in responses:
             problems.append(f"{where}: does not answer 500")
@@ -185,3 +216,8 @@ if problems:
     sys.exit(1)
 print(f"conventions: ok, {operations} operation(s)")
 PY
+
+if [ "$spec" -ef "$root/api/openapi.yaml" ]; then
+	echo "== fixtures"
+	"$root/api/tools/check-fixtures.sh" --bundle "$tmp/openapi.json"
+fi

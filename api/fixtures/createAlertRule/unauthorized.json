@@ -1,0 +1,35 @@
+{
+  "description": "Create an alert rule: no session or API token.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/alerts/rules",
+    "body": {
+      "name": "edge-01",
+      "enabled": true,
+      "agentIds": [
+        "agt_01"
+      ],
+      "conditions": [
+        {
+          "metric": "request_rate",
+          "operator": "gt",
+          "threshold": 5,
+          "windowMs": 1250
+        }
+      ],
+      "match": "any",
+      "destinationIds": [
+        "dst_01"
+      ],
+      "cooldownMs": 1250
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

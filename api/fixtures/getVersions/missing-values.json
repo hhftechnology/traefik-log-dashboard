@@ -1,0 +1,32 @@
+{
+  "description": "Build, API, Traefik and agent versions: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/versions",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "dashboard": {
+        "version": "4.0.0",
+        "apiVersion": "1.0.0",
+        "commit": null,
+        "builtAt": null
+      },
+      "traefikTested": [
+        "example traefikTested"
+      ],
+      "agents": [
+        {
+          "agentId": "agt_01",
+          "name": "edge-01",
+          "version": null,
+          "apiVersion": null
+        }
+      ]
+    }
+  }
+}

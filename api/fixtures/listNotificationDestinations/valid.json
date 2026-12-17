@@ -1,0 +1,32 @@
+{
+  "description": "List destinations: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/notifications/destinations",
+    "query": {
+      "limit": 50
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "res_01",
+          "name": "edge-01",
+          "type": "webhook",
+          "enabled": true,
+          "target": "hooks.example.test",
+          "secretSet": true,
+          "chatId": "-1000000000001",
+          "createdAt": "2026-01-02T03:04:05.678Z",
+          "updatedAt": "2026-01-02T03:04:05.678Z"
+        }
+      ],
+      "nextCursor": "c2VxPTEwNTA"
+    }
+  }
+}

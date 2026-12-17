@@ -1,0 +1,21 @@
+{
+  "description": "Host resources of several agents: no session or API token.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/metrics/system",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ]
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "description": "Evaluate a rule without sending: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/alerts/rules/rul_01/test",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ruleId": "rul_01",
+      "evaluatedAt": "2026-01-02T03:04:05.678Z",
+      "triggered": true,
+      "conditions": [
+        {
+          "condition": {
+            "metric": "request_rate",
+            "operator": "gt",
+            "threshold": 5,
+            "windowMs": 1250
+          },
+          "value": null,
+          "met": null
+        }
+      ]
+    }
+  }
+}

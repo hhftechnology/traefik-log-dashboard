@@ -1,0 +1,43 @@
+{
+  "description": "Web client settings: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/settings/client"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "apiVersion": "1.0.0",
+      "basePath": "/",
+      "showDemoPage": true,
+      "skipIntroPage": true,
+      "refreshIntervalMs": 1250,
+      "maxLogRows": 100,
+      "maxHistoryRows": 100,
+      "topItems": 42,
+      "parserTrendWindowMs": 1250,
+      "agentsManagedByEnvironment": true,
+      "internalTraffic": {
+        "hiddenByDefault": true,
+        "pathPrefixes": [
+          "example pathPrefixe"
+        ],
+        "servicePatterns": [
+          "example servicePattern"
+        ]
+      },
+      "appearance": {
+        "density": "comfortable",
+        "chartPalette": "default",
+        "themeTokens": {
+          "accent": "#3b82f6"
+        }
+      },
+      "features": {
+        "geography": true,
+        "systemMonitoring": true,
+        "alerts": true
+      }
+    }
+  }
+}

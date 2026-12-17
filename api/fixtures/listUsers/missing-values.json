@@ -1,0 +1,41 @@
+{
+  "description": "List users: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/users",
+    "query": {
+      "limit": 50
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "res_01",
+          "username": "example-operator",
+          "displayName": null,
+          "role": "operator",
+          "disabled": true,
+          "agentAccess": {
+            "all": true,
+            "agentIds": [
+              "agt_01"
+            ]
+          },
+          "grants": [
+            "logs:read"
+          ],
+          "totpEnabled": true,
+          "createdAt": "2026-01-02T03:04:05.678Z",
+          "updatedAt": "2026-01-02T03:04:05.678Z",
+          "lastSignInAt": null
+        }
+      ],
+      "nextCursor": null
+    }
+  }
+}

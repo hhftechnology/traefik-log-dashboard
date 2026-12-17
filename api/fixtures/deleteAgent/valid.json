@@ -1,0 +1,13 @@
+{
+  "description": "Delete an agent: a successful call.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/agents/agt_01",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

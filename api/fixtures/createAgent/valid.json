@@ -1,0 +1,33 @@
+{
+  "description": "Registers an agent; the token goes in and only tokenSet comes back.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/agents",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "name": "edge-01",
+      "url": "https://agent-01.example.test:5000",
+      "token": "synthetic-agent-token",
+      "enabled": true,
+      "description": "Synthetic description."
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "res_01",
+      "name": "edge-01",
+      "url": "https://agent-01.example.test:5000",
+      "enabled": true,
+      "source": "dashboard",
+      "description": "Synthetic description.",
+      "tokenSet": true,
+      "status": "online",
+      "lastCheckedAt": "2026-01-02T03:04:05.678Z",
+      "createdAt": "2026-01-02T03:04:05.678Z",
+      "updatedAt": "2026-01-02T03:04:05.678Z"
+    }
+  }
+}
