@@ -35,6 +35,7 @@ env:
   ACTIONLINT_VERSION: 'v1.7.12'
   GO_LICENSES_VERSION: 'v2.0.1'
   GITLEAKS_VERSION: 'v8.30.1'
+  OASDIFF_VERSION: 'v1.46.0'
 
 # Every job only reads the repository. Actions are pinned to the commit of
 # the release named beside each, so a moved tag cannot change what runs.
@@ -781,7 +782,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.revision }}
-          # The contract-v* tags are compared against.
+          # The compatibility gate compares with the v4.* release tags and
+          # with dev-dashboard.
           fetch-depth: 0
           persist-credentials: false
 
@@ -818,6 +820,44 @@ jobs:
 
       - name: Check the stream fixtures against the event schemas
         run: bash scripts/ci/run-suite.sh contract:events
+
+      # oasdiff is built from source at the pinned version and checked for
+      # known vulnerabilities, like the other analysis tools.
+      - name: Build oasdiff and check it for known vulnerabilities
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          scripts/ci/install-go-tool.sh "$(go env GOPATH)/bin" \
+            "github.com/oasdiff/oasdiff@${OASDIFF_VERSION}" golang.org/x/text@v0.45.0
+
+      # Compares with the newest v4 release tag, or before the first one with
+      # dev-dashboard. Before v4.0.0 a breaking change passes only with a line
+      # "api-breaking: <reason>" in the pull request description (decision
+      # B5); the description is passed as data, never into the script text.
+      - name: Check the contract for breaking changes
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: bash scripts/ci/run-suite.sh contract:compat
+
+      - name: Check that every legacy route ends in the contract
+        run: |
+          bash scripts/ci/run-suite.sh contract:routes
+          bash scripts/ci/run-suite.sh contract:legacy-routes
+
+      - name: Test the contract artifact and the gates
+        run: bash scripts/tests/contract-artifact.test.sh
+
+      # Built for every revision and kept as a workflow artifact only; the
+      # release workflow publishes it.
+      - name: Build the contract artifact
+        run: bash scripts/ci/run-suite.sh contract:artifact "$RUNNER_TEMP/contract"
+
+      - name: Upload the contract artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-contract
+          path: ${{ runner.temp }}/contract/
+          if-no-files-found: error
+          retention-days: 30
 
   hygiene:
     name: hygiene
