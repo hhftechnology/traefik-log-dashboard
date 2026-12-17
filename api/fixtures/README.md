@@ -29,4 +29,5 @@ query and body are not validated. `credentialRejected: true` lets an
 | `missing-values` | 2xx | Values the server does not know are null, never 0. |
 
 Other names describe one case, such as `getHealthReady/store-failed`.
-Stream events have their own fixtures under `stream/`.
+Stream events have their own fixtures under `stream/`; `streamAgentLogs/` holds
+only the calls the server answers before the stream opens.

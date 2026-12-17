@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "checkpoint event",
+  "description": "A resume position. The frame's id is the same cursor, so a reconnecting client sends it back as Last-Event-ID. seq is the seq of the last log event sent before it, or 0 when none has been sent on this connection.",
+  "type": "object",
+  "required": ["seq", "cursor", "agentId", "at"],
+  "additionalProperties": false,
+  "properties": {
+    "seq": { "type": "integer", "format": "int64", "minimum": 0 },
+    "cursor": { "$ref": "common.schema.json#/$defs/Cursor" },
+    "agentId": { "$ref": "common.schema.json#/$defs/Id" },
+    "at": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

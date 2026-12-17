@@ -186,7 +186,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [agent, cli]
+        module: [agent, cli, api/tools/validate]
     defaults:
       run:
         working-directory: ${{ matrix.module }}
@@ -267,11 +267,19 @@ jobs:
       - name: Run tests
         run: go test -race -shuffle=on -count=1 -covermode=atomic -coverprofile=coverage.out ./...
 
+      # Artifact names cannot hold a slash, and a module can be a nested path.
+      - name: Name the coverage report
+        id: coverage
+        if: always()
+        env:
+          MODULE: ${{ matrix.module }}
+        run: echo "name=go-coverage-${MODULE//\//-}" >> "$GITHUB_OUTPUT"
+
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: go-coverage-${{ matrix.module }}
+          name: ${{ steps.coverage.outputs.name }}
           path: ${{ matrix.module }}/coverage.out
           retention-days: 7
 
@@ -285,6 +293,7 @@ jobs:
         env:
           CGO_ENABLED: '0'
         run: |
+          shopt -s nullglob
           for dir in ./cmd/*/; do
             name="$(basename "$dir")"
             go build -trimpath -ldflags='-s -w' -o "$RUNNER_TEMP/$name" "$dir"
@@ -549,6 +558,15 @@ jobs:
 
       - name: Run the API contract checks
         run: bash scripts/ci/run-suite.sh contract:check
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/tools/validate/go.mod
+          cache-dependency-path: api/tools/validate/go.sum
+
+      - name: Check the stream fixtures against the event schemas
+        run: bash scripts/ci/run-suite.sh contract:events
 
   hygiene:
     name: hygiene

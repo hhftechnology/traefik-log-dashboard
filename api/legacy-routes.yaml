@@ -1150,7 +1150,6 @@ routes:
     replacement:
       operation: GET /api/v1/agents/{agentId}/logs/stream
       operationId: streamAgentLogs
-      pending: T06.3
       owner: T06.3
       implemented_by: T10.5
       agent_side: "GET /api/v1/logs/stream with typed events (T06.3, T10.5); the dashboard fans out one agent stream to many clients (T11.4)"

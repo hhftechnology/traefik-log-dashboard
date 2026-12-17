@@ -98,7 +98,7 @@ codes_by_status = {
     422: {"validation_failed"},
     429: {"rate_limited"},
     500: {"internal"},
-    502: {"agent_unreachable"},
+    502: {"agent_unreachable", "agent_incompatible"},
     503: {"unavailable"},
     504: {"gateway_timeout"},
 }

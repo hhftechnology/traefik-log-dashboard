@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "error event",
+  "description": "A problem during the stream. It has the shape of the Error body of api/openapi.yaml. A cursor_expired error is followed by a gap and the stream goes on; any other error is followed by the end of the connection.",
+  "type": "object",
+  "required": ["error", "message", "requestId"],
+  "properties": {
+    "error": { "$ref": "common.schema.json#/$defs/ErrorCode" },
+    "message": {
+      "type": "string",
+      "description": "Human-readable text. It may change; never parse it."
+    },
+    "requestId": { "$ref": "common.schema.json#/$defs/RequestId" },
+    "details": {
+      "type": "object",
+      "description": "Optional structured context. Never holds secrets.",
+      "additionalProperties": true
+    }
+  }
+}

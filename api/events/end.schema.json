@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "end event",
+  "description": "The server is closing the stream on purpose. Nothing follows it. A client that wants more reconnects after retryAfterMs with resumeCursor as Last-Event-ID.",
+  "type": "object",
+  "required": ["reason", "retryAfterMs", "resumeCursor"],
+  "additionalProperties": false,
+  "properties": {
+    "reason": {
+      "type": "string",
+      "description": "timeout: the stream reached its time limit. server_shutdown: the server is stopping. revoked: the caller's access ended; reconnecting fails until it is restored. client_limit: the caller has too many open streams.",
+      "enum": ["timeout", "server_shutdown", "revoked", "client_limit"]
+    },
+    "retryAfterMs": {
+      "description": "How long to wait before reconnecting; null when the client should not reconnect.",
+      "oneOf": [
+        { "$ref": "common.schema.json#/$defs/DurationMs" },
+        { "type": "null" }
+      ]
+    },
+    "resumeCursor": {
+      "description": "Where to resume; null when nothing was read on this connection and the client should resume from its own last cursor.",
+      "oneOf": [
+        { "$ref": "common.schema.json#/$defs/Cursor" },
+        { "type": "null" }
+      ]
+    }
+  }
+}

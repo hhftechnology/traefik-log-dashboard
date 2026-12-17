@@ -1,0 +1,18 @@
+HTTP/1.1 200 OK
+Content-Type: text/event-stream; charset=utf-8
+Cache-Control: no-store
+X-Accel-Buffering: no
+X-Request-Id: fixture-valid-missing-fields
+
+id: c1-agt-fixture-1-g1-o00000000
+event: log
+data: {"seq":1,"agentId":"agt-fixture-1","source":{"id":"src-fixture-access","path":"/var/log/traefik/access.log","generation":1},"offset":0,"record":{"format":"common","timestamp":"2026-01-02T03:04:05.000Z","clientHost":"203.0.113.10","clientAddr":null,"clientPort":null,"clientUsername":null,"requestMethod":"GET","requestScheme":null,"requestProtocol":"HTTP/2.0","requestHost":null,"requestPort":null,"requestAddr":null,"requestPath":"/api/items?page=2","downstreamStatus":200,"originStatus":null,"durationMs":12,"originDurationMs":null,"overheadMs":null,"requestContentBytes":null,"originContentBytes":null,"downstreamContentBytes":1532,"requestCount":41,"retryAttempts":0,"entryPointName":null,"routerName":"app@docker","serviceName":null,"serviceUrl":"http://192.0.2.20:8080","serviceAddr":null,"headers":{"request":{},"origin":{},"downstream":{}}}}
+
+id: c1-agt-fixture-1-g1-o00000188
+event: log
+data: {"seq":2,"agentId":"agt-fixture-1","source":{"id":"src-fixture-access","path":"/var/log/traefik/access.log","generation":1},"offset":188,"record":{"format":"json","timestamp":null,"clientHost":"203.0.113.10","clientAddr":"203.0.113.10:51234","clientPort":51234,"clientUsername":null,"requestMethod":"GET","requestScheme":"https","requestProtocol":"HTTP/2.0","requestHost":"app.example.com","requestPort":443,"requestAddr":"app.example.com","requestPath":"/api/items?page=2","downstreamStatus":null,"originStatus":200,"durationMs":null,"originDurationMs":10,"overheadMs":2,"requestContentBytes":0,"originContentBytes":1532,"downstreamContentBytes":1532,"requestCount":null,"retryAttempts":null,"entryPointName":"websecure","routerName":null,"serviceName":"app@docker","serviceUrl":null,"serviceAddr":"192.0.2.20:8080","headers":{}}}
+
+id: c1-agt-fixture-1-g1-o00000530
+event: checkpoint
+data: {"seq":2,"cursor":"c1-agt-fixture-1-g1-o00000530","agentId":"agt-fixture-1","at":"2026-01-02T03:04:06.000Z"}
+

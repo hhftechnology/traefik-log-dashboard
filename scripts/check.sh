@@ -9,7 +9,8 @@
 #             go test with the race detector, govulncheck and go build
 #   web       in dashboard/: frozen install, type checks, lint, unit, component
 #             and end-to-end tests, and the build
-#   contract  API contract lint (api/tools/lint.sh) and drift check
+#   contract  API contract lint (api/tools/lint.sh), the stream event
+#             fixtures (api/tools/validate) and the drift check
 #   docker    compose file check and both image builds
 #   all       every scope above
 #
@@ -259,6 +260,15 @@ scope_contract() {
 		run_suite contract:lint "$root" api/tools/lint.sh
 	else
 		missing_suite contract:lint "api/tools/lint.sh"
+	fi
+	if [ -f "$root/api/tools/validate/go.mod" ]; then
+		if command -v go >/dev/null; then
+			run_suite contract:events "$root/api/tools/validate" go test -count=1 ./...
+		else
+			add_row contract:events FAIL 0 "go not found: install Go $go_floor or later"
+		fi
+	else
+		missing_suite contract:events "api/tools/validate"
 	fi
 	if [ -x "$root/scripts/check-contract.sh" ]; then
 		run_suite contract:check "$root" scripts/check-contract.sh

@@ -1,0 +1,14 @@
+{
+  "description": "Follow an agent's access log: the stream opens. Its event frames are in api/fixtures/stream/.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/logs/stream",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001",
+      "Last-Event-ID": "c2VxPTEwMDA"
+    }
+  },
+  "response": {
+    "status": 200
+  }
+}

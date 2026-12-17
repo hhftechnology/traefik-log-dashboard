@@ -4,6 +4,7 @@
 #   scripts/ci/run-suite.sh web:<script>   runs pnpm run <script> in dashboard/
 #   scripts/ci/run-suite.sh contract:lint   runs api/tools/lint.sh
 #   scripts/ci/run-suite.sh contract:check  runs scripts/check-contract.sh
+#   scripts/ci/run-suite.sh contract:events runs the stream fixture tests
 #
 # A suite that does not exist yet passes only when scripts/check-pending.txt
 # lists it (the same list scripts/check.sh reads); the warning names the change
@@ -51,6 +52,10 @@ case "$suite" in
     ;;
   contract:lint)
     "$root/api/tools/lint.sh"
+    ;;
+  contract:events)
+    cd "$root/api/tools/validate"
+    go test -count=1 ./...
     ;;
   contract:check)
     if [ ! -x "$root/scripts/check-contract.sh" ]; then
