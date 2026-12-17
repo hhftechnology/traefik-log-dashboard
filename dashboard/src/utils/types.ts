@@ -311,3 +311,9 @@ export interface ChartProps {
   loading?: boolean;
   options?: Record<string, unknown>;
 }
+
+// Types generated from the v1 API contract. Call sites move to these as
+// each section is migrated; this import keeps the @api alias resolving.
+import type { components } from '@api/schema';
+
+export type ApiVersion = components['schemas']['Version'];
