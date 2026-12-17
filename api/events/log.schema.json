@@ -1,0 +1,404 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "log event",
+  "description": "One access log record. The frame's id is a cursor that resumes after this record. seq counts log events on this connection from 1 with no holes; a gap event says when records were skipped.",
+  "type": "object",
+  "required": [
+    "seq",
+    "agentId",
+    "source",
+    "offset",
+    "record"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1
+    },
+    "agentId": {
+      "$ref": "common.schema.json#/$defs/AgentId"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "offset": {
+      "$ref": "common.schema.json#/$defs/SizeBytes",
+      "description": "Byte offset of the record in this generation of the source."
+    },
+    "record": {
+      "$ref": "#/$defs/LogRecord"
+    }
+  },
+  "$defs": {
+    "Source": {
+      "type": "object",
+      "description": "The log file a record came from.",
+      "required": [
+        "id",
+        "path",
+        "generation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Stable ID of the source on its agent."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "File path on the agent's host."
+        },
+        "generation": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "description": "Goes up by one each time the file is rotated or replaced."
+        }
+      }
+    },
+    "Port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "Status": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999
+    },
+    "Headers": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Logged headers, when Traefik was set to keep them.",
+      "properties": {
+        "request": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Header name to value. A value Traefik redacted is the literal REDACTED."
+        },
+        "origin": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Header name to value. A value Traefik redacted is the literal REDACTED."
+        },
+        "downstream": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Header name to value. A value Traefik redacted is the literal REDACTED."
+        }
+      }
+    },
+    "LogRecord": {
+      "type": "object",
+      "description": "One access log record in the dashboard's own field names. Every field is present; a field the log format or the line does not carry is null, never 0 or an empty string.",
+      "required": [
+        "format",
+        "timestamp",
+        "clientHost",
+        "clientAddr",
+        "clientPort",
+        "clientUsername",
+        "requestMethod",
+        "requestScheme",
+        "requestProtocol",
+        "requestHost",
+        "requestPort",
+        "requestAddr",
+        "requestPath",
+        "downstreamStatus",
+        "originStatus",
+        "durationMs",
+        "originDurationMs",
+        "overheadMs",
+        "requestContentBytes",
+        "originContentBytes",
+        "downstreamContentBytes",
+        "requestCount",
+        "retryAttempts",
+        "entryPointName",
+        "routerName",
+        "serviceName",
+        "serviceUrl",
+        "serviceAddr",
+        "headers"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "json",
+            "common",
+            "generic_clf"
+          ],
+          "description": "The access log format the record was read from. common and generic_clf carry fewer fields; the rest are null."
+        },
+        "timestamp": {
+          "description": "When the request started (Traefik StartUTC).",
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientHost": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Client host as Traefik logged it. With forwarded headers trusted it can be a comma-separated list of addresses."
+        },
+        "clientAddr": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Client address with port; an IPv6 address is in brackets, such as [2001:db8::1]:443."
+        },
+        "clientPort": {
+          "description": "Client port.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Port"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clientUsername": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "User name from basic auth, when there was one."
+        },
+        "requestMethod": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "HTTP method."
+        },
+        "requestScheme": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Scheme, such as https."
+        },
+        "requestProtocol": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Protocol, such as HTTP/2.0."
+        },
+        "requestHost": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Host the client asked for."
+        },
+        "requestPort": {
+          "description": "Port the client asked for.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Port"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requestAddr": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Host and port the client asked for, as logged."
+        },
+        "requestPath": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Path with query string."
+        },
+        "downstreamStatus": {
+          "description": "Status sent to the client. 0 is a real value Traefik logs when no response was sent.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Status"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "originStatus": {
+          "description": "Status the backend returned. 0 is a real value Traefik logs when the backend never answered.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Status"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "durationMs": {
+          "description": "Total time, from Traefik's nanoseconds, truncated to milliseconds.",
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/DurationMs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "originDurationMs": {
+          "description": "Time spent in the backend, truncated to milliseconds.",
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/DurationMs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "overheadMs": {
+          "description": "Time spent in Traefik, truncated to milliseconds.",
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/DurationMs"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requestContentBytes": {
+          "description": "Request body size.",
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/SizeBytes"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "originContentBytes": {
+          "description": "Body size the backend returned.",
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/SizeBytes"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "downstreamContentBytes": {
+          "description": "Body size sent to the client.",
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/SizeBytes"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requestCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "minimum": 0,
+          "description": "Traefik's running request counter."
+        },
+        "retryAttempts": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "minimum": 0,
+          "description": "Retries Traefik made."
+        },
+        "entryPointName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Entry point."
+        },
+        "routerName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Router."
+        },
+        "serviceName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Service."
+        },
+        "serviceUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Backend URL."
+        },
+        "serviceAddr": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "Backend address."
+        },
+        "headers": {
+          "$ref": "#/$defs/Headers"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gap event",
+  "description": "Records were skipped and will never be sent. afterSeq is the seq of the last log event sent before the gap, or 0 when none has been sent on this connection. Unknown values are null, never 0.",
+  "type": "object",
+  "required": ["reason", "afterSeq", "source", "from", "to", "skippedBytes", "approxCount"],
+  "additionalProperties": false,
+  "properties": {
+    "reason": {
+      "type": "string",
+      "description": "rotated: the file was rotated before it was read to the end. truncated: the file shrank. source_missing: the file went away. buffer_overflow: the client read too slowly and the server dropped records. cursor_expired: the resume position was no longer available and reading restarted at the oldest record still held.",
+      "enum": ["rotated", "truncated", "source_missing", "buffer_overflow", "cursor_expired"]
+    },
+    "afterSeq": { "type": "integer", "format": "int64", "minimum": 0 },
+    "source": {
+      "description": "The log source the gap is in; null when it spans sources.",
+      "oneOf": [
+        { "$ref": "log.schema.json#/$defs/Source" },
+        { "type": "null" }
+      ]
+    },
+    "from": {
+      "description": "Time of the first skipped record, when known.",
+      "oneOf": [
+        { "$ref": "common.schema.json#/$defs/Timestamp" },
+        { "type": "null" }
+      ]
+    },
+    "to": {
+      "description": "Time of the last skipped record, when known.",
+      "oneOf": [
+        { "$ref": "common.schema.json#/$defs/Timestamp" },
+        { "type": "null" }
+      ]
+    },
+    "skippedBytes": {
+      "description": "Bytes of the log skipped, when known.",
+      "oneOf": [
+        { "$ref": "common.schema.json#/$defs/SizeBytes" },
+        { "type": "null" }
+      ]
+    },
+    "approxCount": {
+      "description": "Rough number of skipped records, when known.",
+      "type": ["integer", "null"],
+      "format": "int64",
+      "minimum": 0
+    }
+  }
+}

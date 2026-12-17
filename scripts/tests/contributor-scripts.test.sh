@@ -99,7 +99,7 @@ exec ${real_node:-false} \"\$@\""
 export PATH="$bin:$PATH"
 
 # An origin whose dev-dashboard branch holds the scripts under test, a
-# dashboard with a few scripts and one Go module.
+# dashboard with a few scripts, one Go module and the contract's tools.
 seed="$tmp/seed"
 git init -q -b dev-dashboard "$seed"
 mkdir -p "$seed/scripts" "$seed/dashboard" "$seed/agent"
@@ -124,6 +124,8 @@ printf 'module example.invalid/agent\n\ngo 1.27.5\n' >"$seed/agent/go.mod"
 mkdir -p "$seed/api/tools"
 printf '#!/usr/bin/env bash\nexit "${STUB_LINT_RC:-0}"\n' >"$seed/api/tools/lint.sh"
 chmod +x "$seed/api/tools/lint.sh"
+mkdir -p "$seed/api/tools/validate"
+printf 'module example.invalid/validate\n\ngo 1.27.5\n' >"$seed/api/tools/validate/go.mod"
 git -C "$seed" add -A
 git -C "$seed" commit -qm 'chore(repo): seed'
 git clone -q --bare "$seed" "$tmp/origin.git"
@@ -213,6 +215,9 @@ check 'golangci-lint below 2.16.0 fails with the floor' eval '[ "$rc" -eq 1 ] &&
 run scripts/check.sh contract
 check 'contract shows BLOCKED with its owner until it exists' eval '[ "$rc" -eq 0 ] && has "contract:check.*BLOCKED.*T06\.5"'
 check 'contract runs the contract lint' eval 'has "contract:lint +PASS"'
+check 'contract runs the stream fixture tests' eval 'has "contract:events +PASS"'
+run env STUB_FAIL=go-test scripts/check.sh contract
+check 'a failing fixture test fails the contract scope' eval '[ "$rc" -eq 1 ] && has "contract:events +FAIL"'
 run env STUB_LINT_RC=1 scripts/check.sh contract
 check 'a failing contract lint fails the contract scope' eval '[ "$rc" -eq 1 ] && has "contract:lint +FAIL"'
 run scripts/check.sh docker

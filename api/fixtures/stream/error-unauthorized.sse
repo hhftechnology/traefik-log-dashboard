@@ -1,0 +1,5 @@
+HTTP/1.1 401 Unauthorized
+Content-Type: application/json
+X-Request-Id: fixture-error-unauthorized
+
+{"error":"unauthorized","message":"Sign in or send an API token.","requestId":"fixture-error-unauthorized"}

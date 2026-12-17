@@ -8,6 +8,9 @@ server and the clients are written to match it, so an API change starts here.
 | `openapi.yaml` | The v1 contract (OpenAPI 3.1). |
 | `redocly.yaml` | Lint rules for the contract. |
 | `tools/lint.sh` | Lints the contract and checks the conventions below. |
+| `events/` | JSON Schemas of the log stream events. |
+| `fixtures/stream/` | Example stream responses, valid and invalid. |
+| `tools/validate/` | Go module that checks the fixtures against the event schemas. |
 | `legacy-routes.yaml` | Map of the v3 routes and what replaces each one. |
 
 ## Checking the contract
@@ -19,6 +22,18 @@ bash api/tools/lint.sh            # or: scripts/check.sh contract
 It needs Node 24 and pnpm 12. It runs Redocly CLI 2.92.0 through `pnpm dlx`
 with telemetry off, then a convention check in plain Python. It exits 1 when
 the contract breaks a rule and 2 when a tool is missing.
+
+The stream events are checked with Go 1.27.5 or later:
+
+```bash
+cd api/tools/validate && go test ./...   # also run by scripts/check.sh contract
+```
+
+The test validates every fixture in `fixtures/stream/` against the event
+schemas with santhosh-tekuri/jsonschema (patterns are matched with
+ECMAScript rules, as JSON Schema requires), checks the stream rules below,
+and checks that the shared definitions in `events/common.schema.json` and
+`events/error.schema.json` still equal their copies in `openapi.yaml`.
 
 ## Conventions
 
@@ -46,7 +61,7 @@ came with. Operations list their error answers as references to
 | `conflict`, `cursor_expired` | 409 |
 | `rate_limited` | 429, with `Retry-After` |
 | `internal` | 500 |
-| `agent_unreachable` | 502 |
+| `agent_unreachable`, `agent_incompatible` | 502 |
 | `unavailable` | 503 |
 | `gateway_timeout` | 504 |
 
@@ -87,6 +102,33 @@ permission is decided with the role and permission work.
 **Timeouts.** `x-timeout-class` is `read`, `stream` or `export`, and the
 limits are in `x-timeout-classes` at the top of the contract. A request past
 its limit ends with 504 before any body is sent.
+
+**Log stream.** `GET /agents/{agentId}/logs/stream` is a server-sent event
+stream. Its events are `log`, `checkpoint`, `gap`, `end` and `error`, each a
+JSON object on one `data:` line, with schemas in `events/` (also exposed as
+`LogEvent`, `CheckpointEvent`, `GapEvent`, `EndEvent`, `StreamErrorEvent` and
+`LogRecord` in the contract). The rules the schemas cannot express:
+
+- `log` and `checkpoint` frames carry an `id:`, which is a cursor; other
+  frames carry none. A reconnecting client sends the last id as
+  `Last-Event-ID` (or `?cursor=`; the header wins).
+- `seq` counts `log` events from 1 with no holes on each connection. A
+  `checkpoint` repeats the last `seq`, a `gap` gives it as `afterSeq`, and a
+  resumed stream opens with a `checkpoint` whose `seq` is 0.
+- Offsets only grow within one source generation. A rotated file starts a new
+  generation.
+- Nothing follows `end`. An `error` event repeats the request ID of the
+  response; `cursor_expired` is followed by a `gap` and the stream goes on.
+- A missing credential or permission, a cursor from another agent and an
+  agent too old to stream are refused before the stream opens, with a JSON
+  error. A client never reads them as events.
+- The server sends `: ping` comment lines to keep idle connections open.
+
+The schemas are strict about what the server sends: no extra fields, every
+record field present, `null` for unknown. Clients still follow the rule
+below and ignore events, fields and values they do not know.
+
+`fixtures/stream/README.md` lists the fixtures and what each one proves.
 
 **Unknown values.** Clients ignore fields they do not know and treat enum
 values they do not know as unknown, so fields and values can be added within

@@ -19,6 +19,8 @@ servers:
 tags:
   - name: system
     description: Health and version of the dashboard server.
+  - name: logs
+    description: Access log records read from agents.
 
 # Server-side limits per operation class. Each operation names one in
 # x-timeout-class. A request that runs past its limit ends with 504
@@ -114,6 +116,84 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /agents/{agentId}/logs/stream:
+    get:
+      operationId: streamAgentLogs
+      tags: [logs]
+      summary: Follow an agent's access log
+      description: |
+        A server-sent event stream (text/event-stream) of the agent's access
+        log records, as they are written. The events are listed in x-events,
+        and their schemas and fixtures are in api/events/ and
+        api/fixtures/stream/.
+
+        - log and checkpoint frames carry an `id:`, which is a cursor. A client
+          that reconnects sends the last one it received as Last-Event-ID, or
+          as the cursor query parameter where it cannot set headers. When both
+          are sent, Last-Event-ID wins.
+        - A resumed stream opens with a checkpoint whose seq is 0, then goes on
+          after the cursor. Without a cursor the stream starts at the end of
+          the log.
+        - seq counts the log events of one connection from 1 with no holes.
+          Records the server skipped are announced with a gap event.
+        - The server sends a `: ping` comment line about every 15 seconds while
+          nothing else is sent, so proxies keep the connection open.
+        - A cursor from another agent, a missing credential, a missing
+          permission and an agent too old to stream are refused before the
+          stream opens, with a JSON error. An expired cursor is not refused:
+          the stream sends a cursor_expired error event and a gap, then reads
+          on from the oldest record the agent still holds.
+        - end closes the stream on purpose; nothing follows it. A broken
+          connection without an end event should be resumed at once.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: logs:read
+      x-timeout-class: stream
+      x-events:
+        log: {$ref: '#/components/schemas/LogEvent'}
+        checkpoint: {$ref: '#/components/schemas/CheckpointEvent'}
+        gap: {$ref: '#/components/schemas/GapEvent'}
+        end: {$ref: '#/components/schemas/EndEvent'}
+        error: {$ref: '#/components/schemas/StreamErrorEvent'}
+      parameters:
+        - $ref: '#/components/parameters/AgentIdPath'
+        - $ref: '#/components/parameters/StreamCursorQuery'
+        - $ref: '#/components/parameters/LastEventIdHeader'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: >-
+            The stream is open. The body is a series of server-sent event
+            frames, one per event in x-events.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Cache-Control:
+              description: Always no-store.
+              required: true
+              schema: {type: string, enum: [no-store]}
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Server-sent event frames; see x-events.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
 components:
   securitySchemes:
     session:
@@ -160,6 +240,32 @@ components:
         cursor_invalid; an expired one with cursor_expired.
       schema:
         $ref: '#/components/schemas/Cursor'
+    AgentIdPath:
+      name: agentId
+      in: path
+      required: true
+      description: ID of the agent.
+      schema:
+        $ref: '#/components/schemas/AgentId'
+    StreamCursorQuery:
+      name: cursor
+      in: query
+      required: false
+      description: >-
+        Where to resume a stream: the id of the last log or checkpoint frame
+        received. For clients that cannot set Last-Event-ID, which wins when
+        both are sent.
+      schema:
+        $ref: '#/components/schemas/Cursor'
+    LastEventIdHeader:
+      name: Last-Event-ID
+      in: header
+      required: false
+      description: >-
+        Where to resume a stream, as browsers send it on reconnect: the id of
+        the last log or checkpoint frame received.
+      schema:
+        $ref: '#/components/schemas/Cursor'
     LimitQuery:
       name: limit
       in: query
@@ -202,7 +308,8 @@ components:
         bad_request (400), validation_failed (400 or 422), unauthorized (401),
         forbidden (403), not_found (404), conflict (409), rate_limited (429),
         internal (500), agent_unreachable (502), unavailable (503),
-        gateway_timeout (504), cursor_invalid (400), cursor_expired (409).
+        gateway_timeout (504), cursor_invalid (400), cursor_expired (409, or
+        an error event on a stream), agent_incompatible (502).
       examples: [not_found]
 
     Error:
@@ -267,6 +374,25 @@ components:
       format: int64
       minimum: 0
       description: A size in bytes. Fields of this type end in `Bytes`.
+
+    AgentId:
+      type: string
+      description: ID of an agent.
+      pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
+      examples: [agt-fixture-1]
+
+    LogEvent:
+      $ref: './events/log.schema.json'
+    CheckpointEvent:
+      $ref: './events/checkpoint.schema.json'
+    GapEvent:
+      $ref: './events/gap.schema.json'
+    EndEvent:
+      $ref: './events/end.schema.json'
+    StreamErrorEvent:
+      $ref: './events/error.schema.json'
+    LogRecord:
+      $ref: './events/log.schema.json#/$defs/LogRecord'
 
     HealthLive:
       type: object
@@ -359,8 +485,9 @@ components:
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     BadGateway:
       description: >-
-        An agent could not be reached or answered badly (agent_unreachable);
-        details.agentId names the agent.
+        An agent could not be reached or answered badly (agent_unreachable),
+        or runs a version that cannot serve the request (agent_incompatible,
+        with details.agentVersion). details.agentId names the agent.
       headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
       content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
     ServiceUnavailable:

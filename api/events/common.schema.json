@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shared definitions of the log stream events",
+  "description": "Copies of the shared schemas in api/openapi.yaml, so each event schema stands on its own. TestEventSchemasMatchTheContract keeps the copies equal.",
+  "$defs": {
+    "RequestId": {
+      "type": "string",
+      "description": "Request ID: 1 to 128 letters, digits, dots, underscores, colons or dashes, starting with a letter or digit.",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "ErrorCode": {
+      "type": "string",
+      "description": "Stable error code. The set is open; see components.schemas.ErrorCode in api/openapi.yaml.",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "Cursor": {
+      "type": "string",
+      "description": "Opaque resume position. Clients store it and send it back unchanged and never parse it.",
+      "pattern": "^[A-Za-z0-9_-]{1,1024}$"
+    },
+    "Timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 time in UTC with millisecond precision.",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "DurationMs": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0,
+      "description": "A duration in whole milliseconds."
+    },
+    "SizeBytes": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0,
+      "description": "A size in bytes."
+    },
+    "AgentId": {
+      "type": "string",
+      "description": "ID of the agent the stream reads from.",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    }
+  }
+}
