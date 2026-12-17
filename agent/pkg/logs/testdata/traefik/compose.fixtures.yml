@@ -1,0 +1,49 @@
+# Disposable Traefik used only to write real fixture lines. gen.sh starts it
+# once per static configuration in <tag>/config/ and drives numbered traffic
+# through it. Never shipped in an image.
+#
+# Every image is pinned by digest; the digests must match <tag>/manifest.json
+# (TestFixtureManifestChecksums checks this). The network uses documentation
+# address ranges only (RFC 5737 and RFC 3849).
+name: tld-fixtures
+
+services:
+  traefik:
+    image: traefik:v3.8.2@sha256:941d9c397e4e3a22376d0c7d188c441375f42ff6314330a67ab9ea5a21c32968
+    labels: [tld-v4-test]
+    command: ["--configfile=/etc/traefik/traefik.yml"]
+    volumes:
+      - ${FIXTURE_CONFIG:?set FIXTURE_CONFIG}:/etc/traefik/traefik.yml:ro
+      - ${FIXTURE_DYNAMIC:?set FIXTURE_DYNAMIC}:/etc/traefik/dynamic.yml:ro
+      - ${FIXTURE_OUT:?set FIXTURE_OUT}:/logs
+    networks:
+      fixtures:
+        ipv4_address: 192.0.2.2
+        ipv6_address: 2001:db8:1::2
+
+  whoami:
+    image: traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44
+    labels: [tld-v4-test]
+    networks:
+      fixtures:
+        ipv4_address: 192.0.2.3
+        ipv6_address: 2001:db8:1::3
+
+  client:
+    image: curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+    labels: [tld-v4-test]
+    profiles: [client]
+    entrypoint: ["sh", "-c"]
+    networks:
+      fixtures:
+        ipv4_address: 192.0.2.10
+        ipv6_address: 2001:db8:1::10
+
+networks:
+  fixtures:
+    enable_ipv6: true
+    labels: [tld-v4-test]
+    ipam:
+      config:
+        - subnet: 192.0.2.0/24
+        - subnet: 2001:db8:1::/64

@@ -1,0 +1,168 @@
+{
+  "tag": "v3.8.2",
+  "release": "latest stable Traefik release when the fixtures were written; gen.sh checks it again before regenerating",
+  "compose_sha256": "667a1a6f1c629d86fc4de71bfb27c2313d3a88706857623426db7f79078f51cb",
+  "config_sha256": "9aac2e3f5cad80d44d6b82b3cefed01020694961fa7c285f87e7bb905fb4dc6c",
+  "real": {
+    "status": "pending",
+    "note": "real lines are written by gen.sh against a disposable Traefik; not generated yet"
+  },
+  "files": [
+    {
+      "path": "synthetic/bad-timestamp.log",
+      "source": "synthetic",
+      "sha256": "09ca3ea572a18e61c2c8436c3bc9b73758dfee677fc268d8d82b227df7269c8e",
+      "lines": 2
+    },
+    {
+      "path": "synthetic/crlf.log",
+      "source": "synthetic",
+      "sha256": "22e455a123089a1d2edf673e05b78463befef47482081bd5c46259b717d975ff",
+      "lines": 3
+    },
+    {
+      "path": "synthetic/custom-client-ip-headers.log",
+      "source": "synthetic",
+      "sha256": "9f94b0a433c18e29b5a06ba10cf3ee91e72c0aacb2671df8f271d79832e12eb5",
+      "lines": 3
+    },
+    {
+      "path": "synthetic/dash-fields.log",
+      "source": "synthetic",
+      "sha256": "ae5950ae4beb0c64b07118a89fd2785d00fe584bf562cbd084fcf650434b02a2",
+      "lines": 3
+    },
+    {
+      "path": "synthetic/duration-units.log",
+      "source": "synthetic",
+      "sha256": "f9b29d2c885278b9ee5c5635e3e36e5a952dc9261e003c61e90de960af4cbd2a",
+      "lines": 4
+    },
+    {
+      "path": "synthetic/error-log-console.log",
+      "source": "synthetic",
+      "sha256": "4a5c4fadae5ed7ecea2a9aec68223f2dc6fba4a38332a4a7986b469bb4405329",
+      "lines": 2
+    },
+    {
+      "path": "synthetic/error-log-json.log",
+      "source": "synthetic",
+      "sha256": "538d1b9bfedfc93c29dd658a4ed6f062a3e7250c0068d539a4415aef60f61440",
+      "lines": 2
+    },
+    {
+      "path": "synthetic/escaped-quote.log",
+      "source": "synthetic",
+      "sha256": "94afc1a2e73cefb89a7ed89ffb15b97d14f16927602cbd1e7a78f9ae7ecf8068",
+      "lines": 3
+    },
+    {
+      "path": "synthetic/fields-absent.log",
+      "source": "synthetic",
+      "sha256": "fb740b59a941733fbb9fd50556e439934ca0e81e58b014564c6a80ae26008184",
+      "lines": 2
+    },
+    {
+      "path": "synthetic/fields-zero.log",
+      "source": "synthetic",
+      "sha256": "228d737bf5488b0baa92a58b8670669d23f0462e88f5964078058996556856bd",
+      "lines": 1
+    },
+    {
+      "path": "synthetic/gzip-rotated.log.gz",
+      "source": "synthetic",
+      "sha256": "ec97a1a960767388404c194ff076bc9fd2fa33a05479554d57ffe8ebdc327b4f",
+      "lines": 3
+    },
+    {
+      "path": "synthetic/invalid-utf8.log",
+      "source": "synthetic",
+      "sha256": "9e47c2d2accc9da69c5a0bfe935bda85e4ebe731ae837ec47d43e5a8fc10cd7e",
+      "lines": 2
+    },
+    {
+      "path": "synthetic/ipv4-mapped.log",
+      "source": "synthetic",
+      "sha256": "ed0fff0a169d9cb6854681f75cecf601489d114d11c2e88add1b51f228fc2e48",
+      "lines": 2
+    },
+    {
+      "path": "synthetic/ipv6-clf.log",
+      "source": "synthetic",
+      "sha256": "df318052c9c2e558e02cc06627065f339b4e824394ad07f49ec0c3937315e1eb",
+      "lines": 3
+    },
+    {
+      "path": "synthetic/ipv6-json.log",
+      "source": "synthetic",
+      "sha256": "12a08f438fbbcd1fd536e6f42f492167dc64917bb677bc947ab34952bf5ea062",
+      "lines": 2
+    },
+    {
+      "path": "synthetic/long-65536.log",
+      "source": "synthetic",
+      "sha256": "9f0227b0537e5d9c53a4e15e049a8bbb5f2dd9b6f9f9bcddff54e2db2b1d6c6e",
+      "lines": 1
+    },
+    {
+      "path": "synthetic/long-8191.log",
+      "source": "synthetic",
+      "sha256": "83340e6f3e8234af8a743d7648cf7d24469b667259b91e8dc3006c3a828f6026",
+      "lines": 1
+    },
+    {
+      "path": "synthetic/long-8192.log",
+      "source": "synthetic",
+      "sha256": "d2e8ee043e0e9095f738b0e6e2accb4be774ad316c0b7fd69e5ecdab8e858592",
+      "lines": 1
+    },
+    {
+      "path": "synthetic/long-8193.log",
+      "source": "synthetic",
+      "sha256": "6c0a80bdf973dfcf2d01a574aa5df2c03d02d36943af6dfd8c45ed2b7aad6d03",
+      "lines": 1
+    },
+    {
+      "path": "synthetic/malformed-json.log",
+      "source": "synthetic",
+      "sha256": "76c428822c4a0b627abff5f94b5f976bbc3f72b5a05929cf58f9788213128d9b",
+      "lines": 3
+    },
+    {
+      "path": "synthetic/missing-origin.log",
+      "source": "synthetic",
+      "sha256": "12f19e8898dea4c1d3979ea65b3c6dc2a52b2eea050cbac80509226bf210f897",
+      "lines": 2
+    },
+    {
+      "path": "synthetic/out-of-range-status.log",
+      "source": "synthetic",
+      "sha256": "2b6e819f05c61ab0b171f3c95d728cd4db0a6643500be12351bfd22dffa2cffa",
+      "lines": 2
+    },
+    {
+      "path": "synthetic/partial-tail.log",
+      "source": "synthetic",
+      "sha256": "d06a465c5d9f57c09bcc3fe49fe321eafcf03105480f56628486f084579a19cd",
+      "lines": 3
+    },
+    {
+      "path": "synthetic/redacted.log",
+      "source": "synthetic",
+      "sha256": "46822c9088617b00533e57d94995a44f564b7c57d8dd192daac9ec16b78c4b71",
+      "lines": 1
+    },
+    {
+      "path": "synthetic/status-zero.log",
+      "source": "synthetic",
+      "sha256": "238519bc055c6986db9ee08623fc39e0087d2ddfafa8618fff3910a47b25a480",
+      "lines": 3
+    },
+    {
+      "path": "synthetic/xff-list.log",
+      "source": "synthetic",
+      "sha256": "474909d2b139454a036c9d581ceffa5746a9481f6d11e6b52fa21fb2fd0c707c",
+      "lines": 2
+    }
+  ]
+}

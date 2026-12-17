@@ -1,0 +1,3 @@
+{"StartUTC":
+{"RequestPath":"/seq/malformed-json-2","DownstreamStatus":"200"}
+{"RequestPath":"/seq/malformed-json-3","StartUTC":"2026-12-14T10:00:03Z"

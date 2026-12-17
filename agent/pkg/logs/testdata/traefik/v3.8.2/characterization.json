@@ -1,0 +1,1334 @@
+{
+  "note": "What ParseTraefikLog returns today for every fixture line. Rewrite with go test -run TestFixture ./pkg/logs/ -args -update after a reviewed parser change.",
+  "files": [
+    {
+      "path": "synthetic/bad-timestamp.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 134,
+          "result": "record",
+          "record": {
+            "StartUTC": "now()",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/bad-timestamp-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1000000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 753,
+          "result": "error",
+          "error": "invalid JSON log line: parsing time \"not-a-time\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"not-a-time\" as \"2006\""
+        }
+      ]
+    },
+    {
+      "path": "synthetic/crlf.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 784,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/crlf-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 784,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02.000000002Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/crlf-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 3,
+          "bytes": 125,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:03Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/crlf-3",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1000000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/custom-client-ip-headers.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 846,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/custom-client-ip-headers-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 839,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02.000000002Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/custom-client-ip-headers-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 3,
+          "bytes": 760,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:03.000000003Z",
+            "ClientHost": "198.51.100.9",
+            "ClientAddr": "198.51.100.9",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/custom-client-ip-headers-3",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/dash-fields.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 79,
+          "result": "skipped"
+        },
+        {
+          "n": 2,
+          "bytes": 124,
+          "result": "skipped"
+        },
+        {
+          "n": 3,
+          "bytes": 129,
+          "result": "skipped"
+        }
+      ]
+    },
+    {
+      "path": "synthetic/duration-units.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 794,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/duration-units-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 791,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02.000000002Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/duration-units-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 999999,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 3,
+          "bytes": 135,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:03Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/duration-units-3",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1000000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "",
+            "msg": ""
+          }
+        },
+        {
+          "n": 4,
+          "bytes": 135,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:04Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/duration-units-4",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 0,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/error-log-console.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 57,
+          "result": "skipped"
+        },
+        {
+          "n": 2,
+          "bytes": 146,
+          "result": "skipped"
+        }
+      ]
+    },
+    {
+      "path": "synthetic/error-log-json.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 91,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:00Z",
+            "ClientHost": "",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/",
+            "RequestProtocol": "",
+            "DownstreamStatus": 0,
+            "OriginStatus": 0,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 0,
+            "RouterName": "",
+            "ServiceURL": "",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 191,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01Z",
+            "ClientHost": "",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/",
+            "RequestProtocol": "",
+            "DownstreamStatus": 0,
+            "OriginStatus": 0,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 0,
+            "RouterName": "broken@file",
+            "ServiceURL": "",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "error",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/escaped-quote.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 146,
+          "result": "skipped"
+        },
+        {
+          "n": 2,
+          "bytes": 170,
+          "result": "skipped"
+        },
+        {
+          "n": 3,
+          "bytes": 830,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:03.000000003Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/escaped-quote-3",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "quote\"inside",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/fields-absent.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 92,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01Z",
+            "ClientHost": "",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/fields-absent-1",
+            "RequestProtocol": "",
+            "DownstreamStatus": 0,
+            "OriginStatus": 0,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 0,
+            "RouterName": "",
+            "ServiceURL": "",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 89,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02Z",
+            "ClientHost": "",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/",
+            "RequestProtocol": "",
+            "DownstreamStatus": 0,
+            "OriginStatus": 0,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 0,
+            "RouterName": "",
+            "ServiceURL": "",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/fields-zero.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 595,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:00Z",
+            "ClientHost": "",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/",
+            "RequestProtocol": "",
+            "DownstreamStatus": 0,
+            "OriginStatus": 0,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 0,
+            "RouterName": "",
+            "ServiceURL": "",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/gzip-rotated.log.gz",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 792,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/gzip-rotated-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 792,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02.000000002Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/gzip-rotated-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 3,
+          "bytes": 792,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:03.000000003Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/gzip-rotated-3",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/invalid-utf8.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 794,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/invalid-utf8-1��",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 135,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/invalid-utf8-2��",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1000000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/ipv4-mapped.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 801,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "::ffff:192.0.2.1",
+            "ClientAddr": "[::ffff:192.0.2.1]:443",
+            "ClientPort": "443",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/ipv4-mapped-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 138,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02Z",
+            "ClientHost": "::ffff:192.0.2.1",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/ipv4-mapped-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1000000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/ipv6-clf.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 130,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01Z",
+            "ClientHost": "2001:db8::1",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/ipv6-clf-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1000000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 138,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02Z",
+            "ClientHost": "2001:db8::1",
+            "ClientAddr": "",
+            "ClientPort": "51234",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/ipv6-clf-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1000000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "",
+            "msg": ""
+          }
+        },
+        {
+          "n": 3,
+          "bytes": 157,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:03Z",
+            "ClientHost": "2001:db8:8c53:9c00:bd88:4066:d542:83bd",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/ipv6-clf-3",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1000000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/ipv6-json.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 845,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "2001:db8:8c53:9c00:bd88:4066:d542:83bd",
+            "ClientAddr": "[2001:db8:8c53:9c00:bd88:4066:d542:83bd]:2270",
+            "ClientPort": "2270",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/ipv6-json-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 789,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02.000000002Z",
+            "ClientHost": "2001:db8::1",
+            "ClientAddr": "[2001:db8::1]:443",
+            "ClientPort": "443",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/ipv6-json-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/long-65536.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 65536,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:00Z",
+            "ClientHost": "",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/long-65536?pad=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...(65385 bytes)",
+            "RequestProtocol": "",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 0,
+            "RouterName": "",
+            "ServiceURL": "",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/long-8191.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 8191,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:00Z",
+            "ClientHost": "",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/long-8191?pad=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...(8040 bytes)",
+            "RequestProtocol": "",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 0,
+            "RouterName": "",
+            "ServiceURL": "",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/long-8192.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 8192,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:00Z",
+            "ClientHost": "",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/long-8192?pad=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...(8041 bytes)",
+            "RequestProtocol": "",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 0,
+            "RouterName": "",
+            "ServiceURL": "",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/long-8193.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 8193,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:00Z",
+            "ClientHost": "",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/long-8193?pad=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...(8042 bytes)",
+            "RequestProtocol": "",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 0,
+            "RouterName": "",
+            "ServiceURL": "",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/malformed-json.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 12,
+          "result": "error",
+          "error": "invalid JSON log line: unexpected end of JSON input"
+        },
+        {
+          "n": 2,
+          "bytes": 64,
+          "result": "error",
+          "error": "invalid JSON log line: json: cannot unmarshal string into Go struct field TraefikLog.DownstreamStatus of type int"
+        },
+        {
+          "n": 3,
+          "bytes": 72,
+          "result": "error",
+          "error": "invalid JSON log line: unexpected end of JSON input"
+        }
+      ]
+    },
+    {
+      "path": "synthetic/missing-origin.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 728,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/missing-origin-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 404,
+            "OriginStatus": 404,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 726,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02.000000002Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/missing-origin-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 0,
+            "OriginStatus": 0,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/out-of-range-status.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 798,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/out-of-range-status-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 0,
+            "OriginStatus": 0,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 140,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/out-of-range-status-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 0,
+            "OriginStatus": 0,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1000000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/partial-tail.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 792,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/partial-tail-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 792,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02.000000002Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/partial-tail-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 3,
+          "bytes": 792,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:03.000000003Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/partial-tail-3",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/redacted.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 883,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/redacted-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "REDACTED",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    },
+    {
+      "path": "synthetic/status-zero.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 788,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/status-zero-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 785,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:02.000000002Z",
+            "ClientHost": "192.0.2.10",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/status-zero-2",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 0,
+            "OriginStatus": 0,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 3,
+          "bytes": 129,
+          "result": "skipped"
+        }
+      ]
+    },
+    {
+      "path": "synthetic/xff-list.log",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 857,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:01.000000001Z",
+            "ClientHost": "203.0.113.9, 198.51.100.2",
+            "ClientAddr": "192.0.2.10:51000",
+            "ClientPort": "51000",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/xff-list-1",
+            "RequestProtocol": "HTTP/1.1",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 17,
+            "OriginContentSize": 17,
+            "Duration": 1500000,
+            "RouterName": "seq@file",
+            "ServiceURL": "http://192.0.2.20:80",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        },
+        {
+          "n": 2,
+          "bytes": 144,
+          "result": "skipped"
+        }
+      ]
+    },
+    {
+      "path": "generated/long-1048576",
+      "lines": [
+        {
+          "n": 1,
+          "bytes": 1048576,
+          "result": "record",
+          "record": {
+            "StartUTC": "2026-12-14T10:00:00Z",
+            "ClientHost": "",
+            "ClientAddr": "",
+            "ClientPort": "",
+            "RequestMethod": "GET",
+            "RequestPath": "/seq/long-1048576?pad=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...(1048425 bytes)",
+            "RequestProtocol": "",
+            "DownstreamStatus": 200,
+            "OriginStatus": 200,
+            "DownstreamContentSize": 0,
+            "OriginContentSize": 0,
+            "Duration": 0,
+            "RouterName": "",
+            "ServiceURL": "",
+            "RequestUserAgent": "",
+            "RequestReferer": "",
+            "level": "info",
+            "msg": ""
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+{"level":"info","message":"Starting provider *file.Provider","time":"2026-12-14T10:00:00Z"}
+{"entryPointName":"web","error":"the service \"missing@file\" does not exist","level":"error","message":"Error while building router","routerName":"broken@file","time":"2026-12-14T10:00:01Z"}
