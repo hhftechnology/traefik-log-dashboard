@@ -141,7 +141,7 @@ func fixtureDataFiles(tb testing.TB) []string {
 		}
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			if rel == "config" {
+			if rel == "config" || rel == "golden" {
 				return filepath.SkipDir
 			}
 			return nil
@@ -474,8 +474,9 @@ func TestFixtureCharacterization(t *testing.T) {
 }
 
 type knownGaps struct {
-	Note string     `json:"note"`
-	Gaps []knownGap `json:"gaps"`
+	Note  string     `json:"note"`
+	Gaps  []knownGap `json:"gaps"`
+	Fixed []knownGap `json:"fixed"`
 }
 
 type knownGap struct {
@@ -538,11 +539,14 @@ var gapDetectors = map[string]func(line string, rec *TraefikLog, err error) bool
 func TestFixtureKnownGaps(t *testing.T) {
 	var gaps knownGaps
 	readJSONFile(t, filepath.Join(fixtureDir(), "known-gaps.json"), &gaps)
-	for _, g := range gaps.Gaps {
+	if len(gaps.Fixed) == 0 {
+		t.Fatal("known-gaps.json lists no fixed gap")
+	}
+	check := func(g knownGap, wantGap bool) {
 		detect, ok := gapDetectors[g.Name]
 		if !ok {
 			t.Errorf("gap %s has no detector", g.Name)
-			continue
+			return
 		}
 		if len(g.Cases) == 0 {
 			t.Errorf("gap %s lists no fixture case", g.Name)
@@ -556,10 +560,19 @@ func TestFixtureKnownGaps(t *testing.T) {
 			}
 			line := lines[c.Line-1]
 			rec, err := ParseTraefikLog(line)
-			if !detect(line, rec, err) {
-				t.Errorf("gap %s no longer shows on %s line %d: remove the case from known-gaps.json", g.Name, c.Path, c.Line)
+			switch got := detect(line, rec, err); {
+			case wantGap && !got:
+				t.Errorf("gap %s no longer shows on %s line %d: move it to \"fixed\" in known-gaps.json", g.Name, c.Path, c.Line)
+			case !wantGap && got:
+				t.Errorf("fixed gap %s is back on %s line %d", g.Name, c.Path, c.Line)
 			}
 		}
+	}
+	for _, g := range gaps.Gaps {
+		check(g, true)
+	}
+	for _, g := range gaps.Fixed {
+		check(g, false)
 	}
 }
 

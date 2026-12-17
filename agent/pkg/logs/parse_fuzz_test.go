@@ -1,6 +1,13 @@
 package logs
 
-import "testing"
+import (
+	"encoding/json"
+	"reflect"
+	"regexp"
+	"testing"
+)
+
+var contractTimestampRE = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`)
 
 func FuzzParseTraefikLog(f *testing.F) {
 	seeds := []string{
@@ -22,19 +29,64 @@ func FuzzParseTraefikLog(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, line string) {
-		parsed, err := ParseTraefikLog(line)
-		if err != nil {
-			return
-		}
-		if parsed == nil {
+		rec, err := ParseRecord(line)
+		if err != nil || rec == nil {
+			if rec != nil {
+				t.Fatal("record returned with an error")
+			}
 			return
 		}
 
-		if parsed.RequestMethod == "" {
-			t.Fatalf("parsed log has empty RequestMethod")
+		// The parser reads nothing but the line: no clock, no state.
+		again, _ := ParseRecord(line)
+		if !reflect.DeepEqual(rec, again) {
+			t.Fatal("parsing the same line twice gave different records")
 		}
-		if parsed.RequestPath == "" {
-			t.Fatalf("parsed log has empty RequestPath")
+
+		switch rec.Kind {
+		case KindAccess:
+			if rec.Error != nil {
+				t.Fatal("access record carries an error-log part")
+			}
+		case KindError:
+			if rec.Error == nil {
+				t.Fatal("error record has no error-log part")
+			}
+		default:
+			t.Fatalf("unknown kind %q", rec.Kind)
+		}
+		if rec.StartUTC.IsZero() != (rec.HasIssue(IssueTimestampMissing) || rec.HasIssue(IssueTimestampInvalid)) {
+			t.Fatalf("zero start time and timestamp issue disagree: %v %v", rec.StartUTC, rec.Issues)
+		}
+		if rec.ClientPort != nil && (*rec.ClientPort < 1 || *rec.ClientPort > 65535) {
+			t.Fatalf("client port %d out of range", *rec.ClientPort)
+		}
+		if rec.Legacy() == nil {
+			t.Fatal("no legacy record")
+		}
+
+		out, ok := rec.LogRecord()
+		if ok != (rec.Kind == KindAccess) {
+			t.Fatalf("LogRecord ok=%v for kind %s", ok, rec.Kind)
+		}
+		if !ok {
+			return
+		}
+		b, err := json.Marshal(out)
+		if err != nil {
+			t.Fatalf("contract record does not marshal: %v", err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		if ts, isString := m["timestamp"].(string); isString && !contractTimestampRE.MatchString(ts) {
+			t.Fatalf("timestamp %q does not match the contract", ts)
+		}
+		for k, v := range m {
+			if s, isString := v.(string); isString && s == "" {
+				t.Fatalf("contract field %s is an empty string", k)
+			}
 		}
 	})
 }
