@@ -58,7 +58,7 @@ Start the development server:
 pnpm run dev
 ```
 
-The dashboard will be available at `http://localhost:3000`
+The development server listens on `http://localhost:5173` only, and passes `/api` requests to the dashboard server at `http://127.0.0.1:3000`. Set `VITE_DEV_API_TARGET` to send them somewhere else, and `VITE_BASE_PATH` (for example `/tld/`) to serve the dashboard under a sub-path.
 
 ## Production Build
 
