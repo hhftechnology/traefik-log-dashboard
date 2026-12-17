@@ -216,7 +216,7 @@ func TestEventSchemasMatchTheContract(t *testing.T) {
 	schemas := dig(doc, "components", "schemas").(map[string]any)
 	common := readJSON(t, filepath.Join(apiDir, "events", "common.schema.json"))
 	defs := common["$defs"].(map[string]any)
-	for _, name := range []string{"RequestId", "ErrorCode", "Cursor", "Timestamp", "DurationMs", "SizeBytes", "AgentId"} {
+	for _, name := range []string{"RequestId", "ErrorCode", "Cursor", "Timestamp", "DurationMs", "SizeBytes", "Id"} {
 		if got, want := normalize(defs[name]), normalize(schemas[name]); !reflect.DeepEqual(got, want) {
 			t.Errorf("events/common.schema.json $defs.%s = %v\ndiffers from components.schemas.%s = %v", name, got, name, want)
 		}

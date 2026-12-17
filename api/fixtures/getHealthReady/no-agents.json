@@ -1,0 +1,28 @@
+{
+  "description": "Ready with no agents configured; no agents is not a failure (#216).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/health/ready"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status": "ok",
+      "checkedAt": "2026-01-02T03:04:05.678Z",
+      "checks": [
+        {
+          "name": "store",
+          "status": "ok",
+          "required": true,
+          "durationMs": 3,
+          "message": null
+        }
+      ],
+      "agents": {
+        "configured": 0,
+        "reachable": 0,
+        "unreachable": 0
+      }
+    }
+  }
+}

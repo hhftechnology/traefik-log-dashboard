@@ -1,0 +1,32 @@
+{
+  "description": "Create a destination: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/notifications/destinations",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "name": "edge-01",
+      "type": "webhook",
+      "enabled": true,
+      "webhookUrl": "https://hooks.example.test/notify/synthetic",
+      "botToken": "000000:synthetic-bot-token",
+      "chatId": "-1000000000001"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "res_01",
+      "name": "edge-01",
+      "type": "webhook",
+      "enabled": true,
+      "target": null,
+      "secretSet": true,
+      "chatId": null,
+      "createdAt": "2026-01-02T03:04:05.678Z",
+      "updatedAt": "2026-01-02T03:04:05.678Z"
+    }
+  }
+}

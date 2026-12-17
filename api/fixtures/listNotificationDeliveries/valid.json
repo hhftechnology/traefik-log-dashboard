@@ -1,0 +1,32 @@
+{
+  "description": "List deliveries: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/notifications/deliveries",
+    "query": {
+      "limit": 50
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "res_01",
+          "destinationId": "dst_01",
+          "alertHistoryId": "alh_01",
+          "status": "pending",
+          "attempts": 42,
+          "createdAt": "2026-01-02T03:04:05.678Z",
+          "lastAttemptAt": "2026-01-02T03:04:05.678Z",
+          "nextAttemptAt": "2026-01-02T03:04:05.678Z",
+          "lastError": "destination answered 500"
+        }
+      ],
+      "nextCursor": "c2VxPTEwNTA"
+    }
+  }
+}

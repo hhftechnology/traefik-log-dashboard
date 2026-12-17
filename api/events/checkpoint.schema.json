@@ -8,7 +8,7 @@
   "properties": {
     "seq": { "type": "integer", "format": "int64", "minimum": 0 },
     "cursor": { "$ref": "common.schema.json#/$defs/Cursor" },
-    "agentId": { "$ref": "common.schema.json#/$defs/AgentId" },
+    "agentId": { "$ref": "common.schema.json#/$defs/Id" },
     "at": { "$ref": "common.schema.json#/$defs/Timestamp" }
   }
 }

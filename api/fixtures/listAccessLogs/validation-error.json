@@ -1,0 +1,24 @@
+{
+  "description": "List access records: a limit above 1000 is rejected.",
+  "requestValid": false,
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/logs/access",
+    "query": {
+      "limit": 5000,
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "validation_failed",
+      "message": "limit must be at most 1000.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

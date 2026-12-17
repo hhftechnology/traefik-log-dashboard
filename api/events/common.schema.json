@@ -36,10 +36,10 @@
       "minimum": 0,
       "description": "A size in bytes."
     },
-    "AgentId": {
+    "Id": {
       "type": "string",
-      "description": "ID of the agent the stream reads from.",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+      "description": "Identifier of a resource, such as the agent the stream reads from: 1 to 64 letters, digits, underscores or dashes.",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
     }
   }
 }

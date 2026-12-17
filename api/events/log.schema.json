@@ -18,7 +18,7 @@
       "minimum": 1
     },
     "agentId": {
-      "$ref": "common.schema.json#/$defs/AgentId"
+      "$ref": "common.schema.json#/$defs/Id"
     },
     "source": {
       "$ref": "#/$defs/Source"

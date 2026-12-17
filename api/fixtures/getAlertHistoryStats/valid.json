@@ -1,0 +1,33 @@
+{
+  "description": "Alert history statistics: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/alerts/history/stats",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T03:04:05.678Z",
+        "to": "2026-01-02T03:04:05.678Z",
+        "complete": true
+      },
+      "total": 42,
+      "delivered": 42,
+      "failed": 42,
+      "pending": 42,
+      "skipped": 42
+    }
+  }
+}

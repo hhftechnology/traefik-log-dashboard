@@ -1,0 +1,22 @@
+{
+  "description": "List deliveries: a limit above 1000 is rejected.",
+  "requestValid": false,
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/notifications/deliveries",
+    "query": {
+      "limit": 5000
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "validation_failed",
+      "message": "limit must be at most 1000.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

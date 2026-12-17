@@ -1,0 +1,47 @@
+{
+  "description": "Host resources of several agents: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/metrics/system",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ]
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "agentId": "agt_01",
+          "system": {
+            "agentId": "agt_01",
+            "monitoring": "enabled",
+            "collectedAt": "2026-01-02T03:04:05.678Z",
+            "cpu": {
+              "usagePercent": 37.5,
+              "cores": 42
+            },
+            "memory": {
+              "totalBytes": 1048576,
+              "usedBytes": 1048576
+            },
+            "disks": [
+              {
+                "path": "/orders/42",
+                "totalBytes": 1048576,
+                "usedBytes": 1048576
+              }
+            ]
+          },
+          "error": "agent_unreachable"
+        }
+      ]
+    }
+  }
+}

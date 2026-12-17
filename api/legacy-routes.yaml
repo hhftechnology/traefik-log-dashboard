@@ -18,9 +18,10 @@
 #                probes (container and Kubernetes health checks), browser
 #                (page loads), none
 #   features     IDs from the T04.2 feature register
-#   disposition  replace (replacement.operation is the planned v1 method and
-#                path; replacement.operationId is filled by T06.4), retire
-#                (retire_reason and decision), keep (keep_reason)
+#   disposition  replace (replacement.operation is the v1 method and path,
+#                replacement.operationId the operation in api/openapi.yaml;
+#                `pending: <packet>` marks an operation that packet specifies),
+#                retire (retire_reason and decision), keep (keep_reason)
 #   decision     B3 and B4 are the plan's open decisions; "provisional" means
 #                the suggested answer was taken and waits for owner review
 #
@@ -48,6 +49,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/settings/client
+      operationId: getClientSettings
       owner: T06.4
       notes: Runtime UI settings resource; web reads it before sign-in, so it stays public and holds no secrets.
 
@@ -67,6 +69,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/settings/client
+      operationId: getClientSettings
       owner: T06.4
       notes: The web client tries this alias first and falls back to /api/dashboard-config; both collapse into one operation.
 
@@ -85,6 +88,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /runtime-config.js
+      operationId: getClientSettings
       owner: T07.3
       notes: The Go server keeps serving the script from its config with Cache-Control no-store, out of any cached file (T07.3 step 4); its content matches GET /api/v1/settings/client.
 
@@ -151,6 +155,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents
+      operationId: listAgents
       owner: T06.4
       implemented_by: T11.2
       notes: Tokens become write-only (B1, T09.8); env-managed agents marked read-only.
@@ -172,6 +177,7 @@ routes:
     disposition: replace
     replacement:
       operation: POST /api/v1/agents
+      operationId: createAgent
       owner: T06.4
       implemented_by: T11.2
 
@@ -193,6 +199,7 @@ routes:
     disposition: replace
     replacement:
       operation: PATCH /api/v1/agents/{agentId}
+      operationId: updateAgent
       owner: T06.4
       implemented_by: T11.2
       notes: The id moves from the body into the path.
@@ -215,6 +222,7 @@ routes:
     disposition: replace
     replacement:
       operation: DELETE /api/v1/agents/{agentId}
+      operationId: deleteAgent
       owner: T06.4
       implemented_by: T11.2
 
@@ -233,6 +241,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/me/agent-selection
+      operationId: getAgentSelection
       owner: T06.4
       notes: No v3 client calls it (the web keeps the selection in session storage). T06.4 lists selection per user; v3's single server-wide selection is not carried over.
 
@@ -252,6 +261,7 @@ routes:
     disposition: replace
     replacement:
       operation: PUT /api/v1/me/agent-selection
+      operationId: putAgentSelection
       owner: T06.4
 
   - id: L-DASH-AGENTS-CHECK-STATUS
@@ -272,6 +282,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents/{agentId}/health
+      operationId: getAgentHealth
       owner: T06.4
       implemented_by: T11.3
       notes: The background checker (T11.3) owns probing; a POST /api/v1/agents/{agentId}/health/check operation may trigger an immediate check (T11.3 check-now).
@@ -293,6 +304,7 @@ routes:
     disposition: replace
     replacement:
       operation: POST /api/v1/agents/import
+      operationId: importAgents
       owner: T06.4
       implemented_by: T11.2
 
@@ -312,6 +324,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/notifications/destinations
+      operationId: listNotificationDestinations
       owner: T06.4
       implemented_by: T13.3
       notes: Secret fields become write-only.
@@ -333,6 +346,7 @@ routes:
     disposition: replace
     replacement:
       operation: POST /api/v1/notifications/destinations
+      operationId: createNotificationDestination
       owner: T06.4
       implemented_by: T13.3
       notes: ALERTS_API_KEY is replaced by API tokens and roles (B4, provisional; T09.5, T09.6).
@@ -355,6 +369,7 @@ routes:
     disposition: replace
     replacement:
       operation: PATCH /api/v1/notifications/destinations/{destinationId}
+      operationId: updateNotificationDestination
       owner: T06.4
       implemented_by: T13.3
 
@@ -376,6 +391,7 @@ routes:
     disposition: replace
     replacement:
       operation: DELETE /api/v1/notifications/destinations/{destinationId}
+      operationId: deleteNotificationDestination
       owner: T06.4
       implemented_by: T13.3
 
@@ -399,6 +415,7 @@ routes:
     disposition: replace
     replacement:
       operation: POST /api/v1/notifications/destinations/{destinationId}/test
+      operationId: testNotificationDestination
       owner: T06.4
       implemented_by: T13.3
       notes: The unsaved-payload case becomes POST /api/v1/notifications/destinations/test with the same body schema as create.
@@ -418,6 +435,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/alerts/rules
+      operationId: listAlertRules
       owner: T06.4
       implemented_by: T13.1
 
@@ -438,6 +456,7 @@ routes:
     disposition: replace
     replacement:
       operation: POST /api/v1/alerts/rules
+      operationId: createAlertRule
       owner: T06.4
       implemented_by: T13.1
 
@@ -459,6 +478,7 @@ routes:
     disposition: replace
     replacement:
       operation: PATCH /api/v1/alerts/rules/{ruleId}
+      operationId: updateAlertRule
       owner: T06.4
       implemented_by: T13.1
 
@@ -480,6 +500,7 @@ routes:
     disposition: replace
     replacement:
       operation: DELETE /api/v1/alerts/rules/{ruleId}
+      operationId: deleteAlertRule
       owner: T06.4
       implemented_by: T13.1
 
@@ -503,6 +524,7 @@ routes:
     disposition: replace
     replacement:
       operation: POST /api/v1/alerts/rules/{ruleId}/test
+      operationId: testAlertRule
       owner: T06.4
       implemented_by: T13.1
 
@@ -521,6 +543,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/alerts/history
+      operationId: listAlertHistory
       owner: T06.4
       implemented_by: T13.4
       notes: Cursor pagination replaces the bare limit (T06.2 convention).
@@ -540,6 +563,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/alerts/history/stats
+      operationId: getAlertHistoryStats
       owner: T06.4
       implemented_by: T13.4
 
@@ -562,6 +586,7 @@ routes:
     disposition: replace
     replacement:
       operation: POST /api/v1/alerts/runs
+      operationId: createAlertRun
       owner: T06.4
       implemented_by: T13.1
       notes: Returns 202 with a run id rather than holding the request for the whole cycle.
@@ -582,6 +607,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/geography/status
+      operationId: getGeographyStatus
       owner: T06.4
       implemented_by: T14.1
 
@@ -603,6 +629,7 @@ routes:
     disposition: replace
     replacement:
       operation: POST /api/v1/geography/lookup
+      operationId: lookupGeography
       owner: T06.4
       implemented_by: T14.3
       notes: "Batch size bounded; full IPv6 and nullable coordinates (#232, #237). Also the answer to #144's /api/location/lookup report."
@@ -626,6 +653,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/geography/status
+      operationId: getGeographyStatus
       owner: T06.4
       implemented_by: T14.1
       notes: One contract for web and mobile; the private client does not call this route today.
@@ -650,6 +678,7 @@ routes:
     disposition: replace
     replacement:
       operation: POST /api/v1/geography/lookup
+      operationId: lookupGeography
       owner: T06.4
       implemented_by: T14.3
 
@@ -673,6 +702,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents
+      operationId: listAgents
       owner: T06.4
       implemented_by: T11.2
       notes: The private client uses this as its connection check; v4 clients check the session (T09.2) and then list agents.
@@ -697,6 +727,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents/{agentId}
+      operationId: getAgent
       owner: T06.4
       implemented_by: T11.2
 
@@ -719,6 +750,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/alerts/rules
+      operationId: listAlertRules
       owner: T06.4
       implemented_by: T13.1
       notes: Read-only for mobile becomes a role check (viewer can read, operator can change; T09.6).
@@ -742,6 +774,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/notifications/destinations
+      operationId: listNotificationDestinations
       owner: T06.4
       implemented_by: T13.3
 
@@ -764,6 +797,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/alerts/history
+      operationId: listAlertHistory
       owner: T06.4
       implemented_by: T13.4
       notes: v3 web defaults to 100 and mobile to 50; v1 uses one page size default for both.
@@ -787,6 +821,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/alerts/history/stats
+      operationId: getAlertHistoryStats
       owner: T06.4
       implemented_by: T13.4
 
@@ -808,6 +843,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/settings/client
+      operationId: getClientSettings
       owner: T06.4
 
   - id: L-MOB-OVERVIEW
@@ -829,6 +865,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/overview
+      operationId: getOverview
       owner: T06.4
       implemented_by: T12.2
       notes: v4 overview is built from summaries (T12.2) with interval and complete flags.
@@ -855,7 +892,8 @@ routes:
     features: [F-API-020, F-MOBILE-027]
     disposition: replace
     replacement:
-      operation: GET /api/v1/agents/{agentId}/geography
+      operation: GET /api/v1/geography/countries?agentId={agentId}
+      operationId: getGeographyCountries
       owner: T06.4
       implemented_by: T14.4
       notes: Aggregates come from stored summaries, not a fresh 1,000-line read.
@@ -984,6 +1022,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/version
+      operationId: getVersion
       owner: T06.2
       implemented_by: T23.1
       agent_side: "GET /api/v1/health/live and GET /api/v1/version on the agent (T11.3, T23.1)"
@@ -1006,6 +1045,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents/{agentId}/health
+      operationId: getAgentHealth
       owner: T06.4
       implemented_by: T11.5
       agent_side: "GET /api/v1/health/live (no auth, outside the rate limiter; T11.3) and GET /api/v1/status (token, system scope for paths; T11.5)"
@@ -1032,6 +1072,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents/{agentId}/logs/access
+      operationId: listAccessLogs
       owner: T06.4
       implemented_by: T11.5
       agent_side: "GET /api/v1/logs/access with an opaque cursor (T10.5); no shared tracked position"
@@ -1059,6 +1100,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents/{agentId}/logs/error
+      operationId: listErrorLogs
       owner: T06.4
       implemented_by: T11.5
       agent_side: "GET /api/v1/logs/error"
@@ -1082,6 +1124,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents/{agentId}/log-files/{fileName}
+      operationId: getAgentLogFile
       owner: T06.4
       implemented_by: T11.5
       agent_side: "GET /api/v1/log-files/{fileName}; fileName must be a name the listing returned (T11.5 step 7)"
@@ -1106,6 +1149,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents/{agentId}/logs/stream
+      operationId: streamAgentLogs
       owner: T06.3
       implemented_by: T10.5
       agent_side: "GET /api/v1/logs/stream with typed events (T06.3, T10.5); the dashboard fans out one agent stream to many clients (T11.4)"
@@ -1149,6 +1193,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents/{agentId}/log-files
+      operationId: listAgentLogFiles
       owner: T06.4
       implemented_by: T11.5
       agent_side: "GET /api/v1/log-files"
@@ -1172,6 +1217,7 @@ routes:
     disposition: replace
     replacement:
       operation: GET /api/v1/agents/{agentId}/system
+      operationId: getAgentSystem
       owner: T06.4
       implemented_by: T11.5
       agent_side: "GET /api/v1/system; monitoring off stays 200 with monitoring disabled (#183); configured disk paths (#99)"
@@ -1232,33 +1278,40 @@ documented_only:
     where: QUICK_START_GUIDE.md
     replacement:
       operation: GET /api/v1/notifications/destinations
+      operationId: listNotificationDestinations
   - path: /api/webhooks/test
     where: QUICK_START_GUIDE.md
     replacement:
       operation: POST /api/v1/notifications/destinations/test
+      operationId: testNotificationDraft
   - path: /api/alerts
     where: QUICK_START_GUIDE.md
     replacement:
       operation: GET /api/v1/alerts/rules
+      operationId: listAlertRules
   - path: /api/historical/config
     where: QUICK_START_GUIDE.md
     replacement:
       operation: GET /api/v1/settings
+      operationId: getSettings
       notes: "historical settings become part of the settings resource (T12.3)"
   - path: /api/historical/data
     where: QUICK_START_GUIDE.md
     replacement:
       operation: GET /api/v1/metrics/traffic
+      operationId: getTrafficMetrics
       notes: "with an interval (T12.2)"
   - path: /api/logs/metrics
     where: "issue #144"
     replacement:
-      operation: GET /api/v1/metrics/overview
+      operation: GET /api/v1/overview
+      operationId: getOverview
       notes: "metrics are computed in the browser in v3"
   - path: /api/system/stats
     where: "issue #144"
     replacement:
       operation: GET /api/v1/agents/{agentId}/system
+      operationId: getAgentSystem
 
 # "/api/..." strings in the web client that are not request URLs.
 not_calls:

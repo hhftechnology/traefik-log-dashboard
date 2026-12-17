@@ -1,0 +1,39 @@
+{
+  "description": "Get one access record: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/logs/access/c2VxPTEwMDA",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "c2VxPTEwMDA",
+      "time": "2026-01-02T03:04:05.678Z",
+      "clientIp": "2001:db8:85a3::8a2e:370:7334",
+      "method": "GET",
+      "host": "app.example.test",
+      "path": "/orders/42",
+      "status": 200,
+      "durationMs": 1250,
+      "sizeBytes": 1048576,
+      "service": "orders@docker",
+      "router": "orders@docker",
+      "entryPoint": "websecure",
+      "countryCode": "DE",
+      "queryString": "page=2",
+      "userAgent": "ExampleBrowser/1.0",
+      "referer": "https://app.example.test/",
+      "requestHeaders": {
+        "Accept": "text/html",
+        "Authorization": "[redacted]"
+      },
+      "tlsVersion": "1.3",
+      "upstream": "10.0.0.12:8080",
+      "upstreamDurationMs": 1250,
+      "requestSizeBytes": 1048576
+    }
+  }
+}

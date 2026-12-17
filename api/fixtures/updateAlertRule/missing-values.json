@@ -1,0 +1,57 @@
+{
+  "description": "Change an alert rule: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/alerts/rules/rul_01",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "name": "edge-01",
+      "enabled": true,
+      "agentIds": [
+        "agt_01"
+      ],
+      "conditions": [
+        {
+          "metric": "request_rate",
+          "operator": "gt",
+          "threshold": 5,
+          "windowMs": 1250
+        }
+      ],
+      "match": "any",
+      "destinationIds": [
+        "dst_01"
+      ],
+      "cooldownMs": 1250
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "res_01",
+      "name": "edge-01",
+      "enabled": true,
+      "agentIds": [
+        "agt_01"
+      ],
+      "conditions": [
+        {
+          "metric": "request_rate",
+          "operator": "gt",
+          "threshold": 5,
+          "windowMs": 1250
+        }
+      ],
+      "match": "any",
+      "destinationIds": [
+        "dst_01"
+      ],
+      "cooldownMs": 1250,
+      "createdAt": "2026-01-02T03:04:05.678Z",
+      "updatedAt": "2026-01-02T03:04:05.678Z",
+      "lastTriggeredAt": null
+    }
+  }
+}

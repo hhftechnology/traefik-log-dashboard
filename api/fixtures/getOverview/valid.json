@@ -1,0 +1,48 @@
+{
+  "description": "Overview: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/overview",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T03:04:05.678Z",
+        "to": "2026-01-02T03:04:05.678Z",
+        "complete": true
+      },
+      "agents": {
+        "total": 42,
+        "online": 42,
+        "offline": 42,
+        "unknown": 42
+      },
+      "requests": {
+        "total": 42,
+        "errors4xx": 42,
+        "errors5xx": 42
+      },
+      "latency": {
+        "p50Ms": 1250,
+        "p95Ms": 1250,
+        "p99Ms": 1250,
+        "averageMs": 1250
+      },
+      "alerts": {
+        "triggered": 42
+      }
+    }
+  }
+}

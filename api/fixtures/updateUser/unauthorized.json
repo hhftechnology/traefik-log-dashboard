@@ -1,0 +1,30 @@
+{
+  "description": "Change a user: no session or API token.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/users/usr_01",
+    "body": {
+      "displayName": "Example Operator",
+      "role": "operator",
+      "disabled": true,
+      "password": "synthetic-password-01",
+      "agentAccess": {
+        "all": true,
+        "agentIds": [
+          "agt_01"
+        ]
+      },
+      "grants": [
+        "logs:read"
+      ]
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}
