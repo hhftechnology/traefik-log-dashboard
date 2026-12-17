@@ -5,6 +5,13 @@
 #   scripts/ci/run-suite.sh contract:lint   runs api/tools/lint.sh
 #   scripts/ci/run-suite.sh contract:check  runs scripts/check-contract.sh
 #   scripts/ci/run-suite.sh contract:events runs the stream fixture tests
+#   scripts/ci/run-suite.sh contract:compat runs api/tools/compat.sh (PR_BODY
+#                                           carries the api-breaking note)
+#   scripts/ci/run-suite.sh contract:routes runs api/tools/check-route-map.sh
+#   scripts/ci/run-suite.sh contract:legacy-routes
+#                                           runs api/tools/check-legacy-routes.sh
+#   scripts/ci/run-suite.sh contract:artifact DIR
+#                                           runs scripts/build-contract.sh DIR
 #
 # A suite that does not exist yet passes only when scripts/check-pending.txt
 # lists it (the same list scripts/check.sh reads); the warning names the change
@@ -63,6 +70,18 @@ case "$suite" in
       exit 0
     fi
     "$root/scripts/check-contract.sh"
+    ;;
+  contract:compat)
+    "$root/api/tools/compat.sh"
+    ;;
+  contract:routes)
+    "$root/api/tools/check-route-map.sh"
+    ;;
+  contract:legacy-routes)
+    "$root/api/tools/check-legacy-routes.sh"
+    ;;
+  contract:artifact)
+    "$root/scripts/build-contract.sh" "${2:?usage: run-suite.sh contract:artifact DIR}"
     ;;
   *)
     echo "run-suite: unknown suite $suite" >&2
