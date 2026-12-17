@@ -98,7 +98,9 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 		_ = srv.Close()
 		err = fmt.Errorf("shutdown did not finish in %s: %w", a.cfg.ShutdownTimeout(), err)
 	}
-	<-served
+	if serr := <-served; err == nil && serr != nil && !errors.Is(serr, http.ErrServerClosed) {
+		err = fmt.Errorf("serve: %w", serr)
+	}
 	a.workers.Wait()
 	if err != nil {
 		a.log.Error("shutdown cut short", "err", err)

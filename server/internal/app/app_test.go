@@ -198,7 +198,9 @@ func TestReadinessRegistrationReachesHealthRoute(t *testing.T) {
 	go func() { done <- a.Serve(ctx, ln) }()
 	defer func() {
 		cancel()
-		<-done
+		if err := <-done; err != nil {
+			t.Errorf("Serve: %v", err)
+		}
 	}()
 
 	resp, err := http.Get("http://" + ln.Addr().String() + "/api/v1/health/ready")
