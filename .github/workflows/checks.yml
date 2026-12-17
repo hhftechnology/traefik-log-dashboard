@@ -33,6 +33,8 @@ env:
   GOLANGCI_LINT_VERSION: 'v2.16.0'
   GOVULNCHECK_VERSION: 'v1.11.0'
   ACTIONLINT_VERSION: 'v1.7.12'
+  GO_LICENSES_VERSION: 'v2.0.1'
+  GITLEAKS_VERSION: 'v8.30.1'
 
 # Every job only reads the repository. Actions are pinned to the commit of
 # the release named beside each, so a moved tag cannot change what runs.
@@ -144,6 +146,7 @@ jobs:
           node --test "${suites[@]}"
           bash scripts/tests/toolchain-pins.test.sh
           bash scripts/tests/guard-hooks.test.sh
+          bash scripts/tests/scan-image.test.sh
 
       - name: Install actionlint and check it for known vulnerabilities
         run: |
@@ -470,8 +473,13 @@ jobs:
   # Every platform is built without a registry login and written to a local
   # OCI archive; nothing leaves the runner. The amd64 image is also loaded
   # and started. When the caller publishes, it builds the images itself.
+  # One job per image and platform. Each builds the image once, scans that
+  # build for vulnerabilities and keeps the report; the amd64 build is also
+  # started and must answer. scripts/ci/scan-image.sh fails on any HIGH,
+  # CRITICAL or UNKNOWN finding, and the gate checks that every report is
+  # there.
   images:
-    name: images (${{ matrix.component }})
+    name: images (${{ matrix.component }} ${{ matrix.arch }})
     if: ${{ !inputs.publish }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -480,10 +488,21 @@ jobs:
       matrix:
         include:
           - component: agent
-            platforms: linux/amd64,linux/arm64,linux/arm/v7
+            platform: linux/amd64
+            arch: amd64
+          - component: agent
+            platform: linux/arm64
+            arch: arm64
+          - component: agent
+            platform: linux/arm/v7
+            arch: armv7
           # Node 24 publishes no linux/arm/v7 image.
           - component: dashboard
-            platforms: linux/amd64,linux/arm64
+            platform: linux/amd64
+            arch: amd64
+          - component: dashboard
+            platform: linux/arm64
+            arch: arm64
 
     steps:
       - name: Checkout code
@@ -493,41 +512,264 @@ jobs:
           persist-credentials: false
 
       - name: Set up QEMU
+        if: matrix.arch != 'amd64'
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Build every platform
+      - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./${{ matrix.component }}
-          platforms: ${{ matrix.platforms }}
+          platforms: ${{ matrix.platform }}
           push: false
-          outputs: type=oci,dest=/tmp/${{ matrix.component }}.oci.tar
-          build-args: |
-            VERSION=0.0.0-ci
-            REVISION=${{ inputs.revision }}
-            COMMIT=${{ inputs.revision }}
-          cache-from: type=gha,scope=${{ matrix.component }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
-
-      - name: Load the amd64 image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./${{ matrix.component }}
-          platforms: linux/amd64
-          push: false
-          load: true
           tags: tld-${{ matrix.component }}:check
+          outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.component }}-${{ matrix.arch }}.tar
           build-args: |
             VERSION=0.0.0-ci
             REVISION=${{ inputs.revision }}
             COMMIT=${{ inputs.revision }}
-          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-from: type=gha,scope=${{ matrix.component }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}-${{ matrix.arch }}
 
       - name: Start the image and check that it answers
-        run: .github/scripts/check-image.sh ${{ matrix.component }} tld-${{ matrix.component }}:check 0.0.0-ci
+        if: matrix.arch == 'amd64'
+        run: |
+          docker load --input "$RUNNER_TEMP/${{ matrix.component }}-${{ matrix.arch }}.tar"
+          .github/scripts/check-image.sh ${{ matrix.component }} tld-${{ matrix.component }}:check 0.0.0-ci
+
+      - name: Scan the image for vulnerabilities
+        id: scan
+        run: >-
+          scripts/ci/scan-image.sh
+          "$RUNNER_TEMP/${{ matrix.component }}-${{ matrix.arch }}.tar"
+          "$RUNNER_TEMP/scan/${{ matrix.component }}-${{ matrix.arch }}.json"
+
+      # The report is kept whether the scan passed or not.
+      - name: Upload the scan report
+        if: ${{ !cancelled() && steps.scan.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-${{ matrix.component }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/scan/${{ matrix.component }}-${{ matrix.arch }}.json
+          if-no-files-found: error
+          retention-days: 30
+
+  # A scanner that finds nothing proves nothing. This job builds two tiny
+  # images from scratch, one holding a package with known HIGH findings
+  # (lodash 4.17.15) and one holding nothing, and checks that
+  # scripts/ci/scan-image.sh fails the first with exit status 1 and passes
+  # the second.
+  scanner:
+    name: scanner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+
+      - name: Build the known-finding and clean images
+        run: |
+          mkdir -p "$RUNNER_TEMP/finding/node_modules/lodash" "$RUNNER_TEMP/clean"
+          printf '{"name":"lodash","version":"4.17.15","license":"MIT"}\n' \
+            > "$RUNNER_TEMP/finding/node_modules/lodash/package.json"
+          printf 'empty\n' > "$RUNNER_TEMP/clean/empty.txt"
+          printf 'FROM scratch\nCOPY node_modules /app/node_modules\n' \
+            | docker build --quiet --tag tld-scan:finding --file - "$RUNNER_TEMP/finding"
+          printf 'FROM scratch\nCOPY empty.txt /empty.txt\n' \
+            | docker build --quiet --tag tld-scan:clean --file - "$RUNNER_TEMP/clean"
+          docker save --output "$RUNNER_TEMP/finding.tar" tld-scan:finding
+          docker save --output "$RUNNER_TEMP/clean.tar" tld-scan:clean
+
+      - name: Check that a known finding fails the scan
+        run: |
+          status=0
+          scripts/ci/scan-image.sh "$RUNNER_TEMP/finding.tar" "$RUNNER_TEMP/finding.json" || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "::error::The scan of an image with known findings exited $status, not 1"
+            exit 1
+          fi
+          jq -e '[.Results[]?.Vulnerabilities[]? | select(.PkgName == "lodash")] | length > 0' "$RUNNER_TEMP/finding.json"
+
+      - name: Check that a clean image passes the scan
+        run: scripts/ci/scan-image.sh "$RUNNER_TEMP/clean.tar" "$RUNNER_TEMP/clean.json"
+
+  # The installed dependencies of every pnpm project and the Go modules are
+  # checked against the security floors in scripts/ci/floors.json, the
+  # advisories pnpm knows of (HIGH and CRITICAL fail) and the license policy
+  # in scripts/ci/license-policy.json. A finding already in the tree passes
+  # only while scripts/ci/security-exceptions.json lists it with an expiry;
+  # a new finding, a lapsed entry or an entry that no longer matches fails.
+  deps:
+    name: deps
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROJECTS: dashboard dashboard/runtime tests/baseline/capture
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: dashboard/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Find the pnpm store
+        id: pnpm
+        run: |
+          echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+          echo "version=$(pnpm --version)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-deps-${{ runner.os }}-node${{ env.NODE_VERSION }}-pnpm${{ steps.pnpm.outputs.version }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-deps-${{ runner.os }}-node${{ env.NODE_VERSION }}-pnpm${{ steps.pnpm.outputs.version }}-
+
+      # pnpm stops when a dependency's build script is not approved in
+      # pnpm-workspace.yaml; floors.mjs also reads what each install recorded.
+      - name: Install every pnpm project from its lockfile
+        run: |
+          for project in $PROJECTS; do
+            (cd "$project" && pnpm install --frozen-lockfile)
+          done
+          git diff --exit-code
+
+      - name: Check the security floors
+        run: |
+          installed=()
+          for project in $PROJECTS; do installed+=(--installed "$project"); done
+          node scripts/ci/floors.mjs "${installed[@]}"
+
+      # pnpm audit exits 1 when it lists any advisory; audit.mjs decides
+      # which of them fail. Any other exit status means the audit itself
+      # did not run.
+      - name: Check dependencies for known vulnerabilities
+        run: |
+          reports=()
+          for project in $PROJECTS; do
+            report="$RUNNER_TEMP/audit-${project//\//-}.json"
+            status=0
+            (cd "$project" && pnpm audit --json) > "$report" || status=$?
+            if [ "$status" -gt 1 ]; then
+              echo "::error::pnpm audit did not run in $project (exit status $status)"
+              exit 1
+            fi
+            reports+=("$project=$report")
+          done
+          node scripts/ci/audit.mjs "${reports[@]}"
+
+      # go-licenses 2.0.1 is built with golang.org/x/text and golang.org/x/net
+      # raised, since its release requires versions with known vulnerabilities.
+      - name: Build go-licenses and check it for known vulnerabilities
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          scripts/ci/install-go-tool.sh "$(go env GOPATH)/bin" \
+            "github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}" golang.org/x/text@v0.45.0 \
+            golang.org/x/net@v0.64.0
+
+      - name: Check dependency licenses
+        run: |
+          args=()
+          for project in $PROJECTS; do
+            report="$RUNNER_TEMP/licenses-${project//\//-}.json"
+            (cd "$project" && pnpm licenses list --json) > "$report"
+            args+=(--pnpm "$project=$report")
+          done
+          for module in agent cli; do
+            report="$RUNNER_TEMP/licenses-$module.csv"
+            # The tool is built with -trimpath, so it needs GOROOT set to
+            # tell the standard library apart; without it the report is empty.
+            (cd "$module" && GOROOT="$(go env GOROOT)" go-licenses report \
+              --ignore github.com/hhftechnology/traefik-log-dashboard ./...) > "$report"
+            args+=(--go "$module=$report")
+          done
+          node scripts/ci/licenses.mjs "${args[@]}"
+
+  # gitleaks reads every commit a pull request or push adds and the files of
+  # the revision as checked out. Nothing is allowed: the repository keeps no
+  # .gitleaksignore or .gitleaks.toml, inline gitleaks:allow comments are not
+  # honoured and floors.mjs fails if an ignore file appears.
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      # gitleaks 8.30.1 is built with brotli, klauspost/compress and
+      # ulikunitz/xz raised to their patched versions, since its release
+      # requires versions with known vulnerabilities.
+      - name: Build gitleaks and check it for known vulnerabilities
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          scripts/ci/install-go-tool.sh "$(go env GOPATH)/bin" \
+            "github.com/zricethezav/gitleaks/v8@${GITLEAKS_VERSION}" \
+            github.com/andybalholm/brotli@v1.2.7 github.com/klauspost/compress@v1.20.2 github.com/ulikunitz/xz@v0.5.15 \
+            golang.org/x/crypto@v0.62.0 golang.org/x/text@v0.45.0 \
+            github.com/nwaples/rardecode/v2@v2.4.6
+
+      # A pull request is compared with its target branch, a push with the
+      # commit before it; a push with no earlier commit is read in full.
+      - name: Scan the new commits for secrets
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref || 'main' }}
+          BEFORE: ${{ github.event.before }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          if [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
+              && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$REVISION"
+          elif [ "$EVENT" = pull_request ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            range="$(git merge-base "origin/$BASE_REF" "$REVISION")..$REVISION"
+          else
+            range="$REVISION"
+          fi
+          echo "Scanning $range"
+          empty="$(mktemp -d)"
+          gitleaks git --log-opts="$range" --redact --no-banner --ignore-gitleaks-allow --gitleaks-ignore-path "$empty" .
+
+      - name: Scan the checked-out files for secrets
+        run: |
+          empty="$(mktemp -d)"
+          gitleaks dir --redact --no-banner --ignore-gitleaks-allow --gitleaks-ignore-path "$empty" .
 
   contract:
     name: contract
@@ -647,7 +889,7 @@ jobs:
   gate:
     name: gate
     if: always()
-    needs: [guard, scripts, go, web, deploy, images, contract, hygiene]
+    needs: [guard, scripts, go, web, deploy, images, scanner, deps, secrets, contract, hygiene]
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -665,5 +907,36 @@ jobs:
             | .key' <<< "$RESULTS" | paste -sd ' ' -)"
           if [ -n "$failed" ]; then
             echo "::error::These jobs did not succeed: $failed"
+            exit 1
+          fi
+
+      # Every image build must have left its scan report; the images job has
+      # already failed on any finding the exceptions file does not list.
+      # Skipped when the caller publishes the images itself.
+      - name: Download the scan reports
+        if: ${{ !inputs.publish }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: scan-*
+          path: ${{ runner.temp }}/scan
+          merge-multiple: true
+
+      - name: Check that every image was scanned
+        if: ${{ !inputs.publish }}
+        run: |
+          missing=()
+          for report in agent-amd64 agent-arm64 agent-armv7 dashboard-amd64 dashboard-arm64; do
+            file="$RUNNER_TEMP/scan/$report.json"
+            if ! jq -e --arg tar "/$report.tar" \
+                '.SchemaVersion == 2 and (.ArtifactName | endswith($tar)) and (.Results | type == "array" or . == null)' \
+                "$file" >/dev/null 2>&1; then
+              missing+=("$report")
+              continue
+            fi
+            found="$(jq '[.Results[]?.Vulnerabilities[]?] | length' "$file")"
+            echo "$report: $found HIGH, CRITICAL or UNKNOWN vulnerabilities listed (each excepted or the images job failed)"
+          done
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "::error::These image scan reports are missing or unreadable: ${missing[*]}"
             exit 1
           fi

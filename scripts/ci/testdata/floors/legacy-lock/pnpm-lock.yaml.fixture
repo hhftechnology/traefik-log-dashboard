@@ -1,0 +1,24 @@
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    devDependencies:
+      vite:
+        specifier: ^5.4.0
+        version: 5.4.21
+
+packages:
+
+  esbuild@0.21.5:
+    resolution: {integrity: sha512-AAAA}
+
+  vite@5.4.21:
+    resolution: {integrity: sha512-AAAA}
+
+  vitest@2.1.9:
+    resolution: {integrity: sha512-AAAA}
+
+snapshots:
+
+  vite@6.0.0: {}

@@ -1,0 +1,662 @@
+{
+  "exceptions": [
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-22jm-h49p-29qw @modelcontextprotocol/sdk@1.28.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-27r3-jxmh-p828 body-parser@1.20.4",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-27r3-jxmh-p828 body-parser@2.2.2",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-2883-xcg3-v3hh js-yaml@4.1.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-28wg-ghj8-5hjv nanoid@3.3.11",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-2v37-7h3g-55p8 nanoid@3.3.11",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-3jxr-9vmj-r5cp brace-expansion@1.1.12",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-3jxr-9vmj-r5cp brace-expansion@5.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-46jr-4wx8-v453 @modelcontextprotocol/sdk@1.28.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-4c8g-83qw-93j6 fast-uri@3.1.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-52cp-r559-cp3m js-yaml@4.1.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-587h-7wmj-h5pm vite@5.4.21",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-5gmw-xhrv-c9v3 tinypool@1.1.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-5p4m-2wfm-xmqj js-yaml@4.1.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-5xrq-8626-4rwp vitest@2.1.9",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-68fv-2mgg-jv7q source-map-js@1.2.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-6g55-p6wh-862q postcss@8.5.8",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-6j4f-fj2g-mc7p brace-expansion@1.1.12",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-6j4f-fj2g-mc7p brace-expansion@5.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-6qxp-vccf-f47h @modelcontextprotocol/sdk@1.28.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-73wf-gq98-2v4g browserslist@4.28.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-7p8r-x3mc-p8w7 fast-uri@3.1.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-7rv5-mrxv-xcr9 seroval@1.5.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-85c8-ppgw-ccpr tinypool@1.1.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-88fw-hqm2-52qc hono@4.12.9",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-97r2-qh9m-474h seroval@1.5.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-c83g-rgw3-j3cx browserslist@4.28.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-f65p-4m7j-42xc fast-uri@3.1.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-f897-62hf-6gxq @modelcontextprotocol/sdk@1.28.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-gcq2-9pq2-cxqm http-proxy-middleware@3.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-ghv9-86vm-4v8m cross-spawn@7.0.6",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-hvp5-3mrg-q5hg http-proxy-middleware@3.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-jp82-f5mq-hwhp seroval@1.5.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-jqcg-44mw-7w3h proxy-addr@2.0.7",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-jqff-g426-hqxp fast-uri@3.1.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-m6qr-m48x-3xhh cross-spawn@7.0.6",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-mh99-v99m-4gvg brace-expansion@1.1.12",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-mh99-v99m-4gvg brace-expansion@5.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-mrhx-c7xc-m3w5 zod@3.25.76",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-mv8w-475r-vwqw seroval@1.5.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-mwp4-54f8-5fhr ip-address@10.1.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-p6vx-979v-rg4c seroval@1.5.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-q3j6-qgpj-74h6 fast-uri@3.1.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-qhr7-859c-m2p7 brace-expansion@1.1.12",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-qhr7-859c-m2p7 brace-expansion@5.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-qw65-cvwx-89v3 fast-uri@3.1.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-r28c-9q8g-f849 postcss@8.5.8",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-r5fr-rjxr-66jc lodash@4.17.23",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-rgw5-rvv9-x895 brace-expansion@1.1.12",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-rgw5-rvv9-x895 brace-expansion@5.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-v2hh-gcrm-f6hx fast-uri@3.1.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-v39h-62p7-jpjc fast-uri@3.1.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-w3gc-668g-rf8f cross-spawn@7.0.6",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-wp97-x4hv-qvhp seroval@1.5.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-xwg4-73v4-xw9w nanoid@3.3.11",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard/runtime: GHSA-27r3-jxmh-p828 body-parser@1.20.4",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard/runtime: GHSA-gcq2-9pq2-cxqm http-proxy-middleware@3.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard/runtime: GHSA-hvp5-3mrg-q5hg http-proxy-middleware@3.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard/runtime: GHSA-jqcg-44mw-7w3h proxy-addr@2.0.7",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "floors",
+      "key": "dashboard/pnpm-lock.yaml: vite@5.4.21",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "floors",
+      "key": "dashboard/pnpm-lock.yaml: vitest@2.1.9",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "licenses",
+      "key": "cli: github.com/mattn/go-localereader Unknown",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "owner license review"
+    },
+    {
+      "check": "licenses",
+      "key": "dashboard: @react-leaflet/core@3.0.0 Hippocratic-2.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T18.3"
+    },
+    {
+      "check": "licenses",
+      "key": "dashboard: argparse@2.0.1 Python-2.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "owner license review"
+    },
+    {
+      "check": "licenses",
+      "key": "dashboard: caniuse-lite@1.0.30001781 CC-BY-4.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "owner license review"
+    },
+    {
+      "check": "licenses",
+      "key": "dashboard: isbot@5.1.36 Unlicense",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "owner license review"
+    },
+    {
+      "check": "licenses",
+      "key": "dashboard: react-leaflet@5.0.0 Hippocratic-2.1",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T18.3"
+    },
+    {
+      "check": "audit",
+      "key": "dashboard: GHSA-p4f5-76q4-ffq7 vite@5.4.21",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T16.1"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-111181 body-parser@1.20.4",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140102 http-proxy-middleware@3.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140118 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140119 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140229 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140230 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140231 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140234 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140235 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140236 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140238 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140239 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140240 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140241 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140242 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140244 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140245 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140246 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140247 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140248 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140249 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140250 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140251 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-140252 tar@7.5.22",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T07.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-55603 http-proxy-middleware@3.0.5",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    },
+    {
+      "check": "images",
+      "key": "dashboard: CVE-2026-90711 proxy-addr@2.0.7",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "T22.4"
+    }
+  ]
+}
