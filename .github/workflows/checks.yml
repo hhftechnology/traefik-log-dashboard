@@ -701,7 +701,10 @@ jobs:
           done
           for module in agent cli; do
             report="$RUNNER_TEMP/licenses-$module.csv"
-            (cd "$module" && go-licenses report --ignore github.com/hhftechnology/traefik-log-dashboard ./...) > "$report"
+            # The tool is built with -trimpath, so it needs GOROOT set to
+            # tell the standard library apart; without it the report is empty.
+            (cd "$module" && GOROOT="$(go env GOROOT)" go-licenses report \
+              --ignore github.com/hhftechnology/traefik-log-dashboard ./...) > "$report"
             args+=(--go "$module=$report")
           done
           node scripts/ci/licenses.mjs "${args[@]}"

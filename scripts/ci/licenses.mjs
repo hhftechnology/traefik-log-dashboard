@@ -68,7 +68,10 @@ const finding = (label, subject, license) => ({
 export function pnpmFindings(text, label, policy) {
   const allow = new Set(policy.allow);
   const found = [];
-  for (const [license, packages] of Object.entries(JSON.parse(text))) {
+  const entries = Object.entries(JSON.parse(text));
+  // An empty list means the tool read nothing, not that every license is fine.
+  if (entries.length === 0) throw new Error(`${label}: the pnpm license list is empty`);
+  for (const [license, packages] of entries) {
     if (allowed(license, allow)) continue;
     for (const pkg of packages) {
       for (const version of pkg.versions ?? [pkg.version]) {
@@ -82,7 +85,10 @@ export function pnpmFindings(text, label, policy) {
 export function goFindings(text, label, policy) {
   const allow = new Set(policy.allow);
   const found = [];
-  for (const line of text.split('\n').filter((l) => l.trim())) {
+  const lines = text.split('\n').filter((l) => l.trim());
+  // go-licenses prints nothing, and exits 0, when it cannot find GOROOT.
+  if (lines.length === 0) throw new Error(`${label}: the go-licenses report is empty`);
+  for (const line of lines) {
     const fields = line.split(',');
     const pkg = fields[0].trim();
     const license = (fields.at(-1) ?? '').trim();

@@ -143,6 +143,8 @@ test('licenses outside the policy fail with the package name', () => {
     'agent: example.com/nolicense Unknown',
     'agent: example.com/copyleft AGPL-3.0',
   ]);
+  assert.throws(() => goFindings('\n', 'agent', policy), /report is empty/);
+  assert.throws(() => pnpmFindings('{}', 'web', policy), /list is empty/);
 });
 
 test('exceptions need an expiry, lapse on that date and must be removed once unused', () => {
