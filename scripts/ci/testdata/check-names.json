@@ -1,5 +1,5 @@
 {
-  "source": "GitHub Actions check runs on the head of pull request #247 (ad85af3), read 2026-12-17",
+  "source": "GitHub Actions check runs on the head of pull request #252 (0ab2457), read 2026-12-17",
   "integration_id": 15368,
   "names": [
     "attribution",
@@ -7,6 +7,7 @@
     "checks / deploy",
     "checks / gate",
     "checks / go (agent)",
+    "checks / go (api/tools/validate)",
     "checks / go (cli)",
     "checks / guard",
     "checks / hygiene",
