@@ -10,6 +10,7 @@
     "checks / go (agent)",
     "checks / go (api/tools/validate)",
     "checks / go (cli)",
+    "checks / go (server)",
     "checks / guard",
     "checks / hygiene",
     "checks / images (agent amd64)",

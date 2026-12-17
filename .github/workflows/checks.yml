@@ -189,7 +189,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [agent, cli, api/tools/validate]
+        module: [agent, cli, server, api/tools/validate]
     defaults:
       run:
         working-directory: ${{ matrix.module }}
@@ -699,7 +699,7 @@ jobs:
             (cd "$project" && pnpm licenses list --json) > "$report"
             args+=(--pnpm "$project=$report")
           done
-          for module in agent cli; do
+          for module in agent cli server; do
             report="$RUNNER_TEMP/licenses-$module.csv"
             # The tool is built with -trimpath, so it needs GOROOT set to
             # tell the standard library apart; without it the report is empty.
@@ -798,14 +798,23 @@ jobs:
       - name: Lint the API contract
         run: bash scripts/ci/run-suite.sh contract:lint
 
-      - name: Run the API contract checks
-        run: bash scripts/ci/run-suite.sh contract:check
-
+      # The drift check regenerates the Go bindings with the oapi-codegen
+      # pinned in server/go.mod and the TypeScript types with the
+      # openapi-typescript pinned in dashboard/package.json.
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: api/tools/validate/go.mod
-          cache-dependency-path: api/tools/validate/go.sum
+          go-version-file: server/go.mod
+          cache-dependency-path: |
+            server/go.sum
+            api/tools/validate/go.sum
+
+      - name: Install the dashboard dependencies
+        working-directory: dashboard
+        run: pnpm install --frozen-lockfile
+
+      - name: Check that the generated code matches the contract
+        run: bash scripts/ci/run-suite.sh contract:check
 
       - name: Check the stream fixtures against the event schemas
         run: bash scripts/ci/run-suite.sh contract:events
