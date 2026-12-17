@@ -6,4 +6,3 @@
 # Format: suite | owning change | reason
 web:test:components | T16.2 component and end-to-end test harness | the dashboard has no component tests yet
 web:test:e2e | T16.2 component and end-to-end test harness | the dashboard has no end-to-end tests yet
-contract:check | T06.5 Go and TypeScript generation with drift check | the API contract and its drift check do not exist yet

@@ -14,6 +14,8 @@ server and the clients are written to match it, so an API change starts here.
 | `fixtures/stream/` | Example stream responses, valid and invalid. |
 | `tools/validate/` | Go module that checks the stream fixtures against the event schemas. |
 | `legacy-routes.yaml` | Map of the v3 routes and the v1 operation that replaces each one. |
+| `codegen.yaml` | oapi-codegen settings for the generated Go server code. |
+| `legacy-types-map.md` | Map of the old web client's types and calls and what replaces each one. |
 
 ## Checking the contract
 
@@ -46,6 +48,28 @@ schemas with santhosh-tekuri/jsonschema (patterns are matched with
 ECMAScript rules, as JSON Schema requires), checks the stream rules below,
 and checks that the shared definitions in `events/common.schema.json` and
 `events/error.schema.json` still equal their copies in `openapi.yaml`.
+
+## Generated code
+
+The Go server code and the web client's types are generated from
+`openapi.yaml` and committed:
+
+| Output | Generator | Regenerate with |
+| --- | --- | --- |
+| `server/internal/httpapi/gen/api.gen.go` | oapi-codegen 2.9.0 (Go tool in `server/go.mod`, settings in `codegen.yaml`) | `cd server && go generate ./internal/httpapi/...` |
+| `dashboard/src/api/schema.d.ts` | openapi-typescript 7.13.0 (dashboard dev dependency) | `cd dashboard && pnpm run generate:api` |
+
+Nullable values become `nullable.Nullable[T]` in Go and `T | null` in
+TypeScript, so `null` and `0` stay apart. Timestamps in Go use
+`server/internal/apitime`, which writes the contract's form
+(`2006-01-02T15:04:05.000Z`) so a value is written back exactly as it came.
+Each side has a test that reads every fixture through the generated types
+(`server/internal/httpapi/gen/fixtures_test.go`,
+`dashboard/src/api/fixtures.test.ts`).
+
+`scripts/check-contract.sh` (also run by `scripts/check.sh contract` and in
+CI) regenerates both and fails when the result differs from what is
+committed, so change the contract, regenerate and commit both together.
 
 ## Conventions
 

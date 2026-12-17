@@ -1,0 +1,25 @@
+# oapi-codegen settings for the Go server bindings in
+# server/internal/httpapi/gen. The generator version is pinned by the tool
+# directive in server/go.mod; regenerate with
+#   cd server && go generate ./internal/httpapi/...
+# and never edit the generated file by hand.
+package: gen
+output: api.gen.go
+generate:
+  # Models, a net/http ServeMux server and the strict (typed request and
+  # response) handler interface. No client, no embedded spec.
+  models: true
+  std-http-server: true
+  strict-server: true
+output-options:
+  # A field that can be null in the contract becomes nullable.Nullable, so a
+  # missing value, null and a zero value stay three different things.
+  nullable-type: true
+  # time.Time would drop trailing zeros and keep the parsed offset; the
+  # contract writes UTC with exactly three fractional digits.
+  type-mapping:
+    string:
+      formats:
+        date-time:
+          type: apitime.Time
+          import: github.com/hhftechnology/traefik-log-dashboard/server/internal/apitime

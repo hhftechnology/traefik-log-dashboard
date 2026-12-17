@@ -436,6 +436,13 @@
     },
     {
       "check": "licenses",
+      "key": "server: github.com/oapi-codegen/nullable Unknown",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "owner license review (its LICENSE file is the short Apache-2.0 notice, which go-licenses cannot classify)"
+    },
+    {
+      "check": "licenses",
       "key": "dashboard: @react-leaflet/core@3.0.0 Hippocratic-2.1",
       "expires": "2027-01-31",
       "approvedBy": "",
