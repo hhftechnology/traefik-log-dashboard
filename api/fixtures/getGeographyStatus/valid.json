@@ -1,0 +1,19 @@
+{
+  "description": "Location database status: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/status",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "available": true,
+      "database": "Synthetic GeoLite",
+      "builtAt": "2026-01-02T03:04:05.678Z",
+      "maxLookupAddresses": 100
+    }
+  }
+}

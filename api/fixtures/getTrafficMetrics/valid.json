@@ -1,0 +1,128 @@
+{
+  "description": "Traffic metrics with 17 active services and top=10: totals count all 17 and otherRequests the 7 not shown (#188).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/metrics/traffic",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "top": 10
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T03:04:05.678Z",
+        "to": "2026-01-02T03:04:05.678Z",
+        "complete": true
+      },
+      "bucketMs": 3600000,
+      "series": [
+        {
+          "start": "2026-01-02T00:00:00.000Z",
+          "requests": 11560,
+          "errors": 150,
+          "p95Ms": 180,
+          "complete": true
+        }
+      ],
+      "totals": {
+        "requests": 11560,
+        "errors4xx": 120,
+        "errors5xx": 30,
+        "sizeBytes": 73400320
+      },
+      "top": {
+        "services": {
+          "items": [
+            {
+              "key": "svc-00@docker",
+              "requests": 1000
+            },
+            {
+              "key": "svc-01@docker",
+              "requests": 960
+            },
+            {
+              "key": "svc-02@docker",
+              "requests": 920
+            },
+            {
+              "key": "svc-03@docker",
+              "requests": 880
+            },
+            {
+              "key": "svc-04@docker",
+              "requests": 840
+            },
+            {
+              "key": "svc-05@docker",
+              "requests": 800
+            },
+            {
+              "key": "svc-06@docker",
+              "requests": 760
+            },
+            {
+              "key": "svc-07@docker",
+              "requests": 720
+            },
+            {
+              "key": "svc-08@docker",
+              "requests": 680
+            },
+            {
+              "key": "svc-09@docker",
+              "requests": 640
+            }
+          ],
+          "otherRequests": 3360
+        },
+        "routers": {
+          "items": [
+            {
+              "key": "orders@docker",
+              "requests": 42
+            }
+          ],
+          "otherRequests": 42
+        },
+        "hosts": {
+          "items": [
+            {
+              "key": "orders@docker",
+              "requests": 42
+            }
+          ],
+          "otherRequests": 42
+        },
+        "paths": {
+          "items": [
+            {
+              "key": "orders@docker",
+              "requests": 42
+            }
+          ],
+          "otherRequests": 42
+        },
+        "statuses": {
+          "items": [
+            {
+              "key": "orders@docker",
+              "requests": 42
+            }
+          ],
+          "otherRequests": 42
+        }
+      }
+    }
+  }
+}

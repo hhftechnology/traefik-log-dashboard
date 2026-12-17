@@ -1,0 +1,18 @@
+{
+  "description": "Delete an agent: the caller may not see the agent named.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/agents/agt_01",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You may not see this agent.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

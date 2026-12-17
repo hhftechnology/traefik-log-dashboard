@@ -1,0 +1,37 @@
+{
+  "description": "Get an alert rule: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/alerts/rules/rul_01",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "res_01",
+      "name": "edge-01",
+      "enabled": true,
+      "agentIds": [
+        "agt_01"
+      ],
+      "conditions": [
+        {
+          "metric": "request_rate",
+          "operator": "gt",
+          "threshold": 5,
+          "windowMs": 1250
+        }
+      ],
+      "match": "any",
+      "destinationIds": [
+        "dst_01"
+      ],
+      "cooldownMs": 1250,
+      "createdAt": "2026-01-02T03:04:05.678Z",
+      "updatedAt": "2026-01-02T03:04:05.678Z",
+      "lastTriggeredAt": "2026-01-02T03:04:05.678Z"
+    }
+  }
+}

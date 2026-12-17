@@ -1,0 +1,35 @@
+{
+  "description": "Import agents: a successful call.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/agents/import",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "format": "v4",
+      "agents": [
+        {
+          "name": "edge-01",
+          "url": "https://agent-01.example.test:5000",
+          "token": "synthetic-agent-token",
+          "enabled": true,
+          "description": "Synthetic description."
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "created": 42,
+      "skipped": [
+        {
+          "index": 42,
+          "error": "agent_unreachable",
+          "message": "Synthetic message."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "description": "Set the caller's agent selection: no session or API token.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/me/agent-selection",
+    "body": {
+      "agentIds": [
+        "agt_01"
+      ]
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

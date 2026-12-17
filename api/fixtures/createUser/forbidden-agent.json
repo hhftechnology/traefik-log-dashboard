@@ -1,0 +1,33 @@
+{
+  "description": "Create a user: the caller may not see the agent named.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/users",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "username": "example-operator",
+      "displayName": "Example Operator",
+      "role": "operator",
+      "password": "synthetic-password-01",
+      "agentAccess": {
+        "all": true,
+        "agentIds": [
+          "agt_01"
+        ]
+      },
+      "grants": [
+        "logs:read"
+      ]
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You may not see this agent.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

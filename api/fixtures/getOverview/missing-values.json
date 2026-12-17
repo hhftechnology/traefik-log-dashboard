@@ -1,0 +1,48 @@
+{
+  "description": "Overview: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/overview",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T03:04:05.678Z",
+        "to": "2026-01-02T03:04:05.678Z",
+        "complete": true
+      },
+      "agents": {
+        "total": 42,
+        "online": 42,
+        "offline": 42,
+        "unknown": 42
+      },
+      "requests": {
+        "total": null,
+        "errors4xx": null,
+        "errors5xx": null
+      },
+      "latency": {
+        "p50Ms": null,
+        "p95Ms": null,
+        "p99Ms": null,
+        "averageMs": null
+      },
+      "alerts": {
+        "triggered": 42
+      }
+    }
+  }
+}

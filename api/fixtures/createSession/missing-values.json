@@ -1,0 +1,38 @@
+{
+  "description": "Sign in: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sessions",
+    "body": {
+      "username": "example-operator",
+      "password": "synthetic-password-01",
+      "totpCode": "123456"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "res_01",
+      "current": true,
+      "createdAt": "2026-01-02T03:04:05.678Z",
+      "lastSeenAt": "2026-01-02T03:04:05.678Z",
+      "expiresAt": "2026-01-02T03:04:05.678Z",
+      "userAgent": null,
+      "user": {
+        "id": "res_01",
+        "username": "example-operator",
+        "displayName": null,
+        "role": "operator",
+        "permissions": [
+          "logs:read"
+        ],
+        "agentAccess": {
+          "all": true,
+          "agentIds": [
+            "agt_01"
+          ]
+        }
+      }
+    }
+  }
+}

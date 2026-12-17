@@ -1,0 +1,19 @@
+{
+  "description": "Export access records: no session or API token.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/logs/access/export",
+    "query": {
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

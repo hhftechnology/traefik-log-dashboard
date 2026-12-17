@@ -1,0 +1,20 @@
+{
+  "description": "Start an alert run: no session or API token.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/alerts/runs",
+    "body": {
+      "ruleIds": [
+        "rul_01"
+      ]
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

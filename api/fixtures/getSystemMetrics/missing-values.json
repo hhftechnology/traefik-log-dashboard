@@ -1,0 +1,28 @@
+{
+  "description": "Host resources of several agents: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/metrics/system",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ]
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "agentId": "agt_01",
+          "system": null,
+          "error": null
+        }
+      ]
+    }
+  }
+}

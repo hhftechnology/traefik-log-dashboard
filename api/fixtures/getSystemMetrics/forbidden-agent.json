@@ -1,0 +1,24 @@
+{
+  "description": "Host resources of several agents: the caller may not see the agent named.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/metrics/system",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ]
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You may not see this agent.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

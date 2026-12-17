@@ -1,0 +1,24 @@
+{
+  "description": "Set the caller's agent selection: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/me/agent-selection",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "agentIds": [
+        "agt_01"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "agentIds": [
+        "agt_01"
+      ],
+      "updatedAt": null
+    }
+  }
+}

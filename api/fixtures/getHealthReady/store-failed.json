@@ -1,0 +1,28 @@
+{
+  "description": "Not ready because the store failed (#216).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/health/ready"
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "status": "not_ready",
+      "checkedAt": "2026-01-02T03:04:05.678Z",
+      "checks": [
+        {
+          "name": "store",
+          "status": "failing",
+          "required": true,
+          "durationMs": 3,
+          "message": "store is read-only"
+        }
+      ],
+      "agents": {
+        "configured": 3,
+        "reachable": null,
+        "unreachable": null
+      }
+    }
+  }
+}

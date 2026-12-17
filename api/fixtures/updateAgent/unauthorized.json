@@ -1,0 +1,22 @@
+{
+  "description": "Change an agent: no session or API token.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/agents/agt_01",
+    "body": {
+      "name": "edge-01",
+      "url": "https://agent-01.example.test:5000",
+      "token": "synthetic-agent-token",
+      "enabled": true,
+      "description": "Synthetic description."
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

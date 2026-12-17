@@ -7,7 +7,9 @@ info:
     API v1 of the dashboard server. The API version is independent of the
     product release, and changes within v1 are additive only. The shared
     conventions (errors, request IDs, paging, units, security, permissions
-    and timeouts) are described in api/README.md.
+    and timeouts) are described in api/README.md. Every v3 route maps to an
+    operation here or is retired in api/legacy-routes.yaml, which covers the
+    missing and broken endpoints reported in #144 and #153.
   license:
     name: AGPL-3.0
     url: https://github.com/hhftechnology/traefik-log-dashboard/blob/main/LICENSE
@@ -19,6 +21,26 @@ servers:
 tags:
   - name: system
     description: Health and version of the dashboard server.
+  - name: sessions
+    description: Sign-in, sign-out and the caller's device sessions.
+  - name: users
+    description: Accounts, roles and per-agent access (administrators).
+  - name: me
+    description: Settings that belong to the signed-in user.
+  - name: agents
+    description: Agent registrations, their health and their host resources.
+  - name: logs
+    description: Access and error records, log files and exports of one agent.
+  - name: metrics
+    description: Summaries over one or more agents for an interval.
+  - name: geography
+    description: IP locations and country summaries.
+  - name: alerts
+    description: Alert rules, runs and alert history.
+  - name: notifications
+    description: Notification destinations and deliveries.
+  - name: settings
+    description: Runtime settings of the dashboard and the web client.
 
 # Server-side limits per operation class. Each operation names one in
 # x-timeout-class. A request that runs past its limit ends with 504
@@ -38,6 +60,36 @@ x-timeout-classes:
     description: Downloads and exports that send one large body.
     serverTimeoutMs: 300000
 
+# Every permission an operation can name in x-permission, with the roles that
+# hold it. The role names and this mapping are provisional until the role and
+# permission work (T09.6) confirms them. A permission with no role is granted
+# to a user explicitly by an administrator.
+#
+# x-agent-authorization on each operation says how the agents it touches are
+# checked: path (the agent in the path), each (every agent named, before
+# anything is read or aggregated), filter (the result holds only agents the
+# caller may see) or none.
+x-permissions:
+  account:read: {description: Read the caller's own sessions and agent selection., roles: [viewer, operator, admin]}
+  account:write: {description: Sign out, revoke the caller's sessions and change the caller's selection., roles: [viewer, operator, admin]}
+  users:read: {description: List users and roles., roles: [admin]}
+  users:write: {description: Create, change and delete users and their access., roles: [admin]}
+  agents:read: {description: Read assigned agents and their health., roles: [viewer, operator, admin]}
+  agents:write: {description: Register, change, import, export and delete agents., roles: [admin]}
+  logs:read: {description: List access and error records of assigned agents without sensitive details., roles: [viewer, operator, admin]}
+  logs:read-sensitive: {description: Read one record with its query string, headers and client details., roles: []}
+  logs:export: {description: Download access records in bulk., roles: []}
+  log-files:read: {description: List and read an agent's log files., roles: [admin]}
+  metrics:read: {description: Read summaries and host resources of assigned agents., roles: [viewer, operator, admin]}
+  geography:read: {description: Look up IP locations and read country summaries., roles: [viewer, operator, admin]}
+  alerts:read: {description: Read alert rules, runs and history., roles: [viewer, operator, admin]}
+  alerts:write: {description: Create, change, delete, test and run alert rules., roles: [operator, admin]}
+  notifications:read: {description: Read notification destinations without their secrets and deliveries., roles: [operator, admin]}
+  notifications:write: {description: Create, change, delete and test notification destinations., roles: [admin]}
+  settings:read: {description: Read the dashboard's runtime settings., roles: [admin]}
+  settings:write: {description: Change the dashboard's runtime settings., roles: [admin]}
+  system:read: {description: Read build and version details of the dashboard and its agents., roles: [viewer, operator, admin]}
+
 paths:
   /health/live:
     get:
@@ -46,11 +98,12 @@ paths:
       summary: Liveness probe
       description: >-
         Answers 200 while the process can serve requests. It checks nothing
-        else, so a probe never restarts the server because a store or an
-        agent is down. Not rate limited.
+        else and needs no agent ID, so a probe never restarts the server
+        because a store or an agent is down (#216). Not rate limited.
       security: []
       x-permission: public
       x-timeout-class: read
+      x-agent-authorization: none
       parameters:
         - $ref: '#/components/parameters/RequestIdHeader'
       responses:
@@ -68,10 +121,13 @@ paths:
       summary: Readiness probe
       description: >-
         Answers 200 when every required dependency is ready and 503 with the
-        same report when one is not. Not rate limited.
+        same report when one is not. The report tells a failed store apart
+        from no configured agents and from agents that cannot be reached
+        (#216); agents alone never make the server unready. Not rate limited.
       security: []
       x-permission: public
       x-timeout-class: read
+      x-agent-authorization: none
       parameters:
         - $ref: '#/components/parameters/RequestIdHeader'
       responses:
@@ -90,14 +146,13 @@ paths:
       tags: [system]
       summary: Server and API version
       description: >-
-        The dashboard release and the API version it serves. Fields are kept
-        minimal until the version handshake is specified; whether this
-        operation becomes public is decided with it.
-      security:
-        - session: []
-        - apiToken: []
-      x-permission: system:read
+        The dashboard release and the API version it serves, so a client can
+        check compatibility before it signs in. Public and minimal; build
+        details and agent versions are in getVersions.
+      security: []
+      x-permission: public
       x-timeout-class: read
+      x-agent-authorization: none
       parameters:
         - $ref: '#/components/parameters/RequestIdHeader'
       responses:
@@ -105,10 +160,2081 @@ paths:
           description: Version information.
           headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/Version'}}}
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /versions:
+    get:
+      operationId: getVersions
+      tags: [system]
+      summary: Build, API, Traefik and agent versions
+      description: >-
+        Machine-readable versions for support and upgrades (#227): the
+        dashboard build, the API version, the Traefik versions this release is
+        tested with and the version each visible agent reports. An agent that
+        cannot be reached has null versions.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: system:read
+      x-timeout-class: read
+      x-agent-authorization: filter
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Versions.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Versions'}}}
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: List the caller's device sessions
+      description: >-
+        Every unexpired session of the signed-in user, with the current one
+        marked.
+      security:
+        - session: []
+      x-permission: account:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The caller's sessions.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SessionList'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createSession
+      tags: [sessions]
+      summary: Sign in
+      description: >-
+        Checks a local username and password, and the authenticator code when
+        the account has one, then sets the session cookie. Wrong credentials
+        and an unknown user answer the same 401. Rate limited per client and
+        per username.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SignInRequest'}}}
+      responses:
+        '201':
+          description: Signed in; the session cookie is set.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Set-Cookie: {$ref: '#/components/headers/SetSessionCookie'}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /sessions/current:
+    get:
+      operationId: getCurrentSession
+      tags: [sessions]
+      summary: Current session
+      description: >-
+        The session of this request with the signed-in user, the user's role,
+        effective permissions and agent access.
+      security:
+        - session: []
+      x-permission: account:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The current session.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteCurrentSession
+      tags: [sessions]
+      summary: Sign out
+      description: >-
+        Ends the current session and clears the cookie. Repeating it after the
+        session ended answers 401.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '204':
+          description: Signed out.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Set-Cookie: {$ref: '#/components/headers/ClearSessionCookie'}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /sessions/{sessionId}:
+    delete:
+      operationId: deleteSession
+      tags: [sessions]
+      summary: Revoke a device session
+      description: >-
+        Ends one of the caller's other sessions; streams open on it end too.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/SessionIdPath'
+      responses:
+        '204':
+          description: The session is revoked.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List users
+      description: >-
+        All accounts with their role, agent access and grants. Credentials are
+        never returned.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: users:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: A page of users.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/UserPage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Create a user
+      description: >-
+        Creates a local account. The initial password is write-only.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: users:write
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UserCreate'}}}
+      responses:
+        '201':
+          description: The user.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /users/{userId}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get a user
+      description: >-
+        One account.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: users:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The user.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: updateUser
+      tags: [users]
+      summary: Change a user
+      description: >-
+        Changes the role, agent access, grants, display name, password or
+        disabled flag. Removed access also ends the user's open streams on
+        those agents. The last administrator cannot be demoted or disabled
+        (409).
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: users:write
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/UserIdPath'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UserUpdate'}}}
+      responses:
+        '200':
+          description: The user.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/User'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteUser
+      tags: [users]
+      summary: Delete a user
+      description: >-
+        Deletes the account and ends its sessions. The last administrator
+        cannot be deleted (409).
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: users:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '204':
+          description: The user is deleted.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /roles:
+    get:
+      operationId: listRoles
+      tags: [users]
+      summary: List roles
+      description: >-
+        The roles and the permissions each one holds.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: users:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Roles.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/RoleList'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/agent-selection:
+    get:
+      operationId: getAgentSelection
+      tags: [me]
+      summary: Get the caller's agent selection
+      description: >-
+        The agents the caller last selected in the web client. Each user has
+        their own selection; v3's single server-wide selection is not carried
+        over.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: account:read
+      x-timeout-class: read
+      x-agent-authorization: filter
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The selection.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentSelection'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: putAgentSelection
+      tags: [me]
+      summary: Set the caller's agent selection
+      description: >-
+        Replaces the caller's selection. Every agent named is authorized; one
+        the caller may not see answers 403.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AgentSelectionUpdate'}}}
+      responses:
+        '200':
+          description: The selection.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentSelection'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /agents:
+    get:
+      operationId: listAgents
+      tags: [agents]
+      summary: List agents
+      description: >-
+        The agents the caller may see. Agents defined by environment variables
+        are listed with source environment. Tokens are never returned;
+        tokenSet says whether one is stored.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: agents:read
+      x-timeout-class: read
+      x-agent-authorization: filter
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: A page of agents.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentPage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createAgent
+      tags: [agents]
+      summary: Register an agent
+      description: >-
+        Adds an agent. Refused with 409 while agents are managed only by
+        environment variables.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: agents:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AgentCreate'}}}
+      responses:
+        '201':
+          description: The agent.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Agent'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /agents/bulk:
+    post:
+      operationId: bulkAgents
+      tags: [agents]
+      summary: Enable, disable or delete several agents
+      description: >-
+        Applies one action to up to 100 agents and reports each result; one
+        failure does not stop the others.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: agents:write
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AgentBulkRequest'}}}
+      responses:
+        '200':
+          description: Result per agent.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentBulkResult'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /agents/import:
+    post:
+      operationId: importAgents
+      tags: [agents]
+      summary: Import agents
+      description: >-
+        Registers up to 500 agents from an export or from the v3 browser list.
+        Entries that fail validation or repeat an existing URL are skipped and
+        reported. Refused with 409 while agents are managed only by
+        environment variables.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: agents:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AgentImportRequest'}}}
+      responses:
+        '200':
+          description: Import result.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentImportResult'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /agents/export:
+    get:
+      operationId: exportAgents
+      tags: [agents]
+      summary: Export agents
+      description: >-
+        The registered agents in the import format, without tokens.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: agents:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The export.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentExport'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /agents/{agentId}:
+    get:
+      operationId: getAgent
+      tags: [agents]
+      summary: Get an agent
+      description: >-
+        One agent.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: agents:read
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+      responses:
+        '200':
+          description: The agent.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Agent'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: updateAgent
+      tags: [agents]
+      summary: Change an agent
+      description: >-
+        Changes a registered agent. The token is write-only, and null removes
+        it. An agent defined by environment variables answers 409.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: agents:write
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AgentUpdate'}}}
+      responses:
+        '200':
+          description: The agent.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Agent'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteAgent
+      tags: [agents]
+      summary: Delete an agent
+      description: >-
+        Removes a registration; stored summaries of the agent follow the
+        retention settings. An agent defined by environment variables answers
+        409.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: agents:write
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+      responses:
+        '204':
+          description: The agent is deleted.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /agents/{agentId}/health:
+    get:
+      operationId: getAgentHealth
+      tags: [agents]
+      summary: Agent health
+      description: >-
+        The last result of the background health check for one agent.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: agents:read
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+      responses:
+        '200':
+          description: Health.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentHealth'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /agents/{agentId}/health/check:
+    post:
+      operationId: checkAgentHealth
+      tags: [agents]
+      summary: Check an agent now
+      description: >-
+        Runs the health check at once and returns its result. Rate limited per
+        agent.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: agents:read
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+      responses:
+        '200':
+          description: Health.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentHealth'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /agents/{agentId}/system:
+    get:
+      operationId: getAgentSystem
+      tags: [agents]
+      summary: Agent host resources
+      description: >-
+        CPU, memory and the configured disk paths of the agent's host (#99).
+        With monitoring off it still answers 200, with monitoring disabled and
+        null values (#183).
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: metrics:read
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+      responses:
+        '200':
+          description: Host resources.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AgentSystem'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+
+  /agents/{agentId}/logs/access:
+    get:
+      operationId: listAccessLogs
+      tags: [logs]
+      summary: List access records
+      description: >-
+        Access records of one agent, newest first, with cursor paging. Records
+        carry no headers, query strings or user agents; those need
+        getAccessLog.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: logs:read
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/MethodQuery'
+        - $ref: '#/components/parameters/HostQuery'
+        - $ref: '#/components/parameters/ServiceQuery'
+        - $ref: '#/components/parameters/RouterQuery'
+        - $ref: '#/components/parameters/PathPrefixQuery'
+      responses:
+        '200':
+          description: A page of access records.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AccessLogPage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+
+  /agents/{agentId}/logs/access/export:
+    get:
+      operationId: exportAccessLogs
+      tags: [logs]
+      summary: Export access records
+      description: >-
+        Access records matching the filters as NDJSON or CSV, streamed as one
+        download. Needs the logs:export grant. Sensitive details are included
+        only when the caller also holds logs:read-sensitive.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: logs:export
+      x-timeout-class: export
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/MethodQuery'
+        - $ref: '#/components/parameters/HostQuery'
+        - $ref: '#/components/parameters/ServiceQuery'
+        - $ref: '#/components/parameters/RouterQuery'
+        - $ref: '#/components/parameters/PathPrefixQuery'
+        - $ref: '#/components/parameters/ExportFormatQuery'
+      responses:
+        '200':
+          description: The export.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Content-Disposition: {$ref: '#/components/headers/ContentDisposition'}
+          content:
+            application/x-ndjson: {schema: {$ref: '#/components/schemas/AccessLogDetail'}}
+            text/csv: {schema: {type: string}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+
+  /agents/{agentId}/logs/access/{recordId}:
+    get:
+      operationId: getAccessLog
+      tags: [logs]
+      summary: Get one access record
+      description: >-
+        One record with its sensitive details: query string, headers, user
+        agent, referer, TLS and upstream. Needs the logs:read-sensitive grant.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: logs:read-sensitive
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+        - $ref: '#/components/parameters/RecordIdPath'
+      responses:
+        '200':
+          description: The record.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AccessLogDetail'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+
+  /agents/{agentId}/logs/error:
+    get:
+      operationId: listErrorLogs
+      tags: [logs]
+      summary: List error records
+      description: >-
+        Traefik error log records of one agent, newest first, with cursor
+        paging.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: logs:read
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/LevelQuery'
+      responses:
+        '200':
+          description: A page of error records.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ErrorLogPage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+
+  /agents/{agentId}/log-files:
+    get:
+      operationId: listAgentLogFiles
+      tags: [logs]
+      summary: List log files
+      description: >-
+        The log files the agent reads, by name only and without host paths,
+        with sizes and totals.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: log-files:read
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+      responses:
+        '200':
+          description: Log files.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/LogFileList'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+
+  /agents/{agentId}/log-files/{fileName}:
+    get:
+      operationId: getAgentLogFile
+      tags: [logs]
+      summary: Read records from one log file
+      description: >-
+        Access records parsed from one file, with cursor paging. The file name
+        must be one the list returned.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: log-files:read
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+        - $ref: '#/components/parameters/FileNamePath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: A page of access records.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AccessLogPage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+
+  /overview:
+    get:
+      operationId: getOverview
+      tags: [metrics]
+      summary: Overview
+      description: >-
+        Agent status, request totals, latency and alert counts for an interval
+        over the selected agents. Built from stored summaries; complete is
+        false while part of the interval is not summarized yet.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: metrics:read
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdsQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+      responses:
+        '200':
+          description: The overview.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Overview'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /metrics/traffic:
+    get:
+      operationId: getTrafficMetrics
+      tags: [metrics]
+      summary: Traffic metrics
+      description: >-
+        A request series with a complete flag per bucket, totals and top lists
+        of services, routers, hosts, paths and status codes. Totals count
+        every request, never only the top entries shown (#188).
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: metrics:read
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdsQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/BucketQuery'
+        - $ref: '#/components/parameters/TopQuery'
+      responses:
+        '200':
+          description: Traffic metrics.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/TrafficMetrics'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /metrics/clients:
+    get:
+      operationId: getClientMetrics
+      tags: [metrics]
+      summary: Client metrics
+      description: >-
+        Totals and top lists of client IPs, user agents and countries for an
+        interval. Totals do not depend on top (#188).
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: metrics:read
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdsQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/TopQuery'
+      responses:
+        '200':
+          description: Client metrics.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ClientMetrics'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /metrics/system:
+    get:
+      operationId: getSystemMetrics
+      tags: [metrics]
+      summary: Host resources of several agents
+      description: >-
+        The host resources of each selected agent. An agent that cannot be
+        reached has system null and an error code; the others still answer.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: metrics:read
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdsQuery'
+      responses:
+        '200':
+          description: Host resources per agent.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SystemMetrics'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /geography/status:
+    get:
+      operationId: getGeographyStatus
+      tags: [geography]
+      summary: Location database status
+      description: >-
+        Whether IP locations are available, from which database and its build
+        date, and the lookup batch limit.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: geography:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Status.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/GeographyStatus'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /geography/lookup:
+    post:
+      operationId: lookupGeography
+      tags: [geography]
+      summary: Look up IP locations
+      description: >-
+        Locates up to 100 IPv4 or full IPv6 addresses (#232, #237). Country
+        codes are ISO 3166-1 alpha-2; city and coordinates are null when the
+        database does not know them, never 0.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: geography:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/GeoLookupRequest'}}}
+      responses:
+        '200':
+          description: One result per address, in request order.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/GeoLookupResult'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /geography/countries:
+    get:
+      operationId: getGeographyCountries
+      tags: [geography]
+      summary: Requests by country
+      description: >-
+        Requests per country and the top places by city for an interval over
+        the selected agents. Totals include unknown and private addresses and
+        do not depend on top (#188). Client addresses are never listed.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: geography:read
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdsQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/TopQuery'
+      responses:
+        '200':
+          description: Country summary.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/GeographyCountries'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /alerts/rules:
+    get:
+      operationId: listAlertRules
+      tags: [alerts]
+      summary: List alert rules
+      description: >-
+        Alert rules on agents the caller may see.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: alerts:read
+      x-timeout-class: read
+      x-agent-authorization: filter
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: A page of rules.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AlertRulePage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createAlertRule
+      tags: [alerts]
+      summary: Create an alert rule
+      description: >-
+        Creates a rule. Every agent it names is authorized.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: alerts:write
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AlertRuleCreate'}}}
+      responses:
+        '201':
+          description: The rule.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AlertRule'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /alerts/rules/{ruleId}:
+    get:
+      operationId: getAlertRule
+      tags: [alerts]
+      summary: Get an alert rule
+      description: >-
+        One rule.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: alerts:read
+      x-timeout-class: read
+      x-agent-authorization: filter
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/RuleIdPath'
+      responses:
+        '200':
+          description: The rule.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AlertRule'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: updateAlertRule
+      tags: [alerts]
+      summary: Change an alert rule
+      description: >-
+        Changes a rule. Every agent it names is authorized.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: alerts:write
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/RuleIdPath'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AlertRuleUpdate'}}}
+      responses:
+        '200':
+          description: The rule.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AlertRule'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteAlertRule
+      tags: [alerts]
+      summary: Delete an alert rule
+      description: >-
+        Deletes a rule. Its history stays, with ruleId null.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: alerts:write
+      x-timeout-class: read
+      x-agent-authorization: filter
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/RuleIdPath'
+      responses:
+        '204':
+          description: The rule is deleted.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /alerts/rules/{ruleId}/test:
+    post:
+      operationId: testAlertRule
+      tags: [alerts]
+      summary: Evaluate a rule without sending
+      description: >-
+        Evaluates the rule now and reports each condition. Nothing is
+        delivered and no history is written.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: alerts:write
+      x-timeout-class: read
+      x-agent-authorization: filter
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/RuleIdPath'
+      responses:
+        '200':
+          description: The evaluation.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AlertRuleTestResult'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /alerts/runs:
+    post:
+      operationId: createAlertRun
+      tags: [alerts]
+      summary: Start an alert run
+      description: >-
+        Queues an evaluation of every enabled rule, or of the rules named, and
+        answers 202 at once instead of holding the request for the whole
+        cycle. A run already queued answers 409.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: alerts:write
+      x-timeout-class: read
+      x-agent-authorization: filter
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/AlertRunRequest'}}}
+      responses:
+        '202':
+          description: The run is queued.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AlertRun'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /alerts/runs/{runId}:
+    get:
+      operationId: getAlertRun
+      tags: [alerts]
+      summary: Get an alert run
+      description: >-
+        The state of one run.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: alerts:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/RunIdPath'
+      responses:
+        '200':
+          description: The run.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AlertRun'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /alerts/history:
+    get:
+      operationId: listAlertHistory
+      tags: [alerts]
+      summary: List alert history
+      description: >-
+        Triggered alerts, newest first, with cursor paging, over the selected
+        agents.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: alerts:read
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/AgentIdsQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+      responses:
+        '200':
+          description: A page of history.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AlertHistoryPage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /alerts/history/stats:
+    get:
+      operationId: getAlertHistoryStats
+      tags: [alerts]
+      summary: Alert history statistics
+      description: >-
+        Counts of triggered alerts by delivery outcome; every count covers the
+        same interval.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: alerts:read
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdsQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+      responses:
+        '200':
+          description: Statistics.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AlertHistoryStats'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /notifications/destinations:
+    get:
+      operationId: listNotificationDestinations
+      tags: [notifications]
+      summary: List destinations
+      description: >-
+        Notification destinations. Webhook URLs and bot tokens are write-only;
+        responses show whether one is set and a redacted target.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: notifications:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: A page of destinations.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/DestinationPage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createNotificationDestination
+      tags: [notifications]
+      summary: Create a destination
+      description: >-
+        Adds a destination. Its secret fields are write-only.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: notifications:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DestinationCreate'}}}
+      responses:
+        '201':
+          description: The destination.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Destination'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /notifications/destinations/test:
+    post:
+      operationId: testNotificationDraft
+      tags: [notifications]
+      summary: Test an unsaved destination
+      description: >-
+        Sends a test message to a destination that is not saved yet; the body
+        is the same as for create.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: notifications:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DestinationCreate'}}}
+      responses:
+        '200':
+          description: The test result.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/DeliveryTestResult'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /notifications/destinations/{destinationId}:
+    get:
+      operationId: getNotificationDestination
+      tags: [notifications]
+      summary: Get a destination
+      description: >-
+        One destination, without its secrets.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: notifications:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/DestinationIdPath'
+      responses:
+        '200':
+          description: The destination.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Destination'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: updateNotificationDestination
+      tags: [notifications]
+      summary: Change a destination
+      description: >-
+        Changes a destination. Secret fields that are left out keep their
+        stored value.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: notifications:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/DestinationIdPath'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DestinationUpdate'}}}
+      responses:
+        '200':
+          description: The destination.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Destination'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteNotificationDestination
+      tags: [notifications]
+      summary: Delete a destination
+      description: >-
+        Deletes a destination and removes it from the rules that name it.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: notifications:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/DestinationIdPath'
+      responses:
+        '204':
+          description: The destination is deleted.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /notifications/destinations/{destinationId}/test:
+    post:
+      operationId: testNotificationDestination
+      tags: [notifications]
+      summary: Test a destination
+      description: >-
+        Sends a test message with the stored settings.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: notifications:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/DestinationIdPath'
+      responses:
+        '200':
+          description: The test result.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/DeliveryTestResult'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /notifications/deliveries:
+    get:
+      operationId: listNotificationDeliveries
+      tags: [notifications]
+      summary: List deliveries
+      description: >-
+        Delivery attempts from the outbox, newest first, with cursor paging.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: notifications:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/DestinationIdQuery'
+        - $ref: '#/components/parameters/DeliveryStatusQuery'
+      responses:
+        '200':
+          description: A page of deliveries.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/DeliveryPage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /settings/client:
+    get:
+      operationId: getClientSettings
+      tags: [settings]
+      summary: Web client settings
+      description: >-
+        The runtime settings the web client reads before sign-in;
+        /runtime-config.js serves the same values. Public, so it holds no
+        secrets, agent URLs or tokens.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Client settings.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ClientSettings'}}}
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Runtime settings
+      description: >-
+        The client settings and the migration notice state. legacyDetected is
+        true when v3 data was found at startup (T08.1).
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: settings:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Settings.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Settings'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Change runtime settings
+      description: >-
+        Changes client settings stored by the dashboard, or dismisses the
+        migration notice. A value fixed by an environment variable answers
+        409.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: settings:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SettingsUpdate'}}}
+      responses:
+        '200':
+          description: Settings.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Settings'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -120,44 +2246,35 @@ components:
       type: apiKey
       in: cookie
       name: tld_session
-      description: >-
-        Browser session cookie set at sign-in (HttpOnly, Secure, SameSite).
-        The cookie name is a placeholder until sessions are specified.
+      description: Browser session cookie set at sign-in (HttpOnly, Secure, SameSite). The cookie name
+        is a placeholder until sessions are specified.
     apiToken:
       type: apiKey
       in: header
       name: X-API-Key
-      description: >-
-        App API token for scripts, the mobile app and the CLI. It has its own
-        header because a Basic Auth proxy in front of the dashboard consumes
-        the Authorization header. The header name is provisional until API
-        tokens are specified.
+      description: App API token for scripts, the mobile app and the CLI. It has its own header because
+        a Basic Auth proxy in front of the dashboard consumes the Authorization header. The header name
+        is provisional until API tokens are specified.
     agentToken:
       type: http
       scheme: bearer
-      description: >-
-        Agent credential, used only when a client talks to an agent directly
-        (the CLI). The dashboard never forwards a user's session or API token
-        to an agent.
-
+      description: Agent credential, used only when a client talks to an agent directly (the CLI). The
+        dashboard never forwards a user's session or API token to an agent.
   parameters:
     RequestIdHeader:
       name: X-Request-Id
       in: header
       required: false
-      description: >-
-        Caller's request ID. Used when it matches `RequestId`; otherwise the
-        server generates one. Either way it is echoed in the response.
+      description: Caller's request ID. Used when it matches `RequestId`; otherwise the server generates
+        one. Either way it is echoed in the response.
       schema:
         $ref: '#/components/schemas/RequestId'
     CursorQuery:
       name: cursor
       in: query
       required: false
-      description: >-
-        `nextCursor` from the previous page. Omit it for the first page. A
-        cursor from another agent or resource is rejected with
-        cursor_invalid; an expired one with cursor_expired.
+      description: '`nextCursor` from the previous page. Omit it for the first page. A cursor from another
+        agent or resource is rejected with cursor_invalid; an expired one with cursor_expired.'
       schema:
         $ref: '#/components/schemas/Cursor'
     LimitQuery:
@@ -170,7 +2287,212 @@ components:
         minimum: 1
         maximum: 1000
         default: 100
-
+    AgentIdPath:
+      name: agentId
+      in: path
+      required: true
+      description: The agent. One the caller may not see answers 403.
+      schema: &id001
+        $ref: '#/components/schemas/Id'
+    UserIdPath:
+      name: userId
+      in: path
+      required: true
+      description: The user.
+      schema: *id001
+    SessionIdPath:
+      name: sessionId
+      in: path
+      required: true
+      description: One of the caller's sessions.
+      schema: *id001
+    RuleIdPath:
+      name: ruleId
+      in: path
+      required: true
+      description: The alert rule.
+      schema: *id001
+    RunIdPath:
+      name: runId
+      in: path
+      required: true
+      description: The alert run.
+      schema: *id001
+    DestinationIdPath:
+      name: destinationId
+      in: path
+      required: true
+      description: The notification destination.
+      schema: *id001
+    RecordIdPath:
+      name: recordId
+      in: path
+      required: true
+      description: The record, as its id in a list.
+      schema:
+        $ref: '#/components/schemas/Cursor'
+    FileNamePath:
+      name: fileName
+      in: path
+      required: true
+      description: A file name from listAgentLogFiles. Paths and dot segments are rejected.
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$
+    AgentIdsQuery:
+      name: agentId
+      in: query
+      required: false
+      description: Agents to include; repeat it for several. Omitted means every agent the caller may
+        see. Each one named is authorized before anything is read.
+      schema:
+        type: array
+        items: *id001
+        minItems: 1
+        maxItems: 100
+        uniqueItems: true
+      style: form
+      explode: true
+    FromQuery:
+      name: from
+      in: query
+      required: false
+      description: Start of the interval, inclusive. Defaults to one hour before to.
+      schema: &id002
+        $ref: '#/components/schemas/Timestamp'
+    ToQuery:
+      name: to
+      in: query
+      required: false
+      description: End of the interval, exclusive. Defaults to now.
+      schema: *id002
+    TopQuery:
+      name: top
+      in: query
+      required: false
+      description: Entries per top list.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+    BucketQuery:
+      name: bucketMs
+      in: query
+      required: false
+      description: Width of each series bucket. Defaults to the smallest width that gives at most 500
+        buckets.
+      schema:
+        type: integer
+        enum:
+        - 60000
+        - 300000
+        - 900000
+        - 3600000
+        - 86400000
+    StatusQuery:
+      name: status
+      in: query
+      required: false
+      description: Status code, such as 404, or class, such as 5xx.
+      schema:
+        type: string
+        pattern: ^[1-5]([0-9]{2}|xx)$
+    MethodQuery:
+      name: method
+      in: query
+      required: false
+      description: Request method.
+      schema:
+        type: string
+        enum:
+        - GET
+        - HEAD
+        - POST
+        - PUT
+        - PATCH
+        - DELETE
+        - OPTIONS
+        - CONNECT
+        - TRACE
+    HostQuery:
+      name: host
+      in: query
+      required: false
+      description: Exact host.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 253
+    ServiceQuery:
+      name: service
+      in: query
+      required: false
+      description: Exact Traefik service.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    RouterQuery:
+      name: router
+      in: query
+      required: false
+      description: Exact Traefik router.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    PathPrefixQuery:
+      name: pathPrefix
+      in: query
+      required: false
+      description: Request paths that start with this.
+      schema:
+        type: string
+        pattern: ^/
+        maxLength: 2048
+    ExportFormatQuery:
+      name: format
+      in: query
+      required: false
+      description: Export format.
+      schema:
+        type: string
+        enum:
+        - ndjson
+        - csv
+        default: ndjson
+    LevelQuery:
+      name: level
+      in: query
+      required: false
+      description: Lowest level to include.
+      schema:
+        type: string
+        enum:
+        - debug
+        - info
+        - warn
+        - error
+        - fatal
+        - panic
+    DestinationIdQuery:
+      name: destinationId
+      in: query
+      required: false
+      description: Only deliveries to this destination.
+      schema: *id001
+    DeliveryStatusQuery:
+      name: status
+      in: query
+      required: false
+      description: Only deliveries with this status.
+      schema:
+        type: string
+        enum:
+        - pending
+        - delivered
+        - failed
   headers:
     XRequestId:
       description: The request ID used for this request.
@@ -183,32 +2505,54 @@ components:
       schema:
         type: integer
         minimum: 1
-
+    SetSessionCookie:
+      description: Sets the session cookie (HttpOnly, Secure, SameSite=Lax).
+      required: true
+      schema:
+        type: string
+    ClearSessionCookie:
+      description: Expires the session cookie.
+      required: true
+      schema:
+        type: string
+    ContentDisposition:
+      description: attachment, with a file name built from the agent and the interval.
+      required: true
+      schema:
+        type: string
   schemas:
     RequestId:
       type: string
-      description: >-
-        Request ID: 1 to 128 letters, digits, dots, underscores, colons or
-        dashes, starting with a letter or digit.
-      pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'
-      examples: [01JF8ZQ3V6Y2N9C4K7M5T1R0XB]
-
+      description: 'Request ID: 1 to 128 letters, digits, dots, underscores, colons or dashes, starting
+        with a letter or digit.'
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+      examples:
+      - 01JF8ZQ3V6Y2N9C4K7M5T1R0XB
     ErrorCode:
       type: string
-      pattern: '^[a-z][a-z0-9_]*$'
-      description: |
-        Stable error code. The set is open: clients treat a code they do not
-        know like the HTTP status it came with. Codes in use:
-        bad_request (400), validation_failed (400 or 422), unauthorized (401),
-        forbidden (403), not_found (404), conflict (409), rate_limited (429),
-        internal (500), agent_unreachable (502), unavailable (503),
-        gateway_timeout (504), cursor_invalid (400), cursor_expired (409).
-      examples: [not_found]
+      pattern: ^[a-z][a-z0-9_]*$
+      description: 'Stable error code. The set is open: clients treat a code they do not
 
+        know like the HTTP status it came with. Codes in use:
+
+        bad_request (400), validation_failed (400 or 422), unauthorized (401),
+
+        forbidden (403), not_found (404), conflict (409), rate_limited (429),
+
+        internal (500), agent_unreachable (502), unavailable (503),
+
+        gateway_timeout (504), cursor_invalid (400), cursor_expired (409).
+
+        '
+      examples:
+      - not_found
     Error:
       type: object
       description: Body of every non-2xx response.
-      required: [error, message, requestId]
+      required:
+      - error
+      - message
+      - requestId
       properties:
         error:
           $ref: '#/components/schemas/ErrorCode'
@@ -219,163 +2563,2490 @@ components:
           $ref: '#/components/schemas/RequestId'
         details:
           type: object
-          description: >-
-            Optional structured context, such as the invalid fields or the
-            agentId of an unreachable agent. Never holds secrets.
+          description: Optional structured context, such as the invalid fields or the agentId of an unreachable
+            agent. Never holds secrets.
           additionalProperties: true
       examples:
-        - error: not_found
-          message: Agent not found.
-          requestId: 01JF8ZQ3V6Y2N9C4K7M5T1R0XB
-
+      - error: not_found
+        message: Agent not found.
+        requestId: 01JF8ZQ3V6Y2N9C4K7M5T1R0XB
     Cursor:
       type: string
-      description: >-
-        Opaque page or resume position. Clients store and send it back
-        unchanged and never parse it. The server binds it to one agent and
-        one resource and authenticates it.
-      pattern: '^[A-Za-z0-9_-]{1,1024}$'
-
+      description: Opaque page or resume position. Clients store and send it back unchanged and never
+        parse it. The server binds it to one agent and one resource and authenticates it.
+      pattern: ^[A-Za-z0-9_-]{1,1024}$
     NextCursor:
-      type: [string, 'null']
+      type:
+      - string
+      - 'null'
       description: Cursor of the next page; null on the last page.
-      pattern: '^[A-Za-z0-9_-]{1,1024}$'
-
+      pattern: ^[A-Za-z0-9_-]{1,1024}$
     Page:
       type: object
       description: Paging block carried by every list response.
-      required: [nextCursor]
+      required:
+      - nextCursor
       properties:
         nextCursor:
           $ref: '#/components/schemas/NextCursor'
-
     Timestamp:
       type: string
       format: date-time
       description: RFC 3339 time in UTC with millisecond precision.
-      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
-      examples: ['2026-01-02T03:04:05.678Z']
-
+      pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$
+      examples:
+      - '2026-01-02T03:04:05.678Z'
     DurationMs:
       type: integer
       format: int64
       minimum: 0
       description: A duration in whole milliseconds. Fields of this type end in `Ms`.
-
     SizeBytes:
       type: integer
       format: int64
       minimum: 0
       description: A size in bytes. Fields of this type end in `Bytes`.
-
     HealthLive:
       type: object
-      required: [status]
+      required:
+      - status
       properties:
         status:
           type: string
-          enum: [ok]
-
+          enum:
+          - ok
     HealthReady:
       type: object
-      required: [status, checkedAt, checks]
+      required:
+      - status
+      - checkedAt
+      - checks
+      - agents
       properties:
         status:
           type: string
           description: ok when every required check passed. Clients treat other values as not ready.
-          enum: [ok, not_ready]
+          enum:
+          - ok
+          - not_ready
         checkedAt:
           $ref: '#/components/schemas/Timestamp'
         checks:
           type: array
           items:
             $ref: '#/components/schemas/HealthCheck'
-
+        agents:
+          type: object
+          description: Agent reachability. Informational only; it never changes status.
+          required:
+          - configured
+          - reachable
+          - unreachable
+          properties:
+            configured:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Agents configured; 0 means none are, which is not a failure.
+            reachable:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: Agents whose last health check passed; null before the first check.
+            unreachable:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: Agents whose last health check failed; null before the first check.
+      description: 'Readiness report. A failed required check, such as the store, makes the server not
+        ready. Agents never do: the agents block tells no configured agents apart from agents that cannot
+        be reached (#216).'
     HealthCheck:
       type: object
-      required: [name, status, durationMs]
+      required:
+      - name
+      - status
+      - required
+      - durationMs
       properties:
         name:
           type: string
           description: The dependency checked, such as store.
-          examples: [store]
+          examples:
+          - store
         status:
           type: string
           description: Clients treat values they do not know as failing.
-          enum: [ok, failing, skipped]
+          enum:
+          - ok
+          - failing
+          - skipped
         durationMs:
           description: How long the check took; null when it did not run.
           oneOf:
-            - $ref: '#/components/schemas/DurationMs'
-            - type: 'null'
-
+          - $ref: '#/components/schemas/DurationMs'
+          - type: 'null'
+        required:
+          type: boolean
+          description: Whether a failure of this check makes the server not ready.
+        message:
+          type:
+          - string
+          - 'null'
+          maxLength: 512
+          description: Why the check failed, without secrets or host paths; null when it passed.
     Version:
       type: object
-      required: [version, apiVersion]
+      required:
+      - version
+      - apiVersion
       properties:
         version:
           type: string
           description: Dashboard release, such as 4.0.0.
-          examples: [4.0.0]
+          examples:
+          - 4.0.0
         apiVersion:
           type: string
           description: Version of this contract, such as 1.0.0.
-          examples: [1.0.0]
-
+          examples:
+          - 1.0.0
+    Id:
+      type: string
+      pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$
+      description: 'Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.'
+      examples:
+      - agt_01
+    Interval:
+      type: object
+      description: The interval a summary covers; from is inclusive and to exclusive.
+      required:
+      - from
+      - to
+      - complete
+      properties:
+        from: *id002
+        to: *id002
+        complete:
+          type: boolean
+          description: False while part of the interval is not summarized yet.
+    CountryCode:
+      type: string
+      pattern: ^[A-Z]{2}$
+      description: ISO 3166-1 alpha-2 country code.
+      examples:
+      - DE
+    IpAddress:
+      type: string
+      minLength: 2
+      maxLength: 45
+      pattern: ^[0-9A-Fa-f:.]+$
+      description: An IPv4 or IPv6 address. IPv6 addresses are never shortened beyond RFC 5952 (#237).
+      examples:
+      - 2001:db8::1
+    Role:
+      type: string
+      enum:
+      - viewer
+      - operator
+      - admin
+      description: Role of a user. Provisional until T09.6 confirms the roles.
+    Permission:
+      type: string
+      pattern: ^[a-z][a-z-]*:[a-z][a-z-]*$
+      description: A permission named in x-permissions, such as logs:read.
+    AgentAccess:
+      type: object
+      description: Which agents a user may see.
+      required:
+      - all
+      - agentIds
+      properties:
+        all:
+          type: boolean
+          description: True when the user may see every agent, including agents added later.
+        agentIds:
+          type: array
+          description: The agents the user may see when all is false; ignored when it is true.
+          items: *id001
+          uniqueItems: true
+          minItems: 0
+          maxItems: 1000
+    TopList:
+      type: object
+      description: The top values by requests, largest first, cut at the top parameter.
+      required:
+      - items
+      - otherRequests
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - requests
+            properties:
+              key:
+                type: string
+                minLength: 0
+                maxLength: 2048
+                description: The value counted, such as a service name.
+              requests:
+                type: integer
+                format: int64
+                minimum: 0
+                description: Requests with this value.
+        otherRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests not in items, so that items plus otherRequests equal the total (#188).
+    Versions:
+      type: object
+      description: Versions for support and upgrades (#227).
+      required:
+      - dashboard
+      - traefikTested
+      - agents
+      properties:
+        dashboard:
+          type: object
+          required:
+          - version
+          - apiVersion
+          - commit
+          - builtAt
+          properties:
+            version:
+              type: string
+              minLength: 1
+              maxLength: 64
+              description: Dashboard release.
+            apiVersion:
+              type: string
+              minLength: 1
+              maxLength: 32
+              description: Contract version.
+            commit:
+              type:
+              - string
+              - 'null'
+              maxLength: 64
+              description: Source commit the build came from; null when unknown.
+            builtAt:
+              description: When the build was made; null when unknown.
+              oneOf:
+              - *id002
+              - type: 'null'
+        traefikTested:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+            description: A Traefik version this release is tested with.
+        agents:
+          type: array
+          items:
+            type: object
+            required:
+            - agentId
+            - name
+            - version
+            - apiVersion
+            properties:
+              agentId: *id001
+              name:
+                type: string
+                minLength: 1
+                maxLength: 256
+                description: Agent name.
+              version:
+                type:
+                - string
+                - 'null'
+                maxLength: 64
+                description: Version the agent reports; null when it cannot be reached.
+              apiVersion:
+                type:
+                - string
+                - 'null'
+                maxLength: 32
+                description: Agent API version; null when it cannot be reached.
+    SignInRequest:
+      type: object
+      required:
+      - username
+      - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Local username.
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+        totpCode:
+          type: string
+          pattern: ^[0-9]{6,8}$
+          writeOnly: true
+          description: Authenticator code; required when the account has one.
+      additionalProperties: false
+    SessionUser:
+      type: object
+      required:
+      - id
+      - username
+      - displayName
+      - role
+      - permissions
+      - agentAccess
+      properties:
+        id: *id001
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Username.
+        displayName:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+          description: Display name; null when not set.
+        role:
+          $ref: '#/components/schemas/Role'
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+          uniqueItems: true
+          description: 'Effective permissions: the role''s plus the user''s grants.'
+        agentAccess:
+          $ref: '#/components/schemas/AgentAccess'
+    Session:
+      type: object
+      description: A device session. user is present on the current session and at sign-in. The session
+        secret is only in the cookie.
+      required:
+      - id
+      - current
+      - createdAt
+      - lastSeenAt
+      - expiresAt
+      - userAgent
+      properties:
+        id: *id001
+        current:
+          type: boolean
+          description: True for the session of this request.
+        createdAt: *id002
+        lastSeenAt: *id002
+        expiresAt: *id002
+        userAgent:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: User agent that created the session, cut to 256 characters; null when none was
+            sent.
+        user:
+          $ref: '#/components/schemas/SessionUser'
+    SessionList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Session'
+    User:
+      type: object
+      required:
+      - id
+      - username
+      - displayName
+      - role
+      - disabled
+      - agentAccess
+      - grants
+      - totpEnabled
+      - createdAt
+      - updatedAt
+      - lastSignInAt
+      properties:
+        id: *id001
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Username.
+        displayName:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+          description: Display name; null when not set.
+        role:
+          $ref: '#/components/schemas/Role'
+        disabled:
+          type: boolean
+          description: Disabled users cannot sign in.
+        agentAccess:
+          $ref: '#/components/schemas/AgentAccess'
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+          uniqueItems: true
+          description: Permissions granted beyond the role, such as logs:export.
+        totpEnabled:
+          type: boolean
+          description: Whether the account uses an authenticator.
+        createdAt: *id002
+        updatedAt: *id002
+        lastSignInAt:
+          description: Last sign-in; null when the user never signed in.
+          oneOf:
+          - *id002
+          - type: 'null'
+    UserCreate:
+      type: object
+      required:
+      - username
+      - role
+      - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Username.
+        displayName:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+          description: Display name.
+        role:
+          $ref: '#/components/schemas/Role'
+        password:
+          type: string
+          minLength: 12
+          maxLength: 1024
+          writeOnly: true
+        agentAccess:
+          $ref: '#/components/schemas/AgentAccess'
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+          uniqueItems: true
+      additionalProperties: false
+    UserUpdate:
+      type: object
+      required: []
+      properties:
+        displayName:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+          description: Display name; null removes it.
+        role:
+          $ref: '#/components/schemas/Role'
+        disabled:
+          type: boolean
+          description: Disable or enable the user.
+        password:
+          type: string
+          minLength: 12
+          maxLength: 1024
+          writeOnly: true
+        agentAccess:
+          $ref: '#/components/schemas/AgentAccess'
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+          uniqueItems: true
+      additionalProperties: false
+      minProperties: 1
+    UserPage:
+      type: object
+      description: A page of users.
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+    RoleList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - description
+            - permissions
+            properties:
+              name:
+                $ref: '#/components/schemas/Role'
+              description:
+                type: string
+                minLength: 1
+                maxLength: 512
+                description: What the role is for.
+              permissions:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Permission'
+                uniqueItems: true
+    AgentSelection:
+      type: object
+      required:
+      - agentIds
+      - updatedAt
+      properties:
+        agentIds:
+          type: array
+          description: Selected agents the caller may still see; agents removed or no longer visible are
+            left out.
+          items: *id001
+          uniqueItems: true
+          minItems: 0
+          maxItems: 100
+        updatedAt:
+          description: When the selection last changed; null when it was never set.
+          oneOf:
+          - *id002
+          - type: 'null'
+    AgentSelectionUpdate:
+      type: object
+      required:
+      - agentIds
+      properties:
+        agentIds:
+          type: array
+          description: Agents to select.
+          items: *id001
+          uniqueItems: true
+          minItems: 0
+          maxItems: 100
+      additionalProperties: false
+    Agent:
+      type: object
+      required:
+      - id
+      - name
+      - url
+      - enabled
+      - source
+      - description
+      - tokenSet
+      - status
+      - lastCheckedAt
+      - createdAt
+      - updatedAt
+      properties:
+        id: *id001
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Agent name.
+        url: &id003
+          type: string
+          maxLength: 2048
+          pattern: ^https?://[^\s]+$
+          description: Base URL of the agent.
+        enabled:
+          type: boolean
+          description: Disabled agents are not queried.
+        source:
+          type: string
+          enum:
+          - dashboard
+          - environment
+          description: 'environment: defined by environment variables and read-only here. dashboard: registered
+            through this API.'
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 1024
+          description: Free text; null when not set.
+        tokenSet:
+          type: boolean
+          readOnly: true
+          description: Whether an agent token is stored. The token itself is never returned.
+        status:
+          type: string
+          enum:
+          - online
+          - offline
+          - unauthorized
+          - unknown
+          description: Result of the last health check; unknown before the first one.
+        lastCheckedAt:
+          description: Last health check; null before the first one.
+          oneOf:
+          - *id002
+          - type: 'null'
+        createdAt: *id002
+        updatedAt: *id002
+    AgentCreate:
+      type: object
+      required:
+      - name
+      - url
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Agent name.
+        url: *id003
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          writeOnly: true
+          description: Agent token. Stored encrypted and never returned.
+        enabled:
+          type: boolean
+          default: true
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 1024
+          description: Free text.
+      additionalProperties: false
+    AgentUpdate:
+      type: object
+      required: []
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Agent name.
+        url: *id003
+        token:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 4096
+          writeOnly: true
+          description: New agent token; null removes the stored one.
+        enabled:
+          type: boolean
+          description: Enable or disable the agent.
+        description:
+          type:
+          - string
+          - 'null'
+          maxLength: 1024
+          description: Free text; null removes it.
+      additionalProperties: false
+      minProperties: 1
+    AgentPage:
+      type: object
+      description: A page of agents.
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Agent'
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+    AgentBulkRequest:
+      type: object
+      required:
+      - action
+      - agentIds
+      properties:
+        action:
+          type: string
+          enum:
+          - enable
+          - disable
+          - delete
+        agentIds:
+          type: array
+          description: Agents to change.
+          items: *id001
+          uniqueItems: true
+          minItems: 1
+          maxItems: 100
+      additionalProperties: false
+    AgentBulkResult:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - agentId
+            - ok
+            - error
+            properties:
+              agentId: *id001
+              ok:
+                type: boolean
+                description: Whether the action succeeded for this agent.
+              error: &id004
+                description: Error code when it failed; null when it succeeded.
+                oneOf:
+                - $ref: '#/components/schemas/ErrorCode'
+                - type: 'null'
+    AgentImportRequest:
+      type: object
+      required:
+      - format
+      - agents
+      properties:
+        format:
+          type: string
+          enum:
+          - v4
+          - v3-browser
+          description: 'v4: an exportAgents file. v3-browser: the agent list v3 kept in the browser.'
+        agents:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/AgentCreate'
+      additionalProperties: false
+    AgentImportResult:
+      type: object
+      required:
+      - created
+      - skipped
+      properties:
+        created:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Agents registered.
+        skipped:
+          type: array
+          items:
+            type: object
+            required:
+            - index
+            - error
+            - message
+            properties:
+              index:
+                type: integer
+                format: int64
+                minimum: 0
+                description: Position of the entry in the request.
+              error:
+                $ref: '#/components/schemas/ErrorCode'
+              message:
+                type: string
+                minLength: 1
+                maxLength: 512
+                description: Why it was skipped, without the token.
+    AgentExport:
+      type: object
+      description: Registered agents without tokens; agents from environment variables are left out.
+      required:
+      - format
+      - exportedAt
+      - agents
+      properties:
+        format:
+          type: string
+          const: v4
+        exportedAt: *id002
+        agents:
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - url
+            - enabled
+            - description
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 256
+                description: Agent name.
+              url: *id003
+              enabled:
+                type: boolean
+                description: Enabled.
+              description:
+                type:
+                - string
+                - 'null'
+                maxLength: 1024
+                description: Free text.
+    AgentHealth:
+      type: object
+      required:
+      - agentId
+      - status
+      - checkedAt
+      - latencyMs
+      - version
+      - error
+      - message
+      properties:
+        agentId: *id001
+        status:
+          type: string
+          enum:
+          - online
+          - offline
+          - unauthorized
+          - unknown
+        checkedAt:
+          description: When the check ran; null before the first one.
+          oneOf:
+          - *id002
+          - type: 'null'
+        latencyMs:
+          description: Round trip of the check; null when it did not complete.
+          oneOf:
+          - $ref: '#/components/schemas/DurationMs'
+          - type: 'null'
+        version:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: Version the agent reports; null when it cannot be reached.
+        error: *id004
+        message:
+          type:
+          - string
+          - 'null'
+          maxLength: 512
+          description: Why the check failed, without secrets; null when it passed.
+    AgentSystem:
+      type: object
+      description: Host resources of an agent. Unknown values are null, never 0.
+      required:
+      - agentId
+      - monitoring
+      - collectedAt
+      - cpu
+      - memory
+      - disks
+      properties:
+        agentId: *id001
+        monitoring:
+          type: string
+          enum:
+          - enabled
+          - disabled
+          description: disabled when the agent does not collect host resources (#183); every value is
+            then null and disks is empty.
+        collectedAt:
+          description: When the values were read; null when monitoring is disabled.
+          oneOf:
+          - *id002
+          - type: 'null'
+        cpu:
+          type: object
+          required:
+          - usagePercent
+          - cores
+          properties:
+            usagePercent:
+              type:
+              - number
+              - 'null'
+              minimum: 0
+              maximum: 100
+              description: CPU use; null when unknown.
+            cores:
+              type:
+              - integer
+              - 'null'
+              minimum: 1
+              description: Logical cores; null when unknown.
+        memory:
+          type: object
+          required:
+          - totalBytes
+          - usedBytes
+          properties:
+            totalBytes:
+              description: Total memory; null when unknown.
+              oneOf:
+              - $ref: '#/components/schemas/SizeBytes'
+              - type: 'null'
+            usedBytes:
+              description: Used memory; null when unknown.
+              oneOf:
+              - $ref: '#/components/schemas/SizeBytes'
+              - type: 'null'
+        disks:
+          type: array
+          description: The disk paths the agent is configured to report (#99).
+          items:
+            type: object
+            required:
+            - path
+            - totalBytes
+            - usedBytes
+            properties:
+              path:
+                type: string
+                minLength: 1
+                maxLength: 1024
+                description: Mount path as configured on the agent.
+              totalBytes:
+                description: Size; null when unknown.
+                oneOf:
+                - $ref: '#/components/schemas/SizeBytes'
+                - type: 'null'
+              usedBytes:
+                description: Used; null when unknown.
+                oneOf:
+                - $ref: '#/components/schemas/SizeBytes'
+                - type: 'null'
+    AccessLogRecord:
+      type: object
+      description: One access record without sensitive details. A missing field is null, never 0 or an
+        empty string.
+      required:
+      - id
+      - time
+      - clientIp
+      - method
+      - host
+      - path
+      - status
+      - durationMs
+      - sizeBytes
+      - service
+      - router
+      - entryPoint
+      - countryCode
+      properties:
+        id:
+          $ref: '#/components/schemas/Cursor'
+        time: *id002
+        clientIp:
+          description: Client address; null when the record has none.
+          oneOf:
+          - $ref: '#/components/schemas/IpAddress'
+          - type: 'null'
+        method:
+          type:
+          - string
+          - 'null'
+          maxLength: 16
+          description: Request method; null when the record has none.
+        host:
+          type:
+          - string
+          - 'null'
+          maxLength: 253
+          description: Requested host; null when the record has none.
+        path:
+          type:
+          - string
+          - 'null'
+          maxLength: 2048
+          description: Request path without the query string; null when the record has none.
+        status:
+          type:
+          - integer
+          - 'null'
+          minimum: 100
+          maximum: 599
+          description: HTTP status; null when the record has none.
+        durationMs:
+          description: Total duration; null when the record has none.
+          oneOf:
+          - $ref: '#/components/schemas/DurationMs'
+          - type: 'null'
+        sizeBytes:
+          description: Response size; null when the record has none.
+          oneOf:
+          - $ref: '#/components/schemas/SizeBytes'
+          - type: 'null'
+        service:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: Traefik service; null when the record has none.
+        router:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: Traefik router; null when the record has none.
+        entryPoint:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: Traefik entry point; null when the record has none.
+        countryCode:
+          description: Client country; null when unknown or private.
+          oneOf:
+          - $ref: '#/components/schemas/CountryCode'
+          - type: 'null'
+    AccessLogPage:
+      type: object
+      description: A page of access records, newest first.
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessLogRecord'
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+    AccessLogDetail:
+      allOf:
+      - $ref: '#/components/schemas/AccessLogRecord'
+      - type: object
+        required:
+        - queryString
+        - userAgent
+        - referer
+        - requestHeaders
+        - tlsVersion
+        - upstream
+        - upstreamDurationMs
+        - requestSizeBytes
+        properties:
+          queryString:
+            type:
+            - string
+            - 'null'
+            maxLength: 8192
+            description: Query string without the leading ?; null when there was none.
+          userAgent:
+            type:
+            - string
+            - 'null'
+            maxLength: 1024
+            description: User agent; null when none was sent.
+          referer:
+            type:
+            - string
+            - 'null'
+            maxLength: 2048
+            description: Referer; null when none was sent.
+          requestHeaders:
+            description: Request headers Traefik logged. Authorization, Cookie, Set-Cookie and X-API-Key
+              values are replaced with [redacted]; null when none were logged.
+            oneOf:
+            - type: object
+              additionalProperties:
+                type: string
+                maxLength: 8192
+            - type: 'null'
+          tlsVersion:
+            type:
+            - string
+            - 'null'
+            maxLength: 16
+            description: TLS version; null for plain HTTP or when unknown.
+          upstream:
+            type:
+            - string
+            - 'null'
+            maxLength: 512
+            description: Upstream address; null when unknown.
+          upstreamDurationMs:
+            description: Upstream duration; null when unknown.
+            oneOf:
+            - $ref: '#/components/schemas/DurationMs'
+            - type: 'null'
+          requestSizeBytes:
+            description: Request size; null when unknown.
+            oneOf:
+            - $ref: '#/components/schemas/SizeBytes'
+            - type: 'null'
+      description: One access record with its sensitive details.
+    ErrorLogRecord:
+      type: object
+      required:
+      - time
+      - level
+      - message
+      - source
+      properties:
+        time: *id002
+        level:
+          type: string
+          enum:
+          - debug
+          - info
+          - warn
+          - error
+          - fatal
+          - panic
+          - unknown
+        message:
+          type: string
+          minLength: 0
+          maxLength: 8192
+          description: Log message.
+        source:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: Component that logged it; null when unknown.
+    ErrorLogPage:
+      type: object
+      description: A page of error records, newest first.
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorLogRecord'
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+    LogFileList:
+      type: object
+      required:
+      - items
+      - fileCount
+      - totalSizeBytes
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - kind
+            - compressed
+            - sizeBytes
+            - modifiedAt
+            properties:
+              name:
+                type: string
+                pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$
+                description: File name without its host path.
+              kind:
+                type: string
+                enum:
+                - access
+                - error
+              compressed:
+                type: boolean
+                description: Whether the file is gzip compressed.
+              sizeBytes:
+                description: File size; null when it cannot be read.
+                oneOf:
+                - $ref: '#/components/schemas/SizeBytes'
+                - type: 'null'
+              modifiedAt:
+                description: Last change; null when it cannot be read.
+                oneOf:
+                - *id002
+                - type: 'null'
+        fileCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Files listed.
+        totalSizeBytes:
+          description: Size of all files; null when any size is unknown.
+          oneOf:
+          - $ref: '#/components/schemas/SizeBytes'
+          - type: 'null'
+    Overview:
+      type: object
+      required:
+      - interval
+      - agents
+      - requests
+      - latency
+      - alerts
+      properties:
+        interval:
+          $ref: '#/components/schemas/Interval'
+        agents:
+          type: object
+          required:
+          - total
+          - online
+          - offline
+          - unknown
+          properties:
+            total:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Agents selected.
+            online:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Online.
+            offline:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Offline or unauthorized.
+            unknown:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Not checked yet.
+        requests:
+          type: object
+          required:
+          - total
+          - errors4xx
+          - errors5xx
+          properties:
+            total:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: Requests; null when no summary covers the interval.
+            errors4xx:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: 4xx answers; null when no summary covers the interval.
+            errors5xx:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: 5xx answers; null when no summary covers the interval.
+        latency:
+          type: object
+          required:
+          - p50Ms
+          - p95Ms
+          - p99Ms
+          - averageMs
+          properties:
+            p50Ms:
+              description: Median; null when there were no requests.
+              oneOf:
+              - $ref: '#/components/schemas/DurationMs'
+              - type: 'null'
+            p95Ms:
+              description: 95th percentile; null when there were no requests.
+              oneOf:
+              - $ref: '#/components/schemas/DurationMs'
+              - type: 'null'
+            p99Ms:
+              description: 99th percentile; null when there were no requests.
+              oneOf:
+              - $ref: '#/components/schemas/DurationMs'
+              - type: 'null'
+            averageMs:
+              description: Mean; null when there were no requests.
+              oneOf:
+              - $ref: '#/components/schemas/DurationMs'
+              - type: 'null'
+        alerts:
+          type: object
+          required:
+          - triggered
+          properties:
+            triggered:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Alerts triggered in the interval.
+    TrafficMetrics:
+      type: object
+      required:
+      - interval
+      - bucketMs
+      - series
+      - totals
+      - top
+      properties:
+        interval:
+          $ref: '#/components/schemas/Interval'
+        bucketMs:
+          $ref: '#/components/schemas/DurationMs'
+        series:
+          type: array
+          items:
+            type: object
+            required:
+            - start
+            - requests
+            - errors
+            - p95Ms
+            - complete
+            properties:
+              start: *id002
+              requests:
+                type:
+                - integer
+                - 'null'
+                format: int64
+                minimum: 0
+                description: Requests; null when the bucket is not summarized.
+              errors:
+                type:
+                - integer
+                - 'null'
+                format: int64
+                minimum: 0
+                description: 4xx and 5xx answers; null when the bucket is not summarized.
+              p95Ms:
+                description: 95th percentile; null when there were no requests.
+                oneOf:
+                - $ref: '#/components/schemas/DurationMs'
+                - type: 'null'
+              complete:
+                type: boolean
+                description: False while the bucket is not fully summarized.
+        totals:
+          type: object
+          required:
+          - requests
+          - errors4xx
+          - errors5xx
+          - sizeBytes
+          properties:
+            requests:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: Every request in the interval, independent of top (#188).
+            errors4xx:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: 4xx answers.
+            errors5xx:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: 5xx answers.
+            sizeBytes:
+              description: Bytes sent; null when unknown.
+              oneOf:
+              - $ref: '#/components/schemas/SizeBytes'
+              - type: 'null'
+        top:
+          type: object
+          required:
+          - services
+          - routers
+          - hosts
+          - paths
+          - statuses
+          properties:
+            services:
+              $ref: '#/components/schemas/TopList'
+            routers:
+              $ref: '#/components/schemas/TopList'
+            hosts:
+              $ref: '#/components/schemas/TopList'
+            paths:
+              $ref: '#/components/schemas/TopList'
+            statuses:
+              $ref: '#/components/schemas/TopList'
+    ClientMetrics:
+      type: object
+      required:
+      - interval
+      - totals
+      - top
+      properties:
+        interval:
+          $ref: '#/components/schemas/Interval'
+        totals:
+          type: object
+          required:
+          - requests
+          - uniqueClients
+          properties:
+            requests:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: Every request in the interval, independent of top (#188).
+            uniqueClients:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: Distinct client addresses; null when unknown.
+        top:
+          type: object
+          required:
+          - clientIps
+          - userAgents
+          - countries
+          properties:
+            clientIps:
+              $ref: '#/components/schemas/TopList'
+            userAgents:
+              $ref: '#/components/schemas/TopList'
+            countries:
+              $ref: '#/components/schemas/TopList'
+    SystemMetrics:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - agentId
+            - system
+            - error
+            properties:
+              agentId: *id001
+              system:
+                description: Host resources; null when the agent could not be reached.
+                oneOf:
+                - $ref: '#/components/schemas/AgentSystem'
+                - type: 'null'
+              error: *id004
+    GeographyStatus:
+      type: object
+      required:
+      - available
+      - database
+      - builtAt
+      - maxLookupAddresses
+      properties:
+        available:
+          type: boolean
+          description: Whether a location database is loaded.
+        database:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+          description: Database name; null when none is loaded.
+        builtAt:
+          description: Build date of the database; null when unknown.
+          oneOf:
+          - *id002
+          - type: 'null'
+        maxLookupAddresses:
+          type: integer
+          const: 100
+          description: Most addresses one lookup takes.
+    GeoLookupRequest:
+      type: object
+      required:
+      - addresses
+      properties:
+        addresses:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/IpAddress'
+      additionalProperties: false
+    GeoLookupResult:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - address
+            - kind
+            - countryCode
+            - city
+            - latitude
+            - longitude
+            properties:
+              address:
+                $ref: '#/components/schemas/IpAddress'
+              kind:
+                type: string
+                enum:
+                - public
+                - private
+                - unknown
+                description: private covers loopback, private and link-local ranges, which have no location.
+              countryCode:
+                description: Country; null when unknown or private.
+                oneOf:
+                - $ref: '#/components/schemas/CountryCode'
+                - type: 'null'
+              city:
+                type:
+                - string
+                - 'null'
+                maxLength: 256
+                description: City; null when the database does not know it.
+              latitude:
+                type:
+                - number
+                - 'null'
+                minimum: -90
+                maximum: 90
+                description: Null when unknown, never 0.
+              longitude:
+                type:
+                - number
+                - 'null'
+                minimum: -180
+                maximum: 180
+                description: Null when unknown, never 0.
+    GeographyCountries:
+      type: object
+      required:
+      - interval
+      - totals
+      - items
+      - otherRequests
+      - locations
+      properties:
+        interval:
+          $ref: '#/components/schemas/Interval'
+        totals:
+          type: object
+          required:
+          - requests
+          - unknownRequests
+          - privateRequests
+          properties:
+            requests:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: Every request in the interval (#188).
+            unknownRequests:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: Requests from public addresses with no known country.
+            privateRequests:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: Requests from private addresses.
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - countryCode
+            - requests
+            properties:
+              countryCode:
+                $ref: '#/components/schemas/CountryCode'
+              requests:
+                type: integer
+                format: int64
+                minimum: 0
+                description: Requests.
+        otherRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests with a known country not in items.
+        locations:
+          type: array
+          maxItems: 100
+          description: Top places for the map, by city, largest first. Client addresses are never listed.
+          items:
+            type: object
+            required:
+            - countryCode
+            - city
+            - latitude
+            - longitude
+            - requests
+            properties:
+              countryCode:
+                $ref: '#/components/schemas/CountryCode'
+              city:
+                type:
+                - string
+                - 'null'
+                maxLength: 256
+                description: City; null when unknown.
+              latitude:
+                type: number
+                minimum: -90
+                maximum: 90
+              longitude:
+                type: number
+                minimum: -180
+                maximum: 180
+              requests:
+                type: integer
+                format: int64
+                minimum: 0
+                description: Requests.
+    AlertCondition:
+      type: object
+      required:
+      - metric
+      - operator
+      - threshold
+      - windowMs
+      properties:
+        metric:
+          type: string
+          enum:
+          - request_rate
+          - error_rate
+          - status_5xx_count
+          - p95_latency_ms
+          - agent_offline
+        operator:
+          type: string
+          enum:
+          - gt
+          - gte
+          - lt
+          - lte
+        threshold:
+          type: number
+        windowMs:
+          $ref: '#/components/schemas/DurationMs'
+    AlertRule:
+      type: object
+      required:
+      - id
+      - name
+      - enabled
+      - agentIds
+      - conditions
+      - match
+      - destinationIds
+      - cooldownMs
+      - createdAt
+      - updatedAt
+      - lastTriggeredAt
+      properties:
+        id: *id001
+        name: &id005
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Rule name.
+        enabled: &id006
+          type: boolean
+          description: Disabled rules are not evaluated.
+        agentIds: &id007
+          type: array
+          description: Agents the rule watches.
+          items: *id001
+          uniqueItems: true
+          minItems: 1
+          maxItems: 100
+        conditions: &id008
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/AlertCondition'
+        match: &id009
+          type: string
+          enum:
+          - any
+          - all
+          description: Whether any or all conditions must be met.
+        destinationIds: &id010
+          type: array
+          description: Destinations to notify.
+          items: *id001
+          uniqueItems: true
+          minItems: 0
+          maxItems: 20
+        cooldownMs: &id011
+          $ref: '#/components/schemas/DurationMs'
+        createdAt: *id002
+        updatedAt: *id002
+        lastTriggeredAt:
+          description: Last trigger; null when it never triggered.
+          oneOf:
+          - *id002
+          - type: 'null'
+    AlertRuleCreate:
+      type: object
+      required:
+      - name
+      - agentIds
+      - conditions
+      - destinationIds
+      properties: &id012
+        name: *id005
+        enabled: *id006
+        agentIds: *id007
+        conditions: *id008
+        match: *id009
+        destinationIds: *id010
+        cooldownMs: *id011
+      additionalProperties: false
+    AlertRuleUpdate:
+      type: object
+      required: []
+      properties: *id012
+      additionalProperties: false
+      minProperties: 1
+    AlertRulePage:
+      type: object
+      description: A page of alert rules.
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertRule'
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+    AlertRuleTestResult:
+      type: object
+      required:
+      - ruleId
+      - evaluatedAt
+      - triggered
+      - conditions
+      properties:
+        ruleId: *id001
+        evaluatedAt: *id002
+        triggered:
+          type: boolean
+          description: Whether the rule would trigger now.
+        conditions:
+          type: array
+          items:
+            type: object
+            required:
+            - condition
+            - value
+            - met
+            properties:
+              condition:
+                $ref: '#/components/schemas/AlertCondition'
+              value:
+                type:
+                - number
+                - 'null'
+                description: Measured value; null when there was no data.
+              met:
+                type:
+                - boolean
+                - 'null'
+                description: Null when there was no data to decide.
+    AlertRun:
+      type: object
+      required:
+      - id
+      - status
+      - ruleIds
+      - queuedAt
+      - startedAt
+      - finishedAt
+      - triggered
+      properties:
+        id: *id001
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+        ruleIds:
+          type: array
+          description: Rules evaluated; empty means every enabled rule.
+          items: *id001
+          uniqueItems: true
+          minItems: 0
+          maxItems: 100
+        queuedAt: *id002
+        startedAt:
+          description: Null while queued.
+          oneOf:
+          - *id002
+          - type: 'null'
+        finishedAt:
+          description: Null until the run ends.
+          oneOf:
+          - *id002
+          - type: 'null'
+        triggered:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Alerts triggered; null until the run ends.
+    AlertRunRequest:
+      type: object
+      required: []
+      properties:
+        ruleIds:
+          type: array
+          description: Rules to evaluate; omit for every enabled rule.
+          items: *id001
+          uniqueItems: true
+          minItems: 1
+          maxItems: 100
+      additionalProperties: false
+    AlertHistoryEntry:
+      type: object
+      required:
+      - id
+      - ruleId
+      - ruleName
+      - agentId
+      - triggeredAt
+      - message
+      - deliveryStatus
+      properties:
+        id: *id001
+        ruleId:
+          description: The rule; null after it was deleted.
+          oneOf:
+          - *id001
+          - type: 'null'
+        ruleName:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Rule name at the time.
+        agentId:
+          description: Agent that triggered it; null for a rule over several agents.
+          oneOf:
+          - *id001
+          - type: 'null'
+        triggeredAt: *id002
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: What was measured.
+        deliveryStatus:
+          type: string
+          enum:
+          - pending
+          - delivered
+          - failed
+          - skipped
+    AlertHistoryPage:
+      type: object
+      description: A page of alert history, newest first.
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertHistoryEntry'
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+    AlertHistoryStats:
+      type: object
+      description: Every count covers the same interval, so delivered plus failed plus pending plus skipped
+        equals total.
+      required:
+      - interval
+      - total
+      - delivered
+      - failed
+      - pending
+      - skipped
+      properties:
+        interval:
+          $ref: '#/components/schemas/Interval'
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Alerts triggered.
+        delivered:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Delivered.
+        failed:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Failed after every attempt.
+        pending:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Waiting for delivery.
+        skipped:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Not sent, for example during a cooldown.
+    Destination:
+      type: object
+      description: A notification destination. Its webhook URL or bot token is never returned.
+      required:
+      - id
+      - name
+      - type
+      - enabled
+      - target
+      - secretSet
+      - chatId
+      - createdAt
+      - updatedAt
+      properties:
+        id: *id001
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Destination name.
+        type: &id013
+          type: string
+          enum:
+          - webhook
+          - discord
+          - slack
+          - telegram
+        enabled:
+          type: boolean
+          description: Disabled destinations get nothing.
+        target:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: Redacted target for display, such as the webhook host; null when no secret is set.
+        secretSet:
+          type: boolean
+          readOnly: true
+          description: Whether the webhook URL or bot token is stored.
+        chatId: &id014
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: Telegram chat ID; null for other types.
+        createdAt: *id002
+        updatedAt: *id002
+    DestinationCreate:
+      type: object
+      required:
+      - name
+      - type
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Destination name.
+        type: *id013
+        enabled:
+          type: boolean
+          default: true
+        webhookUrl: &id015
+          type: string
+          maxLength: 2048
+          pattern: ^https://[^\s]+$
+          writeOnly: true
+          description: Webhook URL. Stored encrypted and never returned.
+        botToken: &id016
+          type: string
+          minLength: 1
+          maxLength: 512
+          writeOnly: true
+          description: Telegram bot token. Stored encrypted and never returned.
+        chatId: *id014
+      additionalProperties: false
+    DestinationUpdate:
+      type: object
+      required: []
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Destination name.
+        enabled:
+          type: boolean
+          description: Enable or disable it.
+        webhookUrl: *id015
+        botToken: *id016
+        chatId: *id014
+      additionalProperties: false
+      minProperties: 1
+    DestinationPage:
+      type: object
+      description: A page of destinations.
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Destination'
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+    DeliveryTestResult:
+      type: object
+      required:
+      - ok
+      - statusCode
+      - durationMs
+      - error
+      - message
+      properties:
+        ok:
+          type: boolean
+          description: Whether the destination accepted the test message.
+        statusCode:
+          type:
+          - integer
+          - 'null'
+          minimum: 100
+          maximum: 599
+          description: Status the destination answered; null when it did not answer.
+        durationMs:
+          description: Round trip; null when it did not complete.
+          oneOf:
+          - $ref: '#/components/schemas/DurationMs'
+          - type: 'null'
+        error: *id004
+        message:
+          type:
+          - string
+          - 'null'
+          maxLength: 512
+          description: Why it failed, without the URL or token; null when it succeeded.
+    Delivery:
+      type: object
+      required:
+      - id
+      - destinationId
+      - alertHistoryId
+      - status
+      - attempts
+      - createdAt
+      - lastAttemptAt
+      - nextAttemptAt
+      - lastError
+      properties:
+        id: *id001
+        destinationId:
+          description: Null after the destination was deleted.
+          oneOf:
+          - *id001
+          - type: 'null'
+        alertHistoryId:
+          description: Null for a test message.
+          oneOf:
+          - *id001
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - pending
+          - delivered
+          - failed
+        attempts:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Attempts so far.
+        createdAt: *id002
+        lastAttemptAt:
+          description: Null before the first attempt.
+          oneOf:
+          - *id002
+          - type: 'null'
+        nextAttemptAt:
+          description: Null when no attempt is planned.
+          oneOf:
+          - *id002
+          - type: 'null'
+        lastError:
+          type:
+          - string
+          - 'null'
+          maxLength: 512
+          description: Last failure, without the URL or token; null when none.
+    DeliveryPage:
+      type: object
+      description: A page of deliveries, newest first.
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Delivery'
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+    ClientSettings:
+      type: object
+      description: Settings the web client reads before sign-in, replacing v3's dashboard-config. They
+        hold no secrets, agent URLs or tokens; v3's default agent URL is not carried over.
+      required:
+      - apiVersion
+      - basePath
+      - showDemoPage
+      - skipIntroPage
+      - refreshIntervalMs
+      - maxLogRows
+      - maxHistoryRows
+      - topItems
+      - parserTrendWindowMs
+      - agentsManagedByEnvironment
+      - internalTraffic
+      - appearance
+      - features
+      properties:
+        apiVersion:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: Contract version.
+        basePath:
+          type: string
+          pattern: ^(/[A-Za-z0-9._~-]+)*/?$
+          maxLength: 256
+          description: Path the web app is served under, such as / or /dashboard/.
+        showDemoPage:
+          type: boolean
+          description: Show the demo page.
+        skipIntroPage:
+          type: boolean
+          description: Skip the intro page.
+        refreshIntervalMs:
+          type: integer
+          minimum: 1000
+          maximum: 3600000
+          description: Default refresh interval.
+        maxLogRows:
+          type: integer
+          minimum: 100
+          maximum: 100000
+          description: Rows the log table keeps.
+        maxHistoryRows:
+          type: integer
+          minimum: 100
+          maximum: 1000000
+          description: Rows loaded for history views.
+        topItems:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Default length of top lists.
+        parserTrendWindowMs:
+          $ref: '#/components/schemas/DurationMs'
+        agentsManagedByEnvironment:
+          type: boolean
+          description: Agents come only from environment variables, so the agent forms are read-only.
+        internalTraffic:
+          type: object
+          required:
+          - hiddenByDefault
+          - pathPrefixes
+          - servicePatterns
+          properties:
+            hiddenByDefault:
+              type: boolean
+              description: Hide internal traffic unless the user shows it.
+            pathPrefixes:
+              type: array
+              maxItems: 100
+              items:
+                type: string
+                minLength: 1
+                maxLength: 256
+                description: Path prefix counted as internal.
+            servicePatterns:
+              type: array
+              maxItems: 100
+              items:
+                type: string
+                minLength: 1
+                maxLength: 256
+                description: Service pattern counted as internal.
+        appearance:
+          type: object
+          required:
+          - density
+          - chartPalette
+          - themeTokens
+          properties:
+            density:
+              type: string
+              enum:
+              - comfortable
+              - compact
+            chartPalette:
+              type:
+              - string
+              - 'null'
+              maxLength: 64
+              description: Named chart palette; null for the default.
+            themeTokens:
+              type: object
+              maxProperties: 200
+              additionalProperties:
+                type: string
+                maxLength: 256
+              description: Theme token overrides, by token name.
+        features:
+          type: object
+          required:
+          - geography
+          - systemMonitoring
+          - alerts
+          properties:
+            geography:
+              type: boolean
+              description: IP locations are available.
+            systemMonitoring:
+              type: boolean
+              description: Host resources are shown.
+            alerts:
+              type: boolean
+              description: Alerting is enabled.
+    Settings:
+      type: object
+      required:
+      - client
+      - fixed
+      - migration
+      properties:
+        client:
+          $ref: '#/components/schemas/ClientSettings'
+        fixed:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+            description: Name of a setting fixed by an environment variable.
+        migration:
+          type: object
+          required:
+          - legacyDetected
+          - dismissed
+          - detectedAt
+          properties:
+            legacyDetected:
+              type: boolean
+              description: v3 data was found at startup.
+            dismissed:
+              type: boolean
+              description: An administrator dismissed the migration notice.
+            detectedAt:
+              description: When v3 data was found; null when none was.
+              oneOf:
+              - *id002
+              - type: 'null'
+    SettingsUpdate:
+      type: object
+      required: []
+      properties:
+        refreshIntervalMs:
+          type: integer
+          minimum: 1000
+          maximum: 3600000
+        maxLogRows:
+          type: integer
+          minimum: 100
+          maximum: 100000
+        migrationDismissed:
+          type: boolean
+          const: true
+          description: Dismisses the migration notice.
+      additionalProperties: false
+      minProperties: 1
   responses:
     BadRequest:
       description: The request is malformed (bad_request, validation_failed or cursor_invalid).
-      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     Unauthorized:
       description: No valid credential was sent (unauthorized).
-      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     Forbidden:
       description: The caller lacks the operation's permission or the agent (forbidden).
-      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     NotFound:
       description: The resource does not exist or is not visible to the caller (not_found).
-      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     Conflict:
       description: The request conflicts with the current state (conflict or cursor_expired).
-      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     UnprocessableEntity:
       description: The body is well formed but fails validation (validation_failed).
-      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     TooManyRequests:
       description: Rate limit reached (rate_limited).
       headers:
-        X-Request-Id: {$ref: '#/components/headers/XRequestId'}
-        Retry-After: {$ref: '#/components/headers/RetryAfter'}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     InternalError:
       description: Unexpected server error (internal).
-      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     BadGateway:
-      description: >-
-        An agent could not be reached or answered badly (agent_unreachable);
-        details.agentId names the agent.
-      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+      description: An agent could not be reached or answered badly (agent_unreachable); details.agentId
+        names the agent.
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     ServiceUnavailable:
       description: The server cannot serve the request now (unavailable).
       headers:
-        X-Request-Id: {$ref: '#/components/headers/XRequestId'}
-        Retry-After: {$ref: '#/components/headers/RetryAfter'}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     GatewayTimeout:
-      description: >-
-        The request ran past its timeout class's limit, or an agent did not
-        answer in time (gateway_timeout).
-      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+      description: The request ran past its timeout class's limit, or an agent did not answer in time
+        (gateway_timeout).
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     NotReady:
       description: A required dependency is not ready; the body is the readiness report.
-      headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-      content: {application/json: {schema: {$ref: '#/components/schemas/HealthReady'}}}
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/HealthReady'

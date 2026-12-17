@@ -1,0 +1,20 @@
+{
+  "description": "Test a destination: a successful call.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/notifications/destinations/dst_01/test",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "statusCode": 200,
+      "durationMs": 1250,
+      "error": "agent_unreachable",
+      "message": "Synthetic message."
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "description": "Lookup keeps the whole IPv6 address, marks private ranges and returns null, never 0, for unknown places (#232, #237).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/geography/lookup",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "addresses": [
+        "2001:db8:85a3::8a2e:370:7334",
+        "198.51.100.7",
+        "10.0.0.12",
+        "203.0.113.200"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "address": "2001:db8:85a3::8a2e:370:7334",
+          "kind": "public",
+          "countryCode": "DE",
+          "city": "Berlin",
+          "latitude": 52.52,
+          "longitude": 13.405
+        },
+        {
+          "address": "198.51.100.7",
+          "kind": "public",
+          "countryCode": "FR",
+          "city": null,
+          "latitude": null,
+          "longitude": null
+        },
+        {
+          "address": "10.0.0.12",
+          "kind": "private",
+          "countryCode": null,
+          "city": null,
+          "latitude": null,
+          "longitude": null
+        },
+        {
+          "address": "203.0.113.200",
+          "kind": "unknown",
+          "countryCode": null,
+          "city": null,
+          "latitude": null,
+          "longitude": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "description": "Change an agent: the caller may not see the agent named.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/agents/agt_01",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "name": "edge-01",
+      "url": "https://agent-01.example.test:5000",
+      "token": "synthetic-agent-token",
+      "enabled": true,
+      "description": "Synthetic description."
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You may not see this agent.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

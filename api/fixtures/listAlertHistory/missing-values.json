@@ -1,0 +1,36 @@
+{
+  "description": "List alert history: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/alerts/history",
+    "query": {
+      "limit": 50,
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "res_01",
+          "ruleId": null,
+          "ruleName": "High error rate",
+          "agentId": null,
+          "triggeredAt": "2026-01-02T03:04:05.678Z",
+          "message": "Synthetic message.",
+          "deliveryStatus": "pending"
+        }
+      ],
+      "nextCursor": null
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "description": "Create a destination: an unknown field is rejected.",
+  "requestValid": false,
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/notifications/destinations",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "unexpected": true
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "error": "validation_failed",
+      "message": "The body is not valid.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

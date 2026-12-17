@@ -1,0 +1,14 @@
+{
+  "description": "Public version check before sign-in: release and API version only (P7, provisional).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/version"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "version": "4.0.0",
+      "apiVersion": "1.0.0"
+    }
+  }
+}

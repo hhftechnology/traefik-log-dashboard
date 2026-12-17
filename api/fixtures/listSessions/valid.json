@@ -1,0 +1,40 @@
+{
+  "description": "List the caller's device sessions: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/sessions",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "res_01",
+          "current": true,
+          "createdAt": "2026-01-02T03:04:05.678Z",
+          "lastSeenAt": "2026-01-02T03:04:05.678Z",
+          "expiresAt": "2026-01-02T03:04:05.678Z",
+          "userAgent": "ExampleBrowser/1.0",
+          "user": {
+            "id": "res_01",
+            "username": "example-operator",
+            "displayName": "Example Operator",
+            "role": "operator",
+            "permissions": [
+              "logs:read"
+            ],
+            "agentAccess": {
+              "all": true,
+              "agentIds": [
+                "agt_01"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
