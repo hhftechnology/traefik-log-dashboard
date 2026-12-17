@@ -13,6 +13,10 @@ func FuzzParseTraefikLog(f *testing.F) {
 		``,
 	}
 
+	// Every committed Traefik fixture line seeds the corpus too
+	// (testdata/traefik/<tag>/, see fixtures_test.go).
+	seeds = append(seeds, fixtureSeedLines(f)...)
+
 	for _, seed := range seeds {
 		f.Add(seed)
 	}

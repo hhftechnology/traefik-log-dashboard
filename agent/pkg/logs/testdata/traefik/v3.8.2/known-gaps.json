@@ -1,0 +1,175 @@
+{
+  "note": "Behaviour of today's parser that T10.2 is expected to fix. Each case must still show its gap; when a fix lands, remove the case (and the gap once it has no case).",
+  "gaps": [
+    {
+      "name": "clf-status-zero-dropped",
+      "summary": "A common-format line with status 0 (client gave up) is skipped without an error.",
+      "cases": [
+        {
+          "path": "synthetic/status-zero.log",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "name": "clf-dash-request-dropped",
+      "summary": "A common-format line whose request, method or protocol is \"-\" is skipped without an error.",
+      "cases": [
+        {
+          "path": "synthetic/dash-fields.log",
+          "line": 1
+        },
+        {
+          "path": "synthetic/dash-fields.log",
+          "line": 2
+        },
+        {
+          "path": "synthetic/dash-fields.log",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "name": "clf-xff-list-dropped",
+      "summary": "A common-format line whose client host is a forwarded-for list is skipped without an error.",
+      "cases": [
+        {
+          "path": "synthetic/xff-list.log",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "name": "clf-escaped-quote-broken",
+      "summary": "A common-format line with an escaped quote in the user agent or referer is skipped.",
+      "cases": [
+        {
+          "path": "synthetic/escaped-quote.log",
+          "line": 1
+        },
+        {
+          "path": "synthetic/escaped-quote.log",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "name": "bad-timestamp-becomes-now",
+      "summary": "A common-format line with an unreadable time gets the current time instead of none.",
+      "cases": [
+        {
+          "path": "synthetic/bad-timestamp.log",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "name": "status-out-of-range-coerced",
+      "summary": "A status outside 100-599 becomes 0 or is copied between downstream and origin.",
+      "cases": [
+        {
+          "path": "synthetic/out-of-range-status.log",
+          "line": 1
+        },
+        {
+          "path": "synthetic/out-of-range-status.log",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "name": "json-status-zero-overwritten",
+      "summary": "A JSON line with downstream status 0 and an origin status reports the origin status as downstream.",
+      "cases": [
+        {
+          "path": "synthetic/status-zero.log",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "name": "missing-origin-invented",
+      "summary": "A JSON line without an origin status gets one copied from the downstream status.",
+      "cases": [
+        {
+          "path": "synthetic/missing-origin.log",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "name": "clf-origin-copied-from-downstream",
+      "summary": "Common format has no origin status, but the parser reports the downstream status as origin.",
+      "cases": [
+        {
+          "path": "synthetic/ipv6-clf.log",
+          "line": 1
+        },
+        {
+          "path": "synthetic/duration-units.log",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "name": "missing-method-path-invented",
+      "summary": "A JSON line without a method or path is given GET and / instead of none.",
+      "cases": [
+        {
+          "path": "synthetic/fields-absent.log",
+          "line": 1
+        },
+        {
+          "path": "synthetic/fields-absent.log",
+          "line": 2
+        },
+        {
+          "path": "synthetic/fields-zero.log",
+          "line": 1
+        },
+        {
+          "path": "synthetic/error-log-json.log",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "name": "error-log-json-as-request",
+      "summary": "A Traefik JSON error-log line (message key) is parsed as an access record.",
+      "cases": [
+        {
+          "path": "synthetic/error-log-json.log",
+          "line": 1
+        },
+        {
+          "path": "synthetic/error-log-json.log",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "name": "error-log-console-unclassified",
+      "summary": "A Traefik console error-log line is skipped without being recognised as an error-log line.",
+      "cases": [
+        {
+          "path": "synthetic/error-log-console.log",
+          "line": 1
+        },
+        {
+          "path": "synthetic/error-log-console.log",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "name": "clienthost-xff-list-unsplit",
+      "summary": "A JSON client host holding a forwarded-for list is kept as one string.",
+      "cases": [
+        {
+          "path": "synthetic/xff-list.log",
+          "line": 1
+        }
+      ]
+    }
+  ]
+}

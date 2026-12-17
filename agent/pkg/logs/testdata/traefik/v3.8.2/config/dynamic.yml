@@ -1,0 +1,19 @@
+# Routes for the fixture run. "broken" points at a service that does not
+# exist, so Traefik writes an error line to its own log. The backend is
+# addressed by its fixed documentation-range address so no container name
+# reaches the log.
+http:
+  routers:
+    seq:
+      rule: PathPrefix(`/seq`)
+      service: whoami
+      entryPoints: [web]
+    broken:
+      rule: PathPrefix(`/broken`)
+      service: missing
+      entryPoints: [web]
+  services:
+    whoami:
+      loadBalancer:
+        servers:
+          - url: http://192.0.2.3:80

@@ -1,0 +1,2 @@
+# Keep fixture bytes exactly as committed on every checkout: the manifest checks their hashes.
+* -text
