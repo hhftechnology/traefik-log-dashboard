@@ -517,8 +517,18 @@ func (h *hub) run(ctx context.Context) {
 			if ctx.Err() != nil {
 				return
 			}
+			if permanent(err) {
+				h.setState(false, err)
+			} else {
+				// A stream that broke after it opened is retried; readers
+				// that arrive meanwhile wait for it.
+				h.setState(false, nil)
+			}
+		} else {
+			// Readers that arrive while the agent cannot be reached get this
+			// error at once instead of an attempt of their own.
+			h.setState(false, err)
 		}
-		h.setState(false, err)
 		if permanent(err) {
 			h.endNonDurable(err)
 		}

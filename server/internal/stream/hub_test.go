@@ -339,7 +339,7 @@ func TestBoundedMemoryUnderBurst(t *testing.T) {
 	for time.Since(start) < dur {
 		<-tick.C
 		due := int(time.Since(start).Seconds()*rate) - sent
-		for ; due > 0; due-- {
+		for ; due > 0 && time.Since(start) < dur; due-- {
 			send(t, frames, pool[sent%len(pool)])
 			sent++
 		}
