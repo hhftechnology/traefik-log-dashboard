@@ -182,6 +182,12 @@ func (x users) Update(ctx context.Context, id string, p store.UserPatch) (store.
 				return err
 			}
 		}
+		if ch.RevokeTokens {
+			if _, err := tx.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ?
+				WHERE user_id = ? AND revoked_at IS NULL`, fmtTime(now), id); err != nil {
+				return err
+			}
+		}
 		out, err = getUserTx(ctx, tx, id)
 		return err
 	})

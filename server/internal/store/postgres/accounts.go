@@ -196,6 +196,12 @@ func (x users) Update(ctx context.Context, id string, p store.UserPatch) (store.
 				return err
 			}
 		}
+		if ch.RevokeTokens {
+			if _, err := tx.Exec(ctx, `UPDATE api_tokens SET revoked_at = $1
+				WHERE user_id = $2 AND revoked_at IS NULL`, now, id); err != nil {
+				return err
+			}
+		}
 		out, err = scanUser(tx.QueryRow(ctx, `SELECT `+userColumns+` FROM users u WHERE u.id = $1`, id))
 		return err
 	})
