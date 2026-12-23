@@ -59,7 +59,7 @@ describe('AgentHealthDashboard', () => {
   it('shows loading, then empty', async () => {
     const loading = await render(<AgentHealthDashboard {...props({ agents: [], state: 'loading', readiness: null })} />);
     await expect.element(loading.getByText('Loading agent health…')).toBeVisible();
-    loading.unmount();
+    await loading.unmount();
     const empty = await render(<AgentHealthDashboard {...props({ agents: [], readiness: null })} />);
     await expect.element(empty.getByText('No agents to check yet.')).toBeVisible();
   });
@@ -98,7 +98,7 @@ describe('AgentHealthDashboard', () => {
     (box.element() as HTMLElement).focus();
     await userEvent.keyboard(' ');
     expect(onAutoRefreshChange).toHaveBeenCalledWith(true);
-    first.unmount();
+    await first.unmount();
 
     const checked = await render(<AgentHealthDashboard {...props({ autoRefresh: true, lastRefreshAt: Date.now() })} />);
     await expect.element(checked.getByRole('checkbox', { name: 'Refresh every 5 minutes' })).toBeChecked();

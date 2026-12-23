@@ -117,13 +117,12 @@ export default function AgentBulkOperations({ agents, state, canWrite, envOnly, 
       {!canWrite && !envOnly && <Banner type="info" title="You can see agents but not change them." />}
       {outcome && (
         <Banner type={outcome.type} title={outcome.title} onDismiss={() => setOutcome(null)} dismissLabel="Dismiss result">
-          {outcome.lines.length > 0 && (
-            <ul className="list-inside list-disc">
-              {outcome.lines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          )}
+          {/* The banner body is a paragraph, so each line is a block span. */}
+          {outcome.lines.map((line) => (
+            <span key={line} className="block">
+              {line}
+            </span>
+          ))}
         </Banner>
       )}
       <div className="flex flex-wrap items-center gap-2">

@@ -96,16 +96,16 @@ describe('AgentBulkOperations', () => {
   it('shows loading, empty, read-only and denied states', async () => {
     const loading = await render(<AgentBulkOperations {...props({ agents: [], state: 'loading' })} />);
     await expect.element(loading.getByText('Loading agents…')).toBeVisible();
-    loading.unmount();
+    await loading.unmount();
 
     const empty = await render(<AgentBulkOperations {...props({ agents: [] })} />);
     await expect.element(empty.getByText('No agents yet.')).toBeVisible();
-    empty.unmount();
+    await empty.unmount();
 
     const readOnly = await render(<AgentBulkOperations {...props({ canWrite: false })} />);
     await expect.element(readOnly.getByText('You can see agents but not change them.')).toBeVisible();
     await expect.element(readOnly.getByRole('checkbox', { name: 'Select synthetic-a1' })).toBeDisabled();
-    readOnly.unmount();
+    await readOnly.unmount();
 
     const denied = await render(<AgentBulkOperations {...props({ state: 'denied' })} />);
     await expect.element(denied.getByText('You don’t have permission to see agents.')).toBeVisible();

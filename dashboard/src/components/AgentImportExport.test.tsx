@@ -135,11 +135,11 @@ describe('AgentImportExport', () => {
   it('shows read-only, env-only and denied states', async () => {
     const readOnly = await render(<AgentImportExport {...props({ canWrite: false })} />);
     await expect.element(readOnly.getByText('Only users who can change agents can import or export them.')).toBeVisible();
-    readOnly.unmount();
+    await readOnly.unmount();
 
     const envOnly = await render(<AgentImportExport {...props({ envOnly: true })} />);
     await expect.element(envOnly.getByText('Agents are managed by environment variables, so import is off.')).toBeVisible();
-    envOnly.unmount();
+    await envOnly.unmount();
 
     const denied = await render(<AgentImportExport {...props({ state: 'denied' })} />);
     await expect.element(denied.getByText('You don’t have permission to see agents.')).toBeVisible();
