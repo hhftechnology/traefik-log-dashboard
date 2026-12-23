@@ -207,7 +207,7 @@ func (x users) Delete(ctx context.Context, id string) error {
 				return lastAdmin(id)
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM agent_selections WHERE user_id = ?`, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM agent_selection_sets WHERE user_id = ?`, id); err != nil {
 			return err
 		}
 		return affected(tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id))

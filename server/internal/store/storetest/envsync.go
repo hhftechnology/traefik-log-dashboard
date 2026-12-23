@@ -69,17 +69,19 @@ func testEnvAgentSync(t *testing.T, s store.Store) {
 	// else: the user agent and its selection stay.
 	viewer := must(s.Users().Create(ctx, store.NewUser{Username: "viewer", Role: store.RoleViewer, PasswordHash: "h"}))(t)
 	other := must(s.Users().Create(ctx, store.NewUser{Username: "other", Role: store.RoleViewer, PasswordHash: "h"}))(t)
-	ok(t, s.Selection().Set(ctx, viewer.ID, "agent-env-2"))
-	ok(t, s.Selection().Set(ctx, other.ID, user.ID))
+	must(s.Selection().Set(ctx, viewer.ID, []string{"agent-env-2"}))(t)
+	must(s.Selection().Set(ctx, other.ID, []string{user.ID}))(t)
 	ok(t, s.Access().Set(ctx, viewer.ID, store.UserAccess{AgentIDs: []string{"agent-env-2", user.ID}}, "", at))
 	res = must(ag.SyncEnv(ctx, []store.EnvAgent{one}))(t)
 	if !slices.Equal(res.Removed, []string{"agent-env-2"}) || res.ClearedSelections != 1 {
 		t.Fatalf("removal sync = %+v", res)
 	}
 	isErr(t, store.ErrNotFound)(ag.Get(ctx, "agent-env-2"))
-	isErr(t, store.ErrNotFound)(s.Selection().Get(ctx, viewer.ID))
-	if sel := must(s.Selection().Get(ctx, other.ID))(t); sel != user.ID {
-		t.Fatalf("user agent selection = %q", sel)
+	if sel := must(s.Selection().Get(ctx, viewer.ID))(t); len(sel.AgentIDs) != 0 {
+		t.Fatalf("selection of the removed agent = %+v, want no agent", sel)
+	}
+	if sel := must(s.Selection().Get(ctx, other.ID))(t); !slices.Equal(sel.AgentIDs, []string{user.ID}) {
+		t.Fatalf("user agent selection = %+v", sel)
 	}
 	if acc := must(s.Access().Get(ctx, viewer.ID))(t); !slices.Equal(acc.AgentIDs, []string{user.ID}) {
 		t.Fatalf("access after removal = %+v", acc)

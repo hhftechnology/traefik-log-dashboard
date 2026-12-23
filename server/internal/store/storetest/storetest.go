@@ -29,6 +29,9 @@ func Run(t *testing.T, f Factory) {
 		{"EnvAgentImmutable", testEnvAgentImmutable},
 		{"EnvAgentSync", testEnvAgentSync},
 		{"Selection", testSelection},
+		{"AgentManagement", testAgentManagement},
+		{"AgentBulk", testAgentBulk},
+		{"AgentImport", testAgentImport},
 		{"Destinations", testDestinations},
 		{"RulesWithOrderedParameters", testRules},
 		{"DeliveryHistory", testHistory},
@@ -91,7 +94,7 @@ func RunRestart(t *testing.T, open func(t *testing.T) store.Store) {
 	s := open(t)
 	a := must(s.Agents().Create(ctx, store.NewAgent{Name: "edge", URL: "http://edge:5000"}))(t)
 	r := must(s.AlertRules().Create(ctx, ruleInput(a.ID)))(t)
-	ok(t, s.Selection().Set(ctx, "u1", a.ID))
+	must(s.Selection().Set(ctx, "u1", []string{a.ID}))(t)
 	ok(t, s.Close())
 	for i := range 2 {
 		s := open(t)
@@ -99,8 +102,8 @@ func RunRestart(t *testing.T, open func(t *testing.T) store.Store) {
 		if got.Name != r.Name || len(got.Parameters) != len(r.Parameters) {
 			t.Fatalf("reopen %d: rule = %+v, want %+v", i+1, got, r)
 		}
-		if sel := must(s.Selection().Get(ctx, "u1"))(t); sel != a.ID {
-			t.Fatalf("reopen %d: selection = %q, want %q", i+1, sel, a.ID)
+		if sel := must(s.Selection().Get(ctx, "u1"))(t); !slices.Equal(sel.AgentIDs, []string{a.ID}) {
+			t.Fatalf("reopen %d: selection = %+v, want %q", i+1, sel, a.ID)
 		}
 		ok(t, s.Close())
 	}
@@ -170,20 +173,36 @@ func testSelection(t *testing.T, s store.Store) {
 	ctx := context.Background()
 	a := must(s.Agents().Create(ctx, store.NewAgent{Name: "a", URL: "http://a"}))(t)
 	b := must(s.Agents().Create(ctx, store.NewAgent{Name: "b", URL: "http://b"}))(t)
+	c := must(s.Agents().Create(ctx, store.NewAgent{Name: "c", URL: "http://c"}))(t)
 	sel := s.Selection()
 	isErr(t, store.ErrNotFound)(sel.Get(ctx, "u1"))
-	ok(t, sel.Set(ctx, "u1", a.ID))
-	ok(t, sel.Set(ctx, "u2", b.ID))
-	ok(t, sel.Set(ctx, "u1", b.ID))
-	if got := must(sel.Get(ctx, "u1"))(t); got != b.ID {
-		t.Fatalf("u1 = %q", got)
+	must(sel.Set(ctx, "u1", []string{a.ID}))(t)
+	must(sel.Set(ctx, "u2", []string{b.ID, c.ID}))(t)
+	set := must(sel.Set(ctx, "u1", []string{c.ID, b.ID}))(t)
+	got := must(sel.Get(ctx, "u1"))(t)
+	if !slices.Equal(got.AgentIDs, []string{c.ID, b.ID}) || !got.UpdatedAt.Equal(set.UpdatedAt) || got.UpdatedAt.IsZero() {
+		t.Fatalf("u1 = %+v, set returned %+v", got, set)
 	}
-	if err := sel.Set(ctx, "u1", "missing"); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("select missing agent = %v", err)
+	// Each user keeps their own selection.
+	if got := must(sel.Get(ctx, "u2"))(t); !slices.Equal(got.AgentIDs, []string{b.ID, c.ID}) {
+		t.Fatalf("u2 = %+v", got)
 	}
+	isErr(t, store.ErrNotFound)(sel.Set(ctx, "u1", []string{a.ID, "missing"}))
+	if got := must(sel.Get(ctx, "u1"))(t); !slices.Equal(got.AgentIDs, []string{c.ID, b.ID}) {
+		t.Fatalf("u1 after a refused set = %+v", got)
+	}
+	isErr(t, store.ErrInvalid)(sel.Set(ctx, "u1", []string{a.ID, a.ID}))
+	isErr(t, store.ErrInvalid)(sel.Set(ctx, "", []string{a.ID}))
+	// Removing an agent takes it out of every selection; the rest stays.
 	ok(t, s.Agents().Delete(ctx, b.ID))
-	isErr(t, store.ErrNotFound)(sel.Get(ctx, "u2"))
-	ok(t, sel.Set(ctx, "u1", a.ID))
+	if got := must(sel.Get(ctx, "u2"))(t); !slices.Equal(got.AgentIDs, []string{c.ID}) {
+		t.Fatalf("u2 after delete = %+v", got)
+	}
+	// An empty selection is kept as one.
+	must(sel.Set(ctx, "u2", nil))(t)
+	if got := must(sel.Get(ctx, "u2"))(t); got.AgentIDs == nil || len(got.AgentIDs) != 0 || got.UpdatedAt.IsZero() {
+		t.Fatalf("empty selection = %+v", got)
+	}
 	ok(t, sel.Clear(ctx, "u1"))
 	isErr(t, store.ErrNotFound)(sel.Get(ctx, "u1"))
 }

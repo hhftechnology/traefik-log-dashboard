@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,7 +79,9 @@ func seed(t *testing.T, s store.Store) {
 	t.Helper()
 	ctx := context.Background()
 	a := must[store.Agent](t)(s.Agents().Create(ctx, store.NewAgent{Name: "edge", URL: "http://edge:5000", Token: "agent-token", Tags: []string{"eu"}}))
-	ok(t, s.Selection().Set(ctx, userID, a.ID))
+	if _, err := s.Selection().Set(ctx, userID, []string{a.ID}); err != nil {
+		t.Fatal(err)
+	}
 	d := must[store.Destination](t)(s.Destinations().Create(ctx, store.DestinationInput{Name: "hook", Type: store.DestinationWebhook, URL: "https://hooks.invalid/1", Enabled: true}))
 	th := 2.5
 	r := must[store.Rule](t)(s.AlertRules().Create(ctx, store.RuleInput{
@@ -142,7 +145,7 @@ func readAll(t *testing.T, s store.Store) contents {
 		}
 	}
 	if sel, err := s.Selection().Get(ctx, userID); err == nil {
-		c.Selection = sel
+		c.Selection = strings.Join(sel.AgentIDs, ",")
 	}
 	c.Destinations = must[[]store.Destination](t)(s.Destinations().List(ctx))
 	c.Rules = must[[]store.Rule](t)(s.AlertRules().List(ctx))

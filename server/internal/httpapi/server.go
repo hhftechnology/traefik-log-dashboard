@@ -117,6 +117,9 @@ type Options struct {
 	// Retention serves the summary retention settings; nil leaves them at
 	// 501.
 	Retention RetentionProvider
+	// Agents serves agent registrations, import, export and each user's
+	// agent selection; nil leaves those operations at 501.
+	Agents AgentsProvider
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -195,6 +198,11 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.Retention != nil {
 		for route, h := range (retentionHandlers{svc: o.Retention, log: o.Logger}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.Agents != nil {
+		for route, h := range (agentHandlers{svc: o.Agents, log: o.Logger}).routes() {
 			direct[route] = h
 		}
 	}

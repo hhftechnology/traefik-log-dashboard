@@ -239,17 +239,39 @@ func (p *parser) id(name, raw, fallback string) string {
 // query or fragment, so a credential can only travel in the token, and
 // drops trailing slashes as v3 did.
 func (p *parser) url(name, raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Hostname() == "" ||
-		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	out, err := NormalizeURL(raw)
+	if err != nil {
 		shown := raw
-		if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		if errors.Is(err, errURLSecret) {
 			shown = "[redacted]"
 		}
 		p.fail(name, shown, "want an http or https URL with a host and no user, query or fragment, such as http://agent:5000")
 		return raw
 	}
-	return strings.TrimRight(raw, "/")
+	return out
+}
+
+// errURLSecret marks a refused URL that may hold a credential, so it is
+// never shown back.
+var errURLSecret = errors.New("agent URL may hold a credential")
+
+// errURLShape marks any other refused URL.
+var errURLShape = errors.New("agent URL is not an http or https URL with a host")
+
+// NormalizeURL accepts an agent URL the way the environment and the API
+// both do: http or https with a host, and no user information, query or
+// fragment, so a credential can only travel in the token. Trailing slashes
+// are dropped, as v3 did.
+func NormalizeURL(raw string) (string, error) {
+	u, err := url.Parse(raw)
+	switch {
+	case err != nil, u.User != nil, u.RawQuery != "", u.ForceQuery, u.Fragment != "":
+		return "", errURLSecret
+	case u.Scheme != "http" && u.Scheme != "https", u.Host == "", u.Hostname() == "",
+		strings.ContainsAny(raw, " \t\r\n"):
+		return "", errURLShape
+	}
+	return strings.TrimRight(raw, "/"), nil
 }
 
 func (p *parser) location(name, raw string) string {

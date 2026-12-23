@@ -138,6 +138,24 @@ func (e AgentImportRequestFormat) Valid() bool {
 	}
 }
 
+// Defines values for AgentImportRequestOnConflict.
+const (
+	Replace AgentImportRequestOnConflict = "replace"
+	Skip    AgentImportRequestOnConflict = "skip"
+)
+
+// Valid indicates whether the value is a known member of the AgentImportRequestOnConflict enum.
+func (e AgentImportRequestOnConflict) Valid() bool {
+	switch e {
+	case Replace:
+		return true
+	case Skip:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentSystemMonitoring.
 const (
 	Disabled AgentSystemMonitoring = "disabled"
@@ -1270,18 +1288,35 @@ type AgentHealthStatus string
 type AgentImportRequest struct {
 	Agents []AgentCreate `json:"agents"`
 
+	// DryRun Report what the import would do without writing anything.
+	DryRun *bool `json:"dryRun,omitempty"`
+
 	// Format v4: an exportAgents file. v3-browser: the agent list v3 kept in the browser.
 	Format AgentImportRequestFormat `json:"format"`
+
+	// OnConflict What an entry whose URL is already registered does. skip: it is reported in skipped with error agent_url_exists. replace: the registered agent takes the entry's name, enabled and description, and its token when the entry has one; an entry without a token keeps the stored one.
+	OnConflict *AgentImportRequestOnConflict `json:"onConflict,omitempty"`
 }
 
 // AgentImportRequestFormat v4: an exportAgents file. v3-browser: the agent list v3 kept in the browser.
 type AgentImportRequestFormat string
 
+// AgentImportRequestOnConflict What an entry whose URL is already registered does. skip: it is reported in skipped with error agent_url_exists. replace: the registered agent takes the entry's name, enabled and description, and its token when the entry has one; an entry without a token keeps the stored one.
+type AgentImportRequestOnConflict string
+
 // AgentImportResult defines model for AgentImportResult.
 type AgentImportResult struct {
 	// Created Agents registered.
 	Created int64 `json:"created"`
+
+	// DryRun True when nothing was written.
+	DryRun  *bool `json:"dryRun,omitempty"`
 	Skipped []struct {
+		// AgentId The registered agent the entry conflicts with, when there is one.
+		//
+		// Examples: agt_01
+		AgentId *Id `json:"agentId,omitempty"`
+
 		// Error Stable error code. The set is open: clients treat a code they do not
 		// know like the HTTP status it came with. Codes in use:
 		// bad_request (400), validation_failed (400 or 422), unauthorized (401),
@@ -1290,7 +1325,8 @@ type AgentImportResult struct {
 		// gateway_timeout (504), cursor_invalid (400), cursor_expired (409, or
 		// an error event on a stream), agent_incompatible (502),
 		// setup_required (403), setup_completed (409),
-		// second_factor_invalid (401), sign_in_expired (401).
+		// second_factor_invalid (401), sign_in_expired (401),
+		// agent_env_managed (409), agents_env_only (409), agent_url_exists (409).
 		//
 		//
 		// Examples: not_found
@@ -1302,6 +1338,9 @@ type AgentImportResult struct {
 		// Message Why it was skipped, without the token.
 		Message string `json:"message"`
 	} `json:"skipped"`
+
+	// Updated Registered agents replaced by an entry (onConflict replace).
+	Updated *int64 `json:"updated,omitempty"`
 }
 
 // AgentPage A page of agents.
@@ -1890,7 +1929,8 @@ type Error struct {
 	// gateway_timeout (504), cursor_invalid (400), cursor_expired (409, or
 	// an error event on a stream), agent_incompatible (502),
 	// setup_required (403), setup_completed (409),
-	// second_factor_invalid (401), sign_in_expired (401).
+	// second_factor_invalid (401), sign_in_expired (401),
+	// agent_env_managed (409), agents_env_only (409), agent_url_exists (409).
 	//
 	//
 	// Examples: not_found
@@ -1913,7 +1953,8 @@ type Error struct {
 // gateway_timeout (504), cursor_invalid (400), cursor_expired (409, or
 // an error event on a stream), agent_incompatible (502),
 // setup_required (403), setup_completed (409),
-// second_factor_invalid (401), sign_in_expired (401).
+// second_factor_invalid (401), sign_in_expired (401),
+// agent_env_managed (409), agents_env_only (409), agent_url_exists (409).
 //
 // Examples: not_found
 type ErrorCode = string

@@ -17,6 +17,7 @@ import (
 
 	_ "modernc.org/sqlite" // read raw rows
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agents"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
@@ -63,6 +64,9 @@ type siteOptions struct {
 	// metrics, when set, serves the metrics operations from the site's
 	// store.
 	metrics func(t *testing.T, s store.Store) httpapi.MetricsSource
+	// agentsEnvOnly refuses every agent change, as
+	// DASHBOARD_AGENTS_ENV_ONLY does.
+	agentsEnvOnly bool
 }
 
 // site is a dashboard with a completed setup, served by the real API.
@@ -71,6 +75,7 @@ type site struct {
 	logs  *bytes.Buffer
 	dir   string // the state directory
 	setup string // the setup token, kept to look for it in logs
+	store store.Store
 }
 
 // newSite opens a state directory and SQLite store the way the dashboard
@@ -133,8 +138,11 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		Auth: svc.Sessions, Accounts: func() *identity.Service { return svc },
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
 		Metrics: metrics, Retention: retentionFor(s, o.clock),
+		Agents: func() *agents.Service {
+			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
+		},
 	})
-	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token))}
+	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token)), store: s}
 	w := x.do(t, http.MethodPost, "/api/v1/setup", map[string]string{
 		"setupToken": x.setup, "username": adminName, "password": adminPassword,
 	}, nil)

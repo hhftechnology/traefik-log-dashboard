@@ -254,16 +254,16 @@ func TestSelectionClearedWhenAgentRemoved(t *testing.T) {
 		ctx := context.Background()
 		syncEnv(t, s, "AGENT_1_URL=http://a:5000", "AGENT_2_URL=http://b:5000")
 		u := newUser(t, s, "viewer")
-		if err := s.Selection().Set(ctx, u.ID, "agent-env-2"); err != nil {
+		if _, err := s.Selection().Set(ctx, u.ID, []string{"agent-env-2"}); err != nil {
 			t.Fatal(err)
 		}
 		res := syncEnv(t, s, "AGENT_1_URL=http://a:5000")
 		if res.ClearedSelections != 1 {
 			t.Fatalf("result = %+v", res)
 		}
-		// No fallback to the first agent: the user has no selection.
-		if sel, err := s.Selection().Get(ctx, u.ID); !errors.Is(err, store.ErrNotFound) {
-			t.Fatalf("selection = %q, %v, want none", sel, err)
+		// No fallback to the first agent: the user has no agent selected.
+		if sel, err := s.Selection().Get(ctx, u.ID); err != nil || len(sel.AgentIDs) != 0 {
+			t.Fatalf("selection = %+v, %v, want no agent", sel, err)
 		}
 	})
 }

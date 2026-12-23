@@ -53,11 +53,15 @@ func TestRestoreOlderSchemaMigratesForward(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a, err := s.Agents().Create(ctx, store.NewAgent{Name: "edge", URL: "http://edge:5000"})
-		if err != nil {
+		// Written with the prior release's columns: this release's store
+		// code may already need columns a newer migration adds.
+		db := raw(t, st.Dir)
+		agentID = "agent-001"
+		if _, err := db.ExecContext(ctx, `INSERT INTO agents (id, name, url, source, location, number)
+			VALUES (?, 'edge', 'http://edge:5000', 'user', 'on-site', 1)`, agentID); err != nil {
 			t.Fatal(err)
 		}
-		agentID = a.ID
+		_ = db.Close()
 		h, err := backup.SQLite(ctx, st.Dir, out, nil)
 		if err != nil {
 			t.Fatal(err)

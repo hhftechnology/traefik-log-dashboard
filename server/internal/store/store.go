@@ -100,6 +100,14 @@ type Agent struct {
 	Tags          []string
 	LastSeen      *time.Time
 	HasToken      bool
+	// Enabled is false for an agent a user disabled; environment agents
+	// are always enabled.
+	Enabled bool
+	// CreatedAt is when the agent was registered, UpdatedAt when its
+	// registration last changed. Health results (Status, LastSeen) don't
+	// change UpdatedAt.
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // NewAgent is the input to Agents.Create. ID may be empty: the store then
@@ -114,6 +122,11 @@ type NewAgent struct {
 	Location      string      // empty means "on-site"
 	Description   string
 	Tags          []string
+	// Disabled registers the agent disabled.
+	Disabled bool
+	// UniqueURL refuses the agent with ErrConflict when another agent has
+	// the same URL (SameAgentURL), in the same transaction as the insert.
+	UniqueURL bool
 }
 
 // AgentPatch changes the fields that are not nil. Environment agents
@@ -128,6 +141,10 @@ type AgentPatch struct {
 	Description   *string
 	Tags          *[]string
 	LastSeen      *time.Time
+	Enabled       *bool
+	// UniqueURL refuses a new URL with ErrConflict when another agent has
+	// the same URL (SameAgentURL).
+	UniqueURL bool
 }
 
 // Agents stores agent registrations, ordered by number.
@@ -148,6 +165,54 @@ type Agents interface {
 	// ErrConflict and nothing is written. Kept agents keep their number,
 	// status and last-seen time.
 	SyncEnv(ctx context.Context, in []EnvAgent) (EnvSyncResult, error)
+	// Bulk applies action to every agent in ids in one transaction. An
+	// agent that does not exist (ErrNotFound) or comes from the
+	// environment (ErrImmutable) fails alone and the others still change;
+	// any other error rolls the whole call back. The outcomes are in the
+	// order of ids.
+	Bulk(ctx context.Context, action BulkAction, ids []string) ([]BulkOutcome, error)
+	// Import registers user agents in one transaction, in order. An
+	// entry whose URL matches a registered agent or an earlier entry
+	// (SameAgentURL) is a conflict: it fails with ErrConflict naming that
+	// agent, or with Replace updates the registered user agent instead
+	// (name, enabled and description, and the token when the entry has
+	// one). An environment agent is never replaced (ErrImmutable). An
+	// entry that is not valid fails with ErrInvalid. With DryRun nothing
+	// is written and the outcomes are what the import would do.
+	Import(ctx context.Context, in []NewAgent, o ImportOptions) ([]ImportOutcome, error)
+}
+
+// BulkAction is what Agents.Bulk does to each agent.
+type BulkAction string
+
+// The actions of Agents.Bulk.
+const (
+	BulkEnable  BulkAction = "enable"
+	BulkDisable BulkAction = "disable"
+	BulkDelete  BulkAction = "delete"
+)
+
+// BulkOutcome is the result of Agents.Bulk for one agent; Err is nil when
+// the action succeeded.
+type BulkOutcome struct {
+	ID  string
+	Err error
+}
+
+// ImportOptions say how Agents.Import treats conflicts.
+type ImportOptions struct {
+	Replace bool
+	DryRun  bool
+}
+
+// ImportOutcome is the result of Agents.Import for one entry. ID is the
+// agent created or replaced, or the one a conflict is with. Err is nil
+// when the entry was created or replaced.
+type ImportOutcome struct {
+	Index    int
+	ID       string
+	Replaced bool
+	Err      error
 }
 
 // EnvAgent is an agent defined in the environment, the input to
@@ -167,17 +232,28 @@ type EnvSyncResult struct {
 	Added   []string
 	Updated []string
 	Removed []string
-	// ClearedSelections counts users whose selected agent was removed.
-	// They have no selection afterwards.
+	// ClearedSelections counts users who had a removed agent selected.
+	// It is taken out of their selection; nothing takes its place.
 	ClearedSelections int
 }
 
-// Selection keeps each user's selected agent.
+// Selection keeps each user's selected agents. Removing an agent removes
+// it from every selection; the rest of each selection stays.
 type Selection interface {
-	// Get returns ErrNotFound when the user has no selection.
-	Get(ctx context.Context, userID string) (string, error)
-	Set(ctx context.Context, userID, agentID string) error
+	// Get returns ErrNotFound when the user never set a selection or
+	// cleared it.
+	Get(ctx context.Context, userID string) (AgentSelection, error)
+	// Set replaces the user's selection with agentIDs, in that order; an
+	// empty list is a selection of no agent. An agent that does not exist
+	// is ErrNotFound and nothing changes.
+	Set(ctx context.Context, userID string, agentIDs []string) (AgentSelection, error)
 	Clear(ctx context.Context, userID string) error
+}
+
+// AgentSelection is a user's selected agents, in the order set.
+type AgentSelection struct {
+	AgentIDs  []string
+	UpdatedAt time.Time
 }
 
 // Destination types.
