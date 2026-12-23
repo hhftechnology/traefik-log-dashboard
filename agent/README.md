@@ -64,11 +64,21 @@ The agent will verify that the auth token sent by the client matches the locally
 
 ### State and upgrading from v3
 
-The agent keeps its read positions in its own v4 state directory, set by `TRAEFIK_LOG_DASHBOARD_STATE_DIR` (an absolute path). By default it is a `v4/agent` folder next to `POSITION_FILE`, so `/data/v4/agent` with the default `/data/.position`. v4 saves positions to `positions.json` inside it.
+The agent keeps its read positions in its own v4 state directory, set by `TRAEFIK_LOG_DASHBOARD_STATE_DIR` (an absolute path). By default it is a `v4/agent` folder next to `POSITION_FILE`, so `/data/v4/agent` with the default `/data/.position`. Named readers, such as the dashboard's ingest, keep their progress in `checkpoints.json` inside it.
 
 v3's `POSITION_FILE` and its `.tmp` file are only checked for by name. They are never read, written or changed, so a v3 agent can be put back on the same volume. A v4 agent next to v3 data starts with no saved position, writes a migration notice to its log on its first start and reports `legacy_detected` (and `migration_notice`) in `/api/logs/status`.
 
 The agent refuses to start when the state directory is the position file's directory or one of its parents, reaches the v3 files, overlaps the dashboard's `v4/dashboard` folder or a Traefik log path, or cannot be created or written (for example on a read-only mount). The first start writes `state.json` once; later starts reuse it as it is, and a damaged `state.json` is never replaced automatically.
+
+### Checkpoints and shutdown
+
+Each named reader keeps its own checkpoint for each log file: the byte just past the last record it has handled, how many records that was, and when. One reader moving on never moves another. Reads made directly over HTTP keep the cursor their client sends back and never write a checkpoint.
+
+Checkpoints are written by one writer at most once per `TRAEFIK_LOG_DASHBOARD_CHECKPOINT_FLUSH_INTERVAL` (default `1s`, from `10ms` to `1m`), through a temporary file that is synced and renamed over `checkpoints.json`, with mode `0600` in a `0700` directory. After a crash the agent reads again at most the records of the last interval; it never skips one. Only one agent process can use a state directory at a time.
+
+On SIGINT or SIGTERM the agent stops taking requests, ends open streams, then writes its checkpoints, all within `TRAEFIK_LOG_DASHBOARD_SHUTDOWN_TIMEOUT` (default `10s`, from `1s` to `5m`). A second signal exits at once without waiting for the write.
+
+A `checkpoints.json` that cannot be read or has an unknown version is never overwritten: readers with durable progress do not start and `/api/logs/status` reports `checkpoints.state` as `checkpoint_corrupt`. If a write fails (read-only mount, full disk), readers keep running from memory, the writer retries with growing delays up to 30 seconds, and the status reports `checkpoint_write_failing`. Log files are only ever opened for reading.
 
 ### Docker
 
