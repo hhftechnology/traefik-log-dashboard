@@ -43,4 +43,18 @@ describe('module worker build', () => {
     const entry = output.find((item) => item.type === 'chunk' && item.fileName !== worker?.fileName);
     expect(entry?.code).toContain(`${base}${worker?.fileName}`);
   }, 60_000);
+
+  // The default relative base (vite.config.ts) is what lets one build serve
+  // any DASHBOARD_BASE_PATH: the worker URL must then resolve against the
+  // module that loads it, not against the page.
+  it('resolves the worker against its module under the default relative base', async () => {
+    const output = await buildWorkerUrl('./');
+    const worker = output.find((item) => /noop\.worker-[\w-]+\.js$/.test(item.fileName));
+    expect(worker, 'the worker is emitted as its own file').toBeDefined();
+
+    const entry = output.find((item) => item.type === 'chunk' && item.fileName !== worker?.fileName);
+    expect(entry?.code).toContain(path.basename(worker!.fileName));
+    expect(entry?.code).toContain('import.meta.url');
+    expect(entry?.code).not.toMatch(/["'`]\/assets\//);
+  }, 60_000);
 });

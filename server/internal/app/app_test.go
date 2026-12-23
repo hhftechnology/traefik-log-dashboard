@@ -7,6 +7,10 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,7 +84,7 @@ func waitRefused(t *testing.T, addr string) {
 
 func TestShutdownDrainsInFlight(t *testing.T) {
 	t.Run("in-flight request completes and new ones are refused", func(t *testing.T) {
-		a := New(testConfig(t, "5s"), slog.New(slog.DiscardHandler))
+		a := mustNew(t, testConfig(t, "5s"))
 		workerDone := make(chan struct{})
 		a.Go(func(ctx context.Context) {
 			<-ctx.Done()
@@ -131,7 +135,7 @@ func TestShutdownDrainsInFlight(t *testing.T) {
 	})
 
 	t.Run("deadline honored", func(t *testing.T) {
-		a := New(testConfig(t, "100ms"), slog.New(slog.DiscardHandler))
+		a := mustNew(t, testConfig(t, "100ms"))
 		started, release := make(chan struct{}), make(chan struct{})
 		defer close(release)
 		cancel, addr, done := slowApp(t, a, started, release)
@@ -180,14 +184,14 @@ func TestShutdownDrainsInFlight(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := New(c, slog.New(slog.DiscardHandler)).Run(context.Background()); err == nil {
+		if err := mustNew(t, c).Run(context.Background()); err == nil {
 			t.Fatal("Run on a taken port returned nil")
 		}
 	})
 }
 
 func TestReadinessRegistrationReachesHealthRoute(t *testing.T) {
-	a := New(testConfig(t, "1s"), slog.New(slog.DiscardHandler))
+	a := mustNew(t, testConfig(t, "1s"))
 	a.RegisterReadiness("store", func(context.Context) error { return errors.New("down") })
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -210,5 +214,56 @@ func TestReadinessRegistrationReachesHealthRoute(t *testing.T) {
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("ready = %d, want 503", resp.StatusCode)
+	}
+}
+
+func mustNew(t *testing.T, c config.Config) *App {
+	t.Helper()
+	a, err := New(c, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	return a
+}
+
+func loadWith(t *testing.T, vars map[string]string) config.Config {
+	t.Helper()
+	c, err := config.Load(func(k string) (string, bool) { v, ok := vars[k]; return v, ok })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestWebAppWiring(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<html><head></head><body>shell</body></html>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := mustNew(t, loadWith(t, map[string]string{
+		"DASHBOARD_WEB_DIR": dir, "DASHBOARD_BASE_PATH": "/logs", "DASHBOARD_REFRESH_INTERVAL_MS": "7000",
+	}))
+	for path, want := range map[string]string{
+		"/logs/settings":               `<base href="/logs/">`,
+		"/logs/runtime-config.js":      `"refreshIntervalMs":7000`,
+		"/logs/api/v1/settings/client": `"basePath":"/logs"`,
+		"/api/v1/settings/client":      `"basePath":"/logs"`,
+		"/logs/api/v1/nope":            `"error":"not_found"`,
+	} {
+		rec := httptest.NewRecorder()
+		a.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%s: status %d body %q, want it to contain %s", path, rec.Code, rec.Body.String(), want)
+		}
+	}
+}
+
+func TestWebAppWithoutHeadFailsStart(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<html><body></body></html>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(loadWith(t, map[string]string{"DASHBOARD_WEB_DIR": dir}), slog.New(slog.DiscardHandler)); err == nil {
+		t.Fatal("New accepted an index.html with no <head>")
 	}
 }

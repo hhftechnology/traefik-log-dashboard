@@ -41,7 +41,11 @@ func run() int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	a := app.New(cfg, log)
+	a, err := app.New(cfg, log)
+	if err != nil {
+		log.Error("dashboard could not start", "err", err)
+		return 1
+	}
 	// The state directory is prepared before any store is opened.
 	if _, err := openState(ctx, statedir.ForConfig(cfg), a.RegisterReadiness, log); err != nil {
 		log.Error("unsafe state directory", "err", err)
