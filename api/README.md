@@ -16,6 +16,9 @@ server and the clients are written to match it, so an API change starts here.
 | `legacy-routes.yaml` | Map of the v3 routes and the v1 operation that replaces each one. |
 | `codegen.yaml` | oapi-codegen settings for the generated Go server code. |
 | `legacy-types-map.md` | Map of the old web client's types and calls and what replaces each one. |
+| `tools/compat.sh` | Fails a breaking contract change unless the rules in [Compatibility](#compatibility) allow it. |
+| `tools/check-route-map.sh` | Checks that every v3 route the map replaces ends in a v4 operation the contract has. |
+| `../scripts/build-contract.sh` | Builds the versioned contract artifact (see [Contract artifact](#contract-artifact)). |
 
 ## Checking the contract
 
@@ -70,6 +73,67 @@ Each side has a test that reads every fixture through the generated types
 `scripts/check-contract.sh` (also run by `scripts/check.sh contract` and in
 CI) regenerates both and fails when the result differs from what is
 committed, so change the contract, regenerate and commit both together.
+
+## Compatibility
+
+`tools/compat.sh` compares `openapi.yaml` with an earlier contract using
+oasdiff 1.45.0 or later (CI builds 1.46.0 from source) and fails on every
+change oasdiff counts as breaking at error level, such as a removed operation,
+a removed or newly required field, or a narrower type. It never uses oasdiff's
+`--open` option, which uploads the result.
+
+- **Base.** The newest stable `v4.*` release tag (`vX.Y.Z`, no `-rc` or other
+  suffix) once one exists. Before that, the merge base of `HEAD` and
+  `COMPAT_BASE` (default `origin/dev-dashboard`). When the merge base is
+  `HEAD` and `api/` has no change, there is nothing to compare and it passes.
+- **Before v4.0.0.** A breaking change passes only with a line
+  `api-breaking: <reason>` in the pull request description (CI hands the
+  description over as `PR_BODY`; set `API_BREAKING_NOTE` instead when running
+  it by hand). Edit the description, then run the checks again.
+- **After v4.0.0.** A breaking change always fails; add a new field or
+  operation instead.
+
+It exits 0 when compatible or allowed, 1 on a breaking change and 2 when a
+tool is missing or the base cannot be read.
+
+`tools/check-route-map.sh` reads `legacy-routes.yaml` with the contract and
+fails when a replaced or documented-only route names no operation, names one
+the contract lacks or is still `pending`, when its `replacement.operation`
+(method and path) differs from that operation, when a retired route has no
+`retire_reason` and `decision`, when a kept route has no `keep_reason`, or
+when an id appears twice. `tools/check-legacy-routes.sh` checks the map
+against the v3 source. Both run in `scripts/check.sh contract` and in CI.
+
+## Contract artifact
+
+```bash
+scripts/build-contract.sh OUT_DIR   # also run by scripts/check.sh contract
+```
+
+It writes `tld-api-<version>.tar.gz` and `tld-api-<version>.tar.gz.sha256`,
+where `<version>` is `info.version` from `openapi.yaml`. The archive holds
+`openapi.yaml`, `types/schema.d.ts` (the generated TypeScript types), the
+tracked files under `events/` and `fixtures/`, `CONTRACT-VERSION` (API
+version, source commit, and whether the tree was clean) and `SHA256SUMS` for
+every other file in it. Building twice from the same commit gives the same
+bytes: entries are sorted, owned by 0:0 and dated at the commit time, and
+gzip stores no name or time. It needs GNU tar and `sha256sum`. CI builds it
+on every run and keeps it as the `api-contract` artifact for 30 days;
+`scripts/tests/contract-artifact.test.sh` checks both and the two gates above.
+
+A client that builds against the contract (such as the private mobile app)
+pins one version and its checksum, and checks both before it uses the files:
+
+```bash
+sha256sum -c tld-api-1.0.0-draft.tar.gz.sha256 # the archive is the one pinned
+mkdir contract && tar -xzf tld-api-1.0.0-draft.tar.gz -C contract
+(cd contract && sha256sum -c SHA256SUMS)      # every file inside is intact
+```
+
+Store the expected checksum in the client's own repository rather than
+fetching it beside the archive, so a changed archive cannot bring its own
+matching checksum. Update both together when moving to a new contract
+version.
 
 ## Conventions
 

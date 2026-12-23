@@ -10,7 +10,12 @@
 #   web       in dashboard/: frozen install, type checks, lint, unit, component
 #             and end-to-end tests, and the build
 #   contract  API contract lint (api/tools/lint.sh), the stream event
-#             fixtures (api/tools/validate) and the drift check
+#             fixtures (api/tools/validate), the drift check, the
+#             compatibility gate (api/tools/compat.sh, needs oasdiff), the
+#             route map gate (api/tools/check-route-map.sh), the legacy route
+#             inventory (api/tools/check-legacy-routes.sh) and the contract
+#             artifact build (scripts/build-contract.sh, written to
+#             $(git rev-parse --git-path check)/contract/)
 #   docker    compose file check and both image builds
 #   all       every scope above
 #
@@ -274,6 +279,27 @@ scope_contract() {
 		run_suite contract:check "$root" scripts/check-contract.sh
 	else
 		missing_suite contract:check "scripts/check-contract.sh"
+	fi
+	if [ -x "$root/api/tools/compat.sh" ]; then
+		run_suite contract:compat "$root" env COMPAT_BASE="$base" api/tools/compat.sh
+	else
+		missing_suite contract:compat "api/tools/compat.sh"
+	fi
+	if [ -x "$root/api/tools/check-route-map.sh" ]; then
+		run_suite contract:routes "$root" api/tools/check-route-map.sh
+	else
+		missing_suite contract:routes "api/tools/check-route-map.sh"
+	fi
+	if [ -x "$root/api/tools/check-legacy-routes.sh" ]; then
+		run_suite contract:legacy-routes "$root" api/tools/check-legacy-routes.sh
+	else
+		missing_suite contract:legacy-routes "api/tools/check-legacy-routes.sh"
+	fi
+	if [ -x "$root/scripts/build-contract.sh" ]; then
+		rm -rf "$state/contract"
+		run_suite contract:artifact "$root" scripts/build-contract.sh "$state/contract"
+	else
+		missing_suite contract:artifact "scripts/build-contract.sh"
 	fi
 }
 
