@@ -215,6 +215,7 @@ func (l *Login) ChangePassword(ctx context.Context, userID, sessionID, client, c
 	if _, err := l.o.Users.Update(ctx, userID, store.UserPatch{PasswordHash: &hash, KeepSessionID: sessionID}); err != nil {
 		return err
 	}
+	l.o.Sessions.Bus().Publish(session.Event{Kind: session.SessionRevoked, UserID: userID, KeepSessionID: sessionID})
 	l.o.Logger.InfoContext(ctx, "password changed; other sessions ended", "user_id", userID)
 	return nil
 }

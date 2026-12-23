@@ -75,8 +75,8 @@ x-timeout-classes:
 # anything is read or aggregated), filter (the result holds only agents the
 # caller may see) or none.
 x-permissions:
-  account:read: {description: Read the caller's own sessions and agent selection., roles: [viewer, operator, admin]}
-  account:write: {description: Sign out, revoke the caller's sessions and change the caller's selection., roles: [viewer, operator, admin]}
+  account:read: {description: Read the caller's own sessions, API tokens and agent selection., roles: [viewer, operator, admin]}
+  account:write: {description: Sign out, revoke the caller's sessions, create and revoke the caller's API tokens and change the caller's selection., roles: [viewer, operator, admin]}
   users:read: {description: List users and roles., roles: [admin]}
   users:write: {description: Create, change and delete users and their access., roles: [admin]}
   agents:read: {description: Read assigned agents and their health., roles: [viewer, operator, admin]}
@@ -323,6 +323,34 @@ paths:
           content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      operationId: revokeOtherSessions
+      tags: [sessions]
+      summary: Sign out everywhere else
+      description: >-
+        Ends every session of the caller except the one of this request;
+        streams open on them end with reason revoked. Repeating it is
+        harmless. Needs a session, not an API token.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '204':
+          description: Every other session is revoked.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -597,6 +625,72 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /users/{userId}/sessions:
+    get:
+      operationId: listUserSessions
+      tags: [users]
+      summary: List a user's device sessions
+      description: >-
+        Every unexpired session of one user, for an administrator who needs to
+        end one. current is always false.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: users:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '200':
+          description: The user's sessions.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SessionList'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /users/{userId}/sessions/{sessionId}:
+    delete:
+      operationId: revokeUserSession
+      tags: [users]
+      summary: Revoke a user's device session
+      description: >-
+        Ends one session of one user; streams open on it end with reason
+        revoked.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: users:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/UserIdPath'
+        - $ref: '#/components/parameters/UserSessionIdPath'
+      responses:
+        '204':
+          description: The session is revoked.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /roles:
     get:
       operationId: listRoles
@@ -726,6 +820,107 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/tokens:
+    get:
+      operationId: listApiTokens
+      tags: [me]
+      summary: List the caller's API tokens
+      description: >-
+        Every unrevoked, unexpired API token of the signed-in user, newest
+        first. A token's secret is never returned after creation. Needs a
+        session, not an API token.
+      security:
+        - session: []
+      x-permission: account:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The caller's tokens.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ApiTokenList'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createApiToken
+      tags: [me]
+      summary: Create an API token
+      description: >-
+        Issues a token for scripts, the CLI or another client, shown once in
+        the answer and never again. Scopes must be permissions the caller
+        holds; on every request the token may use only the scopes its owner
+        still holds. agentIds limits it to those agents; null or absent
+        means every agent the owner may see. It expires after expiresInDays
+        (default 90, at most 365). Send it as Authorization Bearer, or in
+        X-TLD-Token when a proxy owns the Authorization header. Needs a
+        session, not an API token.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ApiTokenCreate'}}}
+      responses:
+        '201':
+          description: The token, with its secret this once.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ApiTokenCreated'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/tokens/{tokenId}:
+    delete:
+      operationId: revokeApiToken
+      tags: [me]
+      summary: Revoke an API token
+      description: >-
+        Ends one of the caller's tokens at once; streams open with it end with
+        reason revoked. Needs a session, not an API token.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/TokenIdPath'
+      responses:
+        '204':
+          description: The token is revoked.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -2442,10 +2637,13 @@ components:
     apiToken:
       type: apiKey
       in: header
-      name: X-API-Key
-      description: App API token for scripts, the mobile app and the CLI. It has its own header because
-        a Basic Auth proxy in front of the dashboard consumes the Authorization header. The header name
-        is provisional until API tokens are specified.
+      name: X-TLD-Token
+      description: App API token (tld_<id>_<secret>) for scripts and the CLI, created with createApiToken.
+        Send it as "Authorization Bearer <token>" or in X-TLD-Token. A Basic Auth proxy in front of the
+        dashboard owns the Authorization header; Basic credentials are never an app identity, and only
+        X-TLD-Token then counts. Two different tokens in the two headers answer 401 token_conflict. A
+        token request that also carries the session cookie is checked against cross-origin writes like
+        a browser's.
     agentToken:
       type: http
       scheme: bearer
@@ -2515,6 +2713,18 @@ components:
       in: path
       required: true
       description: One of the caller's sessions.
+      schema: *id001
+    UserSessionIdPath:
+      name: sessionId
+      in: path
+      required: true
+      description: A session of that user.
+      schema: *id001
+    TokenIdPath:
+      name: tokenId
+      in: path
+      required: true
+      description: One of the caller's API tokens.
       schema: *id001
     RuleIdPath:
       name: ruleId
@@ -2755,7 +2965,7 @@ components:
 
         an error event on a stream), agent_incompatible (502),
 
-        setup_required (403), setup_completed (409).
+        setup_required (403), setup_completed (409), token_conflict (401).
 
         '
       examples:
@@ -3253,6 +3463,23 @@ components:
           maxLength: 256
           description: User agent that created the session, cut to 256 characters; null when none was
             sent.
+        kind:
+          type: string
+          enum: [web, device]
+          description: web for a browser sign-in, device for a mobile app's sign-in.
+        deviceLabel:
+          type:
+          - string
+          - 'null'
+          maxLength: 128
+          description: Name the device gave itself; null for a browser.
+        ipPrefix:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: Network the session signed in from, such as 192.0.2.0/24, never the full
+            address; null when unknown.
         user:
           $ref: '#/components/schemas/SessionUser'
     SessionList:
@@ -3264,6 +3491,95 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Session'
+    ApiToken:
+      type: object
+      description: An API token without its secret.
+      required:
+      - id
+      - name
+      - scopes
+      - agentIds
+      - createdAt
+      - expiresAt
+      - lastUsedAt
+      properties:
+        id: *id001
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: What the token is for.
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/Permission'
+          description: Permissions the token may use while its owner holds them.
+        agentIds:
+          description: Agents the token is limited to; null when it may use every agent its owner
+            may see.
+          oneOf:
+          - type: array
+            maxItems: 100
+            items: *id001
+          - type: 'null'
+        createdAt: *id002
+        expiresAt: *id002
+        lastUsedAt:
+          description: Last use, written at most once a minute; null when never used.
+          oneOf:
+          - *id002
+          - type: 'null'
+    ApiTokenList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiToken'
+    ApiTokenCreate:
+      type: object
+      required:
+      - name
+      - scopes
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/Permission'
+        agentIds:
+          oneOf:
+          - type: array
+            maxItems: 100
+            items: *id001
+          - type: 'null'
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+          default: 90
+      additionalProperties: false
+    ApiTokenCreated:
+      description: A new API token with its secret, which is never shown again.
+      allOf:
+      - $ref: '#/components/schemas/ApiToken'
+      - type: object
+        required:
+        - token
+        properties:
+          token:
+            type: string
+            pattern: ^tld_[0-9a-f]{16}_[A-Za-z0-9_-]{43}$
+            description: The full token. Store it now; the server keeps only its hash.
     User:
       type: object
       required:

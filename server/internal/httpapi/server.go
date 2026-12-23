@@ -129,7 +129,7 @@ func (m routeMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.R
 		handler = notImplemented(pattern)
 	}
 	if m.authn != nil && !signedOut(pattern) {
-		handler = requireAuth(m.authn, m.log, handler)
+		handler = requireAuth(m.authn, m.log, pattern, handler)
 	}
 	if m.setup != nil && !openBeforeSetup[pattern] {
 		handler = gate(m.setup, m.log, handler)

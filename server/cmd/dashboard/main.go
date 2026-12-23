@@ -118,7 +118,7 @@ func run() int {
 		// or without a browser open.
 		a.StartIngest(s.Ingest())
 		accounts, err := identity.NewService(identity.ServiceOptions{
-			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log,
+			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log, AgentKnown: agentKnown(cfg, s),
 		})
 		if err != nil {
 			// Without accounts nobody can sign in; protected operations
@@ -202,4 +202,19 @@ func openStore(ctx context.Context, cfg config.StoreSettings, st *statedir.State
 	})
 	log.Info("store opened", attrs...)
 	return s, nil
+}
+
+// agentKnown reports whether an agent ID names the configured agent or a
+// stored one, to check the agents an API token is limited to.
+func agentKnown(cfg config.Config, s store.Store) func(context.Context, string) (bool, error) {
+	return func(ctx context.Context, id string) (bool, error) {
+		if a := cfg.Agent(); a.Configured() && a.ID == id {
+			return true, nil
+		}
+		_, err := s.Agents().Get(ctx, id)
+		if errors.Is(err, store.ErrNotFound) {
+			return false, nil
+		}
+		return err == nil, err
+	}
 }

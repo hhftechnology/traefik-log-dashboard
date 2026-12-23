@@ -52,6 +52,9 @@ type Options struct {
 	// zero means DefaultMaxAge.
 	MaxAge time.Duration
 	Cookie CookieOptions
+	// Bus receives a revocation for each session ended here, so open
+	// streams on it end; nil publishes nothing.
+	Bus *Bus
 	// Now returns the current time; nil means time.Now.
 	Now func() time.Time
 }
@@ -63,12 +66,13 @@ type Manager struct {
 	idle    time.Duration
 	maxAge  time.Duration
 	cookies CookieOptions
+	bus     *Bus
 	now     func() time.Time
 }
 
 // New returns a Manager over o.Store.
 func New(o Options) *Manager {
-	m := &Manager{store: o.Store, idle: o.IdleTimeout, maxAge: o.MaxAge, cookies: o.Cookie, now: o.Now}
+	m := &Manager{store: o.Store, idle: o.IdleTimeout, maxAge: o.MaxAge, cookies: o.Cookie, bus: o.Bus, now: o.Now}
 	if m.idle <= 0 {
 		m.idle = DefaultIdleTimeout
 	}
@@ -207,10 +211,28 @@ func (m *Manager) Previous(r *http.Request) (store.Session, bool) {
 	return s, err == nil
 }
 
-// Revoke ends one of the user's sessions.
+// Revoke ends one of the user's sessions and the streams open on it.
 func (m *Manager) Revoke(ctx context.Context, userID, id string) error {
-	return m.store.Revoke(ctx, userID, id, m.now().UTC())
+	if err := m.store.Revoke(ctx, userID, id, m.now().UTC()); err != nil {
+		return err
+	}
+	m.bus.Publish(Event{Kind: SessionRevoked, UserID: userID, SessionID: id})
+	return nil
 }
+
+// RevokeOthers ends every session of the user except keep, and the
+// streams open on them, and returns how many it ended.
+func (m *Manager) RevokeOthers(ctx context.Context, userID, keep string) (int64, error) {
+	n, err := m.store.RevokeUser(ctx, userID, keep, m.now().UTC())
+	if err != nil {
+		return 0, err
+	}
+	m.bus.Publish(Event{Kind: SessionRevoked, UserID: userID, KeepSessionID: keep})
+	return n, nil
+}
+
+// Bus returns the bus the manager publishes to, possibly nil.
+func (m *Manager) Bus() *Bus { return m.bus }
 
 // List returns the user's live sessions, newest first.
 func (m *Manager) List(ctx context.Context, userID string) ([]store.Session, error) {

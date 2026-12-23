@@ -108,6 +108,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 	}
 	a.stream = stream.New(stream.Options{
 		Auth:        o.auth,
+		Revocations: a.accounts,
 		Agent:       agent,
 		Logger:      log,
 		Done:        workCtx.Done(),

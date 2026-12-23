@@ -17,6 +17,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -34,6 +35,10 @@ const (
 	// DefaultWriteTimeout ends a stream whose client takes this long to
 	// accept one write.
 	DefaultWriteTimeout = 30 * time.Second
+	// DefaultRecheckInterval is how often an open stream authenticates
+	// its caller again, which ends it after a revocation the bus did not
+	// carry, such as one made by the admin command.
+	DefaultRecheckInterval = 30 * time.Second
 	// retryAfter is what an end event asks a client to wait before it
 	// reconnects.
 	retryAfter = time.Second
@@ -49,10 +54,25 @@ type Agent struct {
 	open opener
 }
 
+// Revocations tells a stream when its caller's access ends.
+type Revocations interface {
+	// Watch returns a channel that closes when p's access ends, and a
+	// function that stops watching.
+	Watch(p auth.Principal) (<-chan struct{}, func())
+}
+
 // Options configure New.
 type Options struct {
 	// Auth signs callers in. Nil refuses everyone.
 	Auth auth.Authenticator
+	// Revocations ends a stream with reason revoked as soon as its
+	// session or token is revoked or its user disabled; nil leaves only
+	// the periodic re-check.
+	Revocations Revocations
+	// RecheckInterval is how often a stream authenticates its caller
+	// again and ends with reason revoked when that fails; zero means
+	// DefaultRecheckInterval.
+	RecheckInterval time.Duration
 	// Agent is the configured agent; nil means none, and every agent ID is
 	// not found.
 	Agent *Agent
@@ -97,6 +117,9 @@ func New(o Options) *Handler {
 	if o.WriteTimeout <= 0 {
 		o.WriteTimeout = DefaultWriteTimeout
 	}
+	if o.RecheckInterval <= 0 {
+		o.RecheckInterval = DefaultRecheckInterval
+	}
 	if o.Now == nil {
 		o.Now = time.Now
 	}
@@ -119,6 +142,7 @@ func (h *Handler) Hubs() *Hubs { return h.hubs }
 // Error codes of the contract this handler writes.
 const (
 	codeUnauthorized      = "unauthorized"
+	codeForbidden         = "forbidden"
 	codeNotFound          = "not_found"
 	codeCursorInvalid     = "cursor_invalid"
 	codeCursorExpired     = "cursor_expired"
@@ -140,6 +164,16 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 	if agent == nil || agent.ID != agentID {
 		httpapi.WriteError(w, r, http.StatusNotFound, codeNotFound, "No agent has this ID.", nil)
 		return
+	}
+	if !principal.AllowsAgent(agent.ID) {
+		httpapi.WriteError(w, r, http.StatusForbidden, codeForbidden, "This token may not read this agent.", nil)
+		return
+	}
+	var revoked <-chan struct{}
+	if h.o.Revocations != nil {
+		ch, stop := h.o.Revocations.Watch(principal)
+		defer stop()
+		revoked = ch
 	}
 
 	var so SubscribeOptions
@@ -178,6 +212,8 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 		agentID: agent.ID,
 		reqID:   httpapi.RequestIDFrom(r.Context()),
 		buf:     make([]event, 0, batchEvents),
+		revoked: revoked,
+		recheck: func() bool { return h.stillAllowed(r, principal) },
 	}
 	reason := s.run(r.Context())
 	h.o.Logger.LogAttrs(r.Context(), slog.LevelInfo, "stream ended",
@@ -190,6 +226,20 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 		slog.Bool("resumed", so.from != nil),
 	)
 }
+
+// stillAllowed authenticates the stream's request again: the same caller
+// with the same credential, still allowed to read this agent.
+func (h *Handler) stillAllowed(r *http.Request, was auth.Principal) bool {
+	p, err := h.o.Auth.Authenticate(r)
+	if err != nil {
+		return false
+	}
+	return p.ID == was.ID && p.SessionID == was.SessionID && p.TokenID == was.TokenID &&
+		p.AllowsAgent(h.o.Agent.ID) && (p.Scopes == nil || slices.Contains(p.Scopes, permLogsRead))
+}
+
+// permLogsRead is the stream's permission in the contract.
+const permLogsRead = "logs:read"
 
 // pickCursor returns the resume cursor; Last-Event-ID wins over the query.
 func pickCursor(p gen.StreamAgentLogsParams) string {
@@ -245,6 +295,9 @@ type session struct {
 	gaps   int    // gap events sent
 	lastID string // last cursor sent as a frame id
 	wrote  bool   // an event was written since the last ping tick
+
+	revoked <-chan struct{} // closes when the caller's access ends
+	recheck func() bool     // authenticates the caller again
 }
 
 // run writes the stream until it ends and says why.
@@ -272,6 +325,8 @@ func (s *session) run(ctx context.Context) string {
 	defer ping.Stop()
 	limit := time.NewTimer(s.o.MaxDuration)
 	defer limit.Stop()
+	recheck := time.NewTicker(s.o.RecheckInterval)
+	defer recheck.Stop()
 
 	for {
 		select {
@@ -283,6 +338,14 @@ func (s *session) run(ctx context.Context) string {
 		case <-limit.C:
 			s.end("timeout")
 			return "max-duration"
+		case <-s.revoked:
+			s.end("revoked")
+			return "revoked"
+		case <-recheck.C:
+			if s.recheck != nil && !s.recheck() {
+				s.end("revoked")
+				return "revoked"
+			}
 		case <-ping.C:
 			if !s.wrote {
 				s.arm()

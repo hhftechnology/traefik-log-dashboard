@@ -1,11 +1,12 @@
 // Package auth is how request handlers learn who is calling. The session
-// package authenticates signed-in users; API tokens come with a later
-// packet. A build with no sign-in method refuses every caller with DenyAll.
+// package authenticates signed-in users and the token package API tokens.
+// A build with no sign-in method refuses every caller with DenyAll.
 package auth
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 )
@@ -21,6 +22,30 @@ type Principal struct {
 	// SessionID is the public ID of the session the request came with;
 	// empty when it came with another credential.
 	SessionID string
+	// TokenID is the public ID of the API token the request came with;
+	// empty when it came with another credential.
+	TokenID string
+	// Scopes are, for a token, the permissions this request may use: the
+	// token's scopes that its owner still holds. Nil for a session.
+	Scopes []string
+	// AgentIDs limits a token to these agents; nil means no limit beyond
+	// its owner's.
+	AgentIDs []string
+}
+
+// AllowsAgent reports whether the credential may reach the agent. It only
+// applies a token's own agent limit; the owner's agent access is the role
+// and permission work's (T09.6).
+func (p Principal) AllowsAgent(id string) bool {
+	if p.AgentIDs == nil {
+		return true
+	}
+	for _, a := range p.AgentIDs {
+		if a == id {
+			return true
+		}
+	}
+	return false
 }
 
 type principalKey struct{}
@@ -45,6 +70,10 @@ type Authenticator interface {
 
 // ErrUnauthenticated means the request carries no valid credential.
 var ErrUnauthenticated = errors.New("no valid credential")
+
+// ErrCredentialConflict means the request carries two different API
+// tokens, one in each header that may hold one.
+var ErrCredentialConflict = fmt.Errorf("%w: two different tokens", ErrUnauthenticated)
 
 // DenyAll refuses every request. It is the authenticator of a build with no
 // sign-in method, so nothing is served without one.
