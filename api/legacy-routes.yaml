@@ -1034,7 +1034,7 @@ routes:
     match_method: ANY
     path: /api/logs/status
     source: agent/cmd/agent/main.go:23
-    auth: none (no token check; also shows log paths)
+    auth: none (no token check; also shows log paths). Since T11.5 a caller without a system-scope credential gets only {status ok}
     request: {}
     responses:
       - "200 {status, access_path, access_path_exists, error_path, error_path_exists, system_monitoring, auth_enabled, parser_metrics}"
@@ -1174,6 +1174,8 @@ routes:
     disposition: retire
     retire_reason: Alias of /api/logs/stream with no caller in the web, CLI or private client; removed by T11.5 (TestLegacyAliasesRetired).
     decision: B3 (provisional)
+    match: manual
+    manual_reason: Removed from the agent's route table by T11.5; TestLegacyAliasesRetired checks it answers 404.
 
   - id: L-AGENT-V1-LOGS-STREAM
     service: agent
@@ -1210,6 +1212,108 @@ routes:
     features: [F-AGENT-005]
     disposition: keep
     keep_reason: The v4 agent liveness route (T11.3) that replaces /api/logs/status for probes and the dashboard's health checker (L-AGENT-LOGS-STATUS). It sits outside the agent's rate limiter, so probes never get 429 (#216, #165).
+
+  - id: L-AGENT-V1-STATUS
+    service: agent
+    method: GET
+    match_method: GET
+    path: /api/v1/status
+    source: agent/cmd/agent/main.go:61
+    auth: any valid agent credential (X-Agent-Token or Bearer); host paths and parser counters only with the system scope
+    request: {}
+    responses:
+      - "200 {status, monitoring, authEnabled, legacyDetected, migrationNotice, checkpoints, sources: [{kind, state reading|waiting|checkpoint_corrupt, files, paths (system scope)}], parserMetrics (system scope)}"
+      - "401 {error: unauthorized | token_conflict, message}"
+    timeout_ms: none
+    consumers: [dashboard-server]
+    features: [F-AGENT-005, F-AGENT-029]
+    disposition: keep
+    keep_reason: The agent's authenticated status (T11.5). The dashboard's health checker calls it after liveness to confirm its token (T11.3); it replaces the details v3 showed every caller on /api/logs/status.
+
+  - id: L-AGENT-V1-SYSTEM
+    service: agent
+    method: GET
+    match_method: GET
+    path: /api/v1/system
+    source: agent/cmd/agent/main.go:62
+    auth: agent credential with the system scope
+    request: {}
+    responses:
+      - "200 {monitoring enabled|disabled, collectedAt, cpu {usagePercent, cores}, memory {totalBytes, usedBytes}, disks [{path, mountPoint, totalBytes, usedBytes}]} for TRAEFIK_LOG_DASHBOARD_DISK_PATHS (#99); monitoring off is 200 with null values and no disks (#183)"
+    timeout_ms: 10000
+    timeout_note: "the dashboard's per-operation timeout; the agent samples CPU for 0.5 s"
+    consumers: [dashboard-server]
+    features: [F-AGENT-013, F-AGENT-034]
+    disposition: keep
+    keep_reason: Agent side of getAgentSystem (T11.5), replacing /api/system/resources for the dashboard (L-AGENT-SYSTEM-RESOURCES).
+
+  - id: L-AGENT-V1-LOGS-ACCESS
+    service: agent
+    method: GET
+    match_method: GET
+    path: /api/v1/logs/access
+    source: agent/cmd/agent/main.go:63
+    auth: agent credential with the read scope
+    request: {query: "limit (1-1000), cursor, from, to, status, method, host, service, router, pathPrefix; any other parameter is 400 validation_failed"}
+    responses:
+      - "200 {items: [{id, time, clientIp, method, host, path, status, durationMs, sizeBytes, service, router, entryPoint}], nextCursor} newest first"
+      - "400 {error: validation_failed | cursor_invalid}; 409 {error: cursor_expired}"
+    timeout_ms: 10000
+    timeout_note: "the dashboard's per-operation timeout; a page scans at most 32 MiB or 250,000 lines"
+    consumers: [dashboard-server]
+    features: [F-AGENT-006, F-AGENT-031]
+    disposition: keep
+    keep_reason: Agent side of listAccessLogs (T11.5), replacing /api/logs/access (L-AGENT-LOGS-ACCESS) with cursor paging and no shared tracked position.
+
+  - id: L-AGENT-V1-LOGS-ERROR
+    service: agent
+    method: GET
+    match_method: GET
+    path: /api/v1/logs/error
+    source: agent/cmd/agent/main.go:64
+    auth: agent credential with the read scope
+    request: {query: "limit, cursor, from, to, level"}
+    responses:
+      - "200 {items: [{time, level, message, source}], nextCursor} newest first"
+      - "400 {error: validation_failed | cursor_invalid}; 409 {error: cursor_expired}"
+    timeout_ms: 10000
+    consumers: [dashboard-server]
+    features: [F-AGENT-007]
+    disposition: keep
+    keep_reason: Agent side of listErrorLogs (T11.5), replacing /api/logs/error (L-AGENT-LOGS-ERROR).
+
+  - id: L-AGENT-V1-LOG-FILES
+    service: agent
+    method: GET
+    match_method: GET
+    path: /api/v1/log-files
+    source: agent/cmd/agent/main.go:65
+    auth: agent credential with the system scope
+    request: {}
+    responses:
+      - "200 {items: [{name, kind access|error, compressed, sizeBytes, modifiedAt}], fileCount, totalSizeBytes}; names only, no host paths"
+    timeout_ms: 10000
+    consumers: [dashboard-server]
+    features: [F-AGENT-012]
+    disposition: keep
+    keep_reason: Agent side of listAgentLogFiles (T11.5), replacing /api/system/logs (L-AGENT-SYSTEM-LOGS).
+
+  - id: L-AGENT-V1-LOG-FILE
+    service: agent
+    method: GET
+    match_method: GET
+    path: /api/v1/log-files/{fileName}
+    source: agent/cmd/agent/main.go:66
+    auth: agent credential with the read scope
+    request: {query: "limit, cursor; fileName must be a name the listing returns (no separators or dot segments)"}
+    responses:
+      - "200 {items, nextCursor}: access records of one listed file, newest first for a plain file, oldest first for a .gz file"
+      - "400 {error: validation_failed | bad_request | cursor_invalid}; 404 {error: not_found}; 409 {error: cursor_expired}"
+    timeout_ms: 10000
+    consumers: [dashboard-server]
+    features: [F-AGENT-008]
+    disposition: keep
+    keep_reason: Agent side of getAgentLogFile (T11.5), replacing /api/logs/get (L-AGENT-LOGS-GET), which now also accepts listed names only.
 
   - id: L-AGENT-SYSTEM-LOGS
     service: agent
@@ -1279,6 +1383,8 @@ routes:
     disposition: retire
     retire_reason: Alias of /api/system/resources with no caller; removed by T11.5 (TestLegacyAliasesRetired).
     decision: B3 (provisional)
+    match: manual
+    manual_reason: Removed from the agent's route table by T11.5; TestLegacyAliasesRetired checks it answers 404.
 
   - id: L-AGENT-NOTIFY
     service: agent

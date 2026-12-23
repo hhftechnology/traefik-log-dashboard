@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -241,7 +242,8 @@ func TestSystemResourcesDisabled(t *testing.T) {
 	}
 }
 
-// TestLegacyRouteAliases checks every alias is registered with its scope.
+// TestLegacyRouteAliases checks every guarded route is registered with its
+// scope.
 // v3 checked them with an OPTIONS request the default CORS wildcard
 // answered; with no CORS by default, a read-only credential now shows each
 // route exists (403, never 404) and is guarded by the stream or system
@@ -282,13 +284,13 @@ func TestLegacyRouteAliases(t *testing.T) {
 		name string
 		path string
 	}{
-		{name: "legacy stream path", path: "/stream"},
-		{name: "legacy resources path", path: "/resources"},
 		{name: "canonical stream path", path: "/api/logs/stream"},
 		{name: "canonical resources path", path: "/api/system/resources"},
 		{name: "v1 stream path", path: "/api/v1/logs/stream"},
 		{name: "system logs path", path: "/api/system/logs"},
 		{name: "notification relay", path: "/api/notify"},
+		{name: "v1 system", path: "/api/v1/system"},
+		{name: "v1 log files", path: "/api/v1/log-files"},
 	}
 
 	for _, tc := range testCases {
@@ -303,6 +305,94 @@ func TestLegacyRouteAliases(t *testing.T) {
 				t.Fatalf("Expected status 403 for %s with a read-only credential, got %d", tc.path, w.Code)
 			}
 		})
+	}
+}
+
+// scopedMux is the agent's full route table behind a credential file with
+// a read-only and a system credential.
+func scopedMux(t *testing.T, cfg *config.Config) *http.ServeMux {
+	t.Helper()
+	tokens := filepath.Join(t.TempDir(), "tokens")
+	file := "reader read " + auth.HashSecret("synthetic-read-secret") + "\n" +
+		"ops read,stream,system " + auth.HashSecret("synthetic-system-secret") + "\n"
+	if err := os.WriteFile(tokens, []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	authenticator, err := auth.New(auth.Options{TokensFile: tokens})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return buildMux(cfg, routes.NewHandler(cfg, state.NewStateManager(cfg)), authenticator)
+}
+
+func scopedGet(t *testing.T, mux http.Handler, path, secret string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	if secret != "" {
+		req.Header.Set(auth.TokenHeader, secret)
+	}
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+	return w
+}
+
+// TestLegacyAliasesRetired: v3's /stream and /resources aliases had no
+// caller and are gone (B3, provisional); even a credential with every
+// scope gets 404 there, while the canonical routes still answer.
+func TestLegacyAliasesRetired(t *testing.T) {
+	cfg := &config.Config{AccessPath: t.TempDir(), ErrorPath: t.TempDir(), RateLimitRPM: 1000}
+	mux := scopedMux(t, cfg)
+	for _, path := range []string{"/stream", "/resources"} {
+		if w := scopedGet(t, mux, path, "synthetic-system-secret"); w.Code != http.StatusNotFound {
+			t.Errorf("%s = %d, want 404", path, w.Code)
+		}
+	}
+	if w := scopedGet(t, mux, "/api/system/resources", "synthetic-system-secret"); w.Code != http.StatusOK {
+		t.Errorf("/api/system/resources = %d", w.Code)
+	}
+}
+
+// TestStatusDetailRequiresScope: callers without a credential get only
+// health; the authenticated status needs a credential, and shows host
+// paths and parser counters only to the system scope.
+func TestStatusDetailRequiresScope(t *testing.T) {
+	logDir := t.TempDir()
+	cfg := &config.Config{AccessPath: logDir, ErrorPath: filepath.Join(logDir, "traefik.log"), RateLimitRPM: 1000, FollowMaxFiles: 32}
+	mux := scopedMux(t, cfg)
+
+	w := scopedGet(t, mux, "/api/logs/status", "")
+	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"status":"ok"}` {
+		t.Fatalf("v3 status without a credential = %d %s", w.Code, w.Body)
+	}
+	if w := scopedGet(t, mux, "/api/logs/status", "synthetic-read-secret"); strings.Contains(w.Body.String(), logDir) {
+		t.Fatalf("v3 status with read scope shows paths: %s", w.Body)
+	}
+	if w := scopedGet(t, mux, "/api/logs/status", "synthetic-system-secret"); !strings.Contains(w.Body.String(), logDir) {
+		t.Fatalf("v3 status with system scope = %s", w.Body)
+	}
+
+	if w := scopedGet(t, mux, "/api/v1/status", ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("v1 status without a credential = %d", w.Code)
+	}
+	if w := scopedGet(t, mux, "/api/v1/status", "wrong-secret"); w.Code != http.StatusUnauthorized {
+		t.Fatalf("v1 status with a wrong credential = %d", w.Code)
+	}
+	w = scopedGet(t, mux, "/api/v1/status", "synthetic-read-secret")
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), logDir) || strings.Contains(w.Body.String(), "parserMetrics") {
+		t.Fatalf("v1 status with read scope = %d %s", w.Code, w.Body)
+	}
+	var st struct {
+		Sources []struct {
+			Kind, State string
+			Paths       []string
+		} `json:"sources"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &st); err != nil || len(st.Sources) != 2 || st.Sources[0].State != "waiting" {
+		t.Fatalf("v1 status sources: %s", w.Body)
+	}
+	w = scopedGet(t, mux, "/api/v1/status", "synthetic-system-secret")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), logDir) || !strings.Contains(w.Body.String(), "parserMetrics") {
+		t.Fatalf("v1 status with system scope = %d %s", w.Code, w.Body)
 	}
 }
 

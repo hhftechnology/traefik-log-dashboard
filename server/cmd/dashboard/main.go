@@ -161,6 +161,9 @@ func run() int {
 		// Alert rules are evaluated on the server from the summaries, with
 		// or without a browser open; one process at a time holds the lease.
 		a.StartAlerts(s)
+		// The agent operations the dashboard forwards (T11.5) read each
+		// agent's address and token from the registry.
+		a.UseAgentOps(s.Agents())
 		key := loadSecretKey(ctx, cfg.SecretKeyFile(), st.Dir, s, a.RegisterReadiness, log)
 		accounts, err := identity.NewService(identity.ServiceOptions{
 			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log, Key: key,
