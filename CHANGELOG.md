@@ -82,6 +82,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Parser counters**: The parser metrics add `error_log`, `timestamp_errors`, `status_invalid`, `client_ip_errors` and `oversized_lines`. Warnings about skipped lines give counts and offsets, never line content.
 - **Golden parser results**: `agent/pkg/logs/testdata/traefik/v3.8.2/golden/` records the full parser result for every fixture line, and each contract record is checked against `api/events/log.schema.json`. Rewrite them after a reviewed change with `go test -run 'TestFixture|TestParseFixturesGolden' ./pkg/logs/ -args -update`.
 - **Bounded query values**: `utils.GetQueryParamIntBounded` reads an integer query value and keeps it inside a range.
+- **Rotation test with a second reader**: `TestRotationWithTwoReaders` (Linux) runs the agent's follower next to an independent `tail -F` style reader on one access log while a writer appends lines and the log is rotated by rename and recreate, copy-truncate, truncation in place, and rename with lines still written to the rotated file before the writer reopens (#226). Both readers must receive every line exactly once, and every descriptor the agent holds on the log directory must be open read-only, checked through `/proc/self/fdinfo`. Truncation in place leaves no copy, so the agent reports one gap of unknown end at its read offset even when no line was lost; the test expects exactly that gap.
 
 ### Changed
 
