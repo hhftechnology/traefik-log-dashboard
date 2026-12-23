@@ -16,6 +16,10 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
+// migrationSource is where migrations are read from. Only tests change
+// it, to stop a migration part way.
+var migrationSource fs.FS = migrationFS
+
 type migration struct {
 	version int
 	name    string
@@ -25,7 +29,7 @@ type migration struct {
 // migrations returns the embedded migrations in order. Files are named
 // NNNN_name.sql with no gaps from 0001.
 func migrations() ([]migration, error) {
-	names, err := fs.Glob(migrationFS, "migrations/*.sql")
+	names, err := fs.Glob(migrationSource, "migrations/*.sql")
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +41,7 @@ func migrations() ([]migration, error) {
 		if err != nil || v != i+1 {
 			return nil, fmt.Errorf("migration %s is out of sequence", n)
 		}
-		body, err := migrationFS.ReadFile(n)
+		body, err := fs.ReadFile(migrationSource, n)
 		if err != nil {
 			return nil, err
 		}

@@ -68,6 +68,16 @@ func getAgentTx(ctx context.Context, tx pgx.Tx, id string) (store.Agent, string,
 	return a, token, err
 }
 
+// lockAgentTx reads the agent as getAgentTx does and locks its row until
+// tx ends. Update reads, patches and writes the whole row, so without the
+// lock two patches to different fields could each overwrite the other's
+// change; with it they apply one after the other, as on SQLite.
+func lockAgentTx(ctx context.Context, tx pgx.Tx, id string) (store.Agent, string, error) {
+	var token string
+	a, err := scanAgent(tx.QueryRow(ctx, `SELECT `+agentCols+`, token FROM agents WHERE id = $1 FOR UPDATE`, id), &token)
+	return a, token, err
+}
+
 func (g agents) Create(ctx context.Context, in store.NewAgent) (store.Agent, error) {
 	if in.Source == "" {
 		in.Source = store.SourceUser
@@ -109,7 +119,7 @@ func (g agents) Create(ctx context.Context, in store.NewAgent) (store.Agent, err
 func (g agents) Update(ctx context.Context, id string, p store.AgentPatch) (store.Agent, error) {
 	var out store.Agent
 	err := g.s.write(ctx, func(tx pgx.Tx) error {
-		a, token, err := getAgentTx(ctx, tx, id)
+		a, token, err := lockAgentTx(ctx, tx, id)
 		if err != nil {
 			return err
 		}

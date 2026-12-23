@@ -96,6 +96,7 @@ type Store struct {
 	now     func() time.Time
 	sslMode string
 	schema  string
+	health  store.WriteHealth
 }
 
 var _ store.Store = (*Store)(nil)
@@ -398,9 +399,16 @@ func (s *Store) SSLMode() string { return s.sslMode }
 // Schema is the schema that holds the tables.
 func (s *Store) Schema() string { return s.schema }
 
-// Ping checks that the database answers. The pool replaces broken
-// connections, so Ping recovers once the database is back.
-func (s *Store) Ping(ctx context.Context) error { return mapErr(s.pool.Ping(ctx)) }
+// Ping checks that the database answers, and fails while writes are
+// failing for lack of space or another resource (see store.WriteHealth).
+// The pool replaces broken connections, so Ping recovers once the
+// database is back.
+func (s *Store) Ping(ctx context.Context) error {
+	if err := s.health.Err(); err != nil {
+		return err
+	}
+	return mapErr(s.pool.Ping(ctx))
+}
 
 // Close closes the pool.
 func (s *Store) Close() error {
@@ -418,23 +426,44 @@ func (s *Store) Snapshots() store.Snapshots             { return snapshots{s} }
 func (s *Store) Settings() store.Settings               { return settings{s} }
 
 // write runs fn in one transaction and retries it, with a short growing
-// pause, when PostgreSQL reports a serialization failure or deadlock.
+// pause, when PostgreSQL reports a serialization failure or deadlock. A
+// write that fails for lack of a resource makes readiness fail until a
+// write succeeds.
 func (s *Store) write(ctx context.Context, fn func(pgx.Tx) error) error {
+	err := s.writeRetrying(ctx, fn)
+	switch {
+	case err == nil:
+		s.health.Succeeded()
+	case isResource(err):
+		s.health.Failed(err)
+	}
+	return mapErr(err)
+}
+
+func (s *Store) writeRetrying(ctx context.Context, fn func(pgx.Tx) error) error {
 	var err error
 	for attempt := range writeRetries {
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
-				return mapErr(ctx.Err())
+				return ctx.Err()
 			case <-time.After(time.Duration(10<<attempt) * time.Millisecond):
 			}
 		}
 		err = pgx.BeginFunc(ctx, s.pool, fn)
 		if !retryable(err) {
-			return mapErr(err)
+			return err
 		}
 	}
-	return mapErr(err)
+	return err
+}
+
+// isResource reports a failure that no retry of the same write fixes: the
+// disk is full (53100), memory ran out (53200), a system or I/O error
+// (class 58), or the database only accepts reads (25006).
+func isResource(err error) bool {
+	c := pgCode(err)
+	return c == "53100" || c == "53200" || c == "25006" || strings.HasPrefix(c, "58")
 }
 
 func pgCode(err error) string {

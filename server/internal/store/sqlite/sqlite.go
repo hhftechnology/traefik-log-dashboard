@@ -54,8 +54,9 @@ type Options struct {
 
 // Store is an open SQLite store.
 type Store struct {
-	w, r *sql.DB
-	now  func() time.Time
+	w, r   *sql.DB
+	now    func() time.Time
+	health store.WriteHealth
 }
 
 var _ store.Store = (*Store)(nil)
@@ -223,8 +224,12 @@ func writeRecord(dir string, r record) error {
 // Engine returns "sqlite".
 func (s *Store) Engine() string { return engine }
 
-// Ping checks both pools.
+// Ping checks both pools, and fails while writes are failing for lack of
+// space or another resource (see store.WriteHealth).
 func (s *Store) Ping(ctx context.Context) error {
+	if err := s.health.Err(); err != nil {
+		return err
+	}
 	if err := s.w.PingContext(ctx); err != nil {
 		return mapErr(err)
 	}
@@ -250,23 +255,35 @@ func (s *Store) Snapshots() store.Snapshots             { return snapshots{s} }
 func (s *Store) Settings() store.Settings               { return settings{s} }
 
 // write runs fn in one write transaction and retries it, with a short
-// growing pause, while the database reports it is busy.
+// growing pause, while the database reports it is busy. A write that fails
+// for lack of a resource makes readiness fail until a write succeeds.
 func (s *Store) write(ctx context.Context, fn func(*sql.Tx) error) error {
+	err := s.writeRetrying(ctx, fn)
+	switch {
+	case err == nil:
+		s.health.Succeeded()
+	case isResource(err):
+		s.health.Failed(err)
+	}
+	return mapErr(err)
+}
+
+func (s *Store) writeRetrying(ctx context.Context, fn func(*sql.Tx) error) error {
 	var err error
 	for attempt := range busyRetries {
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
-				return mapErr(ctx.Err())
+				return ctx.Err()
 			case <-time.After(time.Duration(10<<attempt) * time.Millisecond):
 			}
 		}
 		err = s.tryWrite(ctx, fn)
 		if !isBusy(err) {
-			return mapErr(err)
+			return err
 		}
 	}
-	return mapErr(err)
+	return err
 }
 
 func (s *Store) tryWrite(ctx context.Context, fn func(*sql.Tx) error) error {
@@ -283,6 +300,10 @@ func (s *Store) tryWrite(ctx context.Context, fn func(*sql.Tx) error) error {
 
 // SQLite result codes this package acts on.
 const (
+	codeReadOnly   = 8
+	codeIOErr      = 10
+	codeCorrupt    = 11
+	codeFull       = 13
 	codeBusy       = 5
 	codeLocked     = 6
 	codeCheck      = 275
@@ -303,6 +324,16 @@ func sqliteCode(err error) int {
 func isBusy(err error) bool {
 	c := sqliteCode(err) & 0xff
 	return c == codeBusy || c == codeLocked
+}
+
+// isResource reports a failure that no retry of the same write fixes: the
+// disk is full, the file can't be read or written, or it is damaged.
+func isResource(err error) bool {
+	switch sqliteCode(err) & 0xff {
+	case codeReadOnly, codeIOErr, codeCorrupt, codeFull:
+		return true
+	}
+	return false
 }
 
 func isNoTable(err error) bool {
