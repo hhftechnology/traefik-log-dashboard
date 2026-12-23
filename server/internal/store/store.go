@@ -57,13 +57,15 @@ type Store interface {
 	Snapshots() Snapshots
 	Settings() Settings
 	Setup() Setup
+	Users() Users
+	Sessions() Sessions
 	// Engine names the engine, such as "sqlite".
 	Engine() string
 	// Ping reports whether the store can serve requests.
 	Ping(ctx context.Context) error
 	Close() error
-	// contract extension point: the rest of accounts, permissions,
-	// credentials and sessions (T09), ingest progress and summaries (T12) and the delivery
+	// contract extension point: second factors, API tokens, permissions
+	// and audit (T09), ingest progress and summaries (T12) and the delivery
 	// outbox (T13) add their own interfaces here.
 }
 
@@ -332,13 +334,18 @@ const (
 	RoleAdmin    = "admin"
 )
 
-// User is a local account. Its password hash is never part of it.
+// User is a local account. Its password hash is never part of it; read
+// it with Users.Credential.
 type User struct {
-	ID        string
-	Username  string
-	Role      string
-	Disabled  bool
-	CreatedAt time.Time
+	ID                string
+	Username          string
+	DisplayName       *string
+	Role              string
+	Disabled          bool
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	PasswordChangedAt time.Time
+	LastSignInAt      *time.Time
 }
 
 // SetupState says whether the first administrator exists. CompletedAt and
@@ -366,4 +373,124 @@ type Setup interface {
 	// one transaction. It returns ErrConflict when setup already completed,
 	// including when another caller completed it first, and creates nothing.
 	Complete(ctx context.Context, in NewAdmin) (User, error)
+}
+
+// UserCredential is a user with its encoded password hash, for sign-in
+// and password checks only.
+type UserCredential struct {
+	User         User
+	PasswordHash string
+}
+
+// NewUser is the input to Users.Create. PasswordHash is an encoded hash,
+// never a password.
+type NewUser struct {
+	Username     string
+	DisplayName  *string
+	Role         string
+	PasswordHash string
+}
+
+// UserPatch changes the fields it sets. A new password hash, a new role or
+// disabling the user also revokes the user's sessions in the same
+// transaction, except KeepSessionID when set.
+type UserPatch struct {
+	// SetDisplayName applies DisplayName, where nil removes the name.
+	SetDisplayName bool
+	DisplayName    *string
+	Role           *string
+	Disabled       *bool
+	PasswordHash   *string
+	KeepSessionID  string
+}
+
+// Users stores local accounts. The last enabled administrator can't be
+// demoted, disabled or deleted: those writes return ErrConflict.
+type Users interface {
+	// List returns up to limit users ordered by username, starting after
+	// the username after ("" for the first page).
+	List(ctx context.Context, after string, limit int) ([]User, error)
+	Get(ctx context.Context, id string) (User, error)
+	// Credential finds a user by username.
+	Credential(ctx context.Context, username string) (UserCredential, error)
+	// CredentialByID finds a user by ID.
+	CredentialByID(ctx context.Context, id string) (UserCredential, error)
+	// Create returns ErrConflict when the username is taken.
+	Create(ctx context.Context, in NewUser) (User, error)
+	Update(ctx context.Context, id string, p UserPatch) (User, error)
+	// Delete removes the user, its sessions and its agent selection.
+	Delete(ctx context.Context, id string) error
+	// RecordSignIn sets the last sign-in time and, when rehash is not
+	// empty, replaces the password hash without revoking any session.
+	RecordSignIn(ctx context.Context, id string, at time.Time, rehash string) error
+}
+
+// Session kinds.
+const (
+	SessionWeb    = "web"
+	SessionDevice = "device"
+)
+
+// Session is a server-side sign-in. Only the SHA-256 of its secret is
+// stored; the secret itself lives in the client's cookie.
+type Session struct {
+	ID                string
+	UserID            string
+	Kind              string
+	DeviceLabel       string
+	CreatedAt         time.Time
+	LastSeenAt        time.Time
+	IdleExpiresAt     time.Time
+	AbsoluteExpiresAt time.Time
+	IPPrefix          string
+	UserAgent         string
+	RevokedAt         *time.Time
+}
+
+// ExpiresAt is when the session ends unless it is used again: the
+// earlier of its idle and absolute expiry.
+func (s Session) ExpiresAt() time.Time {
+	if s.IdleExpiresAt.Before(s.AbsoluteExpiresAt) {
+		return s.IdleExpiresAt
+	}
+	return s.AbsoluteExpiresAt
+}
+
+// Live reports whether the session is neither revoked nor expired at now.
+func (s Session) Live(now time.Time) bool {
+	return s.RevokedAt == nil && now.Before(s.ExpiresAt())
+}
+
+// NewSession is the input to Sessions.Create. IDHash is the hex SHA-256 of
+// the secret.
+type NewSession struct {
+	IDHash            string
+	UserID            string
+	Kind              string // empty means SessionWeb
+	DeviceLabel       string
+	CreatedAt         time.Time
+	IdleExpiresAt     time.Time
+	AbsoluteExpiresAt time.Time
+	IPPrefix          string
+	UserAgent         string
+}
+
+// Sessions stores sign-in sessions.
+type Sessions interface {
+	Create(ctx context.Context, in NewSession) (Session, error)
+	// Lookup finds a session by the hash of its secret, with its user,
+	// revoked or not. The caller checks Live and the user's state.
+	Lookup(ctx context.Context, idHash string) (Session, User, error)
+	// Touch records use: the last-seen time and the new idle expiry.
+	Touch(ctx context.Context, id string, lastSeen, idleExpires time.Time) error
+	// List returns the user's live sessions at now, newest first.
+	List(ctx context.Context, userID string, now time.Time) ([]Session, error)
+	// Revoke ends one unrevoked session of the user; ErrNotFound when it
+	// is not one.
+	Revoke(ctx context.Context, userID, id string, at time.Time) error
+	// RevokeUser ends every unrevoked session of the user except keep and
+	// returns how many it ended.
+	RevokeUser(ctx context.Context, userID, keep string, at time.Time) (int64, error)
+	// Prune deletes sessions that expired or were revoked before cutoff.
+	Prune(ctx context.Context, cutoff time.Time) (int64, error)
 }
