@@ -31,8 +31,14 @@ type progress struct {
 	records       []Record
 	gaps          []store.IngestGap
 	openGaps      int // gaps at the end of gaps still waiting for a ToCursor
-	firstAt       time.Time
-	duplicates    int64
+	// untimed lists the gaps that came without times and wait for the
+	// next record's time to close their range.
+	untimed []int
+	// seenAt is the newest record time read so far, never after the
+	// time it was read; zero until a record with a time has been read.
+	seenAt     time.Time
+	firstAt    time.Time
+	duplicates int64
 }
 
 func newProgress(st store.IngestState) *progress {
@@ -67,6 +73,7 @@ func (p *progress) add(it stream.Item, now time.Time) {
 	}
 	switch it.Kind {
 	case stream.ItemRecord:
+		p.recordTime(it.At, now)
 		cur, ok := p.at(it.Source.ID)
 		if ok && !cur.ahead(it.Source.Generation, it.Offset) {
 			p.duplicates++
@@ -77,11 +84,25 @@ func (p *progress) add(it stream.Item, now time.Time) {
 		p.started(now)
 	case stream.ItemGap:
 		from, to := it.GapFrom, it.GapTo
+		untimed := from.IsZero() && to.IsZero()
+		if untimed {
+			// The lost records came after the newest record read and
+			// before now: file the gap there, not at the time it was
+			// read, which is later when ingestion runs behind. The next
+			// record's time narrows its end.
+			from, to = now, now
+			if !p.seenAt.IsZero() {
+				from = p.seenAt
+			}
+		}
 		if from.IsZero() {
 			from = now
 		}
 		if to.IsZero() || to.Before(from) {
 			to = from
+		}
+		if untimed {
+			p.untimed = append(p.untimed, len(p.gaps))
 		}
 		p.gaps = append(p.gaps, store.IngestGap{Source: it.GapSource, FromCursor: p.lastCursor(),
 			Reason: it.GapReason, FirstAt: from.UTC(), LastAt: to.UTC()})
@@ -89,6 +110,34 @@ func (p *progress) add(it stream.Item, now time.Time) {
 		p.started(now)
 	case stream.ItemCheckpoint:
 		p.started(now)
+	}
+}
+
+// recordTime notes a record's time, read at now: it closes the range of
+// the gaps that came without times and moves seenAt forward. A time after
+// now is taken as now, so a wrong clock can't file a gap in the future.
+func (p *progress) recordTime(at, now time.Time) {
+	if at.IsZero() {
+		return
+	}
+	at = at.UTC()
+	if at.After(now) {
+		at = now.UTC()
+	}
+	for _, i := range p.untimed {
+		g := &p.gaps[i]
+		switch {
+		case at.Before(g.FirstAt):
+			// Nothing earlier was known: the records were lost before
+			// this one.
+			g.FirstAt = at
+		case at.Before(g.LastAt):
+			g.LastAt = at
+		}
+	}
+	p.untimed = p.untimed[:0]
+	if at.After(p.seenAt) {
+		p.seenAt = at
 	}
 }
 
@@ -139,6 +188,6 @@ func (p *progress) committedBatch() {
 func (p *progress) reset() {
 	clear(p.pending)
 	p.pendingCursor = ""
-	p.records, p.gaps, p.openGaps = nil, nil, 0
+	p.records, p.gaps, p.openGaps, p.untimed = nil, nil, 0, nil
 	p.firstAt = time.Time{}
 }
