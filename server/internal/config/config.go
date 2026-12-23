@@ -66,6 +66,36 @@ type AgentSettings struct {
 // Configured reports whether an agent URL was set.
 func (a AgentSettings) Configured() bool { return a.URL != "" }
 
+// Store engines.
+const (
+	StoreSQLite   = "sqlite"
+	StorePostgres = "postgres"
+)
+
+// StoreSettings choose the state store. SQLite needs nothing else;
+// PostgreSQL is used only when chosen, with its URL given explicitly.
+type StoreSettings struct {
+	// Engine is StoreSQLite (the default) or StorePostgres.
+	Engine string
+	// DatabaseURL is the PostgreSQL connection URL. It is a credential:
+	// never log it.
+	DatabaseURL string
+	// DatabaseURLFile is an absolute path to a file holding the URL, for a
+	// secrets mount. When set it wins over DatabaseURL.
+	DatabaseURLFile string
+	// Schema holds the tables, "public" by default.
+	Schema string
+	// MaxConns bounds the connection pool.
+	MaxConns int32
+	// ConnectTimeout bounds one connection attempt.
+	ConnectTimeout time.Duration
+	// StatementTimeout bounds one statement on the database server.
+	StatementTimeout time.Duration
+	// StartupTimeout bounds how long the start keeps retrying an
+	// unreachable database before readiness reports it.
+	StartupTimeout time.Duration
+}
+
 // Config is the validated configuration. The zero value is not useful; get
 // one from Load.
 type Config struct {
@@ -79,6 +109,7 @@ type Config struct {
 	setupTokenFile      string
 	streamMaxDuration   time.Duration
 	agent               AgentSettings
+	store               StoreSettings
 	ui                  UISettings
 	warnings            []string
 }
@@ -121,6 +152,9 @@ func (c Config) StreamMaxDuration() time.Duration { return c.streamMaxDuration }
 // Agent returns the configured agent.
 func (c Config) Agent() AgentSettings { return c.agent }
 
+// Store returns the state store settings.
+func (c Config) Store() StoreSettings { return c.store }
+
 // UI returns a copy of the web app settings.
 func (c Config) UI() UISettings { return c.ui.clone() }
 
@@ -150,6 +184,10 @@ const (
 	defaultConnectTimeout  = 5 * time.Second
 	defaultIdleTimeout     = 30 * time.Second
 	defaultStreamDuration  = 30 * time.Minute
+	defaultDBMaxConns      = 10
+	defaultDBConnect       = 10 * time.Second
+	defaultDBStatement     = 30 * time.Second
+	defaultDBStartup       = 60 * time.Second
 )
 
 // v3 listed the routes the dashboard polls; v4 serves everything under
@@ -429,6 +467,60 @@ func (l *loader) agentURL() string {
 	return v
 }
 
+// storeSettings reads the engine choice. A database URL given while the
+// engine is SQLite, or none given for PostgreSQL, stops the start, so the
+// engine is never guessed from what happens to be set.
+func (l *loader) storeSettings() StoreSettings {
+	s := StoreSettings{
+		Engine:           strings.ToLower(l.str(StoreSQLite, "DASHBOARD_STORE")),
+		DatabaseURL:      l.str("", "DASHBOARD_DATABASE_URL"),
+		DatabaseURLFile:  l.str("", "DASHBOARD_DATABASE_URL_FILE"),
+		Schema:           l.str("public", "DASHBOARD_DATABASE_SCHEMA"),
+		MaxConns:         int32(l.integer(defaultDBMaxConns, 1, 1000, "DASHBOARD_DATABASE_MAX_CONNS")),
+		ConnectTimeout:   l.duration(defaultDBConnect, time.Second, 5*time.Minute, "DASHBOARD_DATABASE_CONNECT_TIMEOUT"),
+		StatementTimeout: l.duration(defaultDBStatement, time.Second, time.Hour, "DASHBOARD_DATABASE_STATEMENT_TIMEOUT"),
+		StartupTimeout:   l.duration(defaultDBStartup, time.Second, time.Hour, "DASHBOARD_DATABASE_STARTUP_TIMEOUT"),
+	}
+	hasURL := s.DatabaseURL != "" || s.DatabaseURLFile != ""
+	switch s.Engine {
+	case StoreSQLite:
+		if s.DatabaseURL != "" {
+			l.fail("DASHBOARD_DATABASE_URL", "[redacted]", "set DASHBOARD_STORE=postgres to use a database; SQLite needs no URL")
+		}
+		if s.DatabaseURLFile != "" {
+			l.fail("DASHBOARD_DATABASE_URL_FILE", s.DatabaseURLFile, "set DASHBOARD_STORE=postgres to use a database; SQLite needs no URL")
+		}
+	case StorePostgres:
+		if !hasURL {
+			l.fail("DASHBOARD_STORE", s.Engine, "set DASHBOARD_DATABASE_URL or DASHBOARD_DATABASE_URL_FILE for PostgreSQL")
+		}
+		if s.DatabaseURLFile != "" && !filepath.IsAbs(s.DatabaseURLFile) {
+			l.fail("DASHBOARD_DATABASE_URL_FILE", s.DatabaseURLFile, "want an absolute path, such as /run/secrets/dashboard-database-url")
+		}
+		if !validSchema(s.Schema) {
+			l.fail("DASHBOARD_DATABASE_SCHEMA", s.Schema, "want 1 to 63 lower-case letters, digits or underscores, not starting with a digit or pg_")
+		}
+	default:
+		l.fail("DASHBOARD_STORE", s.Engine, "want sqlite or postgres")
+	}
+	return s
+}
+
+// validSchema matches the PostgreSQL engine's schema rule.
+func validSchema(name string) bool {
+	if name == "" || len(name) > 63 || strings.HasPrefix(name, "pg_") || (name[0] >= '0' && name[0] <= '9') {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		ok := c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_'
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // validID applies the contract's Id pattern, ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$.
 func validID(id string) bool {
 	if id == "" || len(id) > 64 {
@@ -460,6 +552,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		setupTokenFile:      l.setupTokenFile(),
 		streamMaxDuration:   l.duration(defaultStreamDuration, time.Second, 24*time.Hour, "DASHBOARD_STREAM_MAX_DURATION"),
 		agent:               l.agent(),
+		store:               l.storeSettings(),
 		ui: UISettings{
 			BasePath:                     l.basePath(),
 			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),

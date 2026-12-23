@@ -354,3 +354,66 @@ func TestConfigAgentAndStream(t *testing.T) {
 		}
 	})
 }
+
+func TestStoreSettings(t *testing.T) {
+	t.Run("defaults to sqlite with no database", func(t *testing.T) {
+		c, err := Load(env(nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := c.Store()
+		if s.Engine != StoreSQLite || s.DatabaseURL != "" || s.DatabaseURLFile != "" || s.Schema != "public" ||
+			s.MaxConns != 10 || s.ConnectTimeout != 10*time.Second || s.StatementTimeout != 30*time.Second ||
+			s.StartupTimeout != time.Minute {
+			t.Fatalf("Store = %+v", s)
+		}
+	})
+	t.Run("postgres with a URL", func(t *testing.T) {
+		c, err := Load(env(map[string]string{
+			"DASHBOARD_STORE":                      "PostgreS",
+			"DASHBOARD_DATABASE_URL":               "postgres://u:p@db/tld",
+			"DASHBOARD_DATABASE_SCHEMA":            "tld_v4",
+			"DASHBOARD_DATABASE_MAX_CONNS":         "4",
+			"DASHBOARD_DATABASE_STARTUP_TIMEOUT":   "5s",
+			"DASHBOARD_DATABASE_STATEMENT_TIMEOUT": "2s",
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := c.Store()
+		if s.Engine != StorePostgres || s.DatabaseURL != "postgres://u:p@db/tld" || s.Schema != "tld_v4" ||
+			s.MaxConns != 4 || s.StartupTimeout != 5*time.Second || s.StatementTimeout != 2*time.Second {
+			t.Fatalf("Store = %+v", s)
+		}
+	})
+	t.Run("postgres with a URL file", func(t *testing.T) {
+		c, err := Load(env(map[string]string{"DASHBOARD_STORE": "postgres", "DASHBOARD_DATABASE_URL_FILE": "/run/secrets/db"}))
+		if err != nil || c.Store().DatabaseURLFile != "/run/secrets/db" {
+			t.Fatalf("Store = %+v, err = %v", c.Store(), err)
+		}
+	})
+	for _, tc := range []struct {
+		name    string
+		env     map[string]string
+		varName string
+	}{
+		{"URL while sqlite", map[string]string{"DASHBOARD_DATABASE_URL": "postgres://u:secret-pw@db/x"}, "DASHBOARD_DATABASE_URL"},
+		{"URL file while sqlite", map[string]string{"DASHBOARD_STORE": "sqlite", "DASHBOARD_DATABASE_URL_FILE": "/run/secrets/db"}, "DASHBOARD_DATABASE_URL_FILE"},
+		{"postgres without URL", map[string]string{"DASHBOARD_STORE": "postgres"}, "DASHBOARD_STORE"},
+		{"unknown engine", map[string]string{"DASHBOARD_STORE": "mysql"}, "DASHBOARD_STORE"},
+		{"relative URL file", map[string]string{"DASHBOARD_STORE": "postgres", "DASHBOARD_DATABASE_URL_FILE": "db.url"}, "DASHBOARD_DATABASE_URL_FILE"},
+		{"bad schema", map[string]string{"DASHBOARD_STORE": "postgres", "DASHBOARD_DATABASE_URL": "postgres://db/x", "DASHBOARD_DATABASE_SCHEMA": "pg_catalog"}, "DASHBOARD_DATABASE_SCHEMA"},
+		{"zero connections", map[string]string{"DASHBOARD_STORE": "postgres", "DASHBOARD_DATABASE_URL": "postgres://db/x", "DASHBOARD_DATABASE_MAX_CONNS": "0"}, "DASHBOARD_DATABASE_MAX_CONNS"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Load(env(tc.env))
+			var fe *FieldError
+			if !errors.As(err, &fe) || fe.Name != tc.varName {
+				t.Fatalf("err = %v, want a FieldError for %s", err, tc.varName)
+			}
+			if strings.Contains(err.Error(), "secret-pw") {
+				t.Fatalf("error shows the URL's password: %v", err)
+			}
+		})
+	}
+}

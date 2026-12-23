@@ -27,7 +27,9 @@
 # $(git rev-parse --git-path check)/logs/.
 #
 # Environment: CHECK_BASE, the revision the guard compares against (default
-# origin/dev-dashboard).
+# origin/dev-dashboard). The go scope starts two disposable PostgreSQL
+# servers with scripts/postgres-test.sh for the server's store tests,
+# unless TLD_TEST_POSTGRES_DSN is already set.
 #
 # Exit status: 0 nothing failed, 1 a suite or tool check failed, 2 usage error.
 set -euo pipefail
@@ -186,6 +188,22 @@ scope_go() {
 	fi
 	tools_ok go ${problems[@]+"${problems[@]}"} || return 0
 
+	# The server's store tests need two disposable PostgreSQL servers.
+	# Unless TLD_TEST_POSTGRES_DSN already names them, start them for this
+	# run; without Docker the tests fail and say what to set.
+	local pg_started=
+	if [ -z "${TLD_TEST_POSTGRES_DSN:-}" ] && command -v docker >/dev/null; then
+		local envfile line
+		envfile="$(mktemp)"
+		if scripts/postgres-test.sh start "$envfile" >"$state/logs/postgres-start.log" 2>&1; then
+			while IFS= read -r line; do
+				export "${line%%=*}=${line#*=}"
+			done <"$envfile"
+			pg_started=1
+		fi
+		rm -f "$envfile"
+	fi
+
 	while IFS= read -r module; do
 		name="$module"
 		[ "$name" != . ] || name=root
@@ -202,6 +220,9 @@ scope_go() {
 		run_suite "go:$name:vulncheck" "$module" govulncheck ./...
 		run_suite "go:$name:build" "$module" go build -trimpath -o "$state/bin/" ./...
 	done < <(git ls-files -z -- 'go.mod' '*/go.mod' | xargs -0 -r -n 1 dirname | sort -u)
+	if [ -n "$pg_started" ]; then
+		scripts/postgres-test.sh stop
+	fi
 }
 
 # --- web ---------------------------------------------------------------------

@@ -15,7 +15,6 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/app"
@@ -25,7 +24,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/logging"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
-	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store/sqlite"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store/storeopen"
 )
 
 func main() {
@@ -58,7 +57,12 @@ func run() int {
 		log.Error("unsafe state directory", "err", err)
 		return 2
 	}
-	if s := openStore(ctx, st, a.RegisterReadiness, log); s != nil {
+	s, err := openStore(ctx, cfg.Store(), st, a.RegisterReadiness, log)
+	if err != nil {
+		log.Error("store settings can't be used", "err", err)
+		return 2
+	}
+	if s != nil {
 		defer func() {
 			if err := s.Close(); err != nil {
 				log.Error("closing the store failed", "err", err)
@@ -124,21 +128,28 @@ func openState(ctx context.Context, o statedir.Options, register func(string, ht
 	return st, nil
 }
 
-// openStore opens the SQLite store in the v4 state directory and registers
-// the "store" readiness check. When the state directory is not ready or
-// the store cannot be opened, readiness fails with a message that holds no
-// path, and no other store is opened in its place.
-func openStore(ctx context.Context, st *statedir.State, register func(string, httpapi.CheckFunc), log *slog.Logger) store.Store {
+// openStore opens the configured store engine (SQLite in the v4 state
+// directory, or PostgreSQL when DASHBOARD_STORE says so) and registers the
+// "store" readiness check. When the state directory is not ready or the
+// store cannot be opened, readiness fails with a message that holds no
+// path or URL, and no other store is opened in its place. Only a setting
+// that can't be used, such as an unreadable URL file, is returned as an
+// error and stops the start.
+func openStore(ctx context.Context, cfg config.StoreSettings, st *statedir.State, register func(string, httpapi.CheckFunc), log *slog.Logger) (store.Store, error) {
 	if st == nil {
 		register("store", func(context.Context) error { return errors.New("store: v4 state is not ready") })
-		return nil
+		return nil, nil
 	}
-	s, err := sqlite.Open(ctx, sqlite.Options{Dir: st.Dir, InstallID: st.Marker.InstallID})
+	s, attrs, err := storeopen.Open(ctx, cfg, st.Dir, st.Marker.InstallID)
+	var ce *storeopen.ConfigError
+	if errors.As(err, &ce) {
+		return nil, err
+	}
 	if err != nil {
-		log.Error("store is not ready", "err", err, "engine", "sqlite")
+		log.Error("store is not ready", "err", err, "engine", cfg.Engine)
 		msg := store.PublicMessage(err)
 		register("store", func(context.Context) error { return errors.New(msg) })
-		return nil
+		return nil, nil
 	}
 	register("store", func(ctx context.Context) error {
 		if err := s.Ping(ctx); err != nil {
@@ -146,6 +157,6 @@ func openStore(ctx context.Context, st *statedir.State, register func(string, ht
 		}
 		return nil
 	})
-	log.Info("store opened", "engine", s.Engine(), "path", filepath.Join(st.Dir, sqlite.FileName))
-	return s
+	log.Info("store opened", attrs...)
+	return s, nil
 }
