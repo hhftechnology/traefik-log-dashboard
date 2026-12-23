@@ -20,8 +20,9 @@
 #     answer 401, 403 and 400 or 422; an error body's code does not match its
 #     status;
 #   - a response schema shows a secret: a property named like a password,
-#     token, secret or webhook URL that is not writeOnly, or a writeOnly
-#     property appears in a response fixture;
+#     token, secret or webhook URL that is not writeOnly (a credential the
+#     response issues and never shows again is readOnly with x-show-once:
+#     true instead), or a writeOnly property appears in a response fixture;
 #   - a schema uses a keyword the validator here does not implement.
 #
 # The validator implements the JSON Schema subset the contract uses, so it
@@ -266,7 +267,10 @@ def scan_secrets(schema, where, seen):
         scan_secrets(resolve(schema), ref.rsplit("/", 1)[-1], seen | {ref})
         return
     for name, sub in schema.get("properties", {}).items():
-        if secret_name.search(name) and not flags_of(sub).get("writeOnly") and (where, name) not in reported:
+        # A credential issued in this very response and never shown again
+        # is marked readOnly with x-show-once: true.
+        shown_once = flags_of(sub).get("readOnly") and resolve(sub).get("x-show-once") is True
+        if secret_name.search(name) and not flags_of(sub).get("writeOnly") and not shown_once and (where, name) not in reported:
             reported.add((where, name))
             problems.append(f"schema {where}.{name}: looks like a secret but is not writeOnly")
         scan_secrets(sub, f"{where}.{name}", seen)

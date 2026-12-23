@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/url"
 	"path/filepath"
@@ -115,6 +116,46 @@ type SessionSettings struct {
 	CookieSecure string
 }
 
+// OIDCSettings configure OpenID Connect sign-in. It is off unless the
+// issuer is set; local sign-in always stays available.
+type OIDCSettings struct {
+	// Issuer is the provider's issuer URL; "" turns OpenID Connect off.
+	Issuer   string
+	ClientID string
+	// ClientSecretFile is an absolute path to a file holding the client
+	// secret; "" makes a public client that relies on PKCE alone. The
+	// secret is never read from the environment.
+	ClientSecretFile string
+	Scopes           []string
+	GroupsClaim      string
+	// RoleMap maps a provider group to a role; empty leaves roles to
+	// administrators.
+	RoleMap map[string]string
+	// AutoCreate creates a viewer at the first sign-in of an account
+	// no user is linked to.
+	AutoCreate bool
+	// PublicURL is the dashboard's address as browsers reach it, with the
+	// base path and without a trailing slash, such as
+	// https://dashboard.example.com/logs.
+	PublicURL string
+	// MobileRedirects are the redirects the mobile app may ask to return
+	// to, compared exactly.
+	MobileRedirects []string
+}
+
+// Enabled reports whether OpenID Connect sign-in is configured.
+func (o OIDCSettings) Enabled() bool { return o.Issuer != "" }
+
+// CallbackURL is the redirect URI to register at the provider.
+func (o OIDCSettings) CallbackURL() string { return o.PublicURL + "/api/v1/auth/oidc/callback" }
+
+func (o OIDCSettings) clone() OIDCSettings {
+	o.Scopes = slices.Clone(o.Scopes)
+	o.MobileRedirects = slices.Clone(o.MobileRedirects)
+	o.RoleMap = maps.Clone(o.RoleMap)
+	return o
+}
+
 // Config is the validated configuration. The zero value is not useful; get
 // one from Load.
 type Config struct {
@@ -128,6 +169,7 @@ type Config struct {
 	setupTokenFile      string
 	streamMaxDuration   time.Duration
 	session             SessionSettings
+	oidc                OIDCSettings
 	agent               AgentSettings
 	store               StoreSettings
 	ui                  UISettings
@@ -171,6 +213,9 @@ func (c Config) StreamMaxDuration() time.Duration { return c.streamMaxDuration }
 
 // Session returns the sign-in session settings.
 func (c Config) Session() SessionSettings { return c.session }
+
+// OIDC returns the OpenID Connect sign-in settings.
+func (c Config) OIDC() OIDCSettings { return c.oidc.clone() }
 
 // Agent returns the configured agent.
 func (c Config) Agent() AgentSettings { return c.agent }
@@ -366,6 +411,79 @@ func (l *loader) session() SessionSettings {
 		}
 	}
 	return s
+}
+
+// oidc reads the OpenID Connect settings. With an issuer set, the client
+// ID and the public URL are required; without one, any other OIDC
+// variable stops the start, so a half-done setup is never silently off.
+func (l *loader) oidc(base string) OIDCSettings {
+	o := OIDCSettings{
+		Issuer:           strings.TrimSuffix(l.str("", "DASHBOARD_OIDC_ISSUER"), "/"),
+		ClientID:         l.str("", "DASHBOARD_OIDC_CLIENT_ID"),
+		ClientSecretFile: l.str("", "DASHBOARD_OIDC_CLIENT_SECRET_FILE"),
+		Scopes:           l.list([]string{"openid", "profile", "email"}, "DASHBOARD_OIDC_SCOPES"),
+		GroupsClaim:      l.str("groups", "DASHBOARD_OIDC_GROUPS_CLAIM"),
+		AutoCreate:       l.boolean(false, "DASHBOARD_OIDC_AUTO_CREATE"),
+		PublicURL:        strings.TrimSuffix(l.str("", "DASHBOARD_PUBLIC_URL"), "/"),
+		MobileRedirects:  l.list(nil, "DASHBOARD_OIDC_MOBILE_REDIRECTS"),
+	}
+	if v, from, ok := l.lookup("DASHBOARD_OIDC_ROLE_MAP"); ok {
+		o.RoleMap = map[string]string{}
+		for pair := range strings.SplitSeq(v, ",") {
+			group, role, found := strings.Cut(strings.TrimSpace(pair), "=")
+			group, role = strings.TrimSpace(group), strings.TrimSpace(role)
+			if !found || group == "" || (role != "viewer" && role != "operator" && role != "admin") {
+				l.fail(from, v, "want group=role pairs separated by commas, with role viewer, operator or admin")
+				break
+			}
+			o.RoleMap[group] = role
+		}
+	}
+	if !o.Enabled() {
+		for _, name := range []string{"DASHBOARD_OIDC_CLIENT_ID", "DASHBOARD_OIDC_CLIENT_SECRET_FILE",
+			"DASHBOARD_OIDC_ROLE_MAP", "DASHBOARD_OIDC_AUTO_CREATE", "DASHBOARD_OIDC_MOBILE_REDIRECTS"} {
+			if v, _, ok := l.lookup(name); ok {
+				l.fail(name, v, "set DASHBOARD_OIDC_ISSUER to use OpenID Connect")
+			}
+		}
+		return OIDCSettings{}
+	}
+	if u, err := url.Parse(o.Issuer); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" ||
+		u.RawQuery != "" || u.Fragment != "" {
+		l.fail("DASHBOARD_OIDC_ISSUER", o.Issuer, "want the provider's issuer URL, such as https://id.example.com/realms/main")
+	}
+	if o.ClientID == "" {
+		l.fail("DASHBOARD_OIDC_ISSUER", o.Issuer, "set DASHBOARD_OIDC_CLIENT_ID too")
+	}
+	if o.ClientSecretFile != "" && !filepath.IsAbs(o.ClientSecretFile) {
+		l.fail("DASHBOARD_OIDC_CLIENT_SECRET_FILE", o.ClientSecretFile, "want an absolute path to a file holding the client secret")
+	}
+	if u, err := url.Parse(o.PublicURL); o.PublicURL == "" || err != nil || (u.Scheme != "https" && u.Scheme != "http") ||
+		u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil || strings.TrimSuffix(u.Path, "/") != base {
+		l.fail("DASHBOARD_PUBLIC_URL", o.PublicURL, "want the dashboard's address with its base path (%q), such as https://dashboard.example.com%s", base, base)
+	}
+	for _, r := range o.MobileRedirects {
+		if !validAppRedirect(r) {
+			l.fail("DASHBOARD_OIDC_MOBILE_REDIRECTS", r, "want an https URL or a private-use scheme in reverse-DNS form, such as com.example.app:/callback")
+		}
+	}
+	return o
+}
+
+// validAppRedirect accepts a claimed https redirect or a private-use URI
+// scheme in reverse-DNS form (RFC 8252 section 7), without a fragment.
+func validAppRedirect(r string) bool {
+	u, err := url.Parse(r)
+	if err != nil || u.Fragment != "" || u.User != nil {
+		return false
+	}
+	switch {
+	case u.Scheme == "https":
+		return u.Host != ""
+	case strings.Contains(u.Scheme, "."):
+		return u.Host == "" && u.Path != ""
+	}
+	return false
 }
 
 // setupTokenFile reads DASHBOARD_SETUP_TOKEN_FILE, an absolute path. The
@@ -591,6 +709,7 @@ func validID(id string) bool {
 func Load(env func(string) (string, bool)) (Config, error) {
 	l := &loader{env: env}
 	dataDir := l.str(defaultDataDir, "DASHBOARD_DATA_DIR", "DATA_DIR")
+	base := l.basePath()
 	c := Config{
 		listenAddr:          l.listenAddr(),
 		dataDir:             dataDir,
@@ -602,10 +721,11 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		setupTokenFile:      l.setupTokenFile(),
 		streamMaxDuration:   l.duration(defaultStreamDuration, time.Second, 24*time.Hour, "DASHBOARD_STREAM_MAX_DURATION"),
 		session:             l.session(),
+		oidc:                l.oidc(base),
 		agent:               l.agent(),
 		store:               l.storeSettings(),
 		ui: UISettings{
-			BasePath:                     l.basePath(),
+			BasePath:                     base,
 			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),
 			ShowDemoPage:                 l.boolean(true, "DASHBOARD_SHOW_DEMO_PAGE", "SHOW_DEMO_PAGE"),
 			SkipIntroPage:                l.boolean(false, "DASHBOARD_SKIP_INTRO"),

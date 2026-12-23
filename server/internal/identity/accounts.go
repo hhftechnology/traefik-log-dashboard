@@ -146,6 +146,9 @@ type Service struct {
 	Sessions *session.Manager
 	// Access holds each user's agents and grants (T09.6).
 	Access store.Access
+	// OIDC is OpenID Connect sign-in; nil when no provider is
+	// configured.
+	OIDC *OIDC
 }
 
 // ServiceOptions are what NewService needs.

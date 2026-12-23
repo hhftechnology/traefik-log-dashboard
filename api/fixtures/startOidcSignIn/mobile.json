@@ -1,0 +1,16 @@
+{
+  "description": "Start OpenID Connect sign-in for the mobile app in the system browser.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/auth/oidc/start",
+    "query": {
+      "client": "mobile",
+      "appChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      "redirect": "https://dashboard.example.test/app/callback",
+      "appState": "synthetic-state-01"
+    }
+  },
+  "response": {
+    "status": 302
+  }
+}
