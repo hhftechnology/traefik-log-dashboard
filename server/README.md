@@ -29,6 +29,7 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | `POST /api/v1/sessions` | signs in; see "Accounts and sign-in" |
 | `GET /api/v1/sessions`, `GET` and `DELETE /api/v1/sessions/current`, `DELETE /api/v1/sessions/{sessionId}` | the caller's sessions, sign-out and revocation |
 | `POST /api/v1/me/password` | changes the caller's password |
+| `POST /api/v1/sessions/second-factor`, `GET` and `POST /api/v1/me/totp`, `POST /api/v1/me/totp/confirm`, `POST /api/v1/me/totp/disable`, `POST /api/v1/me/recovery-codes`, `DELETE /api/v1/users/{userId}/totp` | authenticator codes and recovery codes; see "Authenticator codes" |
 | `GET` and `POST /api/v1/users`, `GET`, `PATCH` and `DELETE /api/v1/users/{userId}` | user administration, administrators only |
 | `GET /api/v1/agents/{agentId}/logs/stream` | the agent's access log as server-sent events; see below |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
@@ -86,6 +87,7 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_DATABASE_STATEMENT_TIMEOUT` | none | `30s` | 1s to 1h |
 | `DASHBOARD_DATABASE_STARTUP_TIMEOUT` | none | `60s` | 1s to 1h; how long the start retries an unreachable database |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
+| `DASHBOARD_SECRET_KEY_FILE` | none | `secret.key` in the state directory, generated | absolute path of a file holding the key that encrypts authenticator secrets: base64 of 32 random bytes; see "Authenticator codes" |
 | `DASHBOARD_SESSION_IDLE_TIMEOUT` | none | `12h` | 5m to 30 days, at most `DASHBOARD_SESSION_MAX_AGE`; a session not used this long ends |
 | `DASHBOARD_SESSION_MAX_AGE` | none | `720h` (30 days) | 1h to 8760h; a session ends this long after sign-in |
 | `DASHBOARD_COOKIE_SECURE` | none | `auto` | `auto` (Secure over HTTPS, seen on the connection or in `X-Forwarded-Proto`), `always`, `never` |
@@ -248,8 +250,8 @@ settings, setup and sign-in needs a signed-in session and answers
 - **Cross-site requests**: a request that changes state and comes from a
   browser on another origin (by `Sec-Fetch-Site` or `Origin`) answers
   `403 forbidden`. Tools that send neither header are not affected.
-- **Passwords**: at least 15 characters (8 once authenticator codes exist
-  for the account) and at most 1024 bytes, with no rules on character
+- **Passwords**: at least 15 characters (8 once the account has an
+  authenticator) and at most 1024 bytes, with no rules on character
   kinds. They are stored as argon2id hashes (19 MiB, 2 iterations, 1
   thread), at most 2 to 4 computed at once; a hash stored with other
   settings is redone at the next sign-in. `POST /api/v1/me/password` with
@@ -267,6 +269,46 @@ settings, setup and sign-in needs a signed-in session and answers
   environment (for example `docker exec` into the container). It prints a
   new random password once and ends all of that user's sessions. It is
   never served over HTTP.
+
+## Authenticator codes
+
+Any user can protect sign-in with an authenticator app (RFC 6238 codes: 30
+seconds, 6 digits, SHA-1, which every common app reads) and ten recovery
+codes. SMS and email codes are not offered.
+
+- **Enroll**: `POST /api/v1/me/totp` with `{"password"}` returns the secret
+  once, as base32 text and as an `otpauth://` URI for a QR code. Within 30
+  minutes, `POST /api/v1/me/totp/confirm` with `{"totpCode"}` from the app
+  turns it on and returns ten recovery codes, once; the caller's other
+  sessions end. An authenticator already in use stays in use until a new
+  one is confirmed.
+- **Sign in**: for an account with an authenticator, a right password
+  answers `202` with a short-lived challenge cookie, and
+  `POST /api/v1/sessions/second-factor` with `{"totpCode"}` or
+  `{"recoveryCode"}` finishes within five minutes, from the same client
+  network. Sending the code with the password finishes in one request. A
+  code is accepted once: a later code for the same or an earlier 30-second
+  step is refused. Five wrong codes end the challenge; codes are also rate
+  limited per client network (10 a minute) and per account (5, then one
+  every 30 seconds).
+- **Recovery codes**: 16 letters and digits each (80 bits), stored only as
+  SHA-256 hashes, each usable once. `GET /api/v1/me/totp` shows how many
+  are left and when one was last used. `POST /api/v1/me/recovery-codes`
+  with a current `{"totpCode"}` replaces them all.
+- **Remove**: `POST /api/v1/me/totp/disable` with the password and a
+  current code. The password must then be at least 15 characters. An
+  administrator can remove another user's authenticator with
+  `DELETE /api/v1/users/{userId}/totp`, which also ends that user's
+  sessions.
+- **Secret key**: secrets are stored encrypted with AES-256-GCM. The key is
+  never in the database: it is `secret.key` (mode 0600) in the state
+  directory, generated at the first start, or the file
+  `DASHBOARD_SECRET_KEY_FILE` names (create one with
+  `openssl rand -base64 32`). Keep the key with your backups: a database
+  restored without it can't check authenticator codes, and
+  `/api/v1/health/ready` fails its `secret_key` check while any stored
+  secret can't be read. Codes are never skipped for a missing key; recovery
+  codes still work, and an administrator can reset the authenticator.
 
 ## Log stream
 

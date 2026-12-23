@@ -1,0 +1,20 @@
+{
+  "description": "The caller's authenticator: in use, with nine recovery codes left.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/totp",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "enabled": true,
+      "enrollmentPending": false,
+      "confirmedAt": "2026-01-02T03:04:05.678Z",
+      "recoveryCodesRemaining": 9,
+      "recoveryCodeUsedAt": "2026-01-02T03:04:05.678Z"
+    }
+  }
+}

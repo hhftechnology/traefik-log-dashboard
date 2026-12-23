@@ -1,0 +1,18 @@
+{
+  "description": "Finish signing in: no challenge cookie, or one that is used or expired.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sessions/second-factor",
+    "body": {
+      "totpCode": "123456"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "sign_in_expired",
+      "message": "The sign-in expired; sign in again.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

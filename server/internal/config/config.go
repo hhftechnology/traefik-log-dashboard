@@ -126,6 +126,7 @@ type Config struct {
 	maxRequestBodyBytes int64
 	webDir              string
 	setupTokenFile      string
+	secretKeyFile       string
 	streamMaxDuration   time.Duration
 	session             SessionSettings
 	agent               AgentSettings
@@ -164,6 +165,12 @@ func (c Config) WebDir() string { return c.webDir }
 // the first administrator (DASHBOARD_SETUP_TOKEN_FILE). "" means the
 // server generates the token in its state directory.
 func (c Config) SetupTokenFile() string { return c.setupTokenFile }
+
+// SecretKeyFile is an operator-supplied file holding the key that
+// encrypts authenticator secrets (DASHBOARD_SECRET_KEY_FILE): base64 of 32
+// random bytes. "" means the server generates the key in its state
+// directory. The key is never read from the environment or the database.
+func (c Config) SecretKeyFile() string { return c.secretKeyFile }
 
 // StreamMaxDuration is the longest a log stream stays open before it ends
 // with reason timeout and the client reconnects.
@@ -377,6 +384,20 @@ func (l *loader) setupTokenFile() string {
 	}
 	if !filepath.IsAbs(v) {
 		l.fail(from, v, "want an absolute path to a file holding the setup token")
+		return ""
+	}
+	return filepath.Clean(v)
+}
+
+// secretKeyFile reads DASHBOARD_SECRET_KEY_FILE, an absolute path. The
+// key itself is never accepted from the environment.
+func (l *loader) secretKeyFile() string {
+	v, from, ok := l.lookup("DASHBOARD_SECRET_KEY_FILE")
+	if !ok {
+		return ""
+	}
+	if !filepath.IsAbs(v) {
+		l.fail(from, v, "want an absolute path to a file holding the secret key")
 		return ""
 	}
 	return filepath.Clean(v)
@@ -600,6 +621,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		maxRequestBodyBytes: l.integer(defaultMaxBodyBytes, 1024, maxMaxBodyBytes, "DASHBOARD_MAX_REQUEST_BODY_BYTES"),
 		webDir:              l.webDir(),
 		setupTokenFile:      l.setupTokenFile(),
+		secretKeyFile:       l.secretKeyFile(),
 		streamMaxDuration:   l.duration(defaultStreamDuration, time.Second, 24*time.Hour, "DASHBOARD_STREAM_MAX_DURATION"),
 		session:             l.session(),
 		agent:               l.agent(),

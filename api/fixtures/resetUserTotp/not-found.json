@@ -1,0 +1,18 @@
+{
+  "description": "Reset a user's authenticator: the user has none.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/users/usr_01/totp",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": "not_found",
+      "message": "No such user with an authenticator.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

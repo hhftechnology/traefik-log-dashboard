@@ -221,3 +221,9 @@ func (m *Manager) List(ctx context.Context, userID string) ([]store.Session, err
 func (m *Manager) Prune(ctx context.Context) (int64, error) {
 	return m.store.Prune(ctx, m.now().UTC().Add(-24*time.Hour))
 }
+
+// RevokeOthers ends every session of the user except keep ("" ends them
+// all) and returns how many it ended.
+func (m *Manager) RevokeOthers(ctx context.Context, userID, keep string) (int64, error) {
+	return m.store.RevokeUser(ctx, userID, keep, m.now().UTC())
+}

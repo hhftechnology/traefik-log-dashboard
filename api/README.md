@@ -155,7 +155,7 @@ came with. Operations list their error answers as references to
 | --- | --- |
 | `bad_request`, `cursor_invalid` | 400 |
 | `validation_failed` | 400 or 422 |
-| `unauthorized` | 401 |
+| `unauthorized`, `second_factor_invalid`, `sign_in_expired` | 401 |
 | `forbidden`, `setup_required` | 403 |
 | `not_found` | 404 |
 | `conflict`, `cursor_expired`, `setup_completed` | 409 |

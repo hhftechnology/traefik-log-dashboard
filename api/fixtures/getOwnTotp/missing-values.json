@@ -1,0 +1,20 @@
+{
+  "description": "The caller's authenticator: none, so the times are null.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/totp",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "enabled": false,
+      "enrollmentPending": false,
+      "confirmedAt": null,
+      "recoveryCodesRemaining": 0,
+      "recoveryCodeUsedAt": null
+    }
+  }
+}
