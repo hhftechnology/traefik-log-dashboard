@@ -18,6 +18,7 @@ import (
 	_ "modernc.org/sqlite" // read raw rows
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agents"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/archive"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
@@ -67,6 +68,10 @@ type siteOptions struct {
 	// agentsEnvOnly refuses every agent change, as
 	// DASHBOARD_AGENTS_ENV_ONLY does.
 	agentsEnvOnly bool
+	// archive serves the raw archive from the site's store; audit, when
+	// set, receives audit events.
+	archive bool
+	audit   httpapi.AuditFunc
 	// agentHealth, when set, serves the agent health operations.
 	agentHealth func(t *testing.T, s store.Store) httpapi.AgentHealthSource
 }
@@ -78,6 +83,8 @@ type site struct {
 	dir   string // the state directory
 	setup string // the setup token, kept to look for it in logs
 	store store.Store
+	// archive is the raw archive when siteOptions.archive is set.
+	archive *archive.Service
 }
 
 // newSite opens a state directory and SQLite store the way the dashboard
@@ -135,6 +142,18 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		src := o.metrics(t, s)
 		metrics = func() httpapi.MetricsSource { return src }
 	}
+	var arch *archive.Service
+	var archiveProvider httpapi.ArchiveProvider
+	if o.archive {
+		arch = &archive.Service{Store: s.Archive(), Settings: &archive.SettingsStore{Store: s.Settings()}, Logger: log}
+		if o.clock != nil {
+			arch.Now = o.clock.now
+		}
+		if err := arch.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		archiveProvider = func() *archive.Service { return arch }
+	}
 	var health httpapi.AgentHealthSource
 	if o.agentHealth != nil {
 		health = o.agentHealth(t, s)
@@ -144,11 +163,12 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		Auth: svc, Accounts: func() *identity.Service { return svc },
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
 		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health,
+		Archive: archiveProvider, Audit: o.audit,
 		Agents: func() *agents.Service {
 			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
 		},
 	})
-	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token)), store: s}
+	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token)), store: s, archive: arch}
 	w := x.do(t, http.MethodPost, "/api/v1/setup", map[string]string{
 		"setupToken": x.setup, "username": adminName, "password": adminPassword,
 	}, nil)

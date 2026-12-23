@@ -64,6 +64,8 @@ warning.
 | `GET /api/v1/overview`, `GET /api/v1/metrics/traffic`, `GET /api/v1/metrics/clients` | totals, series and top lists from stored summaries; see "Summaries" |
 | `GET` and `PATCH /api/v1/settings/retention` | how long summaries are kept, administrators only; see "Summaries" |
 | `GET` and `POST /api/v1/agents`, `GET`, `PATCH` and `DELETE /api/v1/agents/{agentId}`, `POST /api/v1/agents/bulk`, `POST /api/v1/agents/import`, `GET /api/v1/agents/export`, `GET` and `PUT /api/v1/me/agent-selection` | agent management and each user's selection; see "Managing agents" |
+| `GET /api/v1/agents/{agentId}/archive/records`, `GET /api/v1/agents/{agentId}/archive/records/export` | search and export of the opt-in raw archive, by grant only; see "Raw archive" |
+| `GET` and `PATCH /api/v1/settings/archive`, `DELETE /api/v1/settings/archive/records?confirm=purge` | the raw archive's settings, state and purge, administrators only; see "Raw archive" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
@@ -121,6 +123,9 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_RETENTION_MINUTE` | none | unset (`7d`) | `1h` to `90d`, as whole days (`7d`) or a Go duration (`36h`); fixes how long minute summaries are kept |
 | `DASHBOARD_RETENTION_HOUR` | none | unset (`90d`) | `1d` to `730d`; hour summaries |
 | `DASHBOARD_RETENTION_DAY` | none | unset (`365d`) | `1d` to `3650d`; day summaries |
+| `DASHBOARD_ARCHIVE_ENABLED` | none | unset (off) | `true` or `false`; fixes whether the raw archive records requests |
+| `DASHBOARD_ARCHIVE_MAX_AGE` | none | unset (`3d`) | `1h` to `7d`; fixes how long archived requests are kept |
+| `DASHBOARD_ARCHIVE_MAX_BYTES` | none | unset (`1GiB`) | `16MiB` to `1TiB` (bytes, or with `KiB`, `MiB`, `GiB` or `TiB`); fixes the archive's byte budget |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
 | `DASHBOARD_SECRET_KEY_FILE` | none | `secret.key` in the state directory, generated | absolute path of a file holding the key that encrypts authenticator secrets: base64 of 32 random bytes; see "Authenticator codes" |
 | `DASHBOARD_SESSION_IDLE_TIMEOUT` | none | `12h` | 5m to 30 days, at most `DASHBOARD_SESSION_MAX_AGE`; a session not used this long ends |
@@ -512,6 +517,59 @@ curl or Googlebot.
   100 and 1,000 requests per second with 20,000 distinct paths, so about
   750 MB on SQLite and 400 to 450 MB on PostgreSQL in steady state. Fewer
   distinct paths make rows much smaller. Plan the volume for backups too.
+
+## Raw archive
+
+The raw archive keeps individual requests so they can be searched and
+exported. It is **off by default**: summaries, alerts and the live log
+stream never need it. An administrator turns it on with
+`PATCH /api/v1/settings/archive` (`{"enabled": true}`), or the environment
+fixes it with `DASHBOARD_ARCHIVE_ENABLED`; every change is audited.
+
+- **What is stored**: time, agent, method, host, path without the query
+  string, status, duration, response size, service, router and entry
+  point. Headers, the user agent, the referer, TLS details, the backend
+  address and basic auth user names are never stored. The client address is
+  stored only when `clientAddress` is `truncated` (its /24 for IPv4, /48 for
+  IPv6) or `full`; the query string only when `storeQueryString` is on, and
+  then with every value replaced by `[redacted]`. A request is redacted
+  before anything is written, in the ingest batch's transaction, so it is
+  archived exactly once.
+- **Budgets**: requests are kept `maxAgeMs` (3 days by default, 7 at most)
+  and within `maxBytes` (1 GiB by default), whichever is reached first; the
+  oldest go first. A request is about 190 to 200 bytes as the budget counts
+  it; on disk that is about the same on SQLite and about 1.6 times as much
+  on PostgreSQL. A cleanup runs every minute, and a second after the archive
+  fills, in batches of 500 with a 50 ms pause; past the byte budget it
+  brings the archive down to 90 percent of it.
+- **Full or short of disk**: while the archive is at its byte budget, or
+  free space on the SQLite volume is at the reserve kept for the
+  dashboard's own state (the larger of a tenth of the volume and 256 MiB),
+  new requests are dropped and counted (`droppedRecords`), and summaries
+  and the live view go on. A write that fails is rolled back on its own and
+  the ingest batch still commits. The optional `archive` readiness check
+  reports free space within 25 percent of the reserve, a paused archive and
+  failing writes; it never makes the server unready.
+- **Search**: `GET /api/v1/agents/{agentId}/archive/records` needs the
+  `logs:read-sensitive` grant, which no role holds, and the agent. Filters
+  are `from`, `to`, `status` (`404` or `5xx`), `method`, `host`, `service`,
+  `router`, `pathPrefix` and `clientIp`; pages are newest first, at most
+  1,000 records, with a cursor bound to the agent and the filters (no
+  offsets). Each page says the range the agent's archive can search and the
+  archive's status. A search times out after 10 seconds. Answers are never
+  cached for anyone else (`no-store`, `Vary: Cookie, X-API-Key`).
+- **Export**: `GET .../archive/records/export` needs the `logs:export`
+  grant, streams NDJSON or CSV of at most 100,000 records
+  (`X-Export-Truncated` says when more matched), leaves the query string
+  out unless the caller also holds `logs:read-sensitive`, and is audited.
+- **Turning it off and purging**: turning it off stops new requests at
+  once; stored ones stay until they expire, or until
+  `DELETE /api/v1/settings/archive/records?confirm=purge` deletes
+  everything archived before it, in the background (resumed after a
+  restart).
+- **Audit**: settings changes, purges and exports are written to the
+  server log as `audit` lines (who, what, which agent, which filters but not
+  their values) until the audit log is added.
 
 ## Agent registry
 

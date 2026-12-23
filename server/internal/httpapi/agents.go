@@ -57,12 +57,21 @@ const (
 type AgentsProvider func() *agents.Service
 
 // agentHandlers serves agent registrations and each user's selection.
-// Tokens are write-only: no answer ever holds one, only tokenSet. The
-// embedded interface is nil: only the methods below are routed to it.
+// Tokens are write-only: no answer ever holds one, only tokenSet. Every
+// change, import and export is audited, with field names only, never a
+// token. The embedded interface is nil: only the methods below are routed
+// to it.
 type agentHandlers struct {
 	gen.ServerInterface
-	svc AgentsProvider
-	log *slog.Logger
+	svc   AgentsProvider
+	log   *slog.Logger
+	audit AuditFunc
+}
+
+func (h agentHandlers) record(r *http.Request, action, target string, detail map[string]any) {
+	if h.audit != nil {
+		h.audit(r.Context(), AuditEvent{Action: action, Actor: callerID(r), Target: target, Detail: detail})
+	}
 }
 
 func (h agentHandlers) routes() map[string]http.HandlerFunc {
@@ -199,6 +208,7 @@ func (h agentHandlers) CreateAgent(w http.ResponseWriter, r *http.Request, _ gen
 		h.failure(w, r, "create agent", err)
 		return
 	}
+	h.record(r, "agent.created", a.ID, map[string]any{"tokenSet": a.HasToken, "enabled": a.Enabled})
 	writeJSON(w, http.StatusCreated, agentJSON(a))
 }
 
@@ -252,6 +262,7 @@ func (h agentHandlers) UpdateAgent(w http.ResponseWriter, r *http.Request, id ge
 		h.failure(w, r, "change agent", err)
 		return
 	}
+	h.record(r, "agent.updated", a.ID, map[string]any{"fields": changedFields(c)})
 	writeJSON(w, http.StatusOK, agentJSON(a))
 }
 
@@ -265,6 +276,7 @@ func (h agentHandlers) DeleteAgent(w http.ResponseWriter, r *http.Request, id ge
 		h.failure(w, r, "delete agent", err)
 		return
 	}
+	h.record(r, "agent.deleted", id, nil)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -307,6 +319,13 @@ func (h agentHandlers) BulkAgents(w http.ResponseWriter, r *http.Request, _ gen.
 	}
 	res := gen.AgentBulkResult{Items: make([]bulkItem, 0, len(out))}
 	for _, o := range out {
+		if o.Err == nil {
+			if body.Action == gen.Delete {
+				h.record(r, "agent.deleted", o.ID, map[string]any{"bulk": true})
+			} else {
+				h.record(r, "agent.updated", o.ID, map[string]any{"bulk": true, "fields": []string{"enabled"}})
+			}
+		}
 		item := bulkItem{AgentId: o.ID, Ok: o.Err == nil, Error: nullable.NewNullNullable[gen.ErrorCode]()}
 		if o.Err != nil {
 			item.Error = nullable.NewNullableWithValue(errorCodeOf(o.Err))
@@ -408,6 +427,10 @@ func (h agentHandlers) ImportAgents(w http.ResponseWriter, r *http.Request, _ ge
 			res.Skipped = append(res.Skipped, item)
 		}
 	}
+	if !o.DryRun {
+		h.record(r, "agent.imported", "agents", map[string]any{"format": string(body.Format), "created": res.Created,
+			"updated": updated, "skipped": len(res.Skipped), "onConflict": map[bool]string{true: "replace", false: "skip"}[o.Replace]})
+	}
 	writeJSON(w, http.StatusOK, res)
 }
 
@@ -437,7 +460,23 @@ func (h agentHandlers) ExportAgents(w http.ResponseWriter, r *http.Request, _ ge
 			out.Agents = append(out.Agents, exportEntry{Description: descriptionJSON(a.Description), Enabled: a.Enabled, Name: a.Name, Url: a.URL})
 		}
 	}
+	h.record(r, "agent.exported", "agents", map[string]any{"agents": len(out.Agents)})
 	writeJSON(w, http.StatusOK, out)
+}
+
+// changedFields names the fields an update sets, never their values.
+func changedFields(c agents.Change) []string {
+	var out []string
+	for _, f := range []struct {
+		name string
+		set  bool
+	}{{"name", c.Name != nil}, {"url", c.URL != nil}, {"token", c.SetToken}, {"enabled", c.Enabled != nil},
+		{"description", c.SetDescription}} {
+		if f.set {
+			out = append(out, f.name)
+		}
+	}
+	return out
 }
 
 // GetAgentSelection serves the caller's selection, without agents it may

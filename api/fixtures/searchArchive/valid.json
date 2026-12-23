@@ -1,0 +1,43 @@
+{
+  "description": "Search the raw archive: one page of 5xx requests, with what the archive can search for this agent.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/archive/records",
+    "query": {
+      "limit": 50,
+      "status": "5xx",
+      "from": "2026-01-01T00:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "18342",
+          "time": "2026-01-02T03:04:05.678Z",
+          "clientIp": "203.0.113.0",
+          "method": "GET",
+          "host": "app.example.test",
+          "path": "/orders/42",
+          "queryString": "page=[redacted]&sort=[redacted]",
+          "status": 502,
+          "durationMs": 125,
+          "sizeBytes": 5120,
+          "service": "orders@docker",
+          "router": "orders@docker",
+          "entryPoint": "websecure"
+        }
+      ],
+      "nextCursor": "YTEuZXlKaElqb2lZV2QwWHpBeEluMC5zaWc",
+      "range": {
+        "oldest": "2026-01-01T12:00:00.000Z",
+        "newest": "2026-01-02T03:10:00.000Z"
+      },
+      "status": "recording"
+    }
+  }
+}

@@ -836,6 +836,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{agentId}/archive/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search archived requests
+         * @description Requests of one agent from the opt-in raw archive, newest first, with cursor paging. The archive is off by default; when it is off or empty the page is empty and range says what is searchable. Records hold only the archive's stored fields: no headers, no user agent, and the query string only when storing it is turned on, with its values redacted. Needs the logs:read-sensitive grant. The cursor is bound to the agent and the filters; a filter change needs a new first page.
+         */
+        get: operations["searchArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agentId}/archive/records/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export archived requests
+         * @description The archived requests matching the filters, newest first, as NDJSON or CSV, streamed as one download of at most 100,000 records; the X-Export-Truncated header says when more matched. Needs the logs:export grant. The query string is included only when the caller also holds logs:read-sensitive. Every export is audited.
+         */
+        get: operations["exportArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agentId}/logs/error": {
         parameters: {
             query?: never;
@@ -1408,6 +1448,50 @@ export interface paths {
          * @description Changes how long summaries are kept. Minute rows may not be kept longer than hour rows, nor hour rows longer than day rows (422). A value fixed by an environment variable answers 409. The change takes effect at the next prune cycle; rows already pruned do not come back.
          */
         patch: operations["updateRetentionSettings"];
+        trace?: never;
+    };
+    "/settings/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Raw archive settings and state
+         * @description Whether the opt-in raw archive records requests, its age and byte budgets, the fields it stores, which values an environment variable fixes, and its state: what it holds, from when, how many records it dropped and why it is not recording. Analytics and live viewing do not depend on it.
+         */
+        get: operations["getArchiveSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the raw archive
+         * @description Turns the raw archive on or off and changes its budgets and stored fields. Turning it off stops new records at once; stored ones stay until they expire or are purged. A value fixed by an environment variable answers 409. Every change is audited. Records are expired by age or by size, whichever limit is reached first.
+         */
+        patch: operations["updateArchiveSettings"];
+        trace?: never;
+    };
+    "/settings/archive/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Purge the raw archive
+         * @description Deletes every record archived before the request, of every agent, in the background; state.purging is true until it is done, and it resumes after a restart. confirm must be purge. Records archived after the request are kept. The purge is audited and cannot be undone.
+         */
+        delete: operations["purgeArchive"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -2756,6 +2840,106 @@ export interface components {
             /** Format: int64 */
             dayRetentionMs?: number;
         };
+        /** @description One archived request, with only the fields the archive stores. A missing field is null, never 0 or an empty string. */
+        ArchiveRecord: {
+            id: components["schemas"]["Cursor"];
+            time: components["schemas"]["Timestamp"];
+            /** @description Client address, truncated to its /24 (IPv4) or /48 (IPv6) network when the archive truncates addresses; null when the archive stores none or the record had none. */
+            clientIp: components["schemas"]["IpAddress"] | null;
+            /** @description Request method; null when the record has none. */
+            method: string | null;
+            /** @description Requested host; null when the record has none. */
+            host: string | null;
+            /** @description Request path without the query string; null when the record has none. */
+            path: string | null;
+            /** @description Query string without the leading ?, with every value replaced by [redacted]; null when the archive stores none or there was none. */
+            queryString: string | null;
+            /** @description HTTP status; null when the record has none. */
+            status: number | null;
+            /** @description Total duration; null when the record has none. */
+            durationMs: components["schemas"]["DurationMs"] | null;
+            /** @description Response size; null when the record has none. */
+            sizeBytes: components["schemas"]["SizeBytes"] | null;
+            /** @description Traefik service; null when the record has none. */
+            service: string | null;
+            /** @description Traefik router; null when the record has none. */
+            router: string | null;
+            /** @description Traefik entry point; null when the record has none. */
+            entryPoint: string | null;
+        };
+        /** @description The time range the archive can search, from its oldest to its newest record; both null when it holds none. */
+        ArchiveRange: {
+            oldest: components["schemas"]["Timestamp"] | null;
+            newest: components["schemas"]["Timestamp"] | null;
+        };
+        /**
+         * @description What the archive is doing: off (not recording), recording, full (at its byte budget until cleanup frees room; new records are dropped), low_disk (free space is at the reserve kept for the dashboard's own state; new records are dropped) or failing (records could not be written; analytics go on).
+         * @enum {string}
+         */
+        ArchiveStatus: "off" | "recording" | "full" | "low_disk" | "failing";
+        /** @description A page of archived requests, newest first, with what the archive can search for this agent. */
+        ArchivePage: {
+            items: components["schemas"]["ArchiveRecord"][];
+            nextCursor: components["schemas"]["NextCursor"];
+            range: components["schemas"]["ArchiveRange"];
+            status: components["schemas"]["ArchiveStatus"];
+        };
+        /** @description The opt-in raw archive (off by default) and its state. */
+        ArchiveSettings: {
+            /** @description Whether new requests are archived. */
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description How long records are kept; 3 days by default, 7 at most.
+             */
+            maxAgeMs: number;
+            /**
+             * Format: int64
+             * @description Most bytes of records kept, as the server counts them; 1 GiB by default. The oldest records go first when it is reached.
+             */
+            maxBytes: number;
+            /**
+             * @description Whether client addresses are stored; none by default.
+             * @enum {string}
+             */
+            clientAddress: "none" | "truncated" | "full";
+            /** @description Whether query strings are stored, with their values redacted; false by default. */
+            storeQueryString: boolean;
+            fixed: ("enabled" | "maxAgeMs" | "maxBytes")[];
+            state: components["schemas"]["ArchiveState"];
+        };
+        /** @description What the archive holds and does now. */
+        ArchiveState: {
+            status: components["schemas"]["ArchiveStatus"];
+            /**
+             * Format: int64
+             * @description Records held, over every agent.
+             */
+            records: number;
+            storedBytes: components["schemas"]["SizeBytes"];
+            /**
+             * Format: int64
+             * @description Records not archived since the server started because the archive was full, low on disk or failing.
+             */
+            droppedRecords: number;
+            range: components["schemas"]["ArchiveRange"];
+            /** @description Free space kept for the dashboard's own state on the SQLite volume; null on PostgreSQL, whose disk the server cannot see. */
+            reserveBytes: components["schemas"]["SizeBytes"] | null;
+            /** @description Free space on the SQLite volume; null on PostgreSQL. */
+            freeBytes: components["schemas"]["SizeBytes"] | null;
+            /** @description Whether a purge is still deleting records. */
+            purging: boolean;
+        };
+        ArchiveSettingsUpdate: {
+            enabled?: boolean;
+            /** Format: int64 */
+            maxAgeMs?: number;
+            /** Format: int64 */
+            maxBytes?: number;
+            /** @enum {string} */
+            clientAddress?: "none" | "truncated" | "full";
+            storeQueryString?: boolean;
+        };
         /**
          * Format: date-time
          * @description RFC 3339 time in UTC with millisecond precision.
@@ -3165,6 +3349,12 @@ export interface components {
         RouterQuery: string;
         /** @description Request paths that start with this. */
         PathPrefixQuery: string;
+        /** @description Start of the interval, inclusive. Defaults to the oldest archived record. */
+        ArchiveFromQuery: components["schemas"]["Timestamp"];
+        /** @description End of the interval, exclusive. Defaults to now. */
+        ArchiveToQuery: components["schemas"]["Timestamp"];
+        /** @description Exact client address as the archive stores it (truncated when the archive truncates addresses). */
+        ClientIpQuery: components["schemas"]["IpAddress"];
         /** @description Export format. */
         ExportFormatQuery: "ndjson" | "csv";
         /** @description Lowest level to include. */
@@ -4908,6 +5098,124 @@ export interface operations {
             504: components["responses"]["GatewayTimeout"];
         };
     };
+    searchArchive: {
+        parameters: {
+            query?: {
+                /** @description `nextCursor` from the previous page. Omit it for the first page. A cursor from another agent or resource is rejected with cursor_invalid; an expired one with cursor_expired. */
+                cursor?: components["parameters"]["CursorQuery"];
+                /** @description Items per page. Defaults to 100; values above 1000 are rejected with validation_failed. */
+                limit?: components["parameters"]["LimitQuery"];
+                /** @description Start of the interval, inclusive. Defaults to the oldest archived record. */
+                from?: components["parameters"]["ArchiveFromQuery"];
+                /** @description End of the interval, exclusive. Defaults to now. */
+                to?: components["parameters"]["ArchiveToQuery"];
+                /** @description Status code, such as 404, or class, such as 5xx. */
+                status?: components["parameters"]["StatusQuery"];
+                /** @description Request method. */
+                method?: components["parameters"]["MethodQuery"];
+                /** @description Exact host. */
+                host?: components["parameters"]["HostQuery"];
+                /** @description Exact Traefik service. */
+                service?: components["parameters"]["ServiceQuery"];
+                /** @description Exact Traefik router. */
+                router?: components["parameters"]["RouterQuery"];
+                /** @description Request paths that start with this. */
+                pathPrefix?: components["parameters"]["PathPrefixQuery"];
+                /** @description Exact client address as the archive stores it (truncated when the archive truncates addresses). */
+                clientIp?: components["parameters"]["ClientIpQuery"];
+            };
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path: {
+                /** @description The agent. One the caller may not see answers 403. */
+                agentId: components["parameters"]["AgentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of archived requests. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    /** @description Always no-store. */
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+            504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    exportArchive: {
+        parameters: {
+            query?: {
+                /** @description Start of the interval, inclusive. Defaults to the oldest archived record. */
+                from?: components["parameters"]["ArchiveFromQuery"];
+                /** @description End of the interval, exclusive. Defaults to now. */
+                to?: components["parameters"]["ArchiveToQuery"];
+                /** @description Status code, such as 404, or class, such as 5xx. */
+                status?: components["parameters"]["StatusQuery"];
+                /** @description Request method. */
+                method?: components["parameters"]["MethodQuery"];
+                /** @description Exact host. */
+                host?: components["parameters"]["HostQuery"];
+                /** @description Exact Traefik service. */
+                service?: components["parameters"]["ServiceQuery"];
+                /** @description Exact Traefik router. */
+                router?: components["parameters"]["RouterQuery"];
+                /** @description Request paths that start with this. */
+                pathPrefix?: components["parameters"]["PathPrefixQuery"];
+                /** @description Exact client address as the archive stores it (truncated when the archive truncates addresses). */
+                clientIp?: components["parameters"]["ClientIpQuery"];
+                /** @description Export format. */
+                format?: components["parameters"]["ExportFormatQuery"];
+            };
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path: {
+                /** @description The agent. One the caller may not see answers 403. */
+                agentId: components["parameters"]["AgentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The export. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Content-Disposition": components["headers"]["ContentDisposition"];
+                    /** @description true when more records matched than the export holds; set before the body, from a count of one more than the cap. */
+                    "X-Export-Truncated": "true" | "false";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": components["schemas"]["ArchiveRecord"];
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+            504: components["responses"]["GatewayTimeout"];
+        };
+    };
     listErrorLogs: {
         parameters: {
             query?: {
@@ -6088,6 +6396,103 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getArchiveSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archive settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateArchiveSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Archive settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    purgeArchive: {
+        parameters: {
+            query: {
+                /** @description Must be purge, so a stray request deletes nothing. */
+                confirm: "purge";
+            };
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purge started. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];

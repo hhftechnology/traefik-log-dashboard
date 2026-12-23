@@ -120,6 +120,12 @@ type Options struct {
 	// Agents serves agent registrations, import, export and each user's
 	// agent selection; nil leaves those operations at 501.
 	Agents AgentsProvider
+	// Archive serves archive search, export and settings; nil leaves them
+	// at 501.
+	Archive ArchiveProvider
+	// Audit records settings changes, purges and exports; nil writes them
+	// to Logger.
+	Audit AuditFunc
 	// AgentHealth serves each agent's last health check and the check-now
 	// operation; nil leaves them at 501.
 	AgentHealth AgentHealthSource
@@ -205,7 +211,20 @@ func NewHandler(o Options) http.Handler {
 		}
 	}
 	if o.Agents != nil {
-		for route, h := range (agentHandlers{svc: o.Agents, log: o.Logger}).routes() {
+		audit := o.Audit
+		if audit == nil {
+			audit = logAudit(o.Logger)
+		}
+		for route, h := range (agentHandlers{svc: o.Agents, log: o.Logger, audit: audit}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.Archive != nil {
+		audit := o.Audit
+		if audit == nil {
+			audit = logAudit(o.Logger)
+		}
+		for route, h := range (archiveHandlers{svc: o.Archive, log: o.Logger, audit: audit}).routes() {
 			direct[route] = h
 		}
 	}

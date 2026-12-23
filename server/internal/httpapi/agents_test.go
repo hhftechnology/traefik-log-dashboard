@@ -198,6 +198,13 @@ func TestAgentTokenNeverReturned(t *testing.T) {
 	if strings.Contains(x.logs.String(), agentToken) || strings.Contains(x.logs.String(), newAgentToken) {
 		t.Fatal("a token reached the log")
 	}
+	// Changes, imports and exports are audited (in the log until the audit
+	// log exists), with field names and never values.
+	for _, action := range []string{"agent.created", "agent.updated", "agent.imported", "agent.exported"} {
+		if !strings.Contains(x.logs.String(), action) {
+			t.Fatalf("%s not audited", action)
+		}
+	}
 	// The token is kept and can be removed; tokenSet follows.
 	if tok := mustOK[string](t)(x.store.Agents().Credential(context.Background(), a.Id)); tok != newAgentToken {
 		t.Fatal("the new token was not stored")

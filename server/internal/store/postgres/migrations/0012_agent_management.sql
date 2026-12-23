@@ -1,4 +1,4 @@
--- Mirrors sqlite/migrations/0011_agent_management.sql.
+-- Mirrors sqlite/migrations/0012_agent_management.sql.
 
 ALTER TABLE agents ADD COLUMN enabled BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE agents ADD COLUMN created_at TIMESTAMPTZ NOT NULL DEFAULT date_trunc('microseconds', now());
