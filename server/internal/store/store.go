@@ -274,23 +274,41 @@ const (
 
 // Destination is where alert notifications go.
 type Destination struct {
+	ID   string
+	Name string
+	Type string
+	// URL holds the destination's secret: the webhook URL, or the
+	// Telegram bot token, sealed under the key SecretKeyID names. With
+	// SecretKeyID empty it is the plain value, as written by a test.
+	URL         string
+	Enabled     bool
+	Description string
+	// ChatID is the Telegram chat; empty for other types.
+	ChatID string
+	// SecretKeyID names the key URL is sealed under; empty when it is
+	// not sealed.
+	SecretKeyID string
+	// Target is the redacted target shown in the API, such as the
+	// webhook host; it never holds a secret.
+	Target    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// DestinationInput is the input to create or replace a destination.
+type DestinationInput struct {
+	// ID is the new destination's ID for Create, so a secret can be
+	// sealed to it before it is stored; empty picks one. Update ignores
+	// it.
 	ID          string
 	Name        string
 	Type        string
 	URL         string
 	Enabled     bool
 	Description string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
-// DestinationInput is the input to create or replace a destination.
-type DestinationInput struct {
-	Name        string
-	Type        string
-	URL         string
-	Enabled     bool
-	Description string
+	ChatID      string
+	SecretKeyID string
+	Target      string
 }
 
 // Destinations stores notification destinations.
@@ -300,6 +318,9 @@ type Destinations interface {
 	Create(ctx context.Context, in DestinationInput) (Destination, error)
 	Update(ctx context.Context, id string, in DestinationInput) (Destination, error)
 	Delete(ctx context.Context, id string) error
+	// SecretsNotUnder counts destinations whose secret is sealed under a
+	// key other than keyID; "" counts every sealed secret.
+	SecretsNotUnder(ctx context.Context, keyID string) (int, error)
 }
 
 // Rule trigger types and condition operators.
