@@ -6,7 +6,8 @@
 # Scopes (default: guard go web):
 #   guard     path guard on the staged files and on every commit since the base
 #   go        for each Go module: go mod verify, gofmt, go vet, golangci-lint,
-#             go test with the race detector, govulncheck and go build
+#             go test with the race detector (again with -tags testauth
+#             where a module has such files), govulncheck and go build
 #   web       in dashboard/: frozen install, type checks, lint, unit, component
 #             and end-to-end tests, and the build
 #   contract  API contract lint (api/tools/lint.sh), the stream event
@@ -193,6 +194,11 @@ scope_go() {
 		run_suite "go:$name:vet" "$module" go vet ./...
 		run_suite "go:$name:lint" "$module" golangci-lint run
 		run_suite "go:$name:test" "$module" go test -race -count=1 -coverprofile="$state/coverage-${name//\//_}.out" ./...
+		# Tests that need a test-only package, such as the server's stream
+		# round trip with its disposable sign-in, carry the testauth tag.
+		if grep -rqlx --include='*.go' '//go:build testauth' "$module"; then
+			run_suite "go:$name:test-testauth" "$module" go test -race -count=1 -tags testauth ./...
+		fi
 		run_suite "go:$name:vulncheck" "$module" govulncheck ./...
 		run_suite "go:$name:build" "$module" go build -trimpath -o "$state/bin/" ./...
 	done < <(git ls-files -z -- 'go.mod' '*/go.mod' | xargs -0 -r -n 1 dirname | sort -u)
