@@ -76,6 +76,11 @@ RUN pnpm install --frozen-lockfile --prod \
 # Stage 3: the Node runtime. pnpm is not part of it.
 FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
+# busybox, busybox-binsh and ssl_client are raised to the Alpine security
+# release (CVE-2026-124747, fixed in 1.38.0-r12) until the base image digest
+# is republished with it.
+RUN apk --no-cache upgrade busybox busybox-binsh ssl_client
+
 WORKDIR /app
 ENV NODE_ENV=production
 
