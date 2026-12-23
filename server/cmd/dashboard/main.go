@@ -108,6 +108,9 @@ func run() int {
 		default:
 			a.UseSetup(svc)
 		}
+		// Every registered agent is ingested from start to shutdown, with
+		// or without a browser open.
+		a.StartIngest(s.Ingest())
 	}
 	if err := a.Run(ctx); err != nil {
 		log.Error("dashboard stopped with an error", "err", err)

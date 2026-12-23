@@ -17,11 +17,12 @@ type Subscriber struct {
 	done    chan struct{}
 
 	// Guarded by h.mu.
-	next       uint64 // seq of the next event to read
-	expired    bool   // the resume cursor could not be honoured
-	endErr     error
-	ended      bool
-	overflowAt time.Time
+	next        uint64 // seq of the next event to read
+	expired     bool   // the resume cursor could not be honoured
+	expiredSent bool   // a durable reader was told so
+	endErr      error
+	ended       bool
+	overflowAt  time.Time
 }
 
 // Wake signals that events may be ready to read.
