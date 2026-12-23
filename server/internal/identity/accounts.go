@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
@@ -64,6 +65,7 @@ func (a *Accounts) Create(ctx context.Context, in NewAccount) (store.User, error
 	if err != nil {
 		return store.User{}, fmt.Errorf("identity: hash password: %w", err)
 	}
+	ctx = audit.Attach(ctx, audit.Entry{Action: audit.UserCreated, Details: audit.Details{Role: in.Role, Method: "password"}})
 	u, err := a.o.Users.Create(ctx, store.NewUser{Username: in.Username, DisplayName: in.DisplayName, Role: in.Role, PasswordHash: hash})
 	if err != nil {
 		return store.User{}, err
@@ -82,15 +84,16 @@ type AccountPatch struct {
 	Password       *string
 }
 
-// Update changes a user.
+// Update changes a user. The audit log records a new role, disabling or
+// enabling, and a password reset, in the same transaction as the change.
 func (a *Accounts) Update(ctx context.Context, id string, p AccountPatch) (store.User, error) {
 	sp := store.UserPatch{SetDisplayName: p.SetDisplayName, DisplayName: p.DisplayName, Role: p.Role, Disabled: p.Disabled}
+	cur, err := a.o.Users.Get(ctx, id)
+	if err != nil {
+		return store.User{}, err
+	}
 	if p.Password != nil {
 		// The shorter minimum holds only for a user with an authenticator.
-		cur, err := a.o.Users.Get(ctx, id)
-		if err != nil {
-			return store.User{}, err
-		}
 		if err := CheckPassword(*p.Password, cur.SecondFactor); err != nil {
 			return store.User{}, err
 		}
@@ -100,7 +103,7 @@ func (a *Accounts) Update(ctx context.Context, id string, p AccountPatch) (store
 		}
 		sp.PasswordHash = &hash
 	}
-	u, err := a.o.Users.Update(ctx, id, sp)
+	u, err := a.o.Users.Update(audit.Attach(ctx, accountEntries(cur, p)...), id, sp)
 	if err != nil {
 		return store.User{}, err
 	}
@@ -109,8 +112,30 @@ func (a *Accounts) Update(ctx context.Context, id string, p AccountPatch) (store
 	return u, nil
 }
 
+// accountEntries are the audit entries of an administrator's change to
+// cur. A change of display name alone records nothing.
+func accountEntries(cur store.User, p AccountPatch) []audit.Entry {
+	var out []audit.Entry
+	if p.Role != nil && *p.Role != cur.Role {
+		out = append(out, audit.Entry{Action: audit.UserRoleChanged, TargetID: cur.ID,
+			Details: audit.Details{Role: *p.Role, OldRole: cur.Role}})
+	}
+	if p.Disabled != nil && *p.Disabled != cur.Disabled {
+		action := audit.UserEnabled
+		if *p.Disabled {
+			action = audit.UserDisabled
+		}
+		out = append(out, audit.Entry{Action: action, TargetID: cur.ID})
+	}
+	if p.Password != nil {
+		out = append(out, audit.Entry{Action: audit.UserPasswordReset, TargetID: cur.ID})
+	}
+	return out
+}
+
 // Delete removes a user and its sessions.
 func (a *Accounts) Delete(ctx context.Context, id string) error {
+	ctx = audit.Attach(ctx, audit.Entry{Action: audit.UserDeleted, TargetID: id})
 	if err := a.o.Users.Delete(ctx, id); err != nil {
 		return err
 	}
@@ -165,6 +190,10 @@ type Service struct {
 	// DASHBOARD_FORWARDED_USER_HEADER is set; users finds that user.
 	forwarded proxyheaders.ForwardedUser
 	users     store.Users
+
+	// Audit records refused sign-ins; changes are recorded with their
+	// writes.
+	Audit *audit.Recorder
 }
 
 // Authenticate implements auth.Authenticator: an API token when the
@@ -242,10 +271,11 @@ func NewService(o ServiceOptions) (*Service, error) {
 	so := o.Session
 	so.Store = o.Store.Sessions()
 	sessions := session.New(so)
+	recorder := audit.NewRecorder(o.Store.Audit(), audit.RecorderOptions{Logger: o.Logger, Now: so.Now})
 	login, err := NewLogin(LoginOptions{
 		Users: o.Store.Users(), Sessions: sessions, Hasher: o.Hasher, Logger: o.Logger,
 		ClientLimit: o.ClientLimit, AccountLimit: o.AccountLimit, Now: so.Now,
-		Factors: o.Store.SecondFactors(), Key: o.Key,
+		Factors: o.Store.SecondFactors(), Key: o.Key, Audit: recorder,
 	})
 	if err != nil {
 		return nil, err
@@ -260,5 +290,6 @@ func NewService(o ServiceOptions) (*Service, error) {
 		Access:    o.Store.Access(),
 		forwarded: o.ForwardedUser,
 		users:     o.Store.Users(),
+		Audit:     recorder,
 	}, nil
 }

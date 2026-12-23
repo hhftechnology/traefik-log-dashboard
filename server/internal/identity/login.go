@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
@@ -63,6 +64,9 @@ type LoginOptions struct {
 	// DefaultCodeClientLimit and DefaultCodeAccountLimit.
 	CodeClientLimit  Limit
 	CodeAccountLimit Limit
+	// Audit records refused sign-ins; nil records none. Successful
+	// sign-ins and changes are recorded with the write they make.
+	Audit *audit.Recorder
 }
 
 // Login signs users in with a local username and password and changes
@@ -175,13 +179,13 @@ func (l *Login) SignIn(ctx context.Context, a SignInAttempt) (SignedIn, error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		_, _ = l.o.Hasher.Verify(l.dummy, a.Password)
-		return SignedIn{}, l.fail(ctx, a)
+		return SignedIn{}, l.fail(ctx, a, "")
 	case err != nil:
 		return SignedIn{}, err
 	}
 	ok, err := l.o.Hasher.Verify(cred.PasswordHash, a.Password)
 	if err != nil || !ok || cred.User.Disabled {
-		return SignedIn{}, l.fail(ctx, a)
+		return SignedIn{}, l.fail(ctx, a, cred.User.ID)
 	}
 	l.failures.reset(a.Username)
 	rehash := ""
@@ -203,21 +207,42 @@ func (l *Login) SignIn(ctx context.Context, a SignInAttempt) (SignedIn, error) {
 		if err := l.checkSecondFactor(ctx, cred.User, a.Client, a.TOTPCode, a.RecoveryCode); err != nil {
 			if errors.Is(err, ErrSecondFactorFailed) {
 				l.o.Logger.InfoContext(ctx, "second sign-in step refused", "client", a.Client)
+				l.refused(ctx, cred.User.ID, "second_factor")
 			}
 			return SignedIn{}, err
 		}
+		return l.start(ctx, cred.User, a.Client, a.UserAgent, rehash, factorMethod(a.RecoveryCode))
 	}
-	return l.start(ctx, cred.User, a.Client, a.UserAgent, rehash)
+	return l.start(ctx, cred.User, a.Client, a.UserAgent, rehash, "password")
+}
+
+// factorMethod names the second factor a sign-in used, for the audit log.
+func factorMethod(recovery string) string {
+	if recovery != "" {
+		return "recovery_code"
+	}
+	return "totp"
+}
+
+// refused records a refused sign-in in the audit log, rate-bounded. The
+// target is the account when the username exists; the username itself is
+// never recorded.
+func (l *Login) refused(ctx context.Context, userID, reason string) {
+	l.o.Audit.Failure(ctx, audit.Entry{Action: audit.LoginFailed, Actor: &audit.Actor{Kind: audit.ActorAnonymous},
+		TargetID: userID, Details: audit.Details{Reason: reason}})
 }
 
 // start records the sign-in and issues the session, once every factor
-// the account needs has been checked.
-func (l *Login) start(ctx context.Context, u store.User, client, userAgent, rehash string) (SignedIn, error) {
+// the account needs has been checked. method names the last factor, for
+// the audit entry stored with the new session.
+func (l *Login) start(ctx context.Context, u store.User, client, userAgent, rehash, method string) (SignedIn, error) {
 	now := l.o.Now()
 	if err := l.o.Users.RecordSignIn(ctx, u.ID, now, rehash); err != nil {
 		return SignedIn{}, err
 	}
-	secret, s, err := l.o.Sessions.Issue(ctx, u.ID, session.Meta{IPPrefix: client, UserAgent: userAgent})
+	issue := audit.Attach(ctx, audit.Entry{Action: audit.LoginSucceeded, Actor: audit.User(u.ID), TargetID: u.ID,
+		Details: audit.Details{Method: method}})
+	secret, s, err := l.o.Sessions.Issue(issue, u.ID, session.Meta{IPPrefix: client, UserAgent: userAgent})
 	if err != nil {
 		return SignedIn{}, err
 	}
@@ -230,7 +255,8 @@ func (l *Login) start(ctx context.Context, u store.User, client, userAgent, reha
 // fail counts a failure, waits the progressive delay and returns the one
 // failure answer. The log names the client only: a username next to a
 // failure would tell whoever reads the log which usernames exist.
-func (l *Login) fail(ctx context.Context, a SignInAttempt) error {
+func (l *Login) fail(ctx context.Context, a SignInAttempt, userID string) error {
+	l.refused(ctx, userID, "credentials")
 	if d := l.failures.add(a.Username, l.o.Now()); d > 0 {
 		l.o.Sleep(ctx, d)
 	}
@@ -265,6 +291,7 @@ func (l *Login) ChangePassword(ctx context.Context, userID, sessionID, client, c
 	if err != nil {
 		return fmt.Errorf("identity: hash password: %w", err)
 	}
+	ctx = audit.Attach(ctx, audit.Entry{Action: audit.PasswordChanged, Actor: audit.User(userID), TargetID: userID})
 	if _, err := l.o.Users.Update(ctx, userID, store.UserPatch{PasswordHash: &hash, KeepSessionID: sessionID}); err != nil {
 		return err
 	}

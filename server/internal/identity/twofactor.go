@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
@@ -181,14 +182,14 @@ func (l *Login) checkSecondFactor(ctx context.Context, u store.User, client, tot
 		if !ok {
 			return ErrSecondFactorFailed
 		}
-		err := l.o.Factors.UseRecoveryCode(ctx, u.ID, recoveryHash(code), now)
+		used := audit.Attach(ctx, audit.Entry{Action: audit.RecoveryCodeUsed, Actor: audit.User(u.ID), TargetID: u.ID})
+		err := l.o.Factors.UseRecoveryCode(used, u.ID, recoveryHash(code), now)
 		switch {
 		case errors.Is(err, store.ErrNotFound):
 			return ErrSecondFactorFailed
 		case err != nil:
 			return err
 		}
-		// The audit log (T09.7) records this as recovery_code.used.
 		l.o.Logger.WarnContext(ctx, "recovery code used", "user_id", u.ID, "client", client)
 		return nil
 	}
@@ -254,9 +255,12 @@ func (l *Login) CompleteSignIn(ctx context.Context, st SecondStep) (SignedIn, er
 		if counted {
 			l.o.Logger.InfoContext(ctx, "second sign-in step refused", "client", st.Client)
 		}
+		if errors.Is(err, ErrSecondFactorFailed) {
+			l.refused(ctx, cred.User.ID, "second_factor")
+		}
 		return SignedIn{}, err
 	}
-	return l.start(ctx, cred.User, st.Client, st.UserAgent, ch.rehash)
+	return l.start(ctx, cred.User, st.Client, st.UserAgent, ch.rehash, factorMethod(st.RecoveryCode))
 }
 
 // TOTPStatus is what an account shows about its second factor.
@@ -373,7 +377,8 @@ func (l *Login) ConfirmTOTP(ctx context.Context, userID, sessionID, client, code
 		return nil, ErrSecondFactorFailed
 	}
 	codes, hashes := newRecoveryCodes()
-	err = l.o.Factors.ConfirmTOTP(ctx, userID, rec.PendingCiphertext, step, now, hashes)
+	confirm := audit.Attach(ctx, audit.Entry{Action: audit.TOTPEnrolled, Actor: audit.User(userID), TargetID: userID})
+	err = l.o.Factors.ConfirmTOTP(confirm, userID, rec.PendingCiphertext, step, now, hashes)
 	switch {
 	case errors.Is(err, store.ErrConflict):
 		return nil, ErrEnrollmentChanged
@@ -385,7 +390,6 @@ func (l *Login) ConfirmTOTP(ctx context.Context, userID, sessionID, client, code
 	if _, err := l.o.Sessions.RevokeOthers(ctx, userID, sessionID); err != nil {
 		return nil, err
 	}
-	// The audit log (T09.7) records this as totp.enrolled.
 	l.o.Logger.InfoContext(ctx, "authenticator confirmed; other sessions ended", "user_id", userID)
 	return codes, nil
 }
@@ -417,13 +421,13 @@ func (l *Login) DisableTOTP(ctx context.Context, userID, client, password, totp,
 			return err
 		}
 	}
-	if err := l.o.Factors.DisableTOTP(ctx, userID); err != nil {
+	disable := audit.Attach(ctx, audit.Entry{Action: audit.TOTPDisabled, Actor: audit.User(userID), TargetID: userID})
+	if err := l.o.Factors.DisableTOTP(disable, userID); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return ErrNoEnrollment
 		}
 		return err
 	}
-	// The audit log (T09.7) records this as totp.disabled.
 	l.o.Logger.InfoContext(ctx, "authenticator removed", "user_id", userID)
 	return nil
 }
@@ -447,13 +451,13 @@ func (l *Login) RegenerateRecoveryCodes(ctx context.Context, userID, client, tot
 		return nil, err
 	}
 	codes, hashes := newRecoveryCodes()
-	if err := l.o.Factors.ReplaceRecoveryCodes(ctx, userID, hashes, l.o.Now()); err != nil {
+	replace := audit.Attach(ctx, audit.Entry{Action: audit.RecoveryCodesRegenerated, Actor: audit.User(userID), TargetID: userID})
+	if err := l.o.Factors.ReplaceRecoveryCodes(replace, userID, hashes, l.o.Now()); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, ErrNoEnrollment
 		}
 		return nil, err
 	}
-	// The audit log (T09.7) records this as recovery_codes.regenerated.
 	l.o.Logger.InfoContext(ctx, "recovery codes regenerated", "user_id", userID)
 	return codes, nil
 }
@@ -466,13 +470,14 @@ func (l *Login) ResetSecondFactor(ctx context.Context, userID string) error {
 	if !l.secondFactorReady() {
 		return store.ErrNotFound
 	}
-	if err := l.o.Factors.DisableTOTP(ctx, userID); err != nil {
+	// The acting administrator is the caller in ctx.
+	reset := audit.Attach(ctx, audit.Entry{Action: audit.TOTPReset, TargetID: userID})
+	if err := l.o.Factors.DisableTOTP(reset, userID); err != nil {
 		return err
 	}
 	if _, err := l.o.Sessions.RevokeOthers(ctx, userID, ""); err != nil {
 		return err
 	}
-	// The audit log (T09.7) records this as totp.reset.
 	l.o.Logger.WarnContext(ctx, "authenticator reset by an administrator; sessions ended", "user_id", userID)
 	return nil
 }

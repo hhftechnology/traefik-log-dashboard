@@ -32,6 +32,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -156,6 +157,8 @@ func (s *Service) Create(ctx context.Context, owner store.User, in Request) (str
 	idText := hex.EncodeToString(id[:])
 	secretText := base64.RawURLEncoding.EncodeToString(secret[:])
 	now := s.o.Now().UTC()
+	ctx = audit.Attach(ctx, audit.Entry{Action: audit.TokenCreated, TargetID: idText, Details: audit.Details{
+		Scopes: scopes, AgentIDs: agents, ExpiresInDays: int(life / (24 * time.Hour))}})
 	t, err := s.o.Store.Create(ctx, store.NewAPIToken{
 		ID: idText, UserID: owner.ID, Name: name, SecretHash: Hash(secretText),
 		Scopes: scopes, AgentIDs: agents, CreatedAt: now, ExpiresAt: now.Add(life),
@@ -220,6 +223,7 @@ func (s *Service) List(ctx context.Context, userID string) ([]store.APIToken, er
 // Revoke ends one of the user's tokens. Streams open with it end at their
 // next check; the API tells them at once (policy.Changes).
 func (s *Service) Revoke(ctx context.Context, userID, id string) error {
+	ctx = audit.Attach(ctx, audit.Entry{Action: audit.TokenRevoked, TargetID: id})
 	return s.o.Store.Revoke(ctx, userID, id, s.o.Now().UTC())
 }
 

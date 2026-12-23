@@ -519,6 +519,14 @@ var responseTypes = map[string]map[int]responseType{
 		429: {json: true, new: func() any { return new(ListApiTokens429JSONResponse) }},
 		500: {json: true, new: func() any { return new(ListApiTokens500JSONResponse) }},
 	},
+	"listAuditEvents": {
+		200: {json: true, new: func() any { return new(ListAuditEvents200JSONResponse) }},
+		400: {json: true, new: func() any { return new(ListAuditEvents400JSONResponse) }},
+		401: {json: true, new: func() any { return new(ListAuditEvents401JSONResponse) }},
+		403: {json: true, new: func() any { return new(ListAuditEvents403JSONResponse) }},
+		429: {json: true, new: func() any { return new(ListAuditEvents429JSONResponse) }},
+		500: {json: true, new: func() any { return new(ListAuditEvents500JSONResponse) }},
+	},
 	"listErrorLogs": {
 		200: {json: true, new: func() any { return new(ListErrorLogs200JSONResponse) }},
 		400: {json: true, new: func() any { return new(ListErrorLogs400JSONResponse) }},

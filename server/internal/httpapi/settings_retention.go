@@ -12,6 +12,7 @@ import (
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/analytics"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/apitime"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
@@ -104,7 +105,18 @@ func (h retentionHandlers) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadRequest, codeValidationFailed, "The body changes nothing.", nil)
 		return
 	}
-	ret, err := svc.Update(r.Context(), p)
+	var fields []string
+	for _, f := range []struct {
+		level store.SummaryLevel
+		set   bool
+	}{{store.LevelMinute, p.Minute != nil}, {store.LevelHour, p.Hour != nil}, {store.LevelDay, p.Day != nil}} {
+		if f.set {
+			fields = append(fields, analytics.RetentionFields[f.level])
+		}
+	}
+	ctx := audit.Attach(r.Context(), audit.Entry{Action: audit.SettingsChanged, TargetID: "retention",
+		Details: audit.Details{Fields: fields}})
+	ret, err := svc.Update(ctx, p)
 	var re *analytics.RetentionError
 	var fixed *analytics.RetentionFixedError
 	switch {

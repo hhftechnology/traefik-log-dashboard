@@ -68,6 +68,7 @@ warning.
 | `GET` and `PATCH /api/v1/settings/archive`, `DELETE /api/v1/settings/archive/records?confirm=purge` | the raw archive's settings, state and purge, administrators only; see "Raw archive" |
 | `GET` and `POST /api/v1/alerts/rules`, `GET`, `PATCH` and `DELETE /api/v1/alerts/rules/{ruleId}`, `POST /api/v1/alerts/rules/{ruleId}/test`, `POST /api/v1/alerts/runs`, `GET /api/v1/alerts/runs/{runId}` | alert rules, a rule's test and manual runs; see "Alerts" |
 | `GET /api/v1/geography/status`, `POST /api/v1/geography/lookup` | the GeoIP database's state, and locations for up to 100 addresses; see "GeoIP" |
+| `GET /api/v1/audit-events` | the audit log, administrators only; see "Audit log" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
@@ -131,6 +132,7 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_GEOIP_ENABLED` | `GEOIP_LOOKUP_ENABLED` | `true` | boolean; turns location lookups on |
 | `DASHBOARD_GEOIP_LOCAL_DB_PATH` | `GEOIP_LOCAL_DB_PATH` | none | path of a local MMDB file, read only; see "GeoIP" |
 | `DASHBOARD_GEOIP_RELOAD_INTERVAL` | none | `1m` | `10s` to `24h`; how often the file is checked for a replacement |
+| `DASHBOARD_AUDIT_RETENTION` | none | `365d` | `1d` to `3650d`; how long audit events are kept; see "Audit log" |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
 | `DASHBOARD_SECRET_KEY_FILE` | none | `secret.key` in the state directory, generated | absolute path of a file holding the key that encrypts authenticator secrets: base64 of 32 random bytes; see "Authenticator codes" |
 | `DASHBOARD_SESSION_IDLE_TIMEOUT` | none | `12h` | 5m to 30 days, at most `DASHBOARD_SESSION_MAX_AGE`; a session not used this long ends |
@@ -444,6 +446,40 @@ codes. SMS and email codes are not offered.
   secret can't be read. Codes are never skipped for a missing key; recovery
   codes still work, and an administrator can reset the authenticator.
 
+## Audit log
+
+The server keeps an append-only record of sensitive account, credential and
+permission changes: setup, sign-in and sign-out, refused sign-ins, password
+changes and resets, authenticator enrollment, removal and reset, recovery
+code use and regeneration, OpenID Connect sign-in and linking, session and
+API token revocation, token creation, users created, disabled, enabled,
+deleted or given a new role, agents and permissions granted or removed, and
+retention settings, the raw archive's exports, settings changes and purges,
+and agents registered, changed, deleted, imported or exported. Each event says who acted (a user, a user through an
+API token, the setup token, or an unknown caller), what it did, to which
+user, session, token or setting, when, with what outcome, the request ID and
+the caller's network (a /24 or /48, never the full address). Details are a
+fixed set of typed fields per action, such as the new and old role; no
+password, token, code, cookie, header or request body is ever stored.
+
+A change is written in the same database transaction as its audit event:
+when the event can't be stored, the change fails too. The raw archive's and
+agent management's events are written just after their change; one that
+can't be stored goes to the server log as an `audit` line. Refused sign-ins
+change nothing and are written on their own, at most 20 at once and then
+one every 6 seconds, so a flood can't fill the disk; the next one written
+counts those left out in `suppressed`.
+
+Administrators (permission `audit:read`) read the log at
+`GET /api/v1/audit-events`, newest first, with `cursor` and `limit` (at
+most 1000) and the filters `actorId`, `action`, `targetKind`, `targetId`,
+`from` and `to`. Nothing changes or deletes one event: SQLite and
+PostgreSQL refuse every `UPDATE` of the table, and on PostgreSQL an
+operator can also take `UPDATE` away from the server's role
+(`REVOKE UPDATE ON audit_events FROM <role>`). Events older than
+`DASHBOARD_AUDIT_RETENTION` (365 days by default) are deleted every hour,
+1,000 at a time.
+
 ## OpenID Connect sign-in
 
 Optional, and off unless `DASHBOARD_OIDC_ISSUER` is set. The dashboard is
@@ -613,8 +649,8 @@ fixes it with `DASHBOARD_ARCHIVE_ENABLED`; every change is audited.
   everything archived before it, in the background (resumed after a
   restart).
 - **Audit**: settings changes, purges and exports are written to the
-  server log as `audit` lines (who, what, which agent, which filters but not
-  their values) until the audit log is added.
+  audit log (who, what, which agent, which filters but not their values);
+  see "Audit log".
 
 ## Alerts
 

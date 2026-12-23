@@ -50,6 +50,7 @@ const (
 	SettingsRead       = "settings:read"
 	SettingsWrite      = "settings:write"
 	SystemRead         = "system:read"
+	AuditRead          = "audit:read"
 )
 
 // AgentCheck says how an operation's agents are authorized.

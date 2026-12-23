@@ -116,7 +116,7 @@ func newOIDCSite(t *testing.T, o oidcOptions) *oidcSite {
 			PostLogoutURL: publicURL + o.basePath + "/", BasePath: o.basePath, MobileRedirects: []string{appRedirect},
 		},
 		Store: oidcStore, Users: s.Users(), Sessions: svc.Sessions, Logger: log, HTTPClient: idp.Client(), Now: clk.now,
-		ClientLimit: open,
+		ClientLimit: open, Audit: svc.Audit,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func newOIDCSite(t *testing.T, o oidcOptions) *oidcSite {
 		Logger: log, MaxBodyBytes: 1 << 20, Setup: setup, UI: config.UISettings{BasePath: o.basePath},
 		Auth: svc.Sessions, Accounts: func() *identity.Service { return svc },
 	})
-	x := &oidcSite{site: &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token))},
+	x := &oidcSite{site: &site{api: api, store: s, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token))},
 		idp: idp, oidc: provider, store: s, clock: clk}
 	w := x.do(t, http.MethodPost, o.basePath+"/api/v1/setup", map[string]string{
 		"setupToken": x.setup, "username": adminName, "password": adminPassword,

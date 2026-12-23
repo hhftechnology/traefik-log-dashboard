@@ -50,6 +50,10 @@ tags:
     description: Notification destinations and deliveries.
   - name: settings
     description: Runtime settings of the dashboard and the web client.
+  - name: audit
+    description: >-
+      The append-only history of account, credential and permission changes
+      (administrators).
 
 # Server-side limits per operation class. Each operation names one in
 # x-timeout-class. A request that runs past its limit ends with 504
@@ -99,6 +103,7 @@ x-permissions:
   settings:read: {description: Read the dashboard's runtime settings., roles: [admin]}
   settings:write: {description: Change the dashboard's runtime settings., roles: [admin]}
   system:read: {description: Read build and version details of the dashboard and its agents., roles: [viewer, operator, admin]}
+  audit:read: {description: Read the audit log of account, credential and permission changes., roles: [admin]}
 
 paths:
   /health/live:
@@ -1037,6 +1042,79 @@ paths:
           description: Roles.
           headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
           content: {application/json: {schema: {$ref: '#/components/schemas/RoleList'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /audit-events:
+    get:
+      operationId: listAuditEvents
+      tags: [audit]
+      summary: List audit events
+      description: >-
+        Sensitive account, credential and permission changes and refused
+        sign-ins, newest first: who did what, to what, when and with what
+        outcome. Events never hold a password, token, code, header or
+        request body. They are kept for DASHBOARD_AUDIT_RETENTION (365 days
+        by default) and never changed.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: audit:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - name: actorId
+          in: query
+          required: false
+          description: Only events by this user.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: action
+          in: query
+          required: false
+          description: Only events of this action.
+          schema:
+            $ref: '#/components/schemas/AuditAction'
+        - name: targetKind
+          in: query
+          required: false
+          description: Only events about this kind of target.
+          schema:
+            $ref: '#/components/schemas/AuditTargetKind'
+        - name: targetId
+          in: query
+          required: false
+          description: Only events about this target.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: from
+          in: query
+          required: false
+          description: Only events at or after this time.
+          schema:
+            $ref: '#/components/schemas/Timestamp'
+        - name: to
+          in: query
+          required: false
+          description: Only events before this time.
+          schema:
+            $ref: '#/components/schemas/Timestamp'
+      responses:
+        '200':
+          description: A page of audit events.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AuditEventPage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4832,6 +4910,253 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/User'
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+    AuditAction:
+      type: string
+      description: What an audit event records.
+      enum:
+      - agent.created
+      - agent.deleted
+      - agent.exported
+      - agent.imported
+      - agent.updated
+      - archive.export
+      - archive.purge
+      - archive.settings.update
+      - auth.login.failed
+      - auth.login.succeeded
+      - auth.logout
+      - auth.oidc.linked
+      - auth.oidc.login.failed
+      - auth.oidc.login.succeeded
+      - auth.password_changed
+      - auth.recovery_code.used
+      - auth.recovery_codes.regenerated
+      - auth.totp.disabled
+      - auth.totp.enrolled
+      - auth.totp.reset
+      - grant.added
+      - grant.removed
+      - session.revoked
+      - settings.changed
+      - setup.completed
+      - token.created
+      - token.revoked
+      - user.created
+      - user.deleted
+      - user.disabled
+      - user.enabled
+      - user.password_reset
+      - user.role_changed
+    AuditTargetKind:
+      type: string
+      description: The kind of thing an audit event is about.
+      enum:
+      - user
+      - session
+      - token
+      - settings
+      - agent
+    AuditEvent:
+      type: object
+      description: >-
+        One audited change or refused sign-in. details holds only the
+        fields its action records, never a secret.
+      required:
+      - id
+      - at
+      - actorKind
+      - actorId
+      - action
+      - targetKind
+      - targetId
+      - outcome
+      - requestId
+      - ipPrefix
+      - details
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        actorKind:
+          type: string
+          enum:
+          - user
+          - api_token
+          - setup_token
+          - anonymous
+          description: >-
+            Who acted: a signed-in user, a user through an API token,
+            whoever held the setup token, or a caller the server does not
+            know.
+        actorId:
+          type:
+          - string
+          - 'null'
+          description: The acting user; null for setup and unknown callers.
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$
+        action:
+          $ref: '#/components/schemas/AuditAction'
+        targetKind:
+          type:
+          - string
+          - 'null'
+          description: The kind of target, one of AuditTargetKind; null when the action has none.
+          pattern: ^[a-z_]{1,32}$
+        targetId:
+          type:
+          - string
+          - 'null'
+          description: The user, session, token, setting or agent; null when unknown.
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$
+        outcome:
+          type: string
+          enum:
+          - success
+          - failure
+        requestId:
+          type:
+          - string
+          - 'null'
+          description: The request that made the change.
+          pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+        ipPrefix:
+          type:
+          - string
+          - 'null'
+          description: The caller's network (a /24 or /48), never the full address.
+          maxLength: 64
+        details:
+          $ref: '#/components/schemas/AuditDetails'
+    AuditDetails:
+      type: object
+      description: The fields an action records. Each action sets only its own.
+      additionalProperties: false
+      properties:
+        role:
+          $ref: '#/components/schemas/Role'
+        oldRole:
+          $ref: '#/components/schemas/Role'
+        method:
+          type: string
+          enum:
+          - password
+          - totp
+          - recovery_code
+          - oidc
+        reason:
+          type: string
+          enum:
+          - credentials
+          - second_factor
+          - access_denied
+          - not_linked
+          - link_conflict
+          - sign_in_failed
+        client:
+          type: string
+          enum:
+          - web
+          - mobile
+        scope:
+          type: string
+          enum:
+          - one
+          - others
+          - all
+        userId:
+          $ref: '#/components/schemas/Id'
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+        agentIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+        allAgents:
+          type: boolean
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+        fields:
+          type: array
+          items:
+            type: string
+            maxLength: 64
+        suppressed:
+          type: integer
+          minimum: 1
+          description: Refused sign-ins left out before this one because they came too fast.
+        format:
+          type: string
+          description: An archive export's format (csv, ndjson) or an agent import's (v4, v3-browser).
+          enum:
+          - csv
+          - ndjson
+          - v4
+          - v3-browser
+        records:
+          type: integer
+          minimum: 1
+          description: Records an archive export held, or agents an agent export listed.
+        truncated:
+          type: boolean
+          description: The export stopped at its cap.
+        filters:
+          type: array
+          description: Names of the filters an export used, never their values.
+          items:
+            type: string
+            maxLength: 64
+        queryStrings:
+          type: boolean
+          description: The export held query strings.
+        tokenSet:
+          type: boolean
+          description: A new agent was given a token (never the token itself).
+        disabled:
+          type: boolean
+          description: A new agent starts disabled.
+        bulk:
+          type: boolean
+          description: The change came from a bulk call.
+        created:
+          type: integer
+          minimum: 1
+          description: Agents an import created.
+        updated:
+          type: integer
+          minimum: 1
+          description: Agents an import replaced.
+        skipped:
+          type: integer
+          minimum: 1
+          description: Import entries not created.
+        onConflict:
+          type: string
+          description: What an import did with an address already registered.
+          enum:
+          - skip
+          - replace
+    AuditEventPage:
+      type: object
+      description: A page of audit events, newest first.
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
         nextCursor:
           $ref: '#/components/schemas/NextCursor'
     RoleList:
