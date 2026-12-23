@@ -195,7 +195,7 @@ const interval = setInterval(fetchLogs, 5000); // 5 seconds
 
 ### Theme
 
-The dashboard supports dark mode through Tailwind CSS. Customize colors in `tailwind.config.js`.
+The dashboard uses the YADS theme (`src/yads/styles/theme.css`, vendored at a pinned commit) on Tailwind CSS 4. Light, dark or system mode is kept per browser by `src/utils/stores/theme-store.ts`. See `src/yads/YADS-MANIFEST.json` for the pinned YADS commit and `scripts/yads-vendor.mjs` to update it.
 
 ## Troubleshooting
 

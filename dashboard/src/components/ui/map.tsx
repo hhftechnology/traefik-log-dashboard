@@ -61,7 +61,7 @@ import {
     Undo2Icon,
     WaypointsIcon,
 } from "lucide-react"
-import { useTheme } from "next-themes"
+import { useTheme } from "@/utils/stores/theme-store"
 import {
     createContext,
     useContext,

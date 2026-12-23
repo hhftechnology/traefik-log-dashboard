@@ -1,12 +1,12 @@
-import { ThemeProvider } from 'next-themes';
 import { AgentProvider } from '@/utils/contexts/AgentContext';
 import { FilterProvider } from '@/utils/contexts/FilterContext';
 import { ConfigProvider } from '@/utils/contexts/ConfigContext';
 import { LogProvider } from '@/utils/contexts/LogContext';
 
 export default function Providers({ children }: { children: React.ReactNode }) {
+  // Theme: the app-owned store started in main.tsx replaced next-themes.
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <>
       <ConfigProvider>
         <AgentProvider>
           <FilterProvider>
@@ -16,6 +16,6 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           </FilterProvider>
         </AgentProvider>
       </ConfigProvider>
-    </ThemeProvider>
+    </>
   );
 }
