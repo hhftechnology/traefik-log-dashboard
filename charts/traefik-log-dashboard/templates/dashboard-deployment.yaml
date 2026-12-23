@@ -18,6 +18,9 @@ spec:
   # the new one starts, so the store never has two writers.
   strategy:
     type: Recreate
+    # A client-side upgrade drops the RollingUpdate settings a v3 install
+    # left on the object. Server-side apply ignores this line; see NOTES.txt.
+    rollingUpdate: null
   selector:
     matchLabels:
       {{- include "traefik-log-dashboard.dashboard.selectorLabels" . | nindent 6 }}

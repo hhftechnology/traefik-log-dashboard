@@ -25,3 +25,8 @@ Traefik Log Dashboard {{ .Chart.AppVersion }} is installed in the namespace {{ .
 Storage: {{ if eq .Values.dashboard.database.store "postgres" }}PostgreSQL, URL from the Secret {{ .Values.dashboard.database.existingSecret }}. A state folder that already holds a SQLite store refuses PostgreSQL; v4 does not move data between engines.{{ else }}SQLite on the claim {{ default "dashboard-data" .Values.dashboard.persistence.existingClaim }}. One dashboard pod at a time (Recreate); two need PostgreSQL.{{ end }}
 v4 keeps its state under /data/v4 in each claim. Files that v3 wrote there are detected and left as they are.
 The agent reads {{ .Values.agent.logHostPath }} on its node, read-only. Pin it to Traefik's node with agent.nodeSelector or agent.affinity.
+
+Upgrading from the v3 chart: a release that Helm 4 installed with server-side
+apply refuses the switch to the Recreate strategy ("spec.strategy.rollingUpdate:
+Forbidden"); run that one upgrade with --server-side=false. helm uninstall
+keeps the namespace and both claims.

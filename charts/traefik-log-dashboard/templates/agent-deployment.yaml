@@ -11,6 +11,9 @@ spec:
   # agents never write the same checkpoints.
   strategy:
     type: Recreate
+    # A client-side upgrade drops the RollingUpdate settings a v3 install
+    # left on the object. Server-side apply ignores this line; see NOTES.txt.
+    rollingUpdate: null
   selector:
     matchLabels:
       {{- include "traefik-log-dashboard.agent.selectorLabels" . | nindent 6 }}

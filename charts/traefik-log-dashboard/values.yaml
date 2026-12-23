@@ -5,8 +5,10 @@
 # refuses unknown keys, so a values file written for v3 fails loudly instead
 # of being ignored.
 
-# -- Namespace for every resource, created by the chart when createNamespace
-# is true.
+# -- Namespace for every resource. The chart creates it when createNamespace
+# is true and it is not the release's own namespace (for that one, use
+# helm install --create-namespace). helm uninstall keeps the namespace and
+# both claims, so state survives; delete them yourself to remove it.
 namespace: traefik-dashboard
 createNamespace: true
 
@@ -78,7 +80,12 @@ agent:
   # 460MiB for 512Mi.
   goMemLimit: ""
 
-  # The image's own user. fsGroup makes the claim writable for it.
+  # The image's own user. fsGroup makes the claim writable for it on storage
+  # that applies fsGroup (most block storage). Storage that ignores it
+  # (hostPath, local-path, many NFS servers) needs the claim's top folder
+  # writable by user 65532: local-path makes it so (mode 0777); otherwise
+  # change it once, or the agent stops with "mkdir /data/v4: permission
+  # denied" and the dashboard stays unready.
   podSecurityContext:
     runAsUser: 65532
     runAsGroup: 65532

@@ -4,6 +4,9 @@ kind: PersistentVolumeClaim
 metadata:
   name: agent-position-data
   namespace: {{ .Values.namespace }}
+  annotations:
+    # helm uninstall keeps the claim and the state in it.
+    helm.sh/resource-policy: keep
   labels:
     {{- include "traefik-log-dashboard.agent.labels" . | nindent 4 }}
 spec:
