@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/token"
@@ -16,9 +17,6 @@ import (
 // AccountsOptions are what NewAccounts needs.
 type AccountsOptions struct {
 	Users store.Users
-	// Bus receives a revocation when a change ends a user's sessions or
-	// tokens, so open streams end; nil publishes nothing.
-	Bus *session.Bus
 	// Hasher hashes new passwords; nil means NewArgon2id.
 	Hasher PasswordHasher
 	Logger *slog.Logger
@@ -96,15 +94,10 @@ func (a *Accounts) Update(ctx context.Context, id string, p AccountPatch) (store
 		}
 		sp.PasswordHash = &hash
 	}
-	cur, err := a.o.Users.Get(ctx, id)
-	if err != nil {
-		return store.User{}, err
-	}
 	u, err := a.o.Users.Update(ctx, id, sp)
 	if err != nil {
 		return store.User{}, err
 	}
-	a.publish(id, store.PlanUserChange(cur, sp))
 	a.o.Logger.InfoContext(ctx, "user changed", "user_id", u.ID, "role", u.Role, "disabled", u.Disabled,
 		"password_reset", p.Password != nil)
 	return u, nil
@@ -115,19 +108,8 @@ func (a *Accounts) Delete(ctx context.Context, id string) error {
 	if err := a.o.Users.Delete(ctx, id); err != nil {
 		return err
 	}
-	a.o.Bus.Publish(session.Event{Kind: session.UserDisabled, UserID: id})
 	a.o.Logger.InfoContext(ctx, "user deleted", "user_id", id)
 	return nil
-}
-
-// publish tells open streams about what a user change ended.
-func (a *Accounts) publish(id string, ch store.UserChange) {
-	switch {
-	case ch.RevokeTokens:
-		a.o.Bus.Publish(session.Event{Kind: session.UserDisabled, UserID: id})
-	case ch.RevokeSessions:
-		a.o.Bus.Publish(session.Event{Kind: session.SessionRevoked, UserID: id})
-	}
 }
 
 // Get returns one user.
@@ -158,7 +140,6 @@ func (a *Accounts) ResetPassword(ctx context.Context, username string) (string, 
 	if err != nil {
 		return "", store.User{}, err
 	}
-	a.o.Bus.Publish(session.Event{Kind: session.SessionRevoked, UserID: u.ID})
 	return password, u, nil
 }
 
@@ -168,8 +149,8 @@ type Service struct {
 	Accounts *Accounts
 	Sessions *session.Manager
 	Tokens   *token.Service
-	// Bus carries every revocation the service makes to open streams.
-	Bus *session.Bus
+	// Access holds each user's agents and grants (T09.6).
+	Access store.Access
 }
 
 // Authenticate implements auth.Authenticator: an API token when the
@@ -206,10 +187,8 @@ func NewService(o ServiceOptions) (*Service, error) {
 	if o.Hasher == nil {
 		o.Hasher = NewArgon2id()
 	}
-	bus := session.NewBus()
 	so := o.Session
 	so.Store = o.Store.Sessions()
-	so.Bus = bus
 	sessions := session.New(so)
 	login, err := NewLogin(LoginOptions{
 		Users: o.Store.Users(), Sessions: sessions, Hasher: o.Hasher, Logger: o.Logger,
@@ -220,11 +199,11 @@ func NewService(o ServiceOptions) (*Service, error) {
 	}
 	return &Service{
 		Login:    login,
-		Accounts: NewAccounts(AccountsOptions{Users: o.Store.Users(), Bus: bus, Hasher: o.Hasher, Logger: o.Logger}),
+		Accounts: NewAccounts(AccountsOptions{Users: o.Store.Users(), Hasher: o.Hasher, Logger: o.Logger}),
 		Sessions: sessions,
 		Tokens: token.New(token.Options{
-			Store: o.Store.APITokens(), Permissions: Permissions, AgentKnown: o.AgentKnown, Bus: bus, Now: so.Now,
+			Store: o.Store.APITokens(), Policy: policy.StoreSource{Access: o.Store.Access()}, AgentKnown: o.AgentKnown, Now: so.Now,
 		}),
-		Bus: bus,
+		Access: o.Store.Access(),
 	}, nil
 }

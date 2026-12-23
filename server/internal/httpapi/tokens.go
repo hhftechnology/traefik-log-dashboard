@@ -8,7 +8,6 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/apitime"
-	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -27,97 +26,6 @@ const (
 	listUserSessionsRoute    = http.MethodGet + " " + BaseURL + "/users/{userId}/sessions"
 	revokeUserSessionRoute   = http.MethodDelete + " " + BaseURL + "/users/{userId}/sessions/{sessionId}"
 )
-
-// routePermissions is the x-permission of every protected operation in
-// api/openapi.yaml; TestRoutePermissionsMatchContract keeps the two in
-// step. An API token request may use a route only when the token's
-// effective scopes hold its permission. The role and permission work
-// (T09.6) checks signed-in users against the same names.
-var routePermissions = map[string]string{
-	http.MethodGet + " " + BaseURL + "/agents":                                           "agents:read",
-	http.MethodPost + " " + BaseURL + "/agents":                                          "agents:write",
-	http.MethodPost + " " + BaseURL + "/agents/bulk":                                     "agents:write",
-	http.MethodGet + " " + BaseURL + "/agents/export":                                    "agents:write",
-	http.MethodPost + " " + BaseURL + "/agents/import":                                   "agents:write",
-	http.MethodDelete + " " + BaseURL + "/agents/{agentId}":                              "agents:write",
-	http.MethodGet + " " + BaseURL + "/agents/{agentId}":                                 "agents:read",
-	http.MethodPatch + " " + BaseURL + "/agents/{agentId}":                               "agents:write",
-	http.MethodGet + " " + BaseURL + "/agents/{agentId}/health":                          "agents:read",
-	http.MethodPost + " " + BaseURL + "/agents/{agentId}/health/check":                   "agents:read",
-	http.MethodGet + " " + BaseURL + "/agents/{agentId}/log-files":                       "log-files:read",
-	http.MethodGet + " " + BaseURL + "/agents/{agentId}/log-files/{fileName}":            "log-files:read",
-	http.MethodGet + " " + BaseURL + "/agents/{agentId}/logs/access":                     "logs:read",
-	http.MethodGet + " " + BaseURL + "/agents/{agentId}/logs/access/export":              "logs:export",
-	http.MethodGet + " " + BaseURL + "/agents/{agentId}/logs/access/{recordId}":          "logs:read-sensitive",
-	http.MethodGet + " " + BaseURL + "/agents/{agentId}/logs/error":                      "logs:read",
-	http.MethodGet + " " + BaseURL + "/agents/{agentId}/logs/stream":                     "logs:read",
-	http.MethodGet + " " + BaseURL + "/agents/{agentId}/system":                          "metrics:read",
-	http.MethodGet + " " + BaseURL + "/alerts/history":                                   "alerts:read",
-	http.MethodGet + " " + BaseURL + "/alerts/history/stats":                             "alerts:read",
-	http.MethodGet + " " + BaseURL + "/alerts/rules":                                     "alerts:read",
-	http.MethodPost + " " + BaseURL + "/alerts/rules":                                    "alerts:write",
-	http.MethodDelete + " " + BaseURL + "/alerts/rules/{ruleId}":                         "alerts:write",
-	http.MethodGet + " " + BaseURL + "/alerts/rules/{ruleId}":                            "alerts:read",
-	http.MethodPatch + " " + BaseURL + "/alerts/rules/{ruleId}":                          "alerts:write",
-	http.MethodPost + " " + BaseURL + "/alerts/rules/{ruleId}/test":                      "alerts:write",
-	http.MethodPost + " " + BaseURL + "/alerts/runs":                                     "alerts:write",
-	http.MethodGet + " " + BaseURL + "/alerts/runs/{runId}":                              "alerts:read",
-	http.MethodGet + " " + BaseURL + "/geography/countries":                              "geography:read",
-	http.MethodPost + " " + BaseURL + "/geography/lookup":                                "geography:read",
-	http.MethodGet + " " + BaseURL + "/geography/status":                                 "geography:read",
-	http.MethodGet + " " + BaseURL + "/me/agent-selection":                               "account:read",
-	http.MethodPut + " " + BaseURL + "/me/agent-selection":                               "account:write",
-	http.MethodPost + " " + BaseURL + "/me/password":                                     "account:write",
-	http.MethodGet + " " + BaseURL + "/me/tokens":                                        "account:read",
-	http.MethodPost + " " + BaseURL + "/me/tokens":                                       "account:write",
-	http.MethodDelete + " " + BaseURL + "/me/tokens/{tokenId}":                           "account:write",
-	http.MethodGet + " " + BaseURL + "/metrics/clients":                                  "metrics:read",
-	http.MethodGet + " " + BaseURL + "/metrics/system":                                   "metrics:read",
-	http.MethodGet + " " + BaseURL + "/metrics/traffic":                                  "metrics:read",
-	http.MethodGet + " " + BaseURL + "/notifications/deliveries":                         "notifications:read",
-	http.MethodGet + " " + BaseURL + "/notifications/destinations":                       "notifications:read",
-	http.MethodPost + " " + BaseURL + "/notifications/destinations":                      "notifications:write",
-	http.MethodPost + " " + BaseURL + "/notifications/destinations/test":                 "notifications:write",
-	http.MethodDelete + " " + BaseURL + "/notifications/destinations/{destinationId}":    "notifications:write",
-	http.MethodGet + " " + BaseURL + "/notifications/destinations/{destinationId}":       "notifications:read",
-	http.MethodPatch + " " + BaseURL + "/notifications/destinations/{destinationId}":     "notifications:write",
-	http.MethodPost + " " + BaseURL + "/notifications/destinations/{destinationId}/test": "notifications:write",
-	http.MethodGet + " " + BaseURL + "/overview":                                         "metrics:read",
-	http.MethodGet + " " + BaseURL + "/roles":                                            "users:read",
-	http.MethodDelete + " " + BaseURL + "/sessions":                                      "account:write",
-	http.MethodGet + " " + BaseURL + "/sessions":                                         "account:read",
-	http.MethodDelete + " " + BaseURL + "/sessions/current":                              "account:write",
-	http.MethodGet + " " + BaseURL + "/sessions/current":                                 "account:read",
-	http.MethodDelete + " " + BaseURL + "/sessions/{sessionId}":                          "account:write",
-	http.MethodGet + " " + BaseURL + "/settings":                                         "settings:read",
-	http.MethodPatch + " " + BaseURL + "/settings":                                       "settings:write",
-	http.MethodGet + " " + BaseURL + "/users":                                            "users:read",
-	http.MethodPost + " " + BaseURL + "/users":                                           "users:write",
-	http.MethodDelete + " " + BaseURL + "/users/{userId}":                                "users:write",
-	http.MethodGet + " " + BaseURL + "/users/{userId}":                                   "users:read",
-	http.MethodPatch + " " + BaseURL + "/users/{userId}":                                 "users:write",
-	http.MethodGet + " " + BaseURL + "/users/{userId}/sessions":                          "users:read",
-	http.MethodDelete + " " + BaseURL + "/users/{userId}/sessions/{sessionId}":           "users:write",
-	http.MethodGet + " " + BaseURL + "/versions":                                         "system:read",
-}
-
-// tokenScopeAllows reports whether a token's effective scopes hold the
-// route's permission. A session caller is not checked here.
-func tokenScopeAllows(p auth.Principal, pattern string) bool {
-	if p.TokenID == "" {
-		return true
-	}
-	perm, ok := routePermissions[pattern]
-	if !ok {
-		return false
-	}
-	for _, sc := range p.Scopes {
-		if sc == perm {
-			return true
-		}
-	}
-	return false
-}
 
 func tokenJSON(t store.APIToken) gen.ApiToken {
 	out := gen.ApiToken{
@@ -220,6 +128,7 @@ func (h accountHandlers) revokeToken(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		h.storeFailure(w, r, "revoke token", err)
 	default:
+		h.changed(p.ID) // streams open with the token end
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -237,6 +146,7 @@ func (h accountHandlers) revokeOtherSessions(w http.ResponseWriter, r *http.Requ
 		h.storeFailure(w, r, "revoke sessions", err)
 		return
 	}
+	h.changed(p.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -271,13 +181,15 @@ func (h accountHandlers) revokeUserSession(w http.ResponseWriter, r *http.Reques
 	if svc == nil {
 		return
 	}
-	err := svc.Sessions.Revoke(r.Context(), r.PathValue("userId"), r.PathValue("sessionId"))
+	userID := r.PathValue("userId")
+	err := svc.Sessions.Revoke(r.Context(), userID, r.PathValue("sessionId"))
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, r, http.StatusNotFound, codeNotFound, "No such session of that user.", nil)
 	case err != nil:
 		h.storeFailure(w, r, "revoke session", err)
 	default:
+		h.changed(userID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

@@ -37,5 +37,7 @@ func (a *Authenticator) Authenticate(r *http.Request) (auth.Principal, error) {
 	if !ok || subtle.ConstantTimeCompare([]byte(token), a.token) != 1 {
 		return auth.Principal{}, auth.ErrUnauthenticated
 	}
-	return auth.Principal{ID: PrincipalID}, nil
+	// The test identity is an administrator: it reads every agent's
+	// stream, which is all it exists for.
+	return auth.Principal{ID: PrincipalID, Role: "admin"}, nil
 }

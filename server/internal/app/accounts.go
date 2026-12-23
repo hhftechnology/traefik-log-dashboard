@@ -8,6 +8,7 @@ import (
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 )
 
 // pruneEvery is how often ended sessions are deleted from the store.
@@ -31,15 +32,13 @@ func (s *accountsSlot) Authenticate(r *http.Request) (auth.Principal, error) {
 	return svc.Authenticate(r)
 }
 
-// Watch implements the stream's revocation watcher over the account
-// service's bus. Before the service is in place nobody can be signed in,
-// so there is nothing to watch.
-func (s *accountsSlot) Watch(p auth.Principal) (<-chan struct{}, func()) {
-	svc := s.get()
-	if svc == nil {
-		return nil, func() {}
+// Subject implements policy.Source with each user's stored agents and
+// grants. Before the store opens it knows roles only.
+func (s *accountsSlot) Subject(ctx context.Context, p auth.Principal) (policy.Subject, error) {
+	if svc := s.get(); svc != nil {
+		return policy.StoreSource{Access: svc.Access}.Subject(ctx, p)
 	}
-	return svc.Bus.Watch(p)
+	return policy.RoleOnly{}.Subject(ctx, p)
 }
 
 // UseAccounts puts sign-in, sessions and user administration in place,

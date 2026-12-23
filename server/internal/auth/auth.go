@@ -25,27 +25,14 @@ type Principal struct {
 	// TokenID is the public ID of the API token the request came with;
 	// empty when it came with another credential.
 	TokenID string
-	// Scopes are, for a token, the permissions this request may use: the
-	// token's scopes that its owner still holds. Nil for a session.
+	// Scopes narrow what the credential may do to the permissions listed,
+	// within what the user holds. Nil means it is not narrowed, as for a
+	// session; an API token sets its scopes.
 	Scopes []string
-	// AgentIDs limits a token to these agents; nil means no limit beyond
-	// its owner's.
+	// AgentIDs limits an API token to these agents, within the ones its
+	// user may see; nil means the credential is not limited, as for a
+	// session or a token without a list.
 	AgentIDs []string
-}
-
-// AllowsAgent reports whether the credential may reach the agent. It only
-// applies a token's own agent limit; the owner's agent access is the role
-// and permission work's (T09.6).
-func (p Principal) AllowsAgent(id string) bool {
-	if p.AgentIDs == nil {
-		return true
-	}
-	for _, a := range p.AgentIDs {
-		if a == id {
-			return true
-		}
-	}
-	return false
 }
 
 type principalKey struct{}

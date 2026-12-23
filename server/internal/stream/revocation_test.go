@@ -10,6 +10,7 @@ import (
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	sess "github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -18,11 +19,13 @@ import (
 )
 
 // accounts is the real account service over a SQLite store, with one
-// operator to stream as.
+// operator who may see every agent to stream as. changes is what the API
+// tells when it revokes something.
 type accounts struct {
-	svc  *identity.Service
-	st   store.Store
-	user store.User
+	svc     *identity.Service
+	st      store.Store
+	user    store.User
+	changes *policy.Changes
 }
 
 func newAccounts(t *testing.T) *accounts {
@@ -46,7 +49,10 @@ func newAccounts(t *testing.T) *accounts {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &accounts{svc: svc, st: s, user: u}
+	if err := s.Access().Set(ctx, u.ID, store.UserAccess{AllAgents: true}, u.ID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	return &accounts{svc: svc, st: s, user: u, changes: policy.NewChanges()}
 }
 
 func (a *accounts) token(t *testing.T, scopes []string, agents []string) (string, store.APIToken) {
@@ -59,12 +65,14 @@ func (a *accounts) token(t *testing.T, scopes []string, agents []string) (string
 }
 
 // withAccounts makes the harness authenticate with the account service and
-// end streams on its revocations.
-func withAccounts(a *accounts, bus bool) harnessOption {
+// its stored access, and, when told is set, wake streams on changes as the
+// API does.
+func withAccounts(a *accounts, told bool) harnessOption {
 	return func(o *Options, _ *agentclient.Options) {
 		o.Auth = a.svc
-		if bus {
-			o.Revocations = a.svc.Bus
+		o.Policy = policy.StoreSource{Access: a.svc.Access}
+		if told {
+			o.Changes = a.changes
 		}
 	}
 }
@@ -94,15 +102,12 @@ func TestRevokedTokenEndsActiveStream(t *testing.T) {
 	c := h.open(map[string]string{token.Header: text})
 	c.expect("checkpoint")
 	agent.next(t)
-	if a.svc.Bus.Watching() != 1 {
-		t.Fatalf("%d streams watching, want 1", a.svc.Bus.Watching())
-	}
 	start := time.Now()
 	if err := a.svc.Tokens.Revoke(context.Background(), a.user.ID, tok.ID); err != nil {
 		t.Fatal(err)
 	}
+	a.changes.Changed(a.user.ID)
 	expectRevoked(t, c, start, 2*time.Second)
-	waitFor(t, "the stream to stop watching", func() bool { return a.svc.Bus.Watching() == 0 })
 	resp := h.get(t.Context(), "/api/v1/agents/"+testAgent+"/logs/stream", map[string]string{token.Header: text})
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusUnauthorized {
@@ -126,6 +131,7 @@ func TestDeviceSessionRevokeImmediate(t *testing.T) {
 	if err := a.svc.Sessions.Revoke(context.Background(), a.user.ID, s.ID); err != nil {
 		t.Fatal(err)
 	}
+	a.changes.Changed(a.user.ID)
 	expectRevoked(t, c, start, 2*time.Second)
 }
 
@@ -151,11 +157,12 @@ func TestDisabledUserEndsStreams(t *testing.T) {
 	if _, err := a.svc.Accounts.Update(context.Background(), a.user.ID, identity.AccountPatch{Disabled: &yes}); err != nil {
 		t.Fatal(err)
 	}
+	a.changes.Changed(a.user.ID)
 	expectRevoked(t, byToken, start, 2*time.Second)
 	expectRevoked(t, bySession, start, 2*time.Second)
 }
 
-// TestStreamRecheckEndsWithoutBus: a revocation the bus never carries,
+// TestStreamRecheckEndsWithoutBus: a revocation nobody is told about,
 // such as one written by the admin command, ends the stream at the next
 // re-check.
 func TestStreamRecheckEndsWithoutBus(t *testing.T) {
@@ -208,6 +215,7 @@ func TestRevocationLatency(t *testing.T) {
 		if err := a.svc.Tokens.Revoke(context.Background(), a.user.ID, tok.ID); err != nil {
 			t.Fatal(err)
 		}
+		a.changes.Changed(a.user.ID)
 		took = append(took, expectRevoked(t, c, start, 2*time.Second))
 	}
 	slices.Sort(took)

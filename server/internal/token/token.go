@@ -5,9 +5,10 @@
 // the API; the store keeps only the SHA-256 of the 256-bit secret, and the
 // full token is shown once, when it is created. A token carries scopes
 // (permission names from the contract) and may be limited to some agents.
-// Each request may use only the scopes its owner still holds, so a token
-// never outlives its owner's permissions; a disabled or deleted owner's
-// tokens stop working.
+// The policy (package policy) lets each request use only the scopes its
+// owner still holds, on agents its owner may still see, so a token never
+// outlives its owner's permissions; a disabled or deleted owner's tokens
+// stop working.
 //
 // Clients send a token as "Authorization: Bearer <token>" or in the
 // X-TLD-Token header. A Basic Auth proxy in front of the dashboard owns
@@ -32,7 +33,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
-	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
 
@@ -81,14 +82,11 @@ func (e *InputError) Error() string { return "token: " + e.Field + ": " + e.Mess
 // Options are what New needs.
 type Options struct {
 	Store store.APITokens
-	// Permissions returns the permissions a role holds now. A token's
-	// scopes are checked against it at creation and on every request.
-	Permissions func(role string) []string
+	// Policy tells what the owner holds, role and grants, when a token is
+	// made: its scopes must be among them. Nil means policy.RoleOnly.
+	Policy policy.Source
 	// AgentKnown reports whether an agent exists; nil accepts any ID.
 	AgentKnown func(ctx context.Context, id string) (bool, error)
-	// Bus receives a revocation for each token revoked here; nil
-	// publishes nothing.
-	Bus *session.Bus
 	// Now returns the current time; nil means time.Now.
 	Now func() time.Time
 }
@@ -103,8 +101,8 @@ func New(o Options) *Service {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	if o.Permissions == nil {
-		o.Permissions = func(string) []string { return nil }
+	if o.Policy == nil {
+		o.Policy = policy.RoleOnly{}
 	}
 	return &Service{o: o}
 }
@@ -132,7 +130,11 @@ func (s *Service) Create(ctx context.Context, owner store.User, in Request) (str
 	if name == "" || utf8.RuneCountInString(name) > store.MaxTokenNameLen || !utf8.ValidString(name) {
 		return "", store.APIToken{}, &InputError{"name", fmt.Sprintf("must be 1 to %d characters", store.MaxTokenNameLen)}
 	}
-	scopes, err := s.checkScopes(owner.Role, in.Scopes)
+	sub, err := s.o.Policy.Subject(ctx, auth.Principal{ID: owner.ID, Username: owner.Username, Role: owner.Role})
+	if err != nil {
+		return "", store.APIToken{}, err
+	}
+	scopes, err := checkScopes(sub.Permissions(), in.Scopes)
 	if err != nil {
 		return "", store.APIToken{}, err
 	}
@@ -166,11 +168,10 @@ func (s *Service) Create(ctx context.Context, owner store.User, in Request) (str
 
 // checkScopes keeps each scope once, sorted, and refuses one the owner
 // does not hold: a token never starts with more than its owner has.
-func (s *Service) checkScopes(role string, scopes []string) ([]string, error) {
+func checkScopes(held, scopes []string) ([]string, error) {
 	if len(scopes) == 0 || len(scopes) > store.MaxTokenScopes {
 		return nil, &InputError{"scopes", fmt.Sprintf("must name 1 to %d permissions", store.MaxTokenScopes)}
 	}
-	held := s.o.Permissions(role)
 	out := make([]string, 0, len(scopes))
 	for _, sc := range scopes {
 		if !slices.Contains(held, sc) {
@@ -216,13 +217,10 @@ func (s *Service) List(ctx context.Context, userID string) ([]store.APIToken, er
 	return s.o.Store.List(ctx, userID, s.o.Now().UTC())
 }
 
-// Revoke ends one of the user's tokens and the streams open with it.
+// Revoke ends one of the user's tokens. Streams open with it end at their
+// next check; the API tells them at once (policy.Changes).
 func (s *Service) Revoke(ctx context.Context, userID, id string) error {
-	if err := s.o.Store.Revoke(ctx, userID, id, s.o.Now().UTC()); err != nil {
-		return err
-	}
-	s.o.Bus.Publish(session.Event{Kind: session.TokenRevoked, UserID: userID, TokenID: id})
-	return nil
+	return s.o.Store.Revoke(ctx, userID, id, s.o.Now().UTC())
 }
 
 // looksLike reports whether v is shaped like a token, without checking it.
@@ -310,19 +308,14 @@ func (s *Service) Authenticate(r *http.Request) (auth.Principal, error) {
 			return auth.Principal{}, err
 		}
 	}
+	// The policy intersects the scopes with what the owner holds at each
+	// request, and the agents with the ones the owner may see.
+	scopes := t.Scopes
+	if scopes == nil {
+		scopes = []string{}
+	}
 	return auth.Principal{
 		ID: owner.ID, Username: owner.Username, Role: owner.Role, TokenID: t.ID,
-		Scopes: Effective(t.Scopes, s.o.Permissions(owner.Role)), AgentIDs: t.AgentIDs,
+		Scopes: slices.Clone(scopes), AgentIDs: slices.Clone(t.AgentIDs),
 	}, nil
-}
-
-// Effective is the part of a token's scopes its owner still holds.
-func Effective(scopes, held []string) []string {
-	out := make([]string, 0, len(scopes))
-	for _, sc := range scopes {
-		if slices.Contains(held, sc) {
-			out = append(out, sc)
-		}
-	}
-	return out
 }

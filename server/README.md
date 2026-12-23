@@ -256,12 +256,26 @@ settings, setup and sign-in needs a signed-in session and answers
   `{"currentPassword", "newPassword"}` changes the caller's password and
   ends the caller's other sessions.
 - **Users**: administrators list, create, change, disable and delete users
-  under `/api/v1/users`. A new user is a `viewer` unless a role is given.
-  Agent access and extra grants come with roles and permissions; until
-  then administrators see every agent and other users none, and a request
-  that sets either answers `422`. Changing a user's password or role, or
+  under `/api/v1/users`. A new user is a `viewer` unless a role is given,
+  with no agents and no grants. Changing a user's password or role, or
   disabling it, ends all of its sessions. The last enabled administrator
   can't be demoted, disabled or deleted (`409 conflict`).
+- **Roles, permissions and agents**: every operation needs the permission
+  its `x-permission` names in `api/openapi.yaml`, and the roles hold the
+  permissions `x-permissions` lists for them (`GET /api/v1/roles` shows
+  them): a `viewer` reads its agents' logs without sensitive details,
+  summaries, locations and alerts; an `operator` also manages alert rules
+  and reads notification destinations; an `admin` also manages users,
+  agents, log files, notifications and settings. `logs:read-sensitive`
+  and `logs:export` belong to no role: an administrator grants them, to
+  any user including itself, with `grants`. Administrators see every
+  agent; other users see the agents in their `agentAccess`, either a list
+  or `all`. An agent the caller may not see answers `403 forbidden`
+  whether or not it exists, and a missing permission answers `403` with
+  the permission's name. A change of agents or grants applies from the
+  user's next request. The server generates its route table from the
+  contract (`go generate ./internal/policy`) and refuses to start when an
+  operation it serves has no permission.
 - **Device sessions**: `GET /api/v1/sessions` lists the caller's sessions
   with their kind (`web` or `device`), device label, client network and
   user agent, the current one marked. `DELETE /api/v1/sessions/{id}` ends
@@ -301,9 +315,13 @@ one agent set with `DASHBOARD_AGENT_URL`. The agent registry will replace
 these single-agent settings with any number of agents, and will read the v3
 names (`AGENT_API_URL` and the rest) then.
 
-- **Sign-in**: the caller must be signed in with a session or send an API
-  token with `logs:read` (and, if the token is limited to agents, this
-  agent's ID); without one the stream answers `401 unauthorized`. The stream tests sign in with a
+- **Sign-in and access**: the caller must be signed in with a session or send
+  an API token that holds `logs:read` (and names this agent, if it is
+  limited to agents); without one the stream answers `401 unauthorized`, and without
+  `logs:read` on the agent `403 forbidden`. An open stream checks again
+  every 30 seconds and at once when the caller's role, agents, grants,
+  account or sessions change; a caller that lost access gets `end` with
+  reason `revoked` and no retry. The stream tests sign in with a
   disposable identity from `internal/testauth`, which is compiled only
   with `-tags testauth`; `TestReleaseBuildHasNoTestAuth`
   checks that a release binary does not contain it.
@@ -317,9 +335,7 @@ names (`AGENT_API_URL` and the rest) then.
   agent, or one the server did not issue, gets `400 cursor_invalid`.
 - **Ends**: `end` with reason `timeout` when the agent's or the dashboard's
   time limit is reached, `server_shutdown` when the server stops, `revoked`
-  as soon as the caller's session or token is revoked or the user is
-  disabled or deleted (the stream also signs its caller in again every 30
-  seconds, which catches a change made by `dashboard admin`); `error`
+  when the caller lost access (above); `error`
   then a closed connection when the agent cannot be reached, stops sending
   for `DASHBOARD_STREAM_IDLE_TIMEOUT` or sends something unreadable. A `: ping`
   comment goes out every 15 seconds while nothing else does.

@@ -25,6 +25,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 )
 
 // BaseURL is the prefix of every v1 operation, the contract's server URL.
@@ -101,6 +102,15 @@ type Options struct {
 	// Accounts serves sign-in, sessions, the caller's password and user
 	// administration; nil leaves those operations at 501.
 	Accounts AccountsProvider
+	// Policy turns a signed-in caller into what it may do. Every
+	// operation that needs a credential also needs its x-permission, and
+	// an agent in its path the caller may see. Nil means policy.RoleOnly:
+	// the role alone, with no stored agents or grants.
+	Policy policy.Source
+	// Changes is told when a user's role, access, account or sessions
+	// change, so open streams re-check at once. Nil tells nobody; streams
+	// then notice at their next periodic check.
+	Changes *policy.Changes
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -113,6 +123,7 @@ type routeMux struct {
 	direct map[string]http.HandlerFunc
 	setup  SetupService
 	authn  auth.Authenticator
+	policy policy.Source
 	log    *slog.Logger
 }
 
@@ -129,7 +140,7 @@ func (m routeMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.R
 		handler = notImplemented(pattern)
 	}
 	if m.authn != nil && !signedOut(pattern) {
-		handler = requireAuth(m.authn, m.log, pattern, handler)
+		handler = requireAuth(m.authn, m.log, authorize(pattern, m.policy, m.log, handler))
 	}
 	if m.setup != nil && !openBeforeSetup[pattern] {
 		handler = gate(m.setup, m.log, handler)
@@ -144,6 +155,9 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
+	}
+	if o.Policy == nil {
+		o.Policy = policy.RoleOnly{}
 	}
 	mux := http.NewServeMux()
 	strict := gen.NewStrictHandlerWithOptions(&apiServer{readiness: o.Readiness, ui: o.UI}, nil, gen.StrictHTTPServerOptions{
@@ -161,13 +175,13 @@ func NewHandler(o Options) http.Handler {
 		direct[setupCompleteRoute] = sh.complete
 	}
 	if o.Accounts != nil {
-		for route, h := range (accountHandlers{svc: o.Accounts, log: o.Logger}).routes() {
+		for route, h := range (accountHandlers{svc: o.Accounts, log: o.Logger, changes: o.Changes}).routes() {
 			direct[route] = h
 		}
 	}
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
 		BaseURL:          BaseURL,
-		BaseRouter:       routeMux{ServeMux: mux, direct: direct, setup: o.Setup, authn: o.Auth, log: o.Logger},
+		BaseRouter:       routeMux{ServeMux: mux, direct: direct, setup: o.Setup, authn: o.Auth, policy: o.Policy, log: o.Logger},
 		ErrorHandlerFunc: writeRequestError,
 	})
 	mux.Handle(apiPrefix, unknownAPI(mux))
