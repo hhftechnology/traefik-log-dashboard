@@ -352,6 +352,10 @@ func (h *hub) add(so SubscribeOptions, started bool) *Subscriber {
 	s := &Subscriber{h: h, durable: so.Durable, wake: make(chan struct{}, 1), done: make(chan struct{}), next: h.last + 1}
 	switch c := so.AgentCursor; {
 	case started:
+		// The hub was started for this subscriber, so everything it holds
+		// came after this subscription began, even events its agent
+		// connection stored before this subscriber was registered.
+		s.next = h.first
 	case c == "" && so.Durable:
 		// A durable reader with no position yet takes everything held.
 		s.next = h.first

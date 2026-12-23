@@ -372,7 +372,7 @@ func (a *Authenticator) Watch(ctx context.Context, interval time.Duration) {
 func stillAllowed(all []Credential, lr *liveRequest) bool {
 	for _, c := range all {
 		if c.ID == lr.id && c.hash == lr.hash {
-			return c.Allows(lr.scope)
+			return lr.scope == "" || c.Allows(lr.scope)
 		}
 	}
 	return false
@@ -432,9 +432,46 @@ func (a *Authenticator) lookup(secret string) (Credential, bool) {
 // The request's context ends when a reload removes or changes its
 // credential or takes the scope away, which ends an open stream.
 func (a *Authenticator) Require(scope string, next http.HandlerFunc) http.HandlerFunc {
+	return a.require(scope, next)
+}
+
+// RequireAny lets a request through with any valid credential, whatever its
+// scopes. The handler reads them with HasScope.
+func (a *Authenticator) RequireAny(next http.HandlerFunc) http.HandlerFunc {
+	return a.require("", next)
+}
+
+// Optional never refuses a request: one with a valid credential reaches
+// next with its scopes, as RequireAny gives them; one without, or with a
+// credential that is not valid, reaches it with none. Use it only for a
+// route that must answer anonymous callers, such as v3's status, and that
+// shows more to a credential.
+func (a *Authenticator) Optional(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if a.disabled {
+			next(w, r.WithContext(context.WithValue(r.Context(), scopesKey{}, AllScopes)))
+			return
+		}
+		secret, conflict := presented(r)
+		if conflict || secret == "" || len(secret) > MaxSecretBytes {
 			next(w, r)
+			return
+		}
+		c, ok := a.lookup(secret)
+		if !ok {
+			next(w, r)
+			return
+		}
+		ctx := context.WithValue(r.Context(), credKey{}, c.ID)
+		next(w, r.WithContext(context.WithValue(ctx, scopesKey{}, slices.Clone(c.Scopes))))
+	}
+}
+
+// require is Require; scope "" accepts any scope.
+func (a *Authenticator) require(scope string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if a.disabled {
+			next(w, r.WithContext(context.WithValue(r.Context(), scopesKey{}, AllScopes)))
 			return
 		}
 		secret, conflict := presented(r)
@@ -454,7 +491,7 @@ func (a *Authenticator) Require(scope string, next http.HandlerFunc) http.Handle
 			writeError(w, http.StatusUnauthorized, CodeUnauthorized, "The agent credential is not valid.")
 			return
 		}
-		if !c.Allows(scope) {
+		if scope != "" && !c.Allows(scope) {
 			writeError(w, http.StatusForbidden, CodeForbidden, "The agent credential does not allow this operation.")
 			return
 		}
@@ -476,11 +513,22 @@ func (a *Authenticator) Require(scope string, next http.HandlerFunc) http.Handle
 			a.mu.Unlock()
 			cancel()
 		}()
-		next(w, r.WithContext(context.WithValue(ctx, credKey{}, c.ID)))
+		ctx = context.WithValue(ctx, credKey{}, c.ID)
+		next(w, r.WithContext(context.WithValue(ctx, scopesKey{}, slices.Clone(c.Scopes))))
 	}
 }
 
 type credKey struct{}
+
+type scopesKey struct{}
+
+// HasScope reports whether the request's credential holds scope. With
+// authentication off every scope is held; on a route with no credential
+// none is.
+func HasScope(ctx context.Context, scope string) bool {
+	scopes, _ := ctx.Value(scopesKey{}).([]string)
+	return slices.Contains(scopes, scope)
+}
 
 // CredentialID returns the ID of the credential a request came with, ""
 // when authentication is off or the route needs none. It is never a secret.

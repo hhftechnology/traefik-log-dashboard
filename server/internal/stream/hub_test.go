@@ -361,3 +361,46 @@ func TestBoundedMemoryUnderBurst(t *testing.T) {
 		t.Errorf("the heap grew by %d bytes", growth)
 	}
 }
+
+// TestStarterReadsEventsBeforeItJoins: the subscriber that started a hub
+// reads every event, even those the agent connection stored before the
+// subscriber was registered. Its subscription began before the hub did.
+func TestStarterReadsEventsBeforeItJoins(t *testing.T) {
+	for _, durable := range []bool{false, true} {
+		t.Run(fmt.Sprintf("durable=%v", durable), func(t *testing.T) {
+			frames := make(chan agentclient.Frame, 8)
+			hs, a := newTestHubs(t, HubOptions{}, feed(frames))
+			for n := 1; n <= 5; n++ {
+				frames <- logFrame(n)
+			}
+			hs.mu.Lock()
+			h := hs.start(a, "")
+			deadline := time.Now().Add(5 * time.Second)
+			for {
+				h.mu.Lock()
+				held := h.last
+				h.mu.Unlock()
+				if held >= 5 || time.Now().After(deadline) {
+					break
+				}
+				time.Sleep(time.Millisecond)
+			}
+			s := h.add(SubscribeOptions{Durable: durable}, true)
+			hs.mu.Unlock()
+			t.Cleanup(s.Close)
+			evs, ov := s.read(make([]event, 0, 16))
+			if ov != nil {
+				t.Fatalf("overflow: %+v", ov)
+			}
+			var logs int
+			for _, ev := range evs {
+				if ev.kind == kindLog {
+					logs++
+				}
+			}
+			if logs != 5 {
+				t.Fatalf("read %d of the 5 log events stored before the starter joined", logs)
+			}
+		})
+	}
+}
