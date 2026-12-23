@@ -1,0 +1,953 @@
+{
+  "repo": "https://github.com/nathan-sanders/yet-another-design-system",
+  "sha": "6ccbde65ad545e1857504f6989284378642ff150",
+  "license": "MIT",
+  "licenseSha256": "88eb08002e21e8f12299544cf269aab488b55c533bd32f379442ee1e0dfb4d27",
+  "vendoredAt": "2026-12-23",
+  "tarballSha256": "06bf0a9215b62d35205c621a4b374fbe8a39ef31e9c5c8e63044558a568a89ee",
+  "roots": [
+    "theme",
+    "lib-cn",
+    "lib-focus",
+    "lib-layers",
+    "lib-platform",
+    "lib-presence",
+    "lib-viewport",
+    "alert-dialog",
+    "app-shell",
+    "badge",
+    "banner",
+    "breadcrumbs",
+    "button",
+    "card",
+    "combobox",
+    "content-block",
+    "dialog",
+    "divider",
+    "drawer",
+    "field",
+    "icon",
+    "input",
+    "menu",
+    "nav",
+    "panel",
+    "progress-bar",
+    "segmented-control",
+    "select",
+    "skeleton",
+    "table",
+    "tabs",
+    "text-area",
+    "theme-control",
+    "toast",
+    "tooltip"
+  ],
+  "items": [
+    "alert-dialog",
+    "app-shell",
+    "avatar",
+    "badge",
+    "banner",
+    "breadcrumbs",
+    "button",
+    "card",
+    "checkbox",
+    "combobox",
+    "content-block",
+    "dialog",
+    "divider",
+    "drawer",
+    "field",
+    "icon",
+    "input",
+    "lib-cn",
+    "lib-focus",
+    "lib-layers",
+    "lib-platform",
+    "lib-presence",
+    "lib-viewport",
+    "menu",
+    "nav",
+    "panel",
+    "popover",
+    "progress-bar",
+    "resize",
+    "segmented-control",
+    "select",
+    "skeleton",
+    "table",
+    "tabs",
+    "text",
+    "text-area",
+    "theme",
+    "theme-control",
+    "toast",
+    "token",
+    "tooltip"
+  ],
+  "dependencies": {
+    "@base-ui/react": {
+      "range": "^1.7.0",
+      "installed": "1.10.0"
+    },
+    "@fontsource-variable/geist-mono": {
+      "range": "^5.3.0",
+      "installed": "5.3.1"
+    },
+    "@fontsource/inter": {
+      "range": "^5.3.0",
+      "installed": "5.3.2"
+    },
+    "clsx": {
+      "range": "^2.1.1",
+      "installed": "2.1.1"
+    },
+    "lucide-react": {
+      "range": "^1.40.0",
+      "installed": "1.94.0"
+    },
+    "tailwind-merge": {
+      "range": "^3.6.0",
+      "installed": "3.7.3"
+    },
+    "tailwind-variants": {
+      "range": "^3.3.1",
+      "installed": "3.3.1"
+    }
+  },
+  "files": [
+    {
+      "item": "alert-dialog",
+      "upstream": "src/components/AlertDialog/AlertDialog.tsx",
+      "path": "src/yads/components/AlertDialog/AlertDialog.tsx",
+      "sha256": "5c77fb5fced5351bcc5ece7c38fbbfdbe872839a0cbfe3158369f31017ae135d",
+      "patched": false
+    },
+    {
+      "item": "alert-dialog",
+      "upstream": "src/components/AlertDialog/index.ts",
+      "path": "src/yads/components/AlertDialog/index.ts",
+      "sha256": "ec3a792aedcbd6b378788814e8dc52466f9fdc7851578b506e8026f0eeac91ef",
+      "patched": false
+    },
+    {
+      "item": "app-shell",
+      "upstream": "src/components/AppShell/AppShell.tsx",
+      "path": "src/yads/components/AppShell/AppShell.tsx",
+      "sha256": "c8e7e5bae14810f2e09407505c10e3abad1225ff2b21dde25ffea4de9c3b7415",
+      "patched": false
+    },
+    {
+      "item": "app-shell",
+      "upstream": "src/components/AppShell/context.ts",
+      "path": "src/yads/components/AppShell/context.ts",
+      "sha256": "82c3fe09568ef2e6d0a6385890e0a30c5d7b824351e8d253ea99d1d1eabc4d9c",
+      "patched": false
+    },
+    {
+      "item": "app-shell",
+      "upstream": "src/components/AppShell/index.ts",
+      "path": "src/yads/components/AppShell/index.ts",
+      "sha256": "585806c4e9d0c2025c791c9fde5ffc2eb1112fa98267e2d2834b8faaf9b7d215",
+      "patched": false
+    },
+    {
+      "item": "app-shell",
+      "upstream": "src/components/AppShell/styles.ts",
+      "path": "src/yads/components/AppShell/styles.ts",
+      "sha256": "df09251848e5f3b4ce9ad117cd31884e039194daaacffe7f989a6924a2fd7631",
+      "patched": false
+    },
+    {
+      "item": "avatar",
+      "upstream": "src/components/Avatar/Avatar.tsx",
+      "path": "src/yads/components/Avatar/Avatar.tsx",
+      "sha256": "1cb6ce82f061c185622c17155d7b3235ea6a8604b0986c9ce6d5f0b5b554a758",
+      "patched": false
+    },
+    {
+      "item": "avatar",
+      "upstream": "src/components/Avatar/AvatarGroup.tsx",
+      "path": "src/yads/components/Avatar/AvatarGroup.tsx",
+      "sha256": "0380fd177bc2be00ee84b9526e3e14b4617365b14ef5c5d31c5254ec99b0658a",
+      "patched": false
+    },
+    {
+      "item": "avatar",
+      "upstream": "src/components/Avatar/context.ts",
+      "path": "src/yads/components/Avatar/context.ts",
+      "sha256": "a93ed5c8056604910dc62b433fcdd4fa72a0b385c758d887c588999348b862a4",
+      "patched": false
+    },
+    {
+      "item": "avatar",
+      "upstream": "src/components/Avatar/index.ts",
+      "path": "src/yads/components/Avatar/index.ts",
+      "sha256": "a3e3de7cf26149a5c8296a90b221dfeece8de19efc53ff9aa974e50acef43d0a",
+      "patched": false
+    },
+    {
+      "item": "avatar",
+      "upstream": "src/components/Avatar/styles.ts",
+      "path": "src/yads/components/Avatar/styles.ts",
+      "sha256": "b2952ab666bfd1f5cf9727f8b24e054ccd5fed9d657bdabb6fbe4ebb37226402",
+      "patched": false
+    },
+    {
+      "item": "badge",
+      "upstream": "src/components/Badge/Badge.tsx",
+      "path": "src/yads/components/Badge/Badge.tsx",
+      "sha256": "ab9e038732b8c0c73f217a1809009198dfaaf63d0f21ce58f05b9d69fd662d55",
+      "patched": false
+    },
+    {
+      "item": "badge",
+      "upstream": "src/components/Badge/index.ts",
+      "path": "src/yads/components/Badge/index.ts",
+      "sha256": "4b8d825c6eee28f3b5544126ab957a372acdf1ab95f75ecf7d0009447ca1e275",
+      "patched": false
+    },
+    {
+      "item": "banner",
+      "upstream": "src/components/Banner/Banner.tsx",
+      "path": "src/yads/components/Banner/Banner.tsx",
+      "sha256": "d00a3c9ed6e463fe7f761e18c5417df277d23625c9011e23db9afbded051f9fa",
+      "patched": false
+    },
+    {
+      "item": "banner",
+      "upstream": "src/components/Banner/index.ts",
+      "path": "src/yads/components/Banner/index.ts",
+      "sha256": "320a739e6478088b3340ef80ba2dde5c961d0b38b3bb536a99fa9884040a77ed",
+      "patched": false
+    },
+    {
+      "item": "breadcrumbs",
+      "upstream": "src/components/Breadcrumbs/Breadcrumbs.tsx",
+      "path": "src/yads/components/Breadcrumbs/Breadcrumbs.tsx",
+      "sha256": "3394ebb5a44b9d0b79b813f29063ba4ae36a1d016277f8a5ab8b0138e72ea577",
+      "patched": false
+    },
+    {
+      "item": "breadcrumbs",
+      "upstream": "src/components/Breadcrumbs/index.ts",
+      "path": "src/yads/components/Breadcrumbs/index.ts",
+      "sha256": "d74b6938907422453d9296d1dc1429bb86fac32772b4a024cb233b0bd92b11e4",
+      "patched": false
+    },
+    {
+      "item": "button",
+      "upstream": "src/components/Button/Button.tsx",
+      "path": "src/yads/components/Button/Button.tsx",
+      "sha256": "6235fb7ac2a1586bd06d4885bce606c8c35e7a46ce2a6ffe15811f67fd569bff",
+      "patched": false
+    },
+    {
+      "item": "button",
+      "upstream": "src/components/Button/index.ts",
+      "path": "src/yads/components/Button/index.ts",
+      "sha256": "b5b8f000cd08ef402053d3565d87f921cc43759a88ad2b9d320cbd05c0c1a86d",
+      "patched": false
+    },
+    {
+      "item": "card",
+      "upstream": "src/components/Card/Card.tsx",
+      "path": "src/yads/components/Card/Card.tsx",
+      "sha256": "86b8d2024dfb97d258e57fbe22076a77bbc6942a03d57af105daf47f94a28609",
+      "patched": false
+    },
+    {
+      "item": "card",
+      "upstream": "src/components/Card/ClickableCard.tsx",
+      "path": "src/yads/components/Card/ClickableCard.tsx",
+      "sha256": "3f548b766f8bb4df17e5ed8a2169498aefdeebf26a7ef40cd95623bee26356e4",
+      "patched": false
+    },
+    {
+      "item": "card",
+      "upstream": "src/components/Card/index.ts",
+      "path": "src/yads/components/Card/index.ts",
+      "sha256": "fb629482629542541d2fa2dc15817561c2b6d4df7f2abeb34e8564d4a112ef9b",
+      "patched": false
+    },
+    {
+      "item": "card",
+      "upstream": "src/components/Card/styles.ts",
+      "path": "src/yads/components/Card/styles.ts",
+      "sha256": "a707ac39634f43289be574b8486ce6ab1edb182965ca202cffdf4eb71b67778a",
+      "patched": false
+    },
+    {
+      "item": "checkbox",
+      "upstream": "src/components/Checkbox/Checkbox.tsx",
+      "path": "src/yads/components/Checkbox/Checkbox.tsx",
+      "sha256": "78db5251d039f29940fc24c23eedf20b1c60ce1389965e0356bd137e64e20d8b",
+      "patched": false
+    },
+    {
+      "item": "checkbox",
+      "upstream": "src/components/Checkbox/index.ts",
+      "path": "src/yads/components/Checkbox/index.ts",
+      "sha256": "e6d53d52bcdc8bd1ac78a4a341baa1929e9a22a4e21f57ba3150c69fad21d2de",
+      "patched": false
+    },
+    {
+      "item": "checkbox",
+      "upstream": "src/components/Checkbox/styles.ts",
+      "path": "src/yads/components/Checkbox/styles.ts",
+      "sha256": "849e2da7e592e402a91b26a3eafb2e4319d98fc0008395d140c00aa0891adb39",
+      "patched": false
+    },
+    {
+      "item": "combobox",
+      "upstream": "src/components/Combobox/Combobox.tsx",
+      "path": "src/yads/components/Combobox/Combobox.tsx",
+      "sha256": "c0a97d02c86b43fc627672a27b57f3172d6d63d69a67e672c443a9cac93fbdce",
+      "patched": false
+    },
+    {
+      "item": "combobox",
+      "upstream": "src/components/Combobox/context.ts",
+      "path": "src/yads/components/Combobox/context.ts",
+      "sha256": "09b99ca28ff0b3d2897fd23512775fe2b6b8f5e43d97eba7a516303ab7919d38",
+      "patched": false
+    },
+    {
+      "item": "combobox",
+      "upstream": "src/components/Combobox/index.ts",
+      "path": "src/yads/components/Combobox/index.ts",
+      "sha256": "82e91a6d8660d025ccc16fadefb12af9bd56b08af867342cdec7a4e5c443b5fc",
+      "patched": false
+    },
+    {
+      "item": "combobox",
+      "upstream": "src/components/Combobox/styles.ts",
+      "path": "src/yads/components/Combobox/styles.ts",
+      "sha256": "4388ab96b8248b6e33bfa16523eaf091c276fb4765f48c608a975377f677f636",
+      "patched": false
+    },
+    {
+      "item": "content-block",
+      "upstream": "src/components/ContentBlock/BlockHeader.tsx",
+      "path": "src/yads/components/ContentBlock/BlockHeader.tsx",
+      "sha256": "a28e3955145baf58300715469b16ec4d273f818c509906b2bba268fddbd474a4",
+      "patched": false
+    },
+    {
+      "item": "content-block",
+      "upstream": "src/components/ContentBlock/ContentBlock.tsx",
+      "path": "src/yads/components/ContentBlock/ContentBlock.tsx",
+      "sha256": "0fa42f065aa987b68587b6b9709ea2dfe1bce4af9d84ac7d578c96166a7246a5",
+      "patched": false
+    },
+    {
+      "item": "content-block",
+      "upstream": "src/components/ContentBlock/index.ts",
+      "path": "src/yads/components/ContentBlock/index.ts",
+      "sha256": "6a801bf96ee1d058133948a717378f4762c30faa0d411d47874f2ee28c614209",
+      "patched": false
+    },
+    {
+      "item": "content-block",
+      "upstream": "src/components/ContentBlock/styles.ts",
+      "path": "src/yads/components/ContentBlock/styles.ts",
+      "sha256": "9154bd40229aaf69e181fbdc2d241071e5c9b1d3a4f3b566ba72328e0845c72e",
+      "patched": false
+    },
+    {
+      "item": "dialog",
+      "upstream": "src/components/Dialog/Dialog.tsx",
+      "path": "src/yads/components/Dialog/Dialog.tsx",
+      "sha256": "0cf7984722fb81bfb44609d3d6417d75c7f3bb507cff55f22d1b0615208ca758",
+      "patched": false
+    },
+    {
+      "item": "dialog",
+      "upstream": "src/components/Dialog/index.ts",
+      "path": "src/yads/components/Dialog/index.ts",
+      "sha256": "c83a6a3cda2024533b16293fc7a31620682b587407553c8b2a985957a46e62a7",
+      "patched": false
+    },
+    {
+      "item": "dialog",
+      "upstream": "src/components/Dialog/styles.ts",
+      "path": "src/yads/components/Dialog/styles.ts",
+      "sha256": "1705a8ee999aa61a10216c5a1ae690d65e7b3aa3b7587405dcf5deb74f76cb46",
+      "patched": false
+    },
+    {
+      "item": "divider",
+      "upstream": "src/components/Divider/Divider.tsx",
+      "path": "src/yads/components/Divider/Divider.tsx",
+      "sha256": "76b6e1dadb5503a1b3bf264c4dc12a8d9a8d64c10e47fdc95b0a3f69e25f6baa",
+      "patched": false
+    },
+    {
+      "item": "divider",
+      "upstream": "src/components/Divider/index.ts",
+      "path": "src/yads/components/Divider/index.ts",
+      "sha256": "2c59e8f4c965636ce6fe68054d86e079d2d80e55ee900e55e65e0a46fc4bfde6",
+      "patched": false
+    },
+    {
+      "item": "drawer",
+      "upstream": "src/components/Drawer/Drawer.tsx",
+      "path": "src/yads/components/Drawer/Drawer.tsx",
+      "sha256": "16042b3ecf690fb7e92562bb891f539de75453c71c469ac5f15592e39b3ced46",
+      "patched": false
+    },
+    {
+      "item": "drawer",
+      "upstream": "src/components/Drawer/context.ts",
+      "path": "src/yads/components/Drawer/context.ts",
+      "sha256": "dce7c39b8d8d8381483176e117361f4b0f8802c53df5e267ba91228772066d0d",
+      "patched": false
+    },
+    {
+      "item": "drawer",
+      "upstream": "src/components/Drawer/index.ts",
+      "path": "src/yads/components/Drawer/index.ts",
+      "sha256": "82a7b7b1ee89526d01e2fe7bb97f1c8d4e774dc0c67f090a700241aae99adeea",
+      "patched": false
+    },
+    {
+      "item": "drawer",
+      "upstream": "src/components/Drawer/styles.ts",
+      "path": "src/yads/components/Drawer/styles.ts",
+      "sha256": "58a4d93bb6241acdbddc7e6f09789d966339e4cb77284c6b2d655ac2c989c063",
+      "patched": false
+    },
+    {
+      "item": "field",
+      "upstream": "src/components/Field/Field.tsx",
+      "path": "src/yads/components/Field/Field.tsx",
+      "sha256": "20ce734d8cab9b93476eeabcd78c813e2a21c272246ee504f1036359101b7bbf",
+      "patched": false
+    },
+    {
+      "item": "field",
+      "upstream": "src/components/Field/index.ts",
+      "path": "src/yads/components/Field/index.ts",
+      "sha256": "7997a54c8ac1d3ff237eb2ff291ca87150cb75ac586904e303bf40741d4c5f68",
+      "patched": false
+    },
+    {
+      "item": "icon",
+      "upstream": "src/components/Icon/Icon.tsx",
+      "path": "src/yads/components/Icon/Icon.tsx",
+      "sha256": "aab6b2fd0e76ebe16e272ced0be75a73ad6af70eb11644dd4c62b97810c32ecb",
+      "patched": false
+    },
+    {
+      "item": "icon",
+      "upstream": "src/components/Icon/LeadingIcon.tsx",
+      "path": "src/yads/components/Icon/LeadingIcon.tsx",
+      "sha256": "d968c0cd96f6e47973679e9f7a5954bdc223009d9e1dc1a21742428cae9e4ecd",
+      "patched": false
+    },
+    {
+      "item": "icon",
+      "upstream": "src/components/Icon/index.ts",
+      "path": "src/yads/components/Icon/index.ts",
+      "sha256": "d012687fe0fd77e85a2105d3475e2cb9db499baddb0e7b67b4509865e2e33968",
+      "patched": false
+    },
+    {
+      "item": "input",
+      "upstream": "src/components/Input/Input.tsx",
+      "path": "src/yads/components/Input/Input.tsx",
+      "sha256": "ffc98deb25f2a87fc257356e3cc90cd8c4ddf3982fe3a6681f4a6c48cd3579da",
+      "patched": false
+    },
+    {
+      "item": "input",
+      "upstream": "src/components/Input/InputGroup.tsx",
+      "path": "src/yads/components/Input/InputGroup.tsx",
+      "sha256": "06dd3f74d2c7af66be5210dcf9b617208f9174e561d98850412d8a2236cfdf33",
+      "patched": false
+    },
+    {
+      "item": "input",
+      "upstream": "src/components/Input/context.ts",
+      "path": "src/yads/components/Input/context.ts",
+      "sha256": "575528a1628f9fa1ff28b95634d9c7d60be1a82c12fe7762baec143ef5883e26",
+      "patched": false
+    },
+    {
+      "item": "input",
+      "upstream": "src/components/Input/index.ts",
+      "path": "src/yads/components/Input/index.ts",
+      "sha256": "6be88762d80ab00a02cea4e57ffd5c8acfe161e4a71791f036a0b96cb20ff132",
+      "patched": false
+    },
+    {
+      "item": "input",
+      "upstream": "src/components/Input/styles.ts",
+      "path": "src/yads/components/Input/styles.ts",
+      "sha256": "56865aaa9da9f43435cc8162f7417f0350b9c3c17981d48ac35df3595de9974c",
+      "patched": false
+    },
+    {
+      "item": "lib-cn",
+      "upstream": "src/lib/cn.ts",
+      "path": "src/yads/lib/cn.ts",
+      "sha256": "7c5d7bfe4ea06834ffdbb72448d21c5c16e6f430154b1df5aba985ce787048e6",
+      "patched": false
+    },
+    {
+      "item": "lib-focus",
+      "upstream": "src/lib/focus.ts",
+      "path": "src/yads/lib/focus.ts",
+      "sha256": "25894279320e6c1a7669341d36e343ffdddd58613d435fd3ca85d94bbb67fb42",
+      "patched": false
+    },
+    {
+      "item": "lib-layers",
+      "upstream": "src/lib/layers.ts",
+      "path": "src/yads/lib/layers.ts",
+      "sha256": "378d4fc2d4523140eba2757cd586ea700669cf9802876e5a0a0778d1c3aaea35",
+      "patched": false
+    },
+    {
+      "item": "lib-platform",
+      "upstream": "src/lib/platform.ts",
+      "path": "src/yads/lib/platform.ts",
+      "sha256": "a871d7e2d6c9c6cc1cfdd397877fb122c8afc98984d7d3180bc01dec1a0e10ab",
+      "patched": false
+    },
+    {
+      "item": "lib-presence",
+      "upstream": "src/lib/presence.ts",
+      "path": "src/yads/lib/presence.ts",
+      "sha256": "f0f525f62728c1144816f67929496820bc298704df00199d64b100fc2bb7592c",
+      "patched": false
+    },
+    {
+      "item": "lib-viewport",
+      "upstream": "src/lib/viewport.ts",
+      "path": "src/yads/lib/viewport.ts",
+      "sha256": "2837039c381f8d230f9fcf5cf90bd67e69434ba0cf743552ca42aa8e44ed2d2c",
+      "patched": false
+    },
+    {
+      "item": "menu",
+      "upstream": "src/components/Menu/Menu.tsx",
+      "path": "src/yads/components/Menu/Menu.tsx",
+      "sha256": "2b776178225df717c0f9ec21ac994641aa8cd892d5effeb457d801b0336b00f5",
+      "patched": false
+    },
+    {
+      "item": "menu",
+      "upstream": "src/components/Menu/index.ts",
+      "path": "src/yads/components/Menu/index.ts",
+      "sha256": "6f91cfe644a77066bb3c25ffaeb9edb91c1de7ce0cbd057fb0b2d5fb904f0fbe",
+      "patched": false
+    },
+    {
+      "item": "menu",
+      "upstream": "src/components/Menu/styles.ts",
+      "path": "src/yads/components/Menu/styles.ts",
+      "sha256": "960ad3c5d4d5646ab74971ec427626cbfc20bab4d871dba378a293ea9d59d4cb",
+      "patched": false
+    },
+    {
+      "item": "nav",
+      "upstream": "src/components/Nav/MobileNav.tsx",
+      "path": "src/yads/components/Nav/MobileNav.tsx",
+      "sha256": "032326b4e38fc3fb435552734acec8a24ece1c420852f79b364deab350f4f4b0",
+      "patched": false
+    },
+    {
+      "item": "nav",
+      "upstream": "src/components/Nav/NavItem.tsx",
+      "path": "src/yads/components/Nav/NavItem.tsx",
+      "sha256": "a781bc81e83a7d7bbb764af0efcd4969514fdf5712bb9d6df5eed66a0650c548",
+      "patched": false
+    },
+    {
+      "item": "nav",
+      "upstream": "src/components/Nav/ResponsiveNav.tsx",
+      "path": "src/yads/components/Nav/ResponsiveNav.tsx",
+      "sha256": "2456f9daba36fb6b5533d6b3c77f502ee5b4eea5d543a9166a082335114356ba",
+      "patched": false
+    },
+    {
+      "item": "nav",
+      "upstream": "src/components/Nav/SideNav.tsx",
+      "path": "src/yads/components/Nav/SideNav.tsx",
+      "sha256": "3fc36a265ee78d77869e4fd0a29d2181f0dd7ad8b79abac5eb6fc79c7e7c688d",
+      "patched": false
+    },
+    {
+      "item": "nav",
+      "upstream": "src/components/Nav/TopNav.tsx",
+      "path": "src/yads/components/Nav/TopNav.tsx",
+      "sha256": "79e083f2de97ca93feccdfc070bfc194a99d9d448b514cf848b900c530a28386",
+      "patched": false
+    },
+    {
+      "item": "nav",
+      "upstream": "src/components/Nav/context.ts",
+      "path": "src/yads/components/Nav/context.ts",
+      "sha256": "d3daa2d77d90d8cb5dcf7bf3cfe71c095470c00b63579233d061af200210ff8b",
+      "patched": false
+    },
+    {
+      "item": "nav",
+      "upstream": "src/components/Nav/dismiss.ts",
+      "path": "src/yads/components/Nav/dismiss.ts",
+      "sha256": "a0345c3aa0f137fb123e9f6ab2b95f42372c6e3314f8ca9e6f55072fb62030a0",
+      "patched": false
+    },
+    {
+      "item": "nav",
+      "upstream": "src/components/Nav/index.ts",
+      "path": "src/yads/components/Nav/index.ts",
+      "sha256": "1e33c6d21486afd9213ad5f08be0e15ff5c4ec3243309a6766cb3f6ed861e371",
+      "patched": false
+    },
+    {
+      "item": "nav",
+      "upstream": "src/components/Nav/selected.ts",
+      "path": "src/yads/components/Nav/selected.ts",
+      "sha256": "f9a62c8290091d4a250644a35c72db58ef0a3205b0bc8558472b1edde0be3fb5",
+      "patched": false
+    },
+    {
+      "item": "nav",
+      "upstream": "src/components/Nav/styles.ts",
+      "path": "src/yads/components/Nav/styles.ts",
+      "sha256": "02dd07174b8474598f7e0b2818b1b5f3bb762449bf7d0905c55a3c1328c45ccd",
+      "patched": false
+    },
+    {
+      "item": "panel",
+      "upstream": "src/components/Panel/Panel.tsx",
+      "path": "src/yads/components/Panel/Panel.tsx",
+      "sha256": "65b4860b5e85fc897c195104a20c489839e2449e1bc06ed75a773e200d9a06b3",
+      "patched": false
+    },
+    {
+      "item": "panel",
+      "upstream": "src/components/Panel/context.ts",
+      "path": "src/yads/components/Panel/context.ts",
+      "sha256": "462e5378bdd79bba43e22989586d73505480945e4384741e7d75df6b67ecb34a",
+      "patched": false
+    },
+    {
+      "item": "panel",
+      "upstream": "src/components/Panel/index.ts",
+      "path": "src/yads/components/Panel/index.ts",
+      "sha256": "305acd8e1fd6b3f333247f07d6fcb4e28bfa765b620594414d26c7067c48f1b3",
+      "patched": false
+    },
+    {
+      "item": "panel",
+      "upstream": "src/components/Panel/styles.ts",
+      "path": "src/yads/components/Panel/styles.ts",
+      "sha256": "b585a0f9874545f5312d1e1bb082508617b798b48f7d4d83ddcf53679341538a",
+      "patched": false
+    },
+    {
+      "item": "popover",
+      "upstream": "src/components/Popover/Popover.tsx",
+      "path": "src/yads/components/Popover/Popover.tsx",
+      "sha256": "b7c794872270abd1e34361104d4d4e020a5e845aefe167fd42737d6b2d60e8fc",
+      "patched": false
+    },
+    {
+      "item": "popover",
+      "upstream": "src/components/Popover/index.ts",
+      "path": "src/yads/components/Popover/index.ts",
+      "sha256": "5c80d7a6918eed641755a388926f347933b49bb477be24e2f67c5a3370391dcd",
+      "patched": false
+    },
+    {
+      "item": "progress-bar",
+      "upstream": "src/components/ProgressBar/ProgressBar.tsx",
+      "path": "src/yads/components/ProgressBar/ProgressBar.tsx",
+      "sha256": "0a428320e16b02b0c09f69b075a9ca0911f54aff57b3f5ac6e2a41d7c12c5799",
+      "patched": false
+    },
+    {
+      "item": "progress-bar",
+      "upstream": "src/components/ProgressBar/index.ts",
+      "path": "src/yads/components/ProgressBar/index.ts",
+      "sha256": "2432264d387258fdc8a44e40aa846e042a6242546f8d0284ec67bde89aca8888",
+      "patched": false
+    },
+    {
+      "item": "resize",
+      "upstream": "src/components/Resize/ResizeHandle.tsx",
+      "path": "src/yads/components/Resize/ResizeHandle.tsx",
+      "sha256": "c304b0d6f30356006cb92fbbec2373ad9cc72f7a710353226cfcd9d3acca76fe",
+      "patched": false
+    },
+    {
+      "item": "resize",
+      "upstream": "src/components/Resize/index.ts",
+      "path": "src/yads/components/Resize/index.ts",
+      "sha256": "0f923efdf0554279f6bebe3895145d3540f05d6de661ee8de13f20d4075cceeb",
+      "patched": false
+    },
+    {
+      "item": "segmented-control",
+      "upstream": "src/components/SegmentedControl/SegmentedControl.tsx",
+      "path": "src/yads/components/SegmentedControl/SegmentedControl.tsx",
+      "sha256": "1902d928b7b8b04871816c21a243e1fd2931f7714aaec8fea76401183d7d61d5",
+      "patched": false
+    },
+    {
+      "item": "segmented-control",
+      "upstream": "src/components/SegmentedControl/index.ts",
+      "path": "src/yads/components/SegmentedControl/index.ts",
+      "sha256": "38df9781542a8eda3918fcbbecfbb4e4db61be9054e54ebb719165558b97cedd",
+      "patched": false
+    },
+    {
+      "item": "select",
+      "upstream": "src/components/Select/Select.tsx",
+      "path": "src/yads/components/Select/Select.tsx",
+      "sha256": "10a7ccf8ff53f669e1cda7f3a5682f253601f75c847bd7afe05b51b347d5b7ad",
+      "patched": false
+    },
+    {
+      "item": "select",
+      "upstream": "src/components/Select/context.ts",
+      "path": "src/yads/components/Select/context.ts",
+      "sha256": "7738e3d1791bdef6668c1009b9fabd9672132d6dd3fdadd6fbce78fa354d7e74",
+      "patched": false
+    },
+    {
+      "item": "select",
+      "upstream": "src/components/Select/index.ts",
+      "path": "src/yads/components/Select/index.ts",
+      "sha256": "476235b441f29cecd42fc11d21f0d001f974ab4566652f09af31d02d60feedea",
+      "patched": false
+    },
+    {
+      "item": "skeleton",
+      "upstream": "src/components/Skeleton/Skeleton.tsx",
+      "path": "src/yads/components/Skeleton/Skeleton.tsx",
+      "sha256": "15d1d18662aa83355e05bb51aa0d975382f9303618a666dcceb06e5ea67f1445",
+      "patched": false
+    },
+    {
+      "item": "skeleton",
+      "upstream": "src/components/Skeleton/index.ts",
+      "path": "src/yads/components/Skeleton/index.ts",
+      "sha256": "1cfde203d0a5dfbbe2b7e0c629d3ea66452492bdbda1330b6a8a9f7646551898",
+      "patched": false
+    },
+    {
+      "item": "table",
+      "upstream": "src/components/Table/ResizeHandle.tsx",
+      "path": "src/yads/components/Table/ResizeHandle.tsx",
+      "sha256": "c30104df8cbeea786d071263c9b14a5fde9a764f0309859ef8b9cdc79c61082f",
+      "patched": false
+    },
+    {
+      "item": "table",
+      "upstream": "src/components/Table/Table.tsx",
+      "path": "src/yads/components/Table/Table.tsx",
+      "sha256": "3452a2cde9aa06f9482f2158ec785f5a0f3a67b3b37dfe5e4be529ab8c89715d",
+      "patched": false
+    },
+    {
+      "item": "table",
+      "upstream": "src/components/Table/context.ts",
+      "path": "src/yads/components/Table/context.ts",
+      "sha256": "d4e2b52b56e659f9cb1a80d53271c140baf73646a48df8f13395ab2601fdb263",
+      "patched": false
+    },
+    {
+      "item": "table",
+      "upstream": "src/components/Table/index.ts",
+      "path": "src/yads/components/Table/index.ts",
+      "sha256": "bd541342be55a7df35b61ad572afcb1fcd5f82e1315fc1e094f2affa2097a10f",
+      "patched": false
+    },
+    {
+      "item": "table",
+      "upstream": "src/components/Table/numeric.ts",
+      "path": "src/yads/components/Table/numeric.ts",
+      "sha256": "f69b794eeee5cc7a0c49bcc02ad1332fa39d453beca136b1cd925252778062c8",
+      "patched": false
+    },
+    {
+      "item": "table",
+      "upstream": "src/components/Table/rows.ts",
+      "path": "src/yads/components/Table/rows.ts",
+      "sha256": "99ab165aaeab9faf539c019d7664990de4741703f51be8028a56c96b0b44047a",
+      "patched": false
+    },
+    {
+      "item": "table",
+      "upstream": "src/components/Table/styles.ts",
+      "path": "src/yads/components/Table/styles.ts",
+      "sha256": "642f818195e7fb3c5c28d08914b3655c8a8ce2da290398f84a061be52833af8e",
+      "patched": false
+    },
+    {
+      "item": "table",
+      "upstream": "src/components/Table/widths.ts",
+      "path": "src/yads/components/Table/widths.ts",
+      "sha256": "0aa1d15640fad9ae750580d75494c098247517f4c63f04f2abe62cb89325df97",
+      "patched": false
+    },
+    {
+      "item": "tabs",
+      "upstream": "src/components/Tabs/Tabs.tsx",
+      "path": "src/yads/components/Tabs/Tabs.tsx",
+      "sha256": "a744887589034a6cd758e6f45b36adfe9a947fef597773ab05a0fa83a7425a68",
+      "patched": false
+    },
+    {
+      "item": "tabs",
+      "upstream": "src/components/Tabs/index.ts",
+      "path": "src/yads/components/Tabs/index.ts",
+      "sha256": "ee46f3eb1c6a5b7ecb576e483cc25ff1dfc01299ed483004d798b099b8f79624",
+      "patched": false
+    },
+    {
+      "item": "text",
+      "upstream": "src/components/Text/Heading.tsx",
+      "path": "src/yads/components/Text/Heading.tsx",
+      "sha256": "ed2bbf40a5122889e257da9b916b32de116e36784699077e06f1580b513d5211",
+      "patched": false
+    },
+    {
+      "item": "text",
+      "upstream": "src/components/Text/Text.tsx",
+      "path": "src/yads/components/Text/Text.tsx",
+      "sha256": "47a8c4afda6a5a07fd4d9deb8cb249d8013070cbd49fce14e100ce34714b3fb1",
+      "patched": false
+    },
+    {
+      "item": "text",
+      "upstream": "src/components/Text/index.ts",
+      "path": "src/yads/components/Text/index.ts",
+      "sha256": "3ef46f603d9b49496b9523af061ecc25c801d6e0b30de11d25db55411313f09f",
+      "patched": false
+    },
+    {
+      "item": "text",
+      "upstream": "src/components/Text/styles.ts",
+      "path": "src/yads/components/Text/styles.ts",
+      "sha256": "0d3d4b6a034643c112ce95878bceb427a5db266ec86b267024b5ff04cc4ed6af",
+      "patched": false
+    },
+    {
+      "item": "text-area",
+      "upstream": "src/components/TextArea/TextArea.tsx",
+      "path": "src/yads/components/TextArea/TextArea.tsx",
+      "sha256": "e7363c58ffd59f3821870cbfdb9952c1de9130fec4e9d9d6cf77e665794ae765",
+      "patched": false
+    },
+    {
+      "item": "text-area",
+      "upstream": "src/components/TextArea/index.ts",
+      "path": "src/yads/components/TextArea/index.ts",
+      "sha256": "1170916596053b577c83b147aee1d652708efcd00272fff9930ce56d03c58968",
+      "patched": false
+    },
+    {
+      "item": "text-area",
+      "upstream": "src/components/TextArea/styles.ts",
+      "path": "src/yads/components/TextArea/styles.ts",
+      "sha256": "efbf484f6a5678e9426de23f2762446c7dcfbd652c3d6c8044a941f7551c6711",
+      "patched": false
+    },
+    {
+      "item": "theme",
+      "upstream": "src/styles/theme.css",
+      "path": "src/yads/styles/theme.css",
+      "sha256": "d77f738f01ed41a585364aec068cd156aa356242be3557a3a2715d0b7159f2db",
+      "patched": false
+    },
+    {
+      "item": "theme-control",
+      "upstream": "src/components/ThemeControl/ThemeControl.tsx",
+      "path": "src/yads/components/ThemeControl/ThemeControl.tsx",
+      "sha256": "ef0524616c8cdc730570786354789090eb2f2ab0d56e49e57e60c00d0d2ced52",
+      "patched": false
+    },
+    {
+      "item": "theme-control",
+      "upstream": "src/components/ThemeControl/index.ts",
+      "path": "src/yads/components/ThemeControl/index.ts",
+      "sha256": "c08bb1e9b14db2056af782782db8a0eea8099c4c3298967ef6ccd66a16947aea",
+      "patched": false
+    },
+    {
+      "item": "toast",
+      "upstream": "src/components/Toast/Toast.tsx",
+      "path": "src/yads/components/Toast/Toast.tsx",
+      "sha256": "47d5aec4b0c155f9b2c10579fa67286bb26e287259d6f6ead2d8baf0c7e554d7",
+      "patched": false
+    },
+    {
+      "item": "toast",
+      "upstream": "src/components/Toast/index.ts",
+      "path": "src/yads/components/Toast/index.ts",
+      "sha256": "b150551974273e3e104771ea5cc269a22a859ca26fe7ce577b1da46a70be7d55",
+      "patched": false
+    },
+    {
+      "item": "toast",
+      "upstream": "src/components/Toast/styles.ts",
+      "path": "src/yads/components/Toast/styles.ts",
+      "sha256": "7ed4e30de2efa8c18b82c104e27106661e24f9af4657f35ea6cc733a80adeb30",
+      "patched": false
+    },
+    {
+      "item": "toast",
+      "upstream": "src/components/Toast/useToast.ts",
+      "path": "src/yads/components/Toast/useToast.ts",
+      "sha256": "c6edbbba09d1e3537b35eb35ba43bc2029d96413661c66a90a97ca7639ecbd9e",
+      "patched": false
+    },
+    {
+      "item": "token",
+      "upstream": "src/components/Token/Token.tsx",
+      "path": "src/yads/components/Token/Token.tsx",
+      "sha256": "15b19ce07b599fbc9f43abe1944cc477c541684a791a7f0164878783949f8cca",
+      "patched": false
+    },
+    {
+      "item": "token",
+      "upstream": "src/components/Token/context.ts",
+      "path": "src/yads/components/Token/context.ts",
+      "sha256": "86cb0f8c3818cd6b81493dc74d4c21243e3040b59eaa1370be97629c7500f29e",
+      "patched": false
+    },
+    {
+      "item": "token",
+      "upstream": "src/components/Token/index.ts",
+      "path": "src/yads/components/Token/index.ts",
+      "sha256": "b95bf316ddd7748fd10a3708203607f5f03c81050c16beba6af2a25a11ba7376",
+      "patched": false
+    },
+    {
+      "item": "token",
+      "upstream": "src/components/Token/styles.ts",
+      "path": "src/yads/components/Token/styles.ts",
+      "sha256": "9be290671b6eb48d2b88f89c17530c17163d547f539987a04ab9e8c3717c078a",
+      "patched": false
+    },
+    {
+      "item": "tooltip",
+      "upstream": "src/components/Tooltip/Tooltip.tsx",
+      "path": "src/yads/components/Tooltip/Tooltip.tsx",
+      "sha256": "2519d1768e25e0bde426229912053ee0f24b9888a2fc8ffd2224b80bdf5e52c7",
+      "patched": false
+    },
+    {
+      "item": "tooltip",
+      "upstream": "src/components/Tooltip/index.ts",
+      "path": "src/yads/components/Tooltip/index.ts",
+      "sha256": "49a6de3665a714d38afc897cff970e4add86985d5dd2bbd08d5696cbabdb4ee5",
+      "patched": false
+    }
+  ]
+}
