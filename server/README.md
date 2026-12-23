@@ -459,13 +459,53 @@ curl or Googlebot.
 - **Size**: a minute row of a busy agent is about 28 to 31 KB, most of it
   the paths list (measured at 100, 1,000 and 10,000 requests per second with
   20,000 distinct paths). Retention of old rows comes with a later release.
+## Agent registry
+
+The store's agents come from two places only: the environment, and users
+who add them through the API. With nothing configured the registry is
+empty; the server never makes up a default agent.
+
+At every start, after the store opens and before anything is served, the
+server makes the environment agents match the environment in one store
+transaction. It adds and updates configured agents, and removes the
+environment agents no longer configured, with every user's selection of
+them and every grant of them. A user whose selected agent was removed has
+no selected agent; nothing picks another one for them. Agents users added
+are never changed or removed, and an environment entry whose ID belongs to
+one stops the start. New agents get no grants: administrators see every
+agent, and give other users access by hand. Environment agents can't be
+edited or deleted through the API; only their status and last-seen time
+change at run time. Tokens are stored as the agents' credentials and never
+logged.
+
+The v3 variables are read, one family only, in this order:
+
+| Family | Variables | Agent IDs |
+| --- | --- | --- |
+| Numbered | `AGENT_<n>_URL` with `_NAME`, `_ID`, `_TOKEN`, `_LOCATION`, `_DESCRIPTION`, `_TAGS` (comma list) | `agent-env-<n>` |
+| JSON | `DASHBOARD_AGENTS_JSON` (or `DASHBOARD_AGENTS`): an array of objects with `url`, `name`, `id`, `token`, `location`, `description`, `tags` | `agent-env-json-<n>`, counting from 1 |
+| Single | `AGENT_API_URL` (or `AGENT_URL`), `AGENT_API_TOKEN` (or `AGENT_TOKEN`), `AGENT_NAME`, `AGENT_LOCATION`, `AGENT_DESCRIPTION`, `AGENT_TAGS` | `agent-env-default` |
+
+An explicit ID is lower-cased, other characters become `-`, and
+`agent-env-` is added in front when missing, so `AGENT_1_ID=Edge` is
+`agent-env-edge`. Give agents explicit IDs to keep them across renames and
+renumbering. The agent set with `DASHBOARD_AGENT_URL` joins the registry
+under `DASHBOARD_AGENT_ID` as well.
+
+Unlike v3, a setting that can't be used stops the start with a message that
+names the variable: malformed or non-array JSON, an entry without a URL, a
+token without a URL, a URL that is not `http` or `https` with a host or
+that holds a user, query or fragment, a location other than `on-site` or
+`off-site`, an ID longer than 64 characters, or two agents with one ID.
+Other numbered variables without their `AGENT_<n>_URL` are ignored with a
+warning.
 
 ## Log stream
 
 `GET /api/v1/agents/{agentId}/logs/stream` follows the access log of the
-one agent set with `DASHBOARD_AGENT_URL`. The agent registry will replace
-these single-agent settings with any number of agents, and will read the v3
-names (`AGENT_API_URL` and the rest) then.
+one agent set with `DASHBOARD_AGENT_URL`. Agents from the registry (below)
+are listed and stored but not streamed yet; a later packet streams every
+registered agent.
 
 - **Sign-in and access**: the caller must be signed in with a session or send
   an API token that holds `logs:read` (and names this agent, if it is
@@ -511,8 +551,10 @@ started at the end of the log, the cursor resumes after the whole batch.
 | Base path, base domain, demo page, intro, refresh, display limits, top items, trend window, agents-env-only, internal traffic filters | ported, table above |
 | `DASHBOARD_DENSITY`, `UI_DENSITY` | retired; a set value logs a warning |
 | `chartPalette`, `themeTokens` | retired; the web app owns its theme |
-| `AGENT_API_URL`, `AGENT_URL`, `AGENT_API_TOKEN`, `AGENT_TOKEN`, `DASHBOARD_DEFAULT_AGENT_URL`, `defaultAgentConfigured` | move to the agent registry packet |
-| Database setup and syncing agents from the environment | move to the store and agent registry packets |
+| `AGENT_<n>_*`, `DASHBOARD_AGENTS_JSON`, `DASHBOARD_AGENTS`, `AGENT_API_URL`, `AGENT_URL`, `AGENT_API_TOKEN`, `AGENT_TOKEN` and the other `AGENT_*` fields | read by the agent registry, see "Agent registry"; a setting that can't be used now stops the start instead of being skipped |
+| `DASHBOARD_DEFAULT_AGENT_URL`, `defaultAgentConfigured` | not read; the server never makes up a default agent |
+| Falling back to the first agent when the selected one is gone | retired; the user has no selected agent |
+| Database setup and syncing agents from the environment | store, and "Agent registry" |
 | Alerting schema and scheduler | move to the alerting packet |
 | `runtime-config.js` and static files | served by the Go server, see "Web app" below |
 | API routes | added operation by operation against `api/openapi.yaml` |
