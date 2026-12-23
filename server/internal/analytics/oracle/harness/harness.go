@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -114,7 +115,15 @@ func Start(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{done: make(chan struct{})}
-	s.hubs = stream.NewHubs(stream.HubOptions{Done: s.done, MinBackoff: 20 * time.Millisecond, MaxBackoff: 200 * time.Millisecond})
+	// The hub's buffers hold as many seconds of traffic as in production:
+	// with the clock Speed times faster, they hold Speed times the default
+	// number of records. Otherwise a reader slowed by the race detector
+	// falls behind and the hub drops records with a buffer_overflow gap, as
+	// it is designed to.
+	scale := int(math.Ceil(o.Clock.Speed))
+	s.hubs = stream.NewHubs(stream.HubOptions{Done: s.done, MinBackoff: 20 * time.Millisecond, MaxBackoff: 200 * time.Millisecond,
+		ReplayEvents: stream.DefaultReplayEvents * scale, ReplayBytes: stream.DefaultReplayBytes * scale,
+		BufferEvents: stream.DefaultBufferEvents * scale, BufferBytes: stream.DefaultBufferBytes * scale})
 	sinks := []ingest.Sink{&sink.Sink{Store: o.Store.Summaries(), Now: o.Clock.Now}}
 	if o.Archive {
 		svc, err := OpenArchive(context.Background(), o.Store, o.Clock.Now)

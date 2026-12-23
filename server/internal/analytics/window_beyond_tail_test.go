@@ -221,10 +221,13 @@ var variants = []variant{
 // records lost to a rotated file deleted unread leave their minute
 // marked incomplete, never complete or zero. Closes #223 and #188 on the
 // server side.
+//
+// The engines run one after the other, not in parallel: under the race
+// detector one run uses about one and a half cores, and two at once can
+// starve timing tests of other packages that run beside it.
 func TestWindowBeyondTail(t *testing.T) {
 	for _, engine := range []string{"sqlite", "postgres"} {
 		t.Run(engine, func(t *testing.T) {
-			t.Parallel()
 			for _, v := range variants {
 				t.Run(v.name, func(t *testing.T) { runWindow(t, engine, v) })
 			}
@@ -315,7 +318,12 @@ func runWindow(t *testing.T, engine string, v variant) {
 		t.Fatal(err)
 	}
 	if got := committed(); got != want {
-		t.Fatalf("committed %d records, want %d (agent read %d, gaps %d)", got, want, agent.Records(), agent.Gaps())
+		stats := ""
+		if srv != nil {
+			stats = fmt.Sprintf("; pipeline %+v", srv.Stats())
+		}
+		t.Fatalf("committed %d records, want %d (agent read %d, agent gaps %d, stream opens %d%s)",
+			got, want, agent.Records(), agent.Gaps(), agent.Opens(), stats)
 	}
 	if srv != nil {
 		if err := srv.Stop(); err != nil {
