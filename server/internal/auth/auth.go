@@ -21,6 +21,10 @@ type Principal struct {
 	// SessionID is the public ID of the session the request came with;
 	// empty when it came with another credential.
 	SessionID string
+	// Scopes narrow what the credential may do to the permissions listed,
+	// within what the user holds. Nil means it is not narrowed, as for a
+	// session; an API token sets its scopes.
+	Scopes []string
 }
 
 type principalKey struct{}

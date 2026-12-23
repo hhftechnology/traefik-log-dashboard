@@ -19,7 +19,7 @@ import (
 type acceptAll struct{}
 
 func (acceptAll) Authenticate(*http.Request) (auth.Principal, error) {
-	return auth.Principal{ID: "tester"}, nil
+	return auth.Principal{ID: "tester", Role: "admin"}, nil
 }
 
 // silentAgent answers the stream route and then sends only keep-alives.

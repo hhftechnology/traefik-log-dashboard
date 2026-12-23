@@ -33,7 +33,7 @@ type tokenAuth string
 
 func (t tokenAuth) Authenticate(r *http.Request) (auth.Principal, error) {
 	if tok, ok := auth.BearerToken(r); ok && tok == string(t) {
-		return auth.Principal{ID: "tester"}, nil
+		return auth.Principal{ID: "tester", Role: "admin"}, nil
 	}
 	return auth.Principal{}, auth.ErrUnauthenticated
 }

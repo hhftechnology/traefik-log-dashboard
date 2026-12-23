@@ -206,10 +206,13 @@ is still required.
 **Permissions.** `x-permission` names what an operation needs, as
 `resource:action` (for example `system:read`). Every permission is declared in
 `x-permissions` at the top of the contract with the roles that hold it. The
-roles `viewer`, `operator` and `admin` and their permissions are provisional
-until the role and permission work confirms them. A permission no role holds,
-such as `logs:export` or `logs:read-sensitive`, is granted to a user by an
-administrator.
+server generates its route table from these values (`go generate
+./internal/policy` in `server/`, checked by its tests). A permission no role
+holds, such as `logs:export` or `logs:read-sensitive`, is granted to a user by
+an administrator, administrators included. A user's grants and agents apply
+from its next request; a new role ends its sessions, and open streams end with
+`end` reason `revoked` once the caller loses access. Every new user starts as
+a `viewer` with no agents and no grants.
 
 | Role | Holds |
 | --- | --- |
@@ -220,7 +223,10 @@ administrator.
 **Agent access.** `x-agent-authorization` says how an operation checks the
 agents it touches: `path` (the agent in the path), `each` (every agent named,
 before anything is read or aggregated), `filter` (the answer holds only agents
-the caller may see) or `none`. An agent the caller may not see answers 403.
+the caller may see) or `none`. An agent the caller may not see answers 403,
+whether or not it exists. A request that names an agent the caller may not see
+is refused whole; one that names none covers only the agents the caller may
+see, and answers 403 when there are none.
 Several agents are named by repeating the `agentId` query.
 
 **Secrets.** Agent tokens, passwords, authenticator codes, webhook URLs and
