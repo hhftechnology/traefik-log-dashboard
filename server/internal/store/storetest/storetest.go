@@ -27,6 +27,7 @@ func Run(t *testing.T, f Factory) {
 	}{
 		{"Agents", testAgents},
 		{"EnvAgentImmutable", testEnvAgentImmutable},
+		{"EnvAgentSync", testEnvAgentSync},
 		{"Selection", testSelection},
 		{"Destinations", testDestinations},
 		{"RulesWithOrderedParameters", testRules},
@@ -38,6 +39,8 @@ func Run(t *testing.T, f Factory) {
 		{"SetupConcurrentOneWins", testSetupConcurrent},
 		{"UsersCRUD", testUsersCRUD},
 		{"SessionsLifecycle", testSessionsLifecycle},
+		{"SecondFactorsTOTP", testSecondFactorsTOTP},
+		{"RecoveryCodes", testRecoveryCodes},
 		{"AgentGrants", testAccess},
 		{"OIDCIdentities", testOIDCIdentities},
 		{"OIDCPendingOnce", testOIDCPendingOnce},

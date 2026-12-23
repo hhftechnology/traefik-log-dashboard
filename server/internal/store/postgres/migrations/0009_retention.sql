@@ -1,4 +1,4 @@
--- Mirrors sqlite/migrations/0008_retention.sql.
+-- Mirrors sqlite/migrations/0009_retention.sql.
 
 CREATE TABLE summary_prune (
   target TEXT COLLATE "C" PRIMARY KEY CHECK (target IN ('minute', 'hour', 'day', 'coverage')),

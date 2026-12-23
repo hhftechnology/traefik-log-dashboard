@@ -1,0 +1,21 @@
+{
+  "description": "Confirm a new authenticator: no enrollment waits for confirmation.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/totp/confirm",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "totpCode": "123456"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": "conflict",
+      "message": "This account has no authenticator for that.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

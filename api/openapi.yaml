@@ -306,10 +306,15 @@ paths:
       tags: [sessions]
       summary: Sign in
       description: >-
-        Checks a local username and password, and the authenticator code when
-        the account has one, then sets the session cookie. Wrong credentials
-        and an unknown user answer the same 401. Rate limited per client and
-        per username.
+        Checks a local username and password, then sets the session cookie.
+        Wrong credentials and an unknown user answer the same 401. For an
+        account with an authenticator, a right password without a code
+        answers 202 with a sign-in challenge cookie, and
+        POST /sessions/second-factor finishes the sign-in within five
+        minutes; a code sent with the password (totpCode or recoveryCode)
+        finishes it at once, and a wrong one answers 401
+        second_factor_invalid. Rate limited per client and per username, and
+        codes per client and per account.
       security: []
       x-permission: public
       x-timeout-class: read
@@ -326,6 +331,14 @@ paths:
             X-Request-Id: {$ref: '#/components/headers/XRequestId'}
             Set-Cookie: {$ref: '#/components/headers/SetSessionCookie'}
           content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
+        '202':
+          description: >-
+            The password is right and the account needs its second step; no
+            session exists yet. The challenge cookie is set.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Set-Cookie: {$ref: '#/components/headers/SetSignInChallengeCookie'}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SignInChallenge'}}}
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -336,6 +349,51 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /sessions/second-factor:
+    post:
+      operationId: completeSignIn
+      tags: [sessions]
+      summary: Finish signing in with a second factor
+      description: >-
+        Finishes a sign-in that answered 202, with the challenge cookie and
+        exactly one of an authenticator code or an unused recovery code, then
+        sets the session cookie and expires the challenge cookie. The
+        challenge is single-use and bound to the client network it started
+        from. A wrong code answers 401 second_factor_invalid (five end the
+        challenge); a missing, used or expired challenge answers 401
+        sign_in_expired. A recovery code is used up. Rate limited per client
+        and per account.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SecondFactorRequest'}}}
+      responses:
+        '201':
+          description: Signed in; the session cookie is set and the challenge cookie expired.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Set-Cookie: {$ref: '#/components/headers/SetSessionCookie'}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /sessions/current:
     get:
@@ -831,6 +889,40 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /users/{userId}/totp:
+    delete:
+      operationId: resetUserTotp
+      tags: [users]
+      summary: Reset a user's authenticator
+      description: >-
+        For a user who lost both the authenticator and the recovery codes:
+        removes them and ends every session of that user, who then signs in
+        with the password alone and may enroll again. A user without an
+        authenticator answers 404.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: users:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/UserIdPath'
+      responses:
+        '204':
+          description: The authenticator is removed and the user's sessions ended.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /roles:
     get:
       operationId: listRoles
@@ -936,8 +1028,8 @@ paths:
         other sessions; the session of this request stays. A wrong current
         password answers 422 with details.field currentPassword; a new
         password outside the server's policy (at least 15 characters while
-        the account has no authenticator) answers 422 with details.field
-        newPassword. Rate limited per client and per account.
+        the account has no authenticator, 8 once it has one) answers 422
+        with details.field newPassword. Rate limited per client and per account.
       security:
         - session: []
       x-permission: account:write
@@ -964,6 +1056,206 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+
+  /me/totp:
+    get:
+      operationId: getOwnTotp
+      tags: [me]
+      summary: The caller's authenticator
+      description: >-
+        Whether the caller's account signs in with an authenticator, whether
+        an enrollment waits for confirmation, how many recovery codes are
+        unused and when one was last used. Never returns a secret or a code.
+      security:
+        - session: []
+      x-permission: account:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The caller's authenticator state.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/TotpStatus'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: startTotpEnrollment
+      tags: [me]
+      summary: Start enrolling an authenticator
+      description: >-
+        Checks the caller's password and returns a new authenticator secret,
+        once, as base32 text and as an otpauth URI for a QR code. The
+        enrollment waits 30 minutes for POST /me/totp/confirm; an
+        authenticator already in use stays in use until then. A wrong password
+        answers 422 with details.field password. 503 when the server's secret
+        key is not loaded. Rate limited per client and per account.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TotpEnrollmentRequest'}}}
+      responses:
+        '201':
+          description: The new secret, shown once.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/TotpEnrollment'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /me/totp/confirm:
+    post:
+      operationId: confirmTotpEnrollment
+      tags: [me]
+      summary: Confirm a new authenticator
+      description: >-
+        Checks one code from the authenticator being enrolled and makes it the
+        account's second factor. Returns ten new recovery codes, once; earlier
+        codes stop working. The caller's other sessions end. A wrong code
+        answers 422 with details.field totpCode; no enrollment waiting answers
+        409. Rate limited per client and per account.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TotpCodeRequest'}}}
+      responses:
+        '200':
+          description: The authenticator is in use; the new recovery codes, shown once.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryCodes'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /me/totp/disable:
+    post:
+      operationId: disableOwnTotp
+      tags: [me]
+      summary: Remove the caller's authenticator
+      description: >-
+        Removes the caller's authenticator and recovery codes. Needs the
+        password and, when an authenticator is in use, exactly one of a
+        current authenticator code or an unused recovery code. The password
+        must be at least 15 characters, the policy for an account without a
+        second factor; otherwise 422 with details.field password and the
+        authenticator stays. A wrong password or code answers 422 with
+        details.field naming it; nothing to remove answers 409. Rate limited
+        per client and per account.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TotpDisableRequest'}}}
+      responses:
+        '204':
+          description: The authenticator and recovery codes are removed.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /me/recovery-codes:
+    post:
+      operationId: regenerateRecoveryCodes
+      tags: [me]
+      summary: Replace the caller's recovery codes
+      description: >-
+        Checks a current authenticator code and returns ten new recovery
+        codes, once; every earlier code stops working. A wrong code answers
+        422 with details.field totpCode; an account without an authenticator
+        answers 409. Rate limited per client and per account.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TotpCodeRequest'}}}
+      responses:
+        '200':
+          description: The new recovery codes, shown once.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryCodes'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 
   /agents:
     get:
@@ -3030,6 +3322,13 @@ components:
       required: true
       schema:
         type: string
+    SetSignInChallengeCookie:
+      description: >-
+        Sets the sign-in challenge cookie (tld_signin, or __Host-tld_signin
+        over HTTPS at the root; HttpOnly, SameSite=Strict, five minutes).
+      required: true
+      schema:
+        type: string
     ClearSessionCookie:
       description: Expires the session cookie.
       required: true
@@ -3070,7 +3369,9 @@ components:
 
         an error event on a stream), agent_incompatible (502),
 
-        setup_required (403), setup_completed (409).
+        setup_required (403), setup_completed (409),
+
+        second_factor_invalid (401), sign_in_expired (401).
 
         '
       examples:
@@ -3497,7 +3798,162 @@ components:
           type: string
           pattern: ^[0-9]{6,8}$
           writeOnly: true
-          description: Authenticator code; required when the account has one.
+          description: >-
+            Authenticator code, to finish signing in in one request when the
+            account has an authenticator. Without it (and without
+            recoveryCode) such an account answers 202 and finishes with
+            POST /sessions/second-factor.
+        recoveryCode:
+          $ref: '#/components/schemas/RecoveryCodeInput'
+      additionalProperties: false
+    RecoveryCodeInput:
+      type: string
+      minLength: 16
+      maxLength: 32
+      pattern: ^[A-Za-z2-7 -]+$
+      writeOnly: true
+      description: >-
+        An unused recovery code, as shown (four groups of four letters and
+        digits) or without the hyphens; case and spaces are ignored. It is
+        used up when accepted.
+    SignInChallenge:
+      type: object
+      description: >-
+        A sign-in that waits for its second step. The challenge itself is
+        only in the cookie.
+      required:
+      - secondFactor
+      - methods
+      - expiresAt
+      properties:
+        secondFactor:
+          type: string
+          enum: [required]
+          description: Always required; the account needs a second factor.
+        methods:
+          type: array
+          items:
+            type: string
+            enum: [totp, recoveryCode]
+          uniqueItems: true
+          description: Codes the second step accepts.
+        expiresAt: *id002
+    SecondFactorRequest:
+      type: object
+      description: Exactly one of totpCode or recoveryCode.
+      properties:
+        totpCode:
+          $ref: '#/components/schemas/TotpCodeInput'
+        recoveryCode:
+          $ref: '#/components/schemas/RecoveryCodeInput'
+      additionalProperties: false
+    TotpCodeInput:
+      type: string
+      pattern: ^[0-9]{6}$
+      writeOnly: true
+      description: The 6-digit code the authenticator shows now.
+    TotpStatus:
+      type: object
+      description: The caller's second factor. Never holds a secret or a code.
+      required:
+      - enabled
+      - enrollmentPending
+      - confirmedAt
+      - recoveryCodesRemaining
+      - recoveryCodeUsedAt
+      properties:
+        enabled:
+          type: boolean
+          description: Whether sign-in asks for an authenticator code.
+        enrollmentPending:
+          type: boolean
+          description: Whether a new authenticator waits for confirmation.
+        confirmedAt:
+          description: When the authenticator in use was confirmed; null without one.
+          oneOf:
+          - *id002
+          - type: 'null'
+        recoveryCodesRemaining:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: Unused recovery codes; 0 without an authenticator.
+        recoveryCodeUsedAt:
+          description: When a recovery code was last used; null when never.
+          oneOf:
+          - *id002
+          - type: 'null'
+    TotpEnrollmentRequest:
+      type: object
+      required:
+      - password
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+          description: The caller's current password.
+      additionalProperties: false
+    TotpEnrollment:
+      type: object
+      description: >-
+        A new authenticator secret, shown once. The server never returns it
+        again; it keeps the secret only encrypted.
+      required:
+      - secret
+      - otpauthUri
+      - expiresAt
+      properties:
+        secret:
+          type: string
+          pattern: ^[A-Z2-7]{32}$
+          readOnly: true
+          x-show-once: true
+          description: The secret as base32 text, for typing into an authenticator app.
+        otpauthUri:
+          type: string
+          maxLength: 512
+          description: otpauth://totp/ key URI with the secret, issuer and parameters, for a QR code.
+        expiresAt: *id002
+    TotpCodeRequest:
+      type: object
+      required:
+      - totpCode
+      properties:
+        totpCode:
+          $ref: '#/components/schemas/TotpCodeInput'
+      additionalProperties: false
+    RecoveryCodes:
+      type: object
+      description: Recovery codes, shown once. Each works once; earlier codes no longer work.
+      required:
+      - codes
+      properties:
+        codes:
+          type: array
+          minItems: 10
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[a-z2-7]{4}-[a-z2-7]{4}-[a-z2-7]{4}-[a-z2-7]{4}$
+    TotpDisableRequest:
+      type: object
+      description: The password, and one of totpCode or recoveryCode when an authenticator is in use.
+      required:
+      - password
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+          description: The caller's current password.
+        totpCode:
+          $ref: '#/components/schemas/TotpCodeInput'
+        recoveryCode:
+          $ref: '#/components/schemas/RecoveryCodeInput'
       additionalProperties: false
     PasswordChange:
       type: object
@@ -3518,7 +3974,7 @@ components:
           description: >-
             New password. The server's policy can ask for more than the
             schema's floor: at least 15 characters while the account has no
-            authenticator, and at most 1024 bytes.
+            authenticator (8 once it has one), and at most 1024 bytes.
       additionalProperties: false
     SessionUser:
       type: object

@@ -1,9 +1,11 @@
 // Command dashboard runs the Traefik Log Dashboard API server.
 //
 // It reads its settings from the environment (see server/README.md),
-// prepares its own v4 state directory beside any v3 data, keeps every
-// protected operation closed until the first administrator is created with
-// the setup token and to callers without a signed-in session (see
+// prepares its own v4 state directory beside any v3 data, makes the agent
+// registry's environment agents match the environment (see
+// internal/agents), keeps every protected operation closed until the first
+// administrator is created with the setup token and to callers without a
+// signed-in session (see
 // internal/identity and internal/session), serves until it
 // gets SIGINT or SIGTERM, then drains in-flight requests within
 // DASHBOARD_SHUTDOWN_TIMEOUT.
@@ -24,6 +26,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agents"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/app"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
@@ -49,6 +52,13 @@ func run() int {
 	if err != nil {
 		// The logger's level comes from the same settings, so a bad
 		// configuration is reported as one plain line before any logging.
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	// Agents come only from the environment or a user's action. A setting
+	// that can't be used stops the start, before anything is opened.
+	envAgents, err := agents.ParseEnv(os.Environ(), cfg.Agent())
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
@@ -94,6 +104,15 @@ func run() int {
 				log.Error("closing the store failed", "err", err)
 			}
 		}()
+		// The registry matches the environment before anything is served
+		// or ingested.
+		if _, err := agents.Sync(ctx, s.Agents(), envAgents, log); err != nil {
+			log.Error("agent registry could not be synced", "err", err)
+			if errors.Is(err, store.ErrConflict) || errors.Is(err, store.ErrInvalid) {
+				return 2
+			}
+			return 1
+		}
 		// One hasher, so its bound on concurrent hashes covers setup,
 		// sign-in and password changes together.
 		hasher := identity.NewArgon2id()
@@ -121,8 +140,9 @@ func run() int {
 		a.UseSummaries(s)
 		// Summaries older than the retention are pruned in short batches.
 		a.StartPruning(s)
+		key := loadSecretKey(ctx, cfg.SecretKeyFile(), st.Dir, s, a.RegisterReadiness, log)
 		accounts, err := identity.NewService(identity.ServiceOptions{
-			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log,
+			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log, Key: key,
 		})
 		if err != nil {
 			// Without accounts nobody can sign in; protected operations
@@ -146,6 +166,26 @@ func run() int {
 		return 1
 	}
 	return 0
+}
+
+// loadSecretKey loads the key that encrypts authenticator secrets and
+// registers the "secret_key" readiness check. With no key file configured
+// the key is generated in the state directory, but only while no secret
+// is stored: a new key would leave stored secrets unreadable. A key that
+// can't be loaded leaves second factors failing closed, never skipped,
+// and readiness says so. The log never holds the key or its path's
+// contents.
+func loadSecretKey(ctx context.Context, file, stateDir string, s store.Store, register func(string, httpapi.CheckFunc), log *slog.Logger) *identity.SecretKey {
+	stored, err := s.SecondFactors().SecretsNotUnder(ctx, "")
+	key, kerr := identity.LoadSecretKey(identity.SecretKeySource{
+		File: file, StateDir: stateDir, MayGenerate: err == nil && stored == 0,
+	})
+	if kerr != nil {
+		log.Error("secret key for authenticator codes is not loaded", "err", kerr, "configured_file", file != "")
+		key = nil
+	}
+	register("secret_key", identity.SecretKeyReadiness(s.SecondFactors(), key, file != ""))
+	return key
 }
 
 // openState prepares the v4 state directory and registers the "state"

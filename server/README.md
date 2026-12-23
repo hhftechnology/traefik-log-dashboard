@@ -29,6 +29,7 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | `POST /api/v1/sessions` | signs in; see "Accounts and sign-in" |
 | `GET /api/v1/sessions`, `GET` and `DELETE /api/v1/sessions/current`, `DELETE /api/v1/sessions/{sessionId}` | the caller's sessions, sign-out and revocation |
 | `POST /api/v1/me/password` | changes the caller's password |
+| `POST /api/v1/sessions/second-factor`, `GET` and `POST /api/v1/me/totp`, `POST /api/v1/me/totp/confirm`, `POST /api/v1/me/totp/disable`, `POST /api/v1/me/recovery-codes`, `DELETE /api/v1/users/{userId}/totp` | authenticator codes and recovery codes; see "Authenticator codes" |
 | `GET` and `POST /api/v1/users`, `GET`, `PATCH` and `DELETE /api/v1/users/{userId}` | user administration, administrators only |
 | `GET /api/v1/auth/methods`, `GET /api/v1/auth/oidc/start`, `GET /api/v1/auth/oidc/callback`, `POST /api/v1/auth/oidc/sign-out`, `POST /api/v1/auth/mobile/exchange` | OpenID Connect sign-in; see "OpenID Connect sign-in" |
 | `GET /api/v1/agents/{agentId}/logs/stream` | the agent's access log as server-sent events; see below |
@@ -92,6 +93,7 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_RETENTION_HOUR` | none | unset (`90d`) | `1d` to `730d`; hour summaries |
 | `DASHBOARD_RETENTION_DAY` | none | unset (`365d`) | `1d` to `3650d`; day summaries |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
+| `DASHBOARD_SECRET_KEY_FILE` | none | `secret.key` in the state directory, generated | absolute path of a file holding the key that encrypts authenticator secrets: base64 of 32 random bytes; see "Authenticator codes" |
 | `DASHBOARD_SESSION_IDLE_TIMEOUT` | none | `12h` | 5m to 30 days, at most `DASHBOARD_SESSION_MAX_AGE`; a session not used this long ends |
 | `DASHBOARD_SESSION_MAX_AGE` | none | `720h` (30 days) | 1h to 8760h; a session ends this long after sign-in |
 | `DASHBOARD_COOKIE_SECURE` | none | `auto` | `auto` (Secure over HTTPS, seen on the connection or in `X-Forwarded-Proto`), `always`, `never` |
@@ -263,8 +265,8 @@ and answers `401 unauthorized` without one. Authenticated answers carry
 - **Cross-site requests**: a request that changes state and comes from a
   browser on another origin (by `Sec-Fetch-Site` or `Origin`) answers
   `403 forbidden`. Tools that send neither header are not affected.
-- **Passwords**: at least 15 characters (8 once authenticator codes exist
-  for the account) and at most 1024 bytes, with no rules on character
+- **Passwords**: at least 15 characters (8 once the account has an
+  authenticator) and at most 1024 bytes, with no rules on character
   kinds. They are stored as argon2id hashes (19 MiB, 2 iterations, 1
   thread), at most 2 to 4 computed at once; a hash stored with other
   settings is redone at the next sign-in. `POST /api/v1/me/password` with
@@ -296,6 +298,46 @@ and answers `401 unauthorized` without one. Authenticated answers carry
   environment (for example `docker exec` into the container). It prints a
   new random password once and ends all of that user's sessions. It is
   never served over HTTP.
+
+## Authenticator codes
+
+Any user can protect sign-in with an authenticator app (RFC 6238 codes: 30
+seconds, 6 digits, SHA-1, which every common app reads) and ten recovery
+codes. SMS and email codes are not offered.
+
+- **Enroll**: `POST /api/v1/me/totp` with `{"password"}` returns the secret
+  once, as base32 text and as an `otpauth://` URI for a QR code. Within 30
+  minutes, `POST /api/v1/me/totp/confirm` with `{"totpCode"}` from the app
+  turns it on and returns ten recovery codes, once; the caller's other
+  sessions end. An authenticator already in use stays in use until a new
+  one is confirmed.
+- **Sign in**: for an account with an authenticator, a right password
+  answers `202` with a short-lived challenge cookie, and
+  `POST /api/v1/sessions/second-factor` with `{"totpCode"}` or
+  `{"recoveryCode"}` finishes within five minutes, from the same client
+  network. Sending the code with the password finishes in one request. A
+  code is accepted once: a later code for the same or an earlier 30-second
+  step is refused. Five wrong codes end the challenge; codes are also rate
+  limited per client network (10 a minute) and per account (5, then one
+  every 30 seconds).
+- **Recovery codes**: 16 letters and digits each (80 bits), stored only as
+  SHA-256 hashes, each usable once. `GET /api/v1/me/totp` shows how many
+  are left and when one was last used. `POST /api/v1/me/recovery-codes`
+  with a current `{"totpCode"}` replaces them all.
+- **Remove**: `POST /api/v1/me/totp/disable` with the password and a
+  current code. The password must then be at least 15 characters. An
+  administrator can remove another user's authenticator with
+  `DELETE /api/v1/users/{userId}/totp`, which also ends that user's
+  sessions.
+- **Secret key**: secrets are stored encrypted with AES-256-GCM. The key is
+  never in the database: it is `secret.key` (mode 0600) in the state
+  directory, generated at the first start, or the file
+  `DASHBOARD_SECRET_KEY_FILE` names (create one with
+  `openssl rand -base64 32`). Keep the key with your backups: a database
+  restored without it can't check authenticator codes, and
+  `/api/v1/health/ready` fails its `secret_key` check while any stored
+  secret can't be read. Codes are never skipped for a missing key; recovery
+  codes still work, and an administrator can reset the authenticator.
 
 ## OpenID Connect sign-in
 
@@ -416,12 +458,53 @@ curl or Googlebot.
   750 MB on SQLite and 400 to 450 MB on PostgreSQL in steady state. Fewer
   distinct paths make rows much smaller. Plan the volume for backups too.
 
+## Agent registry
+
+The store's agents come from two places only: the environment, and users
+who add them through the API. With nothing configured the registry is
+empty; the server never makes up a default agent.
+
+At every start, after the store opens and before anything is served, the
+server makes the environment agents match the environment in one store
+transaction. It adds and updates configured agents, and removes the
+environment agents no longer configured, with every user's selection of
+them and every grant of them. A user whose selected agent was removed has
+no selected agent; nothing picks another one for them. Agents users added
+are never changed or removed, and an environment entry whose ID belongs to
+one stops the start. New agents get no grants: administrators see every
+agent, and give other users access by hand. Environment agents can't be
+edited or deleted through the API; only their status and last-seen time
+change at run time. Tokens are stored as the agents' credentials and never
+logged.
+
+The v3 variables are read, one family only, in this order:
+
+| Family | Variables | Agent IDs |
+| --- | --- | --- |
+| Numbered | `AGENT_<n>_URL` with `_NAME`, `_ID`, `_TOKEN`, `_LOCATION`, `_DESCRIPTION`, `_TAGS` (comma list) | `agent-env-<n>` |
+| JSON | `DASHBOARD_AGENTS_JSON` (or `DASHBOARD_AGENTS`): an array of objects with `url`, `name`, `id`, `token`, `location`, `description`, `tags` | `agent-env-json-<n>`, counting from 1 |
+| Single | `AGENT_API_URL` (or `AGENT_URL`), `AGENT_API_TOKEN` (or `AGENT_TOKEN`), `AGENT_NAME`, `AGENT_LOCATION`, `AGENT_DESCRIPTION`, `AGENT_TAGS` | `agent-env-default` |
+
+An explicit ID is lower-cased, other characters become `-`, and
+`agent-env-` is added in front when missing, so `AGENT_1_ID=Edge` is
+`agent-env-edge`. Give agents explicit IDs to keep them across renames and
+renumbering. The agent set with `DASHBOARD_AGENT_URL` joins the registry
+under `DASHBOARD_AGENT_ID` as well.
+
+Unlike v3, a setting that can't be used stops the start with a message that
+names the variable: malformed or non-array JSON, an entry without a URL, a
+token without a URL, a URL that is not `http` or `https` with a host or
+that holds a user, query or fragment, a location other than `on-site` or
+`off-site`, an ID longer than 64 characters, or two agents with one ID.
+Other numbered variables without their `AGENT_<n>_URL` are ignored with a
+warning.
+
 ## Log stream
 
 `GET /api/v1/agents/{agentId}/logs/stream` follows the access log of the
-one agent set with `DASHBOARD_AGENT_URL`. The agent registry will replace
-these single-agent settings with any number of agents, and will read the v3
-names (`AGENT_API_URL` and the rest) then.
+one agent set with `DASHBOARD_AGENT_URL`. Agents from the registry (below)
+are listed and stored but not streamed yet; a later packet streams every
+registered agent.
 
 - **Sign-in and access**: the caller must be signed in with a session;
   without one the stream answers `401 unauthorized`, and without
@@ -465,8 +548,10 @@ started at the end of the log, the cursor resumes after the whole batch.
 | Base path, base domain, demo page, intro, refresh, display limits, top items, trend window, agents-env-only, internal traffic filters | ported, table above |
 | `DASHBOARD_DENSITY`, `UI_DENSITY` | retired; a set value logs a warning |
 | `chartPalette`, `themeTokens` | retired; the web app owns its theme |
-| `AGENT_API_URL`, `AGENT_URL`, `AGENT_API_TOKEN`, `AGENT_TOKEN`, `DASHBOARD_DEFAULT_AGENT_URL`, `defaultAgentConfigured` | move to the agent registry packet |
-| Database setup and syncing agents from the environment | move to the store and agent registry packets |
+| `AGENT_<n>_*`, `DASHBOARD_AGENTS_JSON`, `DASHBOARD_AGENTS`, `AGENT_API_URL`, `AGENT_URL`, `AGENT_API_TOKEN`, `AGENT_TOKEN` and the other `AGENT_*` fields | read by the agent registry, see "Agent registry"; a setting that can't be used now stops the start instead of being skipped |
+| `DASHBOARD_DEFAULT_AGENT_URL`, `defaultAgentConfigured` | not read; the server never makes up a default agent |
+| Falling back to the first agent when the selected one is gone | retired; the user has no selected agent |
+| Database setup and syncing agents from the environment | store, and "Agent registry" |
 | Alerting schema and scheduler | move to the alerting packet |
 | `runtime-config.js` and static files | served by the Go server, see "Web app" below |
 | API routes | added operation by operation against `api/openapi.yaml` |

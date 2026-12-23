@@ -59,6 +59,7 @@ type Store interface {
 	Setup() Setup
 	Users() Users
 	Sessions() Sessions
+	SecondFactors() SecondFactors
 	Access() Access
 	OIDC() OIDC
 	Ingest() Ingest
@@ -140,6 +141,35 @@ type Agents interface {
 	Delete(ctx context.Context, id string) error
 	// Credential returns the agent's token, for server code only.
 	Credential(ctx context.Context, id string) (string, error)
+	// SyncEnv makes the environment agents equal to in, in one
+	// transaction: it adds and updates them, and deletes every
+	// environment agent in leaves out, with its selections and grants.
+	// User agents are never changed; an entry whose ID belongs to one is
+	// ErrConflict and nothing is written. Kept agents keep their number,
+	// status and last-seen time.
+	SyncEnv(ctx context.Context, in []EnvAgent) (EnvSyncResult, error)
+}
+
+// EnvAgent is an agent defined in the environment, the input to
+// Agents.SyncEnv. Token is a credential: never log it.
+type EnvAgent struct {
+	ID          string
+	Name        string
+	URL         string
+	Token       string
+	Location    string // empty means "on-site"
+	Description string
+	Tags        []string
+}
+
+// EnvSyncResult lists the IDs SyncEnv changed. It never holds a token.
+type EnvSyncResult struct {
+	Added   []string
+	Updated []string
+	Removed []string
+	// ClearedSelections counts users whose selected agent was removed.
+	// They have no selection afterwards.
+	ClearedSelections int
 }
 
 // Selection keeps each user's selected agent.
@@ -351,6 +381,9 @@ type User struct {
 	UpdatedAt         time.Time
 	PasswordChangedAt time.Time
 	LastSignInAt      *time.Time
+	// SecondFactor is true when the user has a confirmed authenticator,
+	// so sign-in asks for a code after the password.
+	SecondFactor bool
 }
 
 // SetupState says whether the first administrator exists. CompletedAt and
