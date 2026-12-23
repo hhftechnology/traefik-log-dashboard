@@ -59,6 +59,7 @@ type Store interface {
 	Setup() Setup
 	Users() Users
 	Sessions() Sessions
+	SecondFactors() SecondFactors
 	Ingest() Ingest
 	// Engine names the engine, such as "sqlite".
 	Engine() string
@@ -347,6 +348,9 @@ type User struct {
 	UpdatedAt         time.Time
 	PasswordChangedAt time.Time
 	LastSignInAt      *time.Time
+	// SecondFactor is true when the user has a confirmed authenticator,
+	// so sign-in asks for a code after the password.
+	SecondFactor bool
 }
 
 // SetupState says whether the first administrator exists. CompletedAt and
