@@ -1,34 +1,57 @@
-# -- Namespace to deploy into (created if createNamespace is true)
+# Traefik Log Dashboard v4. Install with a token of your own:
+#   helm install tld charts/traefik-log-dashboard \
+#     --set auth.token="$(openssl rand -hex 32)"
+# or point auth.existingSecret at a Secret you manage. values.schema.json
+# refuses unknown keys, so a values file written for v3 fails loudly instead
+# of being ignored.
+
+# -- Namespace for every resource, created by the chart when createNamespace
+# is true.
 namespace: traefik-dashboard
 createNamespace: true
 
-# -- Shared auth token (generate with: openssl rand -hex 32)
+# -- The token the dashboard sends to the agent. Set exactly one of token or
+# existingSecret; there is no default.
 auth:
-  token: "REPLACE_WITH_YOUR_TOKEN"
+  # Make one with: openssl rand -hex 32. Stored in the Secret
+  # traefik-dashboard-auth.
+  token: ""
+  # A Secret in the same namespace that holds the token.
+  existingSecret: ""
+  existingSecretKey: auth-token
 
 # ================================
-# Agent (Go backend)
+# Agent: reads Traefik's logs on the node and serves them to the dashboard.
 # ================================
 agent:
   image:
     repository: hhftechnology/traefik-log-dashboard-agent
-    tag: latest
+    # Empty means the chart's appVersion. Never latest.
+    tag: ""
+    # sha256:... pins the image by digest; the tag is then ignored.
+    digest: ""
     pullPolicy: IfNotPresent
 
+  # 0 or 1. Its checkpoints live on one ReadWriteOnce claim, so a second
+  # agent would write the same files; it is replaced with Recreate.
   replicaCount: 1
 
   service:
     type: ClusterIP
     port: 5000
 
-  # -- Path on the K8s node where Traefik writes logs
+  # Where Traefik writes its logs on the node, mounted read-only at /logs.
+  # Pin the agent to that node with nodeSelector or affinity.
   logHostPath: /var/log/traefik
 
   persistence:
     enabled: true
     size: 64Mi
     storageClass: "" # empty = default storage class
+    # Use a claim you made instead of agent-position-data.
+    existingClaim: ""
 
+  # Agent settings (agent/internal/config).
   config:
     accessPath: /logs/access.log
     errorPath: /logs/traefik.log
@@ -39,7 +62,9 @@ agent:
     streamFlushIntervalMs: "1000"
     streamMaxClients: "50"
     streamMaxDurationSec: "300"
-    positionFile: /data/.position
+
+  # More settings for the agent container, as Kubernetes env entries.
+  extraEnv: []
 
   resources:
     requests:
@@ -49,24 +74,34 @@ agent:
       cpu: 500m
       memory: 512Mi
 
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 1000
-    fsGroup: 1000
+  # Empty means 90 percent of resources.limits.memory (Mi or Gi), such as
+  # 460MiB for 512Mi.
+  goMemLimit: ""
 
-  go:
-    gogc: "50"
-    gomemlimit: "500MiB"
+  # The image's own user. fsGroup makes the claim writable for it.
+  podSecurityContext:
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    fsGroupChangePolicy: OnRootMismatch
+
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
 
 # ================================
-# Dashboard (Node.js frontend)
+# Dashboard: the Go server and the web app.
 # ================================
 dashboard:
   image:
     repository: hhftechnology/traefik-log-dashboard
-    tag: latest
+    tag: ""
+    digest: ""
     pullPolicy: IfNotPresent
 
+  # 1 with SQLite, which allows a single writer. Two dashboards need
+  # PostgreSQL and coordination between their schedulers, which v4.0.0 does
+  # not have; the schema allows more than 1 only with PostgreSQL.
   replicaCount: 1
 
   service:
@@ -77,20 +112,33 @@ dashboard:
     enabled: true
     size: 1Gi
     storageClass: ""
+    existingClaim: ""
 
+  # Dashboard settings (server/internal/config).
   config:
-    agentName: "Primary Agent"
-    agentsEnvOnly: "true"
-    refreshIntervalMs: "5000"
-    maxLogsDisplay: "1000"
-    trafficTopItemsLimit: "25"
-    parserTrendWindowMinutes: "30"
-    showDemoPage: "false"
-    geoipEnabled: "true"
-    geoipProviderUrls: "https://ipwho.is,https://ip-api.com/json"
-    geoipTimeoutMs: "3500"
-    geoipMaxIps: "256"
-    geoipCacheTtlMs: "3600000"
+    # Empty means the agent Service: http://traefik-agent:<agent.service.port>.
+    agentUrl: ""
+    # Serve the dashboard under a path, such as /logs.
+    basePath: ""
+
+  # State store. sqlite keeps it in the dashboard's claim. postgres reads the
+  # database URL from existingSecret, mounted as a file, never as an
+  # environment value; the URL's sslmode applies (default verify-full).
+  database:
+    store: sqlite
+    existingSecret: ""
+    existingSecretKey: database-url
+
+  # The one-time setup token for the first administrator. The image has no
+  # shell, so a token the dashboard generates is hard to read out of its
+  # claim; name a Secret here that holds a token of your own instead
+  # (kubectl create secret generic tld-setup --from-literal=setup-token=...).
+  # It is mounted as a file for DASHBOARD_SETUP_TOKEN_FILE and never changed.
+  setupToken:
+    existingSecret: ""
+    existingSecretKey: setup-token
+
+  extraEnv: []
 
   resources:
     requests:
@@ -100,8 +148,23 @@ dashboard:
       cpu: 500m
       memory: 512Mi
 
+  goMemLimit: ""
+
+  # Size of the in-memory /tmp.
+  tmpSize: 64Mi
+
+  podSecurityContext:
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    fsGroupChangePolicy: OnRootMismatch
+
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
 # ================================
-# Ingress (Traefik IngressRoute)
+# Ingress (Traefik IngressRoute; needs Traefik's CRDs)
 # ================================
 ingress:
   enabled: true

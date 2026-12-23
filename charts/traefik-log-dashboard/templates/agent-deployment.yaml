@@ -7,24 +7,34 @@ metadata:
     {{- include "traefik-log-dashboard.agent.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.agent.replicaCount }}
+  # One agent at a time: the old pod stops before the new one starts, so two
+  # agents never write the same checkpoints.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "traefik-log-dashboard.agent.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "traefik-log-dashboard.agent.selectorLabels" . | nindent 8 }}
+        {{- include "traefik-log-dashboard.agent.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap-agent.yaml") . | sha256sum }}
+        {{- if not .Values.auth.existingSecret }}
+        checksum/auth: {{ include (print $.Template.BasePath "/auth-secret.yaml") . | sha256sum }}
+        {{- end }}
     spec:
-      {{- with .Values.agent.securityContext }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
       securityContext:
-        runAsNonRoot: {{ .runAsNonRoot }}
-        runAsUser: {{ .runAsUser }}
-        fsGroup: {{ .fsGroup }}
-      {{- end }}
+        {{- include "traefik-log-dashboard.podSecurityContext" .Values.agent.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: 30
       containers:
         - name: agent
-          image: "{{ .Values.agent.image.repository }}:{{ .Values.agent.image.tag }}"
+          image: {{ include "traefik-log-dashboard.image" (dict "image" .Values.agent.image "root" $) | quote }}
           imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
+          securityContext:
+            {{- include "traefik-log-dashboard.containerSecurityContext" . | nindent 12 }}
           ports:
             - name: http
               containerPort: {{ .Values.agent.service.port }}
@@ -36,35 +46,42 @@ spec:
             - name: TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: traefik-dashboard-auth
-                  key: auth-token
-            - name: GOGC
-              value: {{ .Values.agent.go.gogc | quote }}
+                  name: {{ include "traefik-log-dashboard.authSecret" . }}
+                  key: {{ include "traefik-log-dashboard.authSecretKey" . }}
+            {{- with include "traefik-log-dashboard.goMemLimit" (dict "goMemLimit" .Values.agent.goMemLimit "resources" .Values.agent.resources) }}
             - name: GOMEMLIMIT
-              value: {{ .Values.agent.go.gomemlimit | quote }}
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.agent.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           volumeMounts:
             - name: traefik-logs
               mountPath: /logs
               readOnly: true
-            {{- if .Values.agent.persistence.enabled }}
-            - name: position-data
+            - name: data
               mountPath: /data
-            {{- end }}
+          # /api/logs/status needs no token and depends on nothing else.
           livenessProbe:
             httpGet:
               path: /api/logs/status
               port: http
-            initialDelaySeconds: 30
-            periodSeconds: 120
-            timeoutSeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
             failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /api/logs/status
               port: http
-            initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 5
+          startupProbe:
+            httpGet:
+              path: /api/logs/status
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
           {{- with .Values.agent.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
@@ -74,8 +91,22 @@ spec:
           hostPath:
             path: {{ .Values.agent.logHostPath }}
             type: DirectoryOrCreate
-        {{- if .Values.agent.persistence.enabled }}
-        - name: position-data
+        - name: data
+          {{- if .Values.agent.persistence.enabled }}
           persistentVolumeClaim:
-            claimName: agent-position-data
-        {{- end }}
+            claimName: {{ default "agent-position-data" .Values.agent.persistence.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.agent.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agent.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.agent.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

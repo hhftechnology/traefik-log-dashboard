@@ -1,4 +1,4 @@
-{{- if .Values.dashboard.persistence.enabled }}
+{{- if and .Values.dashboard.persistence.enabled (not .Values.dashboard.persistence.existingClaim) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

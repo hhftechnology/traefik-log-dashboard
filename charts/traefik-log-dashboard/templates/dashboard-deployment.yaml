@@ -1,3 +1,10 @@
+{{- $postgres := eq .Values.dashboard.database.store "postgres" }}
+{{- if and $postgres (not .Values.dashboard.database.existingSecret) }}
+{{- fail "dashboard.database.existingSecret is required with dashboard.database.store=postgres: name a Secret that holds the database URL under dashboard.database.existingSecretKey" }}
+{{- end }}
+{{- if and (not $postgres) (gt (int .Values.dashboard.replicaCount) 1) }}
+{{- fail "dashboard.replicaCount above 1 needs dashboard.database.store=postgres: SQLite allows one writer" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,37 +14,34 @@ metadata:
     {{- include "traefik-log-dashboard.dashboard.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.dashboard.replicaCount }}
+  # One dashboard at a time: the old pod stops and releases its state before
+  # the new one starts, so the store never has two writers.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "traefik-log-dashboard.dashboard.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "traefik-log-dashboard.dashboard.selectorLabels" . | nindent 8 }}
+        {{- include "traefik-log-dashboard.dashboard.labels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap-dashboard.yaml") . | sha256sum }}
+        {{- if not .Values.auth.existingSecret }}
+        checksum/auth: {{ include (print $.Template.BasePath "/auth-secret.yaml") . | sha256sum }}
+        {{- end }}
     spec:
-      initContainers:
-        - name: wait-for-agent
-          image: busybox:1.36
-          command:
-            - sh
-            - -c
-            - |
-              echo "Waiting for agent..."
-              until wget -qO- http://traefik-agent:{{ .Values.agent.service.port }}/api/logs/status >/dev/null 2>&1; do
-                sleep 2
-              done
-              echo "Agent is ready."
-          resources:
-            requests:
-              cpu: 10m
-              memory: 16Mi
-            limits:
-              cpu: 50m
-              memory: 32Mi
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "traefik-log-dashboard.podSecurityContext" .Values.dashboard.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: 30
       containers:
         - name: dashboard
-          image: "{{ .Values.dashboard.image.repository }}:{{ .Values.dashboard.image.tag }}"
+          image: {{ include "traefik-log-dashboard.image" (dict "image" .Values.dashboard.image "root" $) | quote }}
           imagePullPolicy: {{ .Values.dashboard.image.pullPolicy }}
+          securityContext:
+            {{- include "traefik-log-dashboard.containerSecurityContext" . | nindent 12 }}
           ports:
             - name: http
               containerPort: {{ .Values.dashboard.service.port }}
@@ -46,37 +50,105 @@ spec:
             - configMapRef:
                 name: dashboard-config
           env:
-            - name: AGENT_1_TOKEN
+            - name: DASHBOARD_AGENT_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: traefik-dashboard-auth
-                  key: auth-token
-          volumeMounts:
-            {{- if .Values.dashboard.persistence.enabled }}
-            - name: dashboard-data
-              mountPath: /data
+                  name: {{ include "traefik-log-dashboard.authSecret" . }}
+                  key: {{ include "traefik-log-dashboard.authSecretKey" . }}
+            {{- if $postgres }}
+            - name: DASHBOARD_STORE
+              value: postgres
+            - name: DASHBOARD_DATABASE_URL_FILE
+              value: /run/secrets/tld-database/{{ .Values.dashboard.database.existingSecretKey }}
             {{- end }}
+            {{- if .Values.dashboard.setupToken.existingSecret }}
+            - name: DASHBOARD_SETUP_TOKEN_FILE
+              value: /run/secrets/tld-setup/{{ .Values.dashboard.setupToken.existingSecretKey }}
+            {{- end }}
+            {{- with include "traefik-log-dashboard.goMemLimit" (dict "goMemLimit" .Values.dashboard.goMemLimit "resources" .Values.dashboard.resources) }}
+            - name: GOMEMLIMIT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.dashboard.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            {{- if $postgres }}
+            - name: database-url
+              mountPath: /run/secrets/tld-database
+              readOnly: true
+            {{- end }}
+            {{- if .Values.dashboard.setupToken.existingSecret }}
+            - name: setup-token
+              mountPath: /run/secrets/tld-setup
+              readOnly: true
+            {{- end }}
+          # The dashboard's own probes. They do not depend on the agent, so the
+          # dashboard starts and stays ready while the agent is away (#216).
+          # The startup probe allows for DASHBOARD_DATABASE_STARTUP_TIMEOUT
+          # (60s) on PostgreSQL.
+          startupProbe:
+            httpGet:
+              path: /api/v1/health/live
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 45
           livenessProbe:
             httpGet:
-              path: /
+              path: /api/v1/health/live
               port: http
-            initialDelaySeconds: 15
             periodSeconds: 30
             timeoutSeconds: 5
+            failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /
+              path: /api/v1/health/ready
               port: http
-            initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 5
+            failureThreshold: 3
           {{- with .Values.dashboard.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:
-        {{- if .Values.dashboard.persistence.enabled }}
-        - name: dashboard-data
+        - name: data
+          {{- if .Values.dashboard.persistence.enabled }}
           persistentVolumeClaim:
-            claimName: dashboard-data
+            claimName: {{ default "dashboard-data" .Values.dashboard.persistence.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.dashboard.tmpSize }}
+        {{- if $postgres }}
+        - name: database-url
+          secret:
+            secretName: {{ .Values.dashboard.database.existingSecret }}
+            defaultMode: 0440
         {{- end }}
+        {{- if .Values.dashboard.setupToken.existingSecret }}
+        - name: setup-token
+          secret:
+            secretName: {{ .Values.dashboard.setupToken.existingSecret }}
+            defaultMode: 0440
+        {{- end }}
+      {{- with .Values.dashboard.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.dashboard.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.dashboard.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
