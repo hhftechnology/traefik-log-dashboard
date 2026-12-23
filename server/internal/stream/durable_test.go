@@ -155,7 +155,7 @@ func TestDurableOverflowIsAGap(t *testing.T) {
 			t.Fatal(err)
 		}
 		ok, done := false, false
-		for i := 0; i < 400 && !(ok && done); i++ {
+		for i := 0; i < 400 && (!ok || !done); i++ {
 			for _, it := range d.ReadItems(buf) {
 				ok = ok || it.Kind == ItemGap && it.GapReason == "buffer_overflow"
 				done = done || it.Kind == ItemRecord && it.AgentCursor == last ||
