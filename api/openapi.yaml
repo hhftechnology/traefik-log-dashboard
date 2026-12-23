@@ -2957,6 +2957,82 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /settings/retention:
+    get:
+      operationId: getRetentionSettings
+      tags: [settings]
+      summary: Summary retention
+      description: >-
+        How long the minute, hour and day summaries are kept, which values an
+        environment variable fixes, and from when each level still holds
+        data. Replaces v3's historical settings (#212). A query over an
+        older interval reads the next wider level and says so in
+        interval.granularity.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: settings:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Retention settings.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/RetentionSettings'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateRetentionSettings
+      tags: [settings]
+      summary: Change summary retention
+      description: >-
+        Changes how long summaries are kept. Minute rows may not be kept
+        longer than hour rows, nor hour rows longer than day rows (422). A
+        value fixed by an environment variable answers 409. The change takes
+        effect at the next prune cycle; rows already pruned do not come back.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: settings:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RetentionSettingsUpdate'}}}
+      responses:
+        '200':
+          description: Retention settings.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/RetentionSettings'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
 components:
   securitySchemes:
     session:
@@ -3546,6 +3622,16 @@ components:
         complete:
           type: boolean
           description: False while part of the interval is not summarized yet.
+        granularity:
+          type: string
+          enum:
+          - minute
+          - hour
+          - day
+          description: >-
+            The stored summaries the answer was read from. An interval that
+            starts before the narrower level's retention is read from the next
+            wider level, with buckets at least that wide.
     CountryCode:
       type: string
       pattern: ^[A-Z]{2}$
@@ -5996,6 +6082,85 @@ components:
           type: boolean
           const: true
           description: Dismisses the migration notice.
+      additionalProperties: false
+      minProperties: 1
+    RetentionSettings:
+      type: object
+      description: How long each level of summaries is kept (#212).
+      required:
+      - minuteRetentionMs
+      - hourRetentionMs
+      - dayRetentionMs
+      - fixed
+      - oldest
+      properties:
+        minuteRetentionMs:
+          type: integer
+          format: int64
+          minimum: 3600000
+          maximum: 7776000000
+          description: How long minute summaries are kept; 7 days by default.
+        hourRetentionMs:
+          type: integer
+          format: int64
+          minimum: 86400000
+          maximum: 63072000000
+          description: How long hour summaries are kept; 90 days by default.
+        dayRetentionMs:
+          type: integer
+          format: int64
+          minimum: 86400000
+          maximum: 315360000000
+          description: How long day summaries are kept; 365 days by default.
+        fixed:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - minuteRetentionMs
+            - hourRetentionMs
+            - dayRetentionMs
+            description: A value fixed by an environment variable.
+        oldest:
+          type: object
+          description: From when each level holds data, over every agent; null when it holds none.
+          required:
+          - minute
+          - hour
+          - day
+          properties:
+            minute:
+              oneOf:
+              - $ref: '#/components/schemas/Timestamp'
+              - type: 'null'
+            hour:
+              oneOf:
+              - $ref: '#/components/schemas/Timestamp'
+              - type: 'null'
+            day:
+              oneOf:
+              - $ref: '#/components/schemas/Timestamp'
+              - type: 'null'
+    RetentionSettingsUpdate:
+      type: object
+      required: []
+      properties:
+        minuteRetentionMs:
+          type: integer
+          format: int64
+          minimum: 3600000
+          maximum: 7776000000
+        hourRetentionMs:
+          type: integer
+          format: int64
+          minimum: 86400000
+          maximum: 63072000000
+        dayRetentionMs:
+          type: integer
+          format: int64
+          minimum: 86400000
+          maximum: 315360000000
       additionalProperties: false
       minProperties: 1
   responses:

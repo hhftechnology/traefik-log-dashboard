@@ -21,7 +21,8 @@
       "interval": {
         "from": "2026-01-02T03:04:05.678Z",
         "to": "2026-01-02T03:04:05.678Z",
-        "complete": true
+        "complete": true,
+        "granularity": "minute"
       },
       "agents": {
         "total": 42,

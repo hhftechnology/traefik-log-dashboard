@@ -1,0 +1,28 @@
+{
+  "description": "Change summary retention: keep two days of minute rows and 30 of hour rows.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/settings/retention",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "minuteRetentionMs": 172800000,
+      "hourRetentionMs": 2592000000
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "minuteRetentionMs": 172800000,
+      "hourRetentionMs": 2592000000,
+      "dayRetentionMs": 31536000000,
+      "fixed": [],
+      "oldest": {
+        "minute": "2026-01-02T03:00:00.000Z",
+        "hour": "2025-11-01T00:00:00.000Z",
+        "day": "2025-11-01T00:00:00.000Z"
+      }
+    }
+  }
+}

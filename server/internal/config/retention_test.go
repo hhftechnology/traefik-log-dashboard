@@ -1,0 +1,35 @@
+package config
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestRetentionEnv: the retention variables take whole days or Go
+// durations, stay within their bounds, and with the defaults in place of
+// unset ones keep minute rows no longer than hour rows and hour rows no
+// longer than day rows. Unset means not fixed.
+func TestRetentionEnv(t *testing.T) {
+	c, err := Load(env(nil))
+	if err != nil || c.Retention() != (RetentionSettings{}) {
+		t.Fatalf("unset = %+v %v", c.Retention(), err)
+	}
+	c, err = Load(env(map[string]string{"DASHBOARD_RETENTION_MINUTE": "36h", "DASHBOARD_RETENTION_DAY": "400d"}))
+	if err != nil || c.Retention() != (RetentionSettings{Minute: 36 * time.Hour, Day: 400 * 24 * time.Hour}) {
+		t.Fatalf("set = %+v %v", c.Retention(), err)
+	}
+	for name, vars := range map[string]map[string]string{
+		"not a duration":         {"DASHBOARD_RETENTION_HOUR": "a week"},
+		"minute too short":       {"DASHBOARD_RETENTION_MINUTE": "30m"},
+		"day too long":           {"DASHBOARD_RETENTION_DAY": "3651d"},
+		"zero days":              {"DASHBOARD_RETENTION_DAY": "0d"},
+		"minute over default hr": {"DASHBOARD_RETENTION_MINUTE": "91d"},
+		"hour over day":          {"DASHBOARD_RETENTION_HOUR": "200d", "DASHBOARD_RETENTION_DAY": "100d"},
+		"default hour over day":  {"DASHBOARD_RETENTION_DAY": "30d"},
+	} {
+		if _, err := Load(env(vars)); err == nil || !strings.Contains(err.Error(), "DASHBOARD_RETENTION_") {
+			t.Errorf("%s: %v, want an error naming the variable", name, err)
+		}
+	}
+}

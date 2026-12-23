@@ -72,3 +72,59 @@ func testSummaries(t *testing.T, s store.Store) {
 		t.Fatalf("spans in the hole = %+v", spans)
 	}
 }
+
+// testPrune: the prune state starts empty, batches refuse bad arguments,
+// a batch counts what it deleted with its agent, and finishing clears the
+// agent and records the time.
+func testPrune(t *testing.T, s store.Store) {
+	ctx := context.Background()
+	sm := s.Summaries()
+	target := store.PruneTarget(store.LevelDay)
+	if st := must(sm.PruneState(ctx, target))(t); st != (store.PruneState{}) {
+		t.Fatalf("new state = %+v", st)
+	}
+	if _, ok, err := sm.NextPruneAgent(ctx, target, ""); ok || err != nil {
+		t.Fatalf("next agent on an empty table = %v %v", ok, err)
+	}
+	isErr(t, store.ErrInvalid)(sm.PruneBatch(ctx, "week", "a1", time.Now(), 10))
+	isErr(t, store.ErrInvalid)(sm.PruneBatch(ctx, target, "", time.Now(), 10))
+	isErr(t, store.ErrInvalid)(sm.PruneBatch(ctx, target, "a1", time.Now(), 0))
+	day := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	one := func([]byte) ([]byte, int64, error) { return []byte{1}, 1, nil }
+	for _, id := range []string{"a2", "a1"} {
+		ok(t, s.Ingest().Commit(ctx, store.IngestBatch{AgentID: id}, func(ctx context.Context, tx store.Tx) error {
+			for d := range 3 {
+				if err := sm.MergeTx(ctx, tx, store.LevelDay, id, day.Add(time.Duration(d)*24*time.Hour), one); err != nil {
+					return err
+				}
+			}
+			return nil
+		}))
+	}
+	if id, ok, err := sm.NextPruneAgent(ctx, target, ""); id != "a1" || !ok || err != nil {
+		t.Fatalf("first agent = %q %v %v", id, ok, err)
+	}
+	if id, ok, _ := sm.NextPruneAgent(ctx, target, "a1"); id != "a2" || !ok {
+		t.Fatalf("agent after a1 = %q %v", id, ok)
+	}
+	if oldest, ok, err := sm.Oldest(ctx, store.LevelDay, "a1"); !ok || err != nil || !oldest.Equal(day) {
+		t.Fatalf("oldest = %s %v %v", oldest, ok, err)
+	}
+	if n := must(sm.PruneBatch(ctx, target, "a1", day.Add(48*time.Hour), 1))(t); n != 1 {
+		t.Fatalf("first batch deleted %d", n)
+	}
+	if n := must(sm.PruneBatch(ctx, target, "a1", day.Add(48*time.Hour), 5))(t); n != 1 {
+		t.Fatalf("second batch deleted %d", n)
+	}
+	if st := must(sm.PruneState(ctx, target))(t); st.Agent != "a1" || st.Deleted != 2 || !st.Finished.IsZero() {
+		t.Fatalf("state = %+v", st)
+	}
+	at := day.Add(72 * time.Hour)
+	ok(t, sm.FinishPrune(ctx, target, at))
+	if st := must(sm.PruneState(ctx, target))(t); st.Agent != "" || st.Deleted != 2 || !st.Finished.Equal(at) {
+		t.Fatalf("finished state = %+v", st)
+	}
+	if rows := must(sm.Range(ctx, store.LevelDay, []string{"a1", "a2"}, day, at))(t); len(rows) != 4 {
+		t.Fatalf("%d rows left, want a1's last day and a2's three", len(rows))
+	}
+}

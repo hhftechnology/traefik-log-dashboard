@@ -519,6 +519,27 @@ func (e HealthReadyStatus) Valid() bool {
 	}
 }
 
+// Defines values for IntervalGranularity.
+const (
+	Day    IntervalGranularity = "day"
+	Hour   IntervalGranularity = "hour"
+	Minute IntervalGranularity = "minute"
+)
+
+// Valid indicates whether the value is a known member of the IntervalGranularity enum.
+func (e IntervalGranularity) Valid() bool {
+	switch e {
+	case Day:
+		return true
+	case Hour:
+		return true
+	case Minute:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogFileListItemsKind.
 const (
 	LogFileListItemsKindAccess LogFileListItemsKind = "access"
@@ -531,6 +552,27 @@ func (e LogFileListItemsKind) Valid() bool {
 	case LogFileListItemsKindAccess:
 		return true
 	case LogFileListItemsKindError:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RetentionSettingsFixed.
+const (
+	DayRetentionMs    RetentionSettingsFixed = "dayRetentionMs"
+	HourRetentionMs   RetentionSettingsFixed = "hourRetentionMs"
+	MinuteRetentionMs RetentionSettingsFixed = "minuteRetentionMs"
+)
+
+// Valid indicates whether the value is a known member of the RetentionSettingsFixed enum.
+func (e RetentionSettingsFixed) Valid() bool {
+	switch e {
+	case DayRetentionMs:
+		return true
+	case HourRetentionMs:
+		return true
+	case MinuteRetentionMs:
 		return true
 	default:
 		return false
@@ -2071,11 +2113,17 @@ type Interval struct {
 	// Examples: 2026-01-02T03:04:05.678Z
 	From Timestamp `json:"from"`
 
+	// Granularity The stored summaries the answer was read from. An interval that starts before the narrower level's retention is read from the next wider level, with buckets at least that wide.
+	Granularity *IntervalGranularity `json:"granularity,omitempty"`
+
 	// To RFC 3339 time in UTC with millisecond precision.
 	//
 	// Examples: 2026-01-02T03:04:05.678Z
 	To Timestamp `json:"to"`
 }
+
+// IntervalGranularity The stored summaries the answer was read from. An interval that starts before the narrower level's retention is read from the next wider level, with buckets at least that wide.
+type IntervalGranularity string
 
 // IpAddress An IPv4 or IPv6 address. IPv6 addresses are never shortened beyond RFC 5952 (#237).
 //
@@ -2202,6 +2250,36 @@ type RecoveryCodes struct {
 //
 // Examples: 01JF8ZQ3V6Y2N9C4K7M5T1R0XB
 type RequestId = string
+
+// RetentionSettings How long each level of summaries is kept (#212).
+type RetentionSettings struct {
+	// DayRetentionMs How long day summaries are kept; 365 days by default.
+	DayRetentionMs int64                    `json:"dayRetentionMs"`
+	Fixed          []RetentionSettingsFixed `json:"fixed"`
+
+	// HourRetentionMs How long hour summaries are kept; 90 days by default.
+	HourRetentionMs int64 `json:"hourRetentionMs"`
+
+	// MinuteRetentionMs How long minute summaries are kept; 7 days by default.
+	MinuteRetentionMs int64 `json:"minuteRetentionMs"`
+
+	// Oldest From when each level holds data, over every agent; null when it holds none.
+	Oldest struct {
+		Day    nullable.Nullable[Timestamp] `json:"day"`
+		Hour   nullable.Nullable[Timestamp] `json:"hour"`
+		Minute nullable.Nullable[Timestamp] `json:"minute"`
+	} `json:"oldest"`
+}
+
+// RetentionSettingsFixed A value fixed by an environment variable.
+type RetentionSettingsFixed string
+
+// RetentionSettingsUpdate defines model for RetentionSettingsUpdate.
+type RetentionSettingsUpdate struct {
+	DayRetentionMs    *int64 `json:"dayRetentionMs,omitempty"`
+	HourRetentionMs   *int64 `json:"hourRetentionMs,omitempty"`
+	MinuteRetentionMs *int64 `json:"minuteRetentionMs,omitempty"`
+}
 
 // Role Role of a user. Each role holds the permissions x-permissions lists for it.
 type Role string
@@ -3470,6 +3548,18 @@ type GetClientSettingsParams struct {
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
 
+// GetRetentionSettingsParams defines parameters for GetRetentionSettings.
+type GetRetentionSettingsParams struct {
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// UpdateRetentionSettingsParams defines parameters for UpdateRetentionSettings.
+type UpdateRetentionSettingsParams struct {
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
 // GetSetupStatusParams defines parameters for GetSetupStatus.
 type GetSetupStatusParams struct {
 	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
@@ -3598,6 +3688,9 @@ type CompleteSignInJSONRequestBody = SecondFactorRequest
 
 // UpdateSettingsJSONRequestBody defines body for UpdateSettings for application/json ContentType.
 type UpdateSettingsJSONRequestBody = SettingsUpdate
+
+// UpdateRetentionSettingsJSONRequestBody defines body for UpdateRetentionSettings for application/json ContentType.
+type UpdateRetentionSettingsJSONRequestBody = RetentionSettingsUpdate
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
@@ -3814,6 +3907,12 @@ type ServerInterface interface {
 	// GetClientSettings Web client settings
 	// (GET /settings/client)
 	GetClientSettings(w http.ResponseWriter, r *http.Request, params GetClientSettingsParams)
+	// GetRetentionSettings Summary retention
+	// (GET /settings/retention)
+	GetRetentionSettings(w http.ResponseWriter, r *http.Request, params GetRetentionSettingsParams)
+	// UpdateRetentionSettings Change summary retention
+	// (PATCH /settings/retention)
+	UpdateRetentionSettings(w http.ResponseWriter, r *http.Request, params UpdateRetentionSettingsParams)
 	// GetSetupStatus Whether setup is required
 	// (GET /setup)
 	GetSetupStatus(w http.ResponseWriter, r *http.Request, params GetSetupStatusParams)
@@ -7836,6 +7935,88 @@ func (siw *ServerInterfaceWrapper) GetClientSettings(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetRetentionSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetRetentionSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRetentionSettingsParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRetentionSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRetentionSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRetentionSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateRetentionSettingsParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRetentionSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSetupStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetSetupStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -8506,6 +8687,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings/client", wrapper.GetClientSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings", wrapper.GetSettings)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/settings", wrapper.UpdateSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings/retention", wrapper.GetRetentionSettings)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/settings/retention", wrapper.UpdateRetentionSettings)
 
 	return m
 }
@@ -19835,6 +20018,382 @@ func (response GetClientSettings500JSONResponse) VisitGetClientSettingsResponse(
 	return err
 }
 
+type GetRetentionSettingsRequestObject struct {
+	Params GetRetentionSettingsParams
+}
+
+type GetRetentionSettingsResponseObject interface {
+	VisitGetRetentionSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetRetentionSettings200ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type GetRetentionSettings200JSONResponse struct {
+	Body    RetentionSettings
+	Headers GetRetentionSettings200ResponseHeaders
+}
+
+func (response GetRetentionSettings200JSONResponse) VisitGetRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRetentionSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetRetentionSettings401JSONResponse) VisitGetRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRetentionSettings403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetRetentionSettings403JSONResponse) VisitGetRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRetentionSettings429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetRetentionSettings429JSONResponse) VisitGetRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRetentionSettings500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetRetentionSettings500JSONResponse) VisitGetRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRetentionSettings503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetRetentionSettings503JSONResponse) VisitGetRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionSettingsRequestObject struct {
+	Params UpdateRetentionSettingsParams
+	Body   *UpdateRetentionSettingsJSONRequestBody
+}
+
+type UpdateRetentionSettingsResponseObject interface {
+	VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateRetentionSettings200ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type UpdateRetentionSettings200JSONResponse struct {
+	Body    RetentionSettings
+	Headers UpdateRetentionSettings200ResponseHeaders
+}
+
+func (response UpdateRetentionSettings200JSONResponse) VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionSettings400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateRetentionSettings400JSONResponse) VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateRetentionSettings401JSONResponse) VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionSettings403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateRetentionSettings403JSONResponse) VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionSettings409JSONResponse struct{ ConflictJSONResponse }
+
+func (response UpdateRetentionSettings409JSONResponse) VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionSettings422JSONResponse struct {
+	UnprocessableEntityJSONResponse
+}
+
+func (response UpdateRetentionSettings422JSONResponse) VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionSettings429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response UpdateRetentionSettings429JSONResponse) VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionSettings500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response UpdateRetentionSettings500JSONResponse) VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionSettings503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response UpdateRetentionSettings503JSONResponse) VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSetupStatusRequestObject struct {
 	Params GetSetupStatusParams
 }
@@ -21572,6 +22131,12 @@ type StrictServerInterface interface {
 	// GetClientSettings Web client settings
 	// (GET /settings/client)
 	GetClientSettings(ctx context.Context, request GetClientSettingsRequestObject) (GetClientSettingsResponseObject, error)
+	// GetRetentionSettings Summary retention
+	// (GET /settings/retention)
+	GetRetentionSettings(ctx context.Context, request GetRetentionSettingsRequestObject) (GetRetentionSettingsResponseObject, error)
+	// UpdateRetentionSettings Change summary retention
+	// (PATCH /settings/retention)
+	UpdateRetentionSettings(ctx context.Context, request UpdateRetentionSettingsRequestObject) (UpdateRetentionSettingsResponseObject, error)
 	// GetSetupStatus Whether setup is required
 	// (GET /setup)
 	GetSetupStatus(ctx context.Context, request GetSetupStatusRequestObject) (GetSetupStatusResponseObject, error)
@@ -23582,6 +24147,65 @@ func (sh *strictHandler) GetClientSettings(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetClientSettingsResponseObject); ok {
 		if err := validResponse.VisitGetClientSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRetentionSettings operation middleware
+func (sh *strictHandler) GetRetentionSettings(w http.ResponseWriter, r *http.Request, params GetRetentionSettingsParams) {
+	var request GetRetentionSettingsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRetentionSettings(ctx, request.(GetRetentionSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRetentionSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRetentionSettingsResponseObject); ok {
+		if err := validResponse.VisitGetRetentionSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateRetentionSettings operation middleware
+func (sh *strictHandler) UpdateRetentionSettings(w http.ResponseWriter, r *http.Request, params UpdateRetentionSettingsParams) {
+	var request UpdateRetentionSettingsRequestObject
+
+	request.Params = params
+
+	var body UpdateRetentionSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateRetentionSettings(ctx, request.(UpdateRetentionSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateRetentionSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateRetentionSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateRetentionSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -138,6 +138,8 @@ func run() int {
 		// Summaries are written in each batch's transaction.
 		a.StartIngest(s.Ingest(), app.SummarySink(s))
 		a.UseSummaries(s)
+		// Summaries older than the retention are pruned in short batches.
+		a.StartPruning(s)
 		key := loadSecretKey(ctx, cfg.SecretKeyFile(), st.Dir, s, a.RegisterReadiness, log)
 		accounts, err := identity.NewService(identity.ServiceOptions{
 			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log, Key: key,

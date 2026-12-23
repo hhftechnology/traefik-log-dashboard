@@ -1,0 +1,24 @@
+{
+  "description": "Change summary retention: a value set by an environment variable answers 409.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/settings/retention",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "dayRetentionMs": 34560000000
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": "conflict",
+      "message": "This value is set by an environment variable.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "field": "dayRetentionMs"
+      }
+    }
+  }
+}
