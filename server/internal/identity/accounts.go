@@ -144,6 +144,8 @@ type Service struct {
 	Login    *Login
 	Accounts *Accounts
 	Sessions *session.Manager
+	// Access holds each user's agents and grants (T09.6).
+	Access store.Access
 }
 
 // ServiceOptions are what NewService needs.
@@ -180,5 +182,6 @@ func NewService(o ServiceOptions) (*Service, error) {
 		Login:    login,
 		Accounts: NewAccounts(AccountsOptions{Users: o.Store.Users(), Hasher: o.Hasher, Logger: o.Logger}),
 		Sessions: sessions,
+		Access:   o.Store.Access(),
 	}, nil
 }

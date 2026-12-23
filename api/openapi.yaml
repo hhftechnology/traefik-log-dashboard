@@ -66,9 +66,10 @@ x-timeout-classes:
     serverTimeoutMs: 300000
 
 # Every permission an operation can name in x-permission, with the roles that
-# hold it. The role names and this mapping are provisional until the role and
-# permission work (T09.6) confirms them. A permission with no role is granted
-# to a user explicitly by an administrator.
+# hold it. A permission with no role is granted to a user explicitly by an
+# administrator; administrators hold every other permission and see every
+# agent. The server's route table is generated from these values
+# (server/internal/policy), so a change here changes who may do what.
 #
 # x-agent-authorization on each operation says how the agents it touches are
 # checked: path (the agent in the path), each (every agent named, before
@@ -3026,7 +3027,7 @@ components:
       - viewer
       - operator
       - admin
-      description: Role of a user. Provisional until T09.6 confirms the roles.
+      description: Role of a user. Each role holds the permissions x-permissions lists for it.
     Permission:
       type: string
       pattern: ^[a-z][a-z-]*:[a-z][a-z-]*$

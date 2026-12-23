@@ -22,6 +22,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/logging"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store/sqlite"
@@ -117,6 +118,7 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	api := httpapi.NewHandler(httpapi.Options{
 		Logger: log, MaxBodyBytes: 1 << 20, Setup: setup, UI: config.UISettings{BasePath: o.basePath},
 		Auth: svc.Sessions, Accounts: func() *identity.Service { return svc },
+		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
 	})
 	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token))}
 	w := x.do(t, http.MethodPost, "/api/v1/setup", map[string]string{
@@ -473,9 +475,9 @@ func TestUserAdministration(t *testing.T) {
 		t.Fatalf("14-character password = %d, want 422", w.Code)
 	}
 	w = x.do(t, http.MethodPost, "/api/v1/users", map[string]any{"username": userName, "role": "viewer", "password": userPassword,
-		"grants": []string{"logs:export"}}, admin)
-	if w.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("grants before T09.6 = %d, want 422", w.Code)
+		"grants": []string{"logs:everything"}}, admin)
+	if w.Code != http.StatusUnprocessableEntity || (*errorBody(t, w).Details)["field"] != "grants" {
+		t.Fatalf("unknown grant = %d %s, want 422 on grants", w.Code, w.Body)
 	}
 	u := x.createUser(t, admin, userName, userPassword)
 	if w := x.do(t, http.MethodPost, "/api/v1/users", map[string]any{"username": userName, "role": "viewer", "password": userPassword}, admin); w.Code != http.StatusConflict {

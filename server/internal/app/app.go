@@ -17,6 +17,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/ingest"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/stream"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/web"
@@ -68,6 +69,10 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 	for _, opt := range opts {
 		opt(&o)
 	}
+	// Every operation must name its permission before anything is served.
+	if err := httpapi.CheckRoutes(); err != nil {
+		return nil, err
+	}
 	webApp, err := newWeb(cfg)
 	if err != nil {
 		return nil, err
@@ -106,8 +111,11 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		agent = &stream.Agent{ID: s.ID, Client: client}
 		a.streamAgent = agent
 	}
+	changes := policy.NewChanges()
 	a.stream = stream.New(stream.Options{
 		Auth:        o.auth,
+		Policy:      a.accounts,
+		Changes:     changes,
 		Agent:       agent,
 		Logger:      log,
 		Done:        workCtx.Done(),
@@ -122,6 +130,8 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Setup:        a.setup,
 		Auth:         o.auth,
 		Accounts:     a.accounts.get,
+		Policy:       a.accounts,
+		Changes:      changes,
 		Stream:       a.stream,
 	})
 	return a, nil
