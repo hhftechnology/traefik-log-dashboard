@@ -1195,6 +1195,22 @@ routes:
     disposition: keep
     keep_reason: The v4 agent stream that replaces /api/logs/stream on the agent side (L-AGENT-LOGS-STREAM, T10.5); the dashboard reads it from T11.4. T11.5 moves it under the agent's v1 route set.
 
+  - id: L-AGENT-V1-HEALTH-LIVE
+    service: agent
+    method: GET
+    match_method: GET
+    path: /api/v1/health/live
+    source: agent/cmd/agent/main.go:72
+    auth: none (no token, outside the rate limiter)
+    request: {}
+    responses:
+      - "200 {status: ok} while the agent serves; no paths, settings or version"
+    timeout_ms: none
+    consumers: [dashboard-server, probes]
+    features: [F-AGENT-005]
+    disposition: keep
+    keep_reason: The v4 agent liveness route (T11.3) that replaces /api/logs/status for probes and the dashboard's health checker (L-AGENT-LOGS-STATUS). It sits outside the agent's rate limiter, so probes never get 429 (#216, #165).
+
   - id: L-AGENT-SYSTEM-LOGS
     service: agent
     method: GET

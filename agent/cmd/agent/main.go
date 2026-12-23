@@ -67,8 +67,9 @@ func registerHealth(mux *http.ServeMux) {
 		h.Set("Cache-Control", "no-store")
 		_, _ = w.Write([]byte(`{"status":"ok"}` + "\n"))
 	})
-	// GET also answers HEAD.
-	mux.HandleFunc(http.MethodGet+" "+healthLivePath, live)
+	// GET also answers HEAD. The pattern is a literal so the route checks
+	// read it; healthLivePath names the same path.
+	mux.HandleFunc("GET /api/v1/health/live", live)
 }
 
 // openState prepares the agent's v4 state directory and logs the result.
