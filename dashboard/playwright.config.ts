@@ -27,7 +27,9 @@ function serve(base: string, port: number): string {
   const basePath = base === '/' ? '' : base.replace(/\/$/, '');
   return [
     `VITE_BASE_PATH=${basePath} pnpm exec vite build --mode production --base ${base} --outDir ${outDir} --emptyOutDir`,
-    `pnpm exec vite preview --host 127.0.0.1 --strictPort --port ${port} --base ${base} --outDir ${outDir}`,
+    // Vite 8 allows one preview server per project unless its process lock
+    // is bypassed; the two servers here serve different builds and ports.
+    `pnpm exec vite preview --host 127.0.0.1 --strictPort --bypass-lock --port ${port} --base ${base} --outDir ${outDir}`,
   ].join(' && ');
 }
 
