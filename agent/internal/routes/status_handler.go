@@ -46,6 +46,9 @@ func (h *Handler) HandleStatus(w http.ResponseWriter, r *http.Request) {
 	if h.migration.LegacyDetected {
 		status["migration_notice"] = h.migration.Notice
 	}
+	if cp := h.state.CheckpointStatus(); cp != nil {
+		status["checkpoints"] = cp
+	}
 
 	utils.RespondJSON(w, http.StatusOK, status)
 }
