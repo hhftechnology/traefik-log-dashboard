@@ -1,29 +1,18 @@
 package logs
 
 import (
-	"bufio"
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logger"
-)
-
-var (
-	scanBufPool = sync.Pool{
-		New: func() any {
-			// 64KB buffer per scanner; cap defined in scanner below
-			buf := make([]byte, 64*1024)
-			return &buf
-		},
-	}
 )
 
 func GetLogs(path string, positions []Position, isErrorLog bool, includeCompressed bool) (LogResult, error) {
@@ -114,37 +103,51 @@ func readLogFile(filePath string, position int64, tailLines int) (LogResult, err
 		return LogResult{}, err
 	}
 
-	// PERFORMANCE FIX: Pre-allocate slice with estimated capacity
-	parsedLogs := make([]*TraefikLog, 0, 1000)
-	scanner := bufio.NewScanner(file)
-	bufPtr := scanBufPool.Get().(*[]byte)
-	defer scanBufPool.Put(bufPtr)
-	scanner.Buffer(*bufPtr, 1024*1024) // Handle larger lines
-
-	for scanner.Scan() {
-		line := scanner.Text()
-		if line != "" {
-			parsed, parseErr := ParseTraefikLog(line)
-			if parseErr == nil && parsed != nil {
-				parsedLogs = append(parsedLogs, parsed)
-			}
-		}
-	}
-
-	if err := scanner.Err(); err != nil {
+	parsedLogs, next, skipped, err := readLines(file, position, nil)
+	if err != nil {
 		return LogResult{}, err
 	}
+	warnOversized(filePath, skipped, position, next)
 
-	// Get current position after reading
-	currentPos, _ := file.Seek(0, io.SeekCurrent)
-	if currentPos < fileSize {
-		currentPos = fileSize
-	}
-
+	// The position is where the next read starts: after the last complete
+	// line, so an incomplete last line is read again once it is complete.
 	return LogResult{
 		Logs:      parsedLogs,
-		Positions: []Position{{Position: currentPos}},
+		Positions: []Position{{Position: next}},
 	}, nil
+}
+
+// readLines parses every complete line of r, whose first byte is at offset.
+// keep, when set, decides per line whether to go on; a line it refuses is
+// not consumed. It returns the records and the offset after the last line
+// consumed.
+func readLines(r io.Reader, offset int64, keep func(Line) bool) ([]*TraefikLog, int64, int, error) {
+	parsedLogs := make([]*TraefikLog, 0, 256)
+	lr := NewLineReader(r, offset, 0)
+	for {
+		line, err := lr.Next()
+		if errors.Is(err, io.EOF) {
+			return parsedLogs, lr.Committed(), lr.Oversized, nil
+		}
+		if err != nil {
+			return parsedLogs, lr.Committed(), lr.Oversized, err
+		}
+		if keep != nil && !keep(line) {
+			return parsedLogs, line.Offset, lr.Oversized, nil
+		}
+		if parsed, parseErr := ParseTraefikLog(line.Text); parseErr == nil && parsed != nil {
+			parsedLogs = append(parsedLogs, parsed)
+		}
+	}
+}
+
+// warnOversized logs lines skipped for length, with the file and the byte
+// range read, never the lines themselves.
+func warnOversized(filePath string, skipped int, from, to int64) {
+	if skipped > 0 {
+		logger.Warnf("skipped %d log line(s) longer than %d bytes in %s between offsets %d and %d",
+			skipped, MaxLineBytes(), filepath.Base(filePath), from, to)
+	}
 }
 
 // StreamFromPosition reads new lines from a file starting at position and emits in batches.
@@ -172,9 +175,6 @@ func StreamFromPosition(ctx context.Context, filePath string, position int64, ba
 		}
 	}
 
-	reader := bufio.NewReaderSize(f, 64*1024)
-	logs = make([]*TraefikLog, 0, batchLines)
-	bytesUsed := 0
 	if batchLines <= 0 {
 		batchLines = 400
 	}
@@ -182,40 +182,31 @@ func StreamFromPosition(ctx context.Context, filePath string, position int64, ba
 		maxBytes = 512 * 1024
 	}
 
-	for len(logs) < batchLines && bytesUsed < maxBytes {
-		select {
-		case <-ctx.Done():
-			return logs, position, ctx.Err()
-		default:
+	bytesUsed := 0
+	count := 0
+	var ctxErr error
+	logs, nextPos, skipped, err := readLines(f, position, func(line Line) bool {
+		if ctxErr = ctx.Err(); ctxErr != nil {
+			return false
 		}
-
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			if err == io.EOF {
-				position, _ = f.Seek(0, io.SeekCurrent)
-				return logs, position, nil
-			}
-			return logs, position, err
+		if line.Text == "" {
+			return true
 		}
-
-		trimmed := strings.TrimRight(line, "\r\n")
-		if trimmed != "" {
-			entrySize := len(trimmed) + 1 // include newline
-			if bytesUsed+entrySize > maxBytes {
-				// stop and return what we have; caller may re-read from current position
-				position, _ = f.Seek(0, io.SeekCurrent)
-				return logs, position, nil
-			}
-			parsed, parseErr := ParseTraefikLog(trimmed)
-			if parseErr == nil && parsed != nil {
-				logs = append(logs, parsed)
-			}
-			bytesUsed += entrySize
+		entrySize := len(line.Text) + 1
+		// Stop before a line that would go past a limit; the caller reads it
+		// next time from the returned position.
+		if count >= batchLines || (count > 0 && bytesUsed+entrySize > maxBytes) {
+			return false
 		}
+		count++
+		bytesUsed += entrySize
+		return true
+	})
+	warnOversized(filePath, skipped, position, nextPos)
+	if err == nil {
+		err = ctxErr
 	}
-
-	position, _ = f.Seek(0, io.SeekCurrent)
-	return logs, position, nil
+	return logs, nextPos, err
 }
 
 // tailLogFile reads the last N lines from a file
@@ -374,36 +365,6 @@ func GetRecentDirectoryLogs(dirPath string, since time.Time) (LogResult, error) 
 	}, nil
 }
 
-func readErrorLogDirectly(filePath string, position int64) (LogResult, error) {
-	content, err := os.ReadFile(filePath)
-	if err != nil {
-		return LogResult{}, err
-	}
-
-	strContent := string(content)
-
-	if position >= int64(len(strContent)) {
-		return LogResult{Logs: []*TraefikLog{}, Positions: []Position{{Position: position}}}, nil
-	}
-
-	newContent := strContent[position:]
-
-	parsedLogs := []*TraefikLog{}
-	for _, line := range strings.Split(newContent, "\n") {
-		if strings.TrimSpace(line) != "" {
-			parsed, parseErr := ParseTraefikLog(line)
-			if parseErr == nil && parsed != nil {
-				parsedLogs = append(parsedLogs, parsed)
-			}
-		}
-	}
-
-	return LogResult{
-		Logs:      parsedLogs,
-		Positions: []Position{{Position: int64(len(strContent))}},
-	}, nil
-}
-
 func readCompressedLogFile(filePath string) (LogResult, error) {
 	file, err := os.Open(filePath)
 	if err != nil {
@@ -417,20 +378,11 @@ func readCompressedLogFile(filePath string) (LogResult, error) {
 	}
 	defer gzReader.Close()
 
-	content, err := io.ReadAll(gzReader)
+	parsedLogs, end, skipped, err := readLines(gzReader, 0, nil)
 	if err != nil {
 		return LogResult{}, err
 	}
-
-	var parsedLogs []*TraefikLog
-	for _, line := range strings.Split(string(content), "\n") {
-		if strings.TrimSpace(line) != "" {
-			parsed, parseErr := ParseTraefikLog(line)
-			if parseErr == nil && parsed != nil {
-				parsedLogs = append(parsedLogs, parsed)
-			}
-		}
-	}
+	warnOversized(filePath, skipped, 0, end)
 
 	return LogResult{
 		Logs:      parsedLogs,
