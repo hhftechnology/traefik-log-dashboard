@@ -491,17 +491,14 @@ jobs:
           PATH="$(go env GOPATH)/bin:$PATH" bash scripts/ci/install-helm.sh "$bin"
           echo "$bin" >> "$GITHUB_PATH"
 
-      - name: Lint the chart
-        run: helm lint --strict charts/traefik-log-dashboard
-
-      - name: Render the chart
-        run: |
-          helm template check charts/traefik-log-dashboard > /dev/null
-          helm template check charts/traefik-log-dashboard --namespace tld-ci \
-            --set ingress.enabled=false,agent.persistence.enabled=false,dashboard.persistence.enabled=false > /dev/null
-
-      - name: Build the kustomization
-        run: kubectl kustomize k8s > /dev/null
+      # Lints the chart and renders it with each option, and builds k8s/
+      # alone and with its PostgreSQL component, then checks every render:
+      # pinned tags, locked-down pods, the dashboard's own probes, one pod
+      # per Deployment with Recreate, read-only logs, tokens from Secrets and
+      # setting names the binaries read. The chart must refuse a missing
+      # token, two dashboards on SQLite, a latest tag and unknown keys.
+      - name: Check the chart and the Kubernetes manifests
+        run: bash tests/deploy/k8s/k8s-test.sh static
 
   # Every platform is built without a registry login and written to a local
   # archive; nothing leaves the runner. When the caller publishes, it builds
