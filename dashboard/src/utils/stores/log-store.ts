@@ -235,6 +235,12 @@ export const logStore = {
     notify();
   },
 
+  /** Sign-out and account change: drop every record and saved position. */
+  forgetAll(): void {
+    positionMap.clear();
+    this.clear();
+  },
+
   /** Reset dedup counters (for debug stats). */
   resetDedupeCounters(): void {
     seenKeys = new Set();

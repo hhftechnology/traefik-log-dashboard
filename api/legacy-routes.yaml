@@ -1351,6 +1351,9 @@ documented_only:
 
 # "/api/..." strings in the web client that are not request URLs.
 not_calls:
+  - file: dashboard/src/api/client.ts
+    literal: /api/v1:param
+    why: the v1 client's URL builder (base path + /api/v1 + operation path); the operations it calls are v1 contract operations, not legacy routes
   - file: dashboard/src/utils/contexts/ConfigContext.tsx
     literal: /api/system/resources
     why: default internal-noise path prefix list (DASHBOARD_INTERNAL_NOISE_PATH_PREFIXES), used to hide the dashboard's own traffic

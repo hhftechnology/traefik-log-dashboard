@@ -4,10 +4,10 @@ import { Wifi, WifiOff, Pause, Play, RefreshCw, FilterX, RotateCcw } from 'lucid
 import { useTheme } from '@/utils/stores/theme-store';
 import { Button } from '@/yads/components/Button';
 import { Divider } from '@/yads/components/Divider';
-import { Breadcrumbs } from '@/yads/components/Breadcrumbs';
 import { ThemeControl } from '@/yads/components/ThemeControl';
 import { Badge } from '@/yads/components/Badge';
 import AgentSelector from '@/components/agents/AgentSelector';
+import { AccountMenu } from './AccountMenu';
 
 interface DashboardHeaderProps {
   title?: string;
@@ -47,9 +47,7 @@ export function DashboardHeader({
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-surface-border px-4">
-      <Breadcrumbs>
-        <Breadcrumbs.Item isCurrent>{title}</Breadcrumbs.Item>
-      </Breadcrumbs>
+      <h1 className="truncate text-base font-semibold text-content-emphasized">{title}</h1>
 
       <div className="ml-auto flex items-center gap-2">
         {showControls && (
@@ -145,6 +143,8 @@ export function DashboardHeader({
 
         {/* Theme Toggle */}
         <ThemeControl theme={resolvedTheme} onThemeChange={setTheme} />
+
+        <AccountMenu />
       </div>
     </header>
   );

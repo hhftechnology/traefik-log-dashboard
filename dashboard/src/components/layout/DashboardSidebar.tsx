@@ -10,24 +10,26 @@ import {
   Activity,
   Play,
   Tag,
+  UserCog,
   GitFork as Github,
   type LucideIcon,
 } from 'lucide-react';
-import { DiscordIcon, PlayStoreIcon, AppStoreIcon } from '@/components/icons/BrandIcons';
+import { DiscordIcon, PlayStoreIcon } from '@/components/icons/BrandIcons';
 import { NavItem, SideNav, MobileNav } from '@/yads/components/Nav';
 import { Tooltip } from '@/yads/components/Tooltip';
 import { focusRing } from '@/yads/lib/focus';
 import { cn } from '@/yads/lib/cn';
 import { useConfig } from '@/utils/contexts/ConfigContext';
+import { useSession } from '@/hooks/useSession';
 
 type SocialItem = {
   label: string;
-  href: string | null;
+  href: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-  isComingSoon: boolean;
 };
 
-type NavEntry = { title: string; url: string; icon: LucideIcon };
+/** `permission`: the entry is hidden without it; the server still enforces. */
+type NavEntry = { title: string; url: string; icon: LucideIcon; permission?: string };
 
 const baseNavItems: NavEntry[] = [
   {
@@ -53,16 +55,23 @@ const settingsNavItems: NavEntry[] = [
     title: 'Agents',
     url: '/settings/agents',
     icon: Server,
+    permission: 'agents:read',
   },
   {
     title: 'Alerts',
     url: '/settings/alerts',
     icon: Bell,
+    permission: 'alerts:read',
   },
   {
     title: 'Filters',
     url: '/settings/filters',
     icon: Filter,
+  },
+  {
+    title: 'Account',
+    url: '/settings/account',
+    icon: UserCog,
   },
 ];
 
@@ -71,34 +80,25 @@ const socialItems: SocialItem[] = [
     label: 'Play Store',
     href: `https://play.google.com/store/apps/details?id=com.traefik.logdashboard`,
     icon: PlayStoreIcon,
-    isComingSoon: false,
-  },
-  {
-    label: 'App Store',
-    href: null,
-    icon: AppStoreIcon,
-    isComingSoon: true,
   },
   {
     label: 'Discord',
     href: 'https://discord.gg/HDCt9MjyMJ',
     icon: DiscordIcon,
-    isComingSoon: false,
   },
   {
     label: 'GitHub',
     href: 'https://github.com/hhftechnology/traefik-log-dashboard',
     icon: Github,
-    isComingSoon: false,
   },
 ];
 
-function NavSections({ main, pathname }: { main: NavEntry[]; pathname: string }) {
+function NavSections({ main, settings, pathname }: { main: NavEntry[]; settings: NavEntry[]; pathname: string }) {
   return (
     <>
       {[
         { header: 'Main', items: main },
-        { header: 'Settings', items: settingsNavItems },
+        { header: 'Settings', items: settings },
       ].map((section) => (
         <SideNav.Section key={section.header} header={section.header}>
           {section.items.map((item) => (
@@ -143,51 +143,46 @@ const socialLink = cn(
 function SocialLinks() {
   return (
     <div className="flex flex-wrap items-center justify-center gap-2 py-1">
-      {socialItems.map((item) => {
-        const isDisabled = item.isComingSoon || !item.href;
-        return (
-          <Tooltip key={item.label} label={isDisabled ? `${item.label} (Coming soon)` : item.label} side="top">
-            {!isDisabled && item.href ? (
-              <a
-                href={item.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={item.label}
-                className={cn(socialLink, 'hover:bg-surface-canvas-overlay hover:text-content-primary')}
-              >
-                <item.icon className="size-4" />
-              </a>
-            ) : (
-              <button
-                type="button"
-                aria-disabled="true"
-                aria-label={`${item.label} coming soon`}
-                className={cn(socialLink, 'cursor-not-allowed opacity-40')}
-                onClick={(event) => event.preventDefault()}
-              >
-                <item.icon className="size-4" />
-              </button>
-            )}
-          </Tooltip>
-        );
-      })}
+      {socialItems.map((item) => (
+        <Tooltip key={item.label} label={item.label} side="top">
+          <a
+            href={item.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={item.label}
+            className={cn(socialLink, 'hover:bg-surface-canvas-overlay hover:text-content-primary')}
+          >
+            <item.icon className="size-4" />
+          </a>
+        </Tooltip>
+      ))}
     </div>
   );
 }
 
 export function DashboardSidebar() {
   const { config } = useConfig();
+  const { can } = useSession();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  return <DashboardNavigation pathname={pathname} showDemoPage={Boolean(config.showDemoPage)} />;
+  return <DashboardNavigation pathname={pathname} showDemoPage={Boolean(config.showDemoPage)} can={can} />;
 }
 
 /** The side rail and the phone bar, without the router and config hooks. */
-export function DashboardNavigation({ pathname, showDemoPage }: { pathname: string; showDemoPage: boolean }) {
+export function DashboardNavigation({
+  pathname,
+  showDemoPage,
+  can = () => true,
+}: {
+  pathname: string;
+  showDemoPage: boolean;
+  can?: (permission: string) => boolean;
+}) {
   const appVersion = `v${packageJson.version}`;
   const mainNavItems = showDemoPage ? [...baseNavItems, demoNavItem] : baseNavItems;
+  const settingsItems = settingsNavItems.filter((item) => !item.permission || can(item.permission));
 
-  const current = [...mainNavItems, ...settingsNavItems].find((item) => item.url === pathname);
-  const sections = <NavSections main={mainNavItems} pathname={pathname} />;
+  const current = [...mainNavItems, ...settingsItems].find((item) => item.url === pathname);
+  const sections = <NavSections main={mainNavItems} settings={settingsItems} pathname={pathname} />;
   const utilities = (
     <>
       <SocialLinks />
