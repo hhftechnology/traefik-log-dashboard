@@ -1,80 +1,111 @@
+# Traefik Log Dashboard v4: the agent reads Traefik's logs and the dashboard
+# shows them.
+#
+# Quick start:
+#   cp compose.env.example .env      # then set TLD_IMAGE_TAG and TLD_AGENT_TOKEN
+#   mkdir -p data/logs               # Traefik writes access.log here
+#   docker compose up -d
+#   docker compose ps                # both services report (healthy)
+# Confirm the agent reads Traefik's log: once Traefik has served a request,
+#   curl -s http://127.0.0.1:5000/api/logs/status
+# shows "access_path_exists": true and a count above 0 under parser_metrics.
+# Open http://localhost:3000 and create the first administrator with the
+# one-time setup token, copied out of the dashboard's state volume:
+#   docker compose cp traefik-dashboard:/data/v4/dashboard/setup-token ./setup-token
+# Delete that copy afterwards; the dashboard deletes its own after setup.
+#
+# Backups (SQLite; for PostgreSQL see docker-compose.postgres.yml):
+#   sudo install -d -o 65532 -g 65532 -m 700 backups
+#   docker compose run --rm --no-deps -v ./backups:/backups traefik-dashboard \
+#     backup --out /backups/state-$(date +%Y%m%d).db
+# Restore with the dashboard stopped:
+#   docker compose stop traefik-dashboard
+#   docker compose run --rm --no-deps -v ./backups:/backups:ro traefik-dashboard \
+#     restore --in /backups/state-YYYYMMDD.db
+#   docker compose start traefik-dashboard
+#
+# Options, added with -f after this file:
+#   docker-compose.postgres.yml          PostgreSQL instead of SQLite
+#   docker-compose.traefik-network.yml   join an existing Traefik network
+#
+# Storage. Each service keeps its v4 state in its own named volume
+# (agent-state, dashboard-state). The images own those folders, so a new
+# volume starts writable by the non-root user and needs no chown. Folders
+# that v3 wrote (./data/positions and the dashboard-data volume) are mounted
+# read-only at /v3, only so each service can see that v3 data exists and
+# say so in its log: v4 never writes, renames or reads v3 files, and a v3
+# release can be put back on them unchanged.
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: unless-stopped
+  stop_grace_period: 30s
+
 services:
-  # Traefik Log Dashboard Agent
   traefik-agent:
-    image: hhftechnology/traefik-log-dashboard-agent:dev-dashboard
-    container_name: traefik-log-dashboard-agent
-    restart: unless-stopped
+    <<: *hardening
+    image: ${TLD_AGENT_IMAGE:-hhftechnology/traefik-log-dashboard-agent}:${TLD_IMAGE_TAG:?set TLD_IMAGE_TAG to a release, such as 4.0.0 (see compose.env.example)}
+    cpus: ${TLD_AGENT_CPUS:-0.5}
+    mem_limit: ${TLD_AGENT_MEMORY:-256m}
+    # Published on this machine only by default: the dashboard reaches the
+    # agent over the Compose network. Set TLD_AGENT_BIND=0.0.0.0 for a
+    # dashboard on another host.
     ports:
-      - "5000:5000"
+      - "${TLD_AGENT_BIND:-127.0.0.1}:${TLD_AGENT_PORT:-5000}:5000"
     volumes:
-      - ./data/logs:/logs:ro
-      - ./data/positions:/data
+      - ${TLD_TRAEFIK_LOGS:-./data/logs}:/logs:ro
+      - agent-state:/data/v4/agent
+      - ./data/positions:/v3:ro
     environment:
-      # Log Paths
-      - TRAEFIK_LOG_DASHBOARD_ACCESS_PATH=/logs/access.log
-      - TRAEFIK_LOG_DASHBOARD_ERROR_PATH=/logs/traefik.log
-
-      # Authentication - REPLACE WITH YOUR TOKEN
-      - TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN=d41d8cd98f00b204e9800998ecf8427e
-
-      # System Monitoring
-      - TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING=true
-
-      # Log Format
-      - TRAEFIK_LOG_DASHBOARD_LOG_FORMAT=json
-
-      # Server Port
-      - PORT=5000
+      PORT: "5000"
+      TRAEFIK_LOG_DASHBOARD_ACCESS_PATH: /logs/access.log
+      TRAEFIK_LOG_DASHBOARD_ERROR_PATH: /logs/traefik.log
+      TRAEFIK_LOG_DASHBOARD_LOG_FORMAT: json
+      TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN: ${TLD_AGENT_TOKEN:?set TLD_AGENT_TOKEN, for example with openssl rand -hex 32 (see compose.env.example)}
+      TRAEFIK_LOG_DASHBOARD_STATE_DIR: /data/v4/agent
+      POSITION_FILE: /v3/.position
+      GOMEMLIMIT: ${TLD_AGENT_GOMEMLIMIT:-200MiB}
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5000/api/logs/status"]
-      interval: 2m
-      timeout: 10s
+      test: ["CMD", "/usr/local/bin/agent", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
       retries: 3
-      start_period: 30s
-    networks:
-      - traefik-network
 
-  # Traefik Log Dashboard - Node.js + Vite SPA
   traefik-dashboard:
-    image: hhftechnology/traefik-log-dashboard:dev-dashboard
-    container_name: traefik-log-dashboard
-    restart: unless-stopped
+    <<: *hardening
+    image: ${TLD_DASHBOARD_IMAGE:-hhftechnology/traefik-log-dashboard}:${TLD_IMAGE_TAG:?set TLD_IMAGE_TAG to a release, such as 4.0.0 (see compose.env.example)}
+    cpus: ${TLD_DASHBOARD_CPUS:-1}
+    mem_limit: ${TLD_DASHBOARD_MEMORY:-512m}
     ports:
-      - "3000:3000"
+      - "${TLD_DASHBOARD_BIND:-0.0.0.0}:${TLD_DASHBOARD_PORT:-3000}:3000"
     volumes:
-      - dashboard-data:/data
-      # Optional: mount local GeoIP MMDB for highest lookup reliability
-      # - ./data/geoip:/geoip:ro
+      - dashboard-state:/data/v4/dashboard
+      - dashboard-data:/v3:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777
     environment:
-      # Environment-managed agents (supports AGENT_1_*, AGENT_2_*, ...)
-      - AGENT_1_NAME=Primary Agent
-      - AGENT_1_URL=http://traefik-agent:5000
-      - AGENT_1_TOKEN=d41d8cd98f00b204e9800998ecf8427e
-      # Optional second agent example:
-      # - AGENT_2_NAME=Staging Agent
-      # - AGENT_2_URL=http://traefik-agent-staging:5000
-      # - AGENT_2_TOKEN=another-token
-
-      # Lock agent configuration to environment-only mode
-      - DASHBOARD_AGENTS_ENV_ONLY=true
-
-      # Dashboard behavior
-      - DASHBOARD_TRAFFIC_TOP_ITEMS_LIMIT=25
-      - DASHBOARD_PARSER_TREND_WINDOW_MINUTES=30
-
-      # GeoIP resolver chain (local MMDB -> HTTP providers)
-      # - GEOIP_LOCAL_DB_PATH=/geoip/GeoLite2-City.mmdb
-      - GEOIP_PROVIDER_URLS=https://ipwho.is,https://ip-api.com/json
-      - GEOIP_UNKNOWN_CACHE_TTL_MS=300000
-    depends_on:
-      traefik-agent:
-        condition: service_healthy
-    networks:
-      - traefik-network
+      DASHBOARD_LISTEN_ADDR: ":3000"
+      # The agent is found by its service name. After renaming the agent
+      # service, or for an agent elsewhere, set TLD_AGENT_URL.
+      DASHBOARD_AGENT_URL: ${TLD_AGENT_URL:-http://traefik-agent:5000}
+      DASHBOARD_AGENT_TOKEN: ${TLD_AGENT_TOKEN:?set TLD_AGENT_TOKEN, for example with openssl rand -hex 32 (see compose.env.example)}
+      DASHBOARD_BASE_PATH: ${TLD_BASE_PATH:-}
+      DASHBOARD_DATA_DIR: /v3
+      DASHBOARD_STATE_DIR: /data/v4/dashboard
+      # About 80 percent of the memory limit above.
+      GOMEMLIMIT: ${TLD_DASHBOARD_GOMEMLIMIT:-400MiB}
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/dashboard", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 volumes:
+  agent-state:
+  dashboard-state:
+  # The v3 dashboard's volume, mounted read-only; v4 never writes to it.
   dashboard-data:
-
-networks:
-  traefik-network:
-    external: true

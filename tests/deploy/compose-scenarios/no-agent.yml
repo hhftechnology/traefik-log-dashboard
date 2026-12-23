@@ -1,0 +1,6 @@
+# A dashboard with no agent configured. Used by the no_agent scenario.
+services:
+  traefik-dashboard:
+    environment:
+      DASHBOARD_AGENT_URL: ""
+      DASHBOARD_AGENT_TOKEN: ""
