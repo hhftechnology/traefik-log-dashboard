@@ -1,21 +1,14 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { Activity, BarChart3, Terminal, Server, Gauge, Shield, GitFork as Github } from 'lucide-react';
 import { Button } from '@/yads/components/Button';
 import { useConfig } from '@/utils/contexts/ConfigContext';
-import { useMountEffect } from '@/hooks/useMountEffect';
 
 export const dynamic = 'force-dynamic';
 
 export default function HomePage() {
   const { config } = useConfig();
   const showDemoPage = config.showDemoPage;
-  const navigate = useNavigate();
-
-  useMountEffect(() => {
-    if (config.skipIntroPage) {
-      navigate({ to: '/dashboard' });
-    }
-  });
+  // skipIntroPage is handled by the route before this page renders (App.tsx).
 
   return (
     <div className="min-h-screen bg-background">

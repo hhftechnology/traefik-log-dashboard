@@ -5,7 +5,7 @@ import {
   StatusResponse,
   TraefikLog,
 } from './types';
-import { getBaseOrigin, withBasePath } from './utils/base-url';
+import { withBasePath } from './base-path';
 import { getRuntimeConfig } from './config/runtime-config';
 
 interface AgentRequestInput {
@@ -42,7 +42,7 @@ export class APIClient {
   private baseOrigin: string;
 
   constructor(baseURL?: string) {
-    this.baseOrigin = (baseURL || getBaseOrigin()).replace(/\/$/, '');
+    this.baseOrigin = (baseURL ?? '').replace(/\/$/, '');
   }
 
   private buildApiURL(endpoint: string): string {
@@ -145,7 +145,7 @@ export class APIClient {
     const config = getRuntimeConfig();
     const params = new URLSearchParams({
       position: String(input.position ?? 0),
-      lines: String(input.lines ?? config.maxLogsDisplay ?? 1000),
+      lines: String(input.lines ?? config.maxLogRows),
     });
 
     return this.fetchJSON<LogsResponse>({
