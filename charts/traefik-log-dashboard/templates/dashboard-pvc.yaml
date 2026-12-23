@@ -1,9 +1,12 @@
-{{- if .Values.dashboard.persistence.enabled }}
+{{- if and .Values.dashboard.persistence.enabled (not .Values.dashboard.persistence.existingClaim) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: dashboard-data
   namespace: {{ .Values.namespace }}
+  annotations:
+    # helm uninstall keeps the claim and the state in it.
+    helm.sh/resource-policy: keep
   labels:
     {{- include "traefik-log-dashboard.dashboard.labels" . | nindent 4 }}
 spec:

@@ -17,4 +17,7 @@ data:
   TRAEFIK_LOG_DASHBOARD_STREAM_FLUSH_INTERVAL_MS: "1000"
   TRAEFIK_LOG_DASHBOARD_STREAM_MAX_CLIENTS: "50"
   TRAEFIK_LOG_DASHBOARD_STREAM_MAX_DURATION_SEC: "300"
+  # v4 state goes to its own folder in the claim. A v3 position file in the
+  # same claim is only detected and reported, never written.
+  TRAEFIK_LOG_DASHBOARD_STATE_DIR: "/data/v4/agent"
   POSITION_FILE: "/data/.position"

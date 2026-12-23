@@ -9,6 +9,10 @@ metadata:
     app.kubernetes.io/part-of: traefik-log-dashboard
 spec:
   replicas: 1
+  # One agent at a time: the old pod stops before the new one starts, so two
+  # agents never write the same checkpoints.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: agent
@@ -19,13 +23,31 @@ spec:
         app.kubernetes.io/component: backend
         app.kubernetes.io/part-of: traefik-log-dashboard
     spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # The image's own user; fsGroup makes the claim writable for it.
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        fsGroup: 1000
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
       containers:
         - name: agent
-          image: hhftechnology/traefik-log-dashboard-agent:latest
+          # The release to run (kustomization.yaml sets the tag). Never latest.
+          image: hhftechnology/traefik-log-dashboard-agent:4.0.0
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
           ports:
             - name: http
               containerPort: 5000
@@ -39,29 +61,34 @@ spec:
                 secretKeyRef:
                   name: traefik-dashboard-auth
                   key: auth-token
-            - name: GOGC
-              value: "50"
+            # 90 percent of the memory limit below.
             - name: GOMEMLIMIT
-              value: "500MiB"
+              value: "460MiB"
           volumeMounts:
             - name: traefik-logs
               mountPath: /logs
               readOnly: true
             - name: position-data
               mountPath: /data
+          # /api/logs/status needs no token and depends on nothing else.
+          startupProbe:
+            httpGet:
+              path: /api/logs/status
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
           livenessProbe:
             httpGet:
               path: /api/logs/status
               port: http
-            initialDelaySeconds: 30
-            periodSeconds: 120
-            timeoutSeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
             failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /api/logs/status
               port: http
-            initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 5
           resources:
@@ -74,7 +101,7 @@ spec:
       volumes:
         - name: traefik-logs
           hostPath:
-            path: /var/log/traefik # <-- Adjust to your Traefik log path
+            path: /var/log/traefik # <-- Adjust to your Traefik log path, and pin the pod to that node
             type: DirectoryOrCreate
         - name: position-data
           persistentVolumeClaim:
