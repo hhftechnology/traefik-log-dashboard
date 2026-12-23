@@ -6,6 +6,9 @@
 // the setup token (see internal/identity), serves until it
 // gets SIGINT or SIGTERM, then drains in-flight requests within
 // DASHBOARD_SHUTDOWN_TIMEOUT.
+//
+// "dashboard backup" and "dashboard restore" back up and restore the v4
+// state instead of serving (see backup.go).
 package main
 
 import (
@@ -28,6 +31,9 @@ import (
 )
 
 func main() {
+	if code, ok := runCommand(os.Args[1:], os.LookupEnv, os.Stdout, os.Stderr); ok {
+		os.Exit(code)
+	}
 	os.Exit(run())
 }
 
@@ -56,6 +62,19 @@ func run() int {
 	if err != nil {
 		log.Error("unsafe state directory", "err", err)
 		return 2
+	}
+	if st != nil {
+		// Held while the server runs, so a restore refuses to replace
+		// the state under it.
+		release, err := statedir.HoldService(ctx, st, 0)
+		if err != nil {
+			log.Error("v4 state is held by a restore", "err", err)
+			msg := statedir.PublicMessage(err)
+			a.RegisterReadiness("state_lock", func(context.Context) error { return errors.New(msg) })
+			st = nil
+		} else {
+			defer release()
+		}
 	}
 	s, err := openStore(ctx, cfg.Store(), st, a.RegisterReadiness, log)
 	if err != nil {
