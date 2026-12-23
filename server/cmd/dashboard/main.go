@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/app"
@@ -20,6 +21,8 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/logging"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store/sqlite"
 )
 
 func main() {
@@ -47,9 +50,17 @@ func run() int {
 		return 1
 	}
 	// The state directory is prepared before any store is opened.
-	if _, err := openState(ctx, statedir.ForConfig(cfg), a.RegisterReadiness, log); err != nil {
+	st, err := openState(ctx, statedir.ForConfig(cfg), a.RegisterReadiness, log)
+	if err != nil {
 		log.Error("unsafe state directory", "err", err)
 		return 2
+	}
+	if s := openStore(ctx, st, a.RegisterReadiness, log); s != nil {
+		defer func() {
+			if err := s.Close(); err != nil {
+				log.Error("closing the store failed", "err", err)
+			}
+		}()
 	}
 	if err := a.Run(ctx); err != nil {
 		log.Error("dashboard stopped with an error", "err", err)
@@ -92,4 +103,30 @@ func openState(ctx context.Context, o statedir.Options, register func(string, ht
 		log.Info("v4 state reused", attrs...)
 	}
 	return st, nil
+}
+
+// openStore opens the SQLite store in the v4 state directory and registers
+// the "store" readiness check. When the state directory is not ready or
+// the store cannot be opened, readiness fails with a message that holds no
+// path, and no other store is opened in its place.
+func openStore(ctx context.Context, st *statedir.State, register func(string, httpapi.CheckFunc), log *slog.Logger) store.Store {
+	if st == nil {
+		register("store", func(context.Context) error { return errors.New("store: v4 state is not ready") })
+		return nil
+	}
+	s, err := sqlite.Open(ctx, sqlite.Options{Dir: st.Dir, InstallID: st.Marker.InstallID})
+	if err != nil {
+		log.Error("store is not ready", "err", err, "engine", "sqlite")
+		msg := store.PublicMessage(err)
+		register("store", func(context.Context) error { return errors.New(msg) })
+		return nil
+	}
+	register("store", func(ctx context.Context) error {
+		if err := s.Ping(ctx); err != nil {
+			return errors.New(store.PublicMessage(err))
+		}
+		return nil
+	})
+	log.Info("store opened", "engine", s.Engine(), "path", filepath.Join(st.Dir, sqlite.FileName))
+	return s
 }

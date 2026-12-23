@@ -1,0 +1,324 @@
+// Package store is the dashboard's one repository contract. Every engine
+// (SQLite by default, PostgreSQL when configured) implements these
+// interfaces and passes the same suite in storetest, so the rest of the
+// server never depends on which engine holds its state.
+//
+// All times are UTC and kept to the microsecond. Methods return the typed
+// errors below, wrapped with detail; test them with errors.Is.
+package store
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// Typed errors shared by every engine.
+var (
+	// ErrNotFound means the record, or one it refers to, does not exist.
+	ErrNotFound = errors.New("store: not found")
+	// ErrConflict means the write clashes with an existing record.
+	ErrConflict = errors.New("store: conflict")
+	// ErrInvalid means an input value is outside what the contract accepts.
+	ErrInvalid = errors.New("store: invalid input")
+	// ErrImmutable means the record may not be changed this way, such as
+	// editing or deleting an agent defined in the environment.
+	ErrImmutable = errors.New("store: immutable")
+	// ErrIdentityMismatch means the database belongs to another install
+	// than the state directory's marker. It is never overwritten.
+	ErrIdentityMismatch = errors.New("store: database identity does not match this install")
+	// ErrSchemaTooNew means the database was migrated by a newer release.
+	ErrSchemaTooNew = errors.New("store: database schema is newer than this release")
+	// ErrUnavailable means the database cannot be used. There is no
+	// fallback to another store.
+	ErrUnavailable = errors.New("store: unavailable")
+)
+
+// PublicMessage names the typed error in err without its detail, which can
+// hold host paths, for the readiness report callers see.
+func PublicMessage(err error) string {
+	for _, e := range []error{ErrIdentityMismatch, ErrSchemaTooNew, ErrUnavailable, ErrNotFound,
+		ErrConflict, ErrInvalid, ErrImmutable} {
+		if errors.Is(err, e) {
+			return e.Error()
+		}
+	}
+	return "store: not ready"
+}
+
+// Store is an open state store. Close it on shutdown.
+type Store interface {
+	Agents() Agents
+	Selection() Selection
+	Destinations() Destinations
+	AlertRules() AlertRules
+	DeliveryHistory() DeliveryHistory
+	ThresholdState() ThresholdState
+	Snapshots() Snapshots
+	Settings() Settings
+	// Engine names the engine, such as "sqlite".
+	Engine() string
+	// Ping reports whether the store can serve requests.
+	Ping(ctx context.Context) error
+	Close() error
+	// contract extension point: accounts, permissions, credentials and
+	// sessions (T09), ingest progress and summaries (T12) and the delivery
+	// outbox (T13) add their own interfaces here.
+}
+
+// AgentSource says who manages an agent.
+type AgentSource string
+
+const (
+	// SourceUser agents are added and edited through the API.
+	SourceUser AgentSource = "user"
+	// SourceEnv agents come from the environment; only their status and
+	// last-seen time change at run time.
+	SourceEnv AgentSource = "env"
+)
+
+// Agent is a registered agent. Its token is never part of it; read it
+// with Agents.Credential.
+type Agent struct {
+	ID            string
+	Name          string
+	URL           string
+	ConfiguredURL string
+	Source        AgentSource
+	Location      string // "on-site" or "off-site"
+	Number        int64
+	Status        string
+	Description   string
+	Tags          []string
+	LastSeen      *time.Time
+	HasToken      bool
+}
+
+// NewAgent is the input to Agents.Create. ID may be empty: the store then
+// assigns "agent-NNN" from the next number.
+type NewAgent struct {
+	ID            string
+	Name          string
+	URL           string
+	ConfiguredURL string
+	Token         string
+	Source        AgentSource // empty means SourceUser
+	Location      string      // empty means "on-site"
+	Description   string
+	Tags          []string
+}
+
+// AgentPatch changes the fields that are not nil. Environment agents
+// accept only Status and LastSeen.
+type AgentPatch struct {
+	Name          *string
+	URL           *string
+	ConfiguredURL *string
+	Token         *string
+	Location      *string
+	Status        *string
+	Description   *string
+	Tags          *[]string
+	LastSeen      *time.Time
+}
+
+// Agents stores agent registrations, ordered by number.
+type Agents interface {
+	List(ctx context.Context) ([]Agent, error)
+	Get(ctx context.Context, id string) (Agent, error)
+	Create(ctx context.Context, in NewAgent) (Agent, error)
+	Update(ctx context.Context, id string, p AgentPatch) (Agent, error)
+	// Delete removes a user agent and every selection of it.
+	Delete(ctx context.Context, id string) error
+	// Credential returns the agent's token, for server code only.
+	Credential(ctx context.Context, id string) (string, error)
+}
+
+// Selection keeps each user's selected agent.
+type Selection interface {
+	// Get returns ErrNotFound when the user has no selection.
+	Get(ctx context.Context, userID string) (string, error)
+	Set(ctx context.Context, userID, agentID string) error
+	Clear(ctx context.Context, userID string) error
+}
+
+// Destination types.
+const (
+	DestinationDiscord  = "discord"
+	DestinationTelegram = "telegram"
+	DestinationWebhook  = "webhook"
+)
+
+// Destination is where alert notifications go.
+type Destination struct {
+	ID          string
+	Name        string
+	Type        string
+	URL         string
+	Enabled     bool
+	Description string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// DestinationInput is the input to create or replace a destination.
+type DestinationInput struct {
+	Name        string
+	Type        string
+	URL         string
+	Enabled     bool
+	Description string
+}
+
+// Destinations stores notification destinations.
+type Destinations interface {
+	List(ctx context.Context) ([]Destination, error)
+	Get(ctx context.Context, id string) (Destination, error)
+	Create(ctx context.Context, in DestinationInput) (Destination, error)
+	Update(ctx context.Context, id string, in DestinationInput) (Destination, error)
+	Delete(ctx context.Context, id string) error
+}
+
+// Rule trigger types and condition operators.
+const (
+	TriggerInterval     = "interval"
+	TriggerThreshold    = "threshold"
+	TriggerDailySummary = "daily_summary"
+	ConditionAny        = "any"
+	ConditionAll        = "all"
+)
+
+// RuleParameter is one metric a rule checks. Order is kept.
+type RuleParameter struct {
+	Parameter string
+	Enabled   bool
+	Limit     *int64
+	Threshold *float64
+}
+
+// Rule is an alert rule.
+type Rule struct {
+	ID                    string
+	Name                  string
+	Description           string
+	Enabled               bool
+	AgentID               string // empty means every agent
+	DestinationIDs        []string
+	TriggerType           string
+	Interval              string
+	ScheduleTimeUTC       string
+	SnapshotWindowMinutes int64
+	ConditionOperator     string
+	Parameters            []RuleParameter
+	LastTriggeredAt       *time.Time
+	LastEvaluatedAt       *time.Time
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
+// RuleInput is the input to create or replace a rule. Update replaces the
+// destinations and parameters as a whole.
+type RuleInput struct {
+	Name                  string
+	Description           string
+	Enabled               bool
+	AgentID               string
+	DestinationIDs        []string
+	TriggerType           string
+	Interval              string
+	ScheduleTimeUTC       string
+	SnapshotWindowMinutes int64  // zero means 5
+	ConditionOperator     string // empty means "any"
+	Parameters            []RuleParameter
+}
+
+// AlertRules stores alert rules with their destinations and parameters.
+type AlertRules interface {
+	List(ctx context.Context) ([]Rule, error)
+	Get(ctx context.Context, id string) (Rule, error)
+	Create(ctx context.Context, in RuleInput) (Rule, error)
+	Update(ctx context.Context, id string, in RuleInput) (Rule, error)
+	Delete(ctx context.Context, id string) error
+	// MarkEvaluated records an evaluation; triggered is nil when the rule
+	// did not fire.
+	MarkEvaluated(ctx context.Context, id string, evaluated time.Time, triggered *time.Time) error
+}
+
+// Delivery statuses.
+const (
+	DeliverySuccess = "success"
+	DeliveryFailed  = "failed"
+)
+
+// Delivery is one notification attempt. RuleID and DestinationID become
+// empty when the rule or destination is deleted.
+type Delivery struct {
+	ID            string
+	RuleID        string
+	DestinationID string
+	AgentID       string
+	Status        string
+	ErrorMessage  string
+	Payload       string
+	CreatedAt     time.Time
+}
+
+// HistoryQuery filters DeliveryHistory.List. Limit zero means 100.
+type HistoryQuery struct {
+	RuleID string
+	Before *time.Time
+	Limit  int
+}
+
+// DeliveryHistory keeps notification attempts, newest first.
+type DeliveryHistory interface {
+	Append(ctx context.Context, d Delivery) (Delivery, error)
+	List(ctx context.Context, q HistoryQuery) ([]Delivery, error)
+	// Prune deletes attempts created before cutoff and returns the count.
+	Prune(ctx context.Context, cutoff time.Time) (int64, error)
+}
+
+// Threshold is whether a rule's threshold is breached for one agent.
+type Threshold struct {
+	RuleID    string
+	AgentID   string
+	Breached  bool
+	UpdatedAt time.Time
+}
+
+// ThresholdState stores threshold breach state per rule and agent.
+type ThresholdState interface {
+	// Get returns ErrNotFound when nothing was recorded.
+	Get(ctx context.Context, ruleID, agentID string) (Threshold, error)
+	Set(ctx context.Context, ruleID, agentID string, breached bool) error
+	List(ctx context.Context, ruleID string) ([]Threshold, error)
+}
+
+// Snapshot is the metrics an alert evaluation saw for one window.
+type Snapshot struct {
+	ID          string
+	RuleID      string
+	AgentID     string
+	MetricsJSON string
+	WindowStart time.Time
+	WindowEnd   time.Time
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+}
+
+// Snapshots stores alert metric snapshots until they expire.
+type Snapshots interface {
+	Put(ctx context.Context, s Snapshot) (Snapshot, error)
+	// ListForRule returns unexpired snapshots, newest window first.
+	ListForRule(ctx context.Context, ruleID string, now time.Time) ([]Snapshot, error)
+	PruneExpired(ctx context.Context, now time.Time) (int64, error)
+}
+
+// Settings stores server-wide settings as JSON values by key.
+type Settings interface {
+	// Get returns ErrNotFound when the key is unset.
+	Get(ctx context.Context, key string) ([]byte, error)
+	// Set stores a valid JSON value.
+	Set(ctx context.Context, key string, value []byte) error
+	Delete(ctx context.Context, key string) error
+}
