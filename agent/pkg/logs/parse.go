@@ -1,15 +1,19 @@
 package logs
 
 import (
-	"encoding/json"
+	"bytes"
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 )
 
 // TraefikLog is the record shape the current agent routes serve. New code
@@ -257,6 +261,263 @@ type jsonLine struct {
 	Msg     *string `json:"msg"`
 	Message *string `json:"message"`
 	Time    *string `json:"time"`
+
+	// Values live here so a line costs one allocation; the fields above
+	// point into these arrays.
+	strs    [24]string
+	nums    [12]int64
+	nStr    int
+	nNum    int
+	headers Headers
+}
+
+// stringField returns the field a string key decodes into, or nil.
+func (j *jsonLine) stringField(name string) **string {
+	switch name {
+	case "ClientAddr":
+		return &j.ClientAddr
+	case "ClientHost":
+		return &j.ClientHost
+	case "ClientPort":
+		return &j.ClientPort
+	case "ClientUsername":
+		return &j.ClientUsername
+	case "RequestAddr":
+		return &j.RequestAddr
+	case "RequestHost":
+		return &j.RequestHost
+	case "RequestMethod":
+		return &j.RequestMethod
+	case "RequestPath":
+		return &j.RequestPath
+	case "RequestPort":
+		return &j.RequestPort
+	case "RequestProtocol":
+		return &j.RequestProtocol
+	case "RequestScheme":
+		return &j.RequestScheme
+	case "RouterName":
+		return &j.RouterName
+	case "ServiceAddr":
+		return &j.ServiceAddr
+	case "ServiceName":
+		return &j.ServiceName
+	case "ServiceURL":
+		return &j.ServiceURL
+	case "StartLocal":
+		return &j.StartLocal
+	case "StartUTC":
+		return &j.StartUTC
+	case "entryPointName":
+		return &j.EntryPointName
+	case "level":
+		return &j.Level
+	case "msg":
+		return &j.Msg
+	case "message":
+		return &j.Message
+	case "time":
+		return &j.Time
+	}
+	return nil
+}
+
+// intField returns the field an integer key decodes into, or nil.
+func (j *jsonLine) intField(name string) **int64 {
+	switch name {
+	case "DownstreamContentSize":
+		return &j.DownstreamContentSize
+	case "DownstreamStatus":
+		return &j.DownstreamStatus
+	case "Duration":
+		return &j.Duration
+	case "OriginContentSize":
+		return &j.OriginContentSize
+	case "OriginDuration":
+		return &j.OriginDuration
+	case "OriginStatus":
+		return &j.OriginStatus
+	case "Overhead":
+		return &j.Overhead
+	case "RequestContentSize":
+		return &j.RequestContentSize
+	case "RequestCount":
+		return &j.RequestCount
+	case "RetryAttempts":
+		return &j.RetryAttempts
+	}
+	return nil
+}
+
+var errNotJSONObject = errors.New("not a JSON object")
+
+// decode reads one JSON object token by token. Unknown keys are skipped,
+// except header keys, which are kept. A known key with a value of the wrong
+// type is an error; null leaves the field absent.
+func (j *jsonLine) decode(line string) error {
+	pd := decoderPool.Get().(*pooledDecoder)
+	defer decoderPool.Put(pd)
+	pd.r.Reset(line)
+	pd.dec.Reset(&pd.r, jsontext.AllowDuplicateNames(true))
+	dec := &pd.dec
+	tok, err := dec.ReadToken()
+	if err != nil {
+		return err
+	}
+	if tok.Kind() != '{' {
+		return errNotJSONObject
+	}
+	for dec.PeekKind() != '}' {
+		// Take the name from line before the next read: the decoder may
+		// reuse its buffer while reading the value.
+		rawName, err := dec.ReadValue()
+		if err != nil {
+			return err
+		}
+		name := stringAt(line, rawName, int(dec.InputOffset()))
+		val, err := dec.ReadValue()
+		if err != nil {
+			return err
+		}
+		valEnd := int(dec.InputOffset())
+		kind := val.Kind()
+		if sf := j.stringField(name); sf != nil {
+			switch kind {
+			case 'n':
+				*sf = nil
+			case '"':
+				if *sf == nil {
+					if j.nStr == len(j.strs) {
+						return fmt.Errorf("too many fields")
+					}
+					*sf = &j.strs[j.nStr]
+					j.nStr++
+				}
+				**sf = stringAt(line, val, valEnd)
+			default:
+				return fmt.Errorf("field %s: want a string, got %s", name, kindName(kind))
+			}
+			continue
+		}
+		if nf := j.intField(name); nf != nil {
+			switch kind {
+			case 'n':
+				*nf = nil
+			case '0':
+				n, err := strconv.ParseInt(string(val), 10, 64)
+				if err != nil {
+					return fmt.Errorf("field %s: want an integer, got %s", name, val)
+				}
+				if *nf == nil {
+					if j.nNum == len(j.nums) {
+						return fmt.Errorf("too many fields")
+					}
+					*nf = &j.nums[j.nNum]
+					j.nNum++
+				}
+				**nf = n
+			default:
+				return fmt.Errorf("field %s: want an integer, got %s", name, kindName(kind))
+			}
+			continue
+		}
+		if kind == '"' && (strings.HasPrefix(name, "request_") ||
+			strings.HasPrefix(name, "origin_") || strings.HasPrefix(name, "downstream_")) {
+			j.addHeader(name, stringAt(line, val, valEnd))
+		}
+	}
+	if _, err := dec.ReadToken(); err != nil {
+		return err
+	}
+	// Nothing may follow the object.
+	if _, err := dec.ReadToken(); !errors.Is(err, io.EOF) {
+		return errors.New("text after the JSON object")
+	}
+	return nil
+}
+
+// replaceInvalidUTF8 replaces each invalid byte with U+FFFD, as encoding/json
+// v1 did.
+func replaceInvalidUTF8(s string) string {
+	var b strings.Builder
+	b.Grow(len(s) + 8)
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && size == 1 {
+			b.WriteRune(utf8.RuneError)
+		} else {
+			b.WriteString(s[i : i+size])
+		}
+		i += size
+	}
+	return b.String()
+}
+
+// pooledDecoder lets JSON lines reuse a decoder and its buffers.
+type pooledDecoder struct {
+	r   strings.Reader
+	dec jsontext.Decoder
+}
+
+var decoderPool = sync.Pool{New: func() any { return new(pooledDecoder) }}
+
+// stringAt returns the text of the JSON string val, which ends at byte end of
+// line. A value without escapes is a substring of line, so it costs no copy.
+func stringAt(line string, val jsontext.Value, end int) string {
+	start := end - len(val)
+	if start >= 0 && end <= len(line) && line[start] == '"' && bytes.IndexByte(val, '\\') < 0 {
+		return line[start+1 : end-1]
+	}
+	return unquoteJSON(val)
+}
+
+// unquoteJSON returns the text of a JSON string value. The decoder has
+// already checked the value, so unquoting cannot fail.
+func unquoteJSON(v jsontext.Value) string {
+	inner := v[1 : len(v)-1]
+	if bytes.IndexByte(inner, '\\') < 0 {
+		return string(inner)
+	}
+	b, _ := jsontext.AppendUnquote(make([]byte, 0, len(inner)), v)
+	return string(b)
+}
+
+func kindName(k jsontext.Kind) string {
+	switch k {
+	case '"':
+		return "a string"
+	case '0':
+		return "a number"
+	case 't', 'f':
+		return "a boolean"
+	case '{':
+		return "an object"
+	case '[':
+		return "an array"
+	}
+	return "null"
+}
+
+func (j *jsonLine) addHeader(key, value string) {
+	var dst *map[string]string
+	var name string
+	switch {
+	case strings.HasPrefix(key, "request_"):
+		dst, name = &j.headers.Request, key[len("request_"):]
+	case strings.HasPrefix(key, "origin_"):
+		dst, name = &j.headers.Origin, key[len("origin_"):]
+	case strings.HasPrefix(key, "downstream_"):
+		dst, name = &j.headers.Downstream, key[len("downstream_"):]
+	default:
+		return
+	}
+	if name == "" {
+		return
+	}
+	if *dst == nil {
+		*dst = map[string]string{}
+	}
+	(*dst)[name] = value
 }
 
 func (j *jsonLine) hasAccessKey() bool {
@@ -277,8 +538,12 @@ func (j *jsonLine) hasAccessKey() bool {
 }
 
 func parseJSONLine(line string) (*Record, error) {
-	var j jsonLine
-	if err := json.Unmarshal([]byte(line), &j); err != nil {
+	// Invalid UTF-8 is replaced, as encoding/json v1 did, rather than refused.
+	if !utf8.ValidString(line) {
+		line = replaceInvalidUTF8(line)
+	}
+	j := &jsonLine{}
+	if err := j.decode(line); err != nil {
 		return nil, fmt.Errorf("invalid JSON log line: %w", err)
 	}
 
@@ -287,11 +552,11 @@ func parseJSONLine(line string) (*Record, error) {
 	// "message" decides first.
 	switch {
 	case j.Message != nil && j.StartUTC == nil && j.StartLocal == nil:
-		return parseJSONErrorLine(line, &j, deref(j.Message))
+		return parseJSONErrorLine(line, j, deref(j.Message))
 	case j.hasAccessKey():
-		return parseJSONAccessLine(line, &j), nil
+		return parseJSONAccessLine(j), nil
 	case j.Level != nil || j.Msg != nil || j.Time != nil:
-		return parseJSONErrorLine(line, &j, deref(j.Msg))
+		return parseJSONErrorLine(line, j, deref(j.Msg))
 	}
 	return nil, ErrNotTraefikLog
 }
@@ -302,7 +567,7 @@ func parseJSONErrorLine(line string, j *jsonLine, message string) (*Record, erro
 	rec.StartUTC = parseRFC3339(rec, j.Time)
 
 	var raw map[string]any
-	if err := json.Unmarshal([]byte(line), &raw); err != nil {
+	if err := json.Unmarshal([]byte(line), &raw, jsontext.AllowDuplicateNames(true)); err != nil {
 		return nil, fmt.Errorf("invalid JSON log line: %w", err)
 	}
 	for k, v := range raw {
@@ -391,7 +656,7 @@ func startTime(rec *Record, t time.Time) time.Time {
 	return t
 }
 
-func parseJSONAccessLine(line string, j *jsonLine) *Record {
+func parseJSONAccessLine(j *jsonLine) *Record {
 	rec := &Record{
 		Kind:                  KindAccess,
 		Format:                FormatJSON,
@@ -445,41 +710,8 @@ func parseJSONAccessLine(line string, j *jsonLine) *Record {
 		rec.addIssue(IssueTimestampMissing)
 	}
 
-	if strings.Contains(line, `"request_`) || strings.Contains(line, `"origin_`) || strings.Contains(line, `"downstream_`) {
-		rec.Headers = jsonHeaders(line)
-	}
+	rec.Headers = j.headers
 	return rec
-}
-
-func jsonHeaders(line string) Headers {
-	var raw map[string]json.RawMessage
-	var h Headers
-	if json.Unmarshal([]byte(line), &raw) != nil {
-		return h
-	}
-	for k, v := range raw {
-		var dst *map[string]string
-		var name string
-		switch {
-		case strings.HasPrefix(k, "request_"):
-			dst, name = &h.Request, k[len("request_"):]
-		case strings.HasPrefix(k, "origin_"):
-			dst, name = &h.Origin, k[len("origin_"):]
-		case strings.HasPrefix(k, "downstream_"):
-			dst, name = &h.Downstream, k[len("downstream_"):]
-		default:
-			continue
-		}
-		var s string
-		if name == "" || json.Unmarshal(v, &s) != nil {
-			continue
-		}
-		if *dst == nil {
-			*dst = map[string]string{}
-		}
-		(*dst)[name] = s
-	}
-	return h
 }
 
 // --- Traefik's console (common) error log ------------------------------------

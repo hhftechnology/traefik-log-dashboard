@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -402,4 +403,39 @@ func TestParseFieldsAbsentNotInvented(t *testing.T) {
 	}
 	wantNil(t, "clientUsername", rec.ClientUsername)
 	wantNil(t, "requestMethod", rec.RequestMethod)
+}
+
+func TestParseJSONDecoding(t *testing.T) {
+	line := `{"Request\u0050ath":"/a\"b","RequestMethod":null,"RequestHost":"x","RequestHost":"y",` +
+		`"extra":{"nested":[1,2,{"RequestPath":"/no"}]},"request_X-Test":"v\\1","origin_N":5,` +
+		`"StartUTC":"2026-12-14T10:00:00Z","DownstreamStatus":200}`
+	rec := mustRecord(t, line)
+	wantText(t, "requestPath", rec.RequestPath, `/a"b`)
+	wantNil(t, "requestMethod", rec.RequestMethod)
+	wantText(t, "requestHost (last one wins)", rec.RequestHost, "y")
+	if got := rec.Headers.Request["X-Test"]; got != `v\1` {
+		t.Errorf("header %q", got)
+	}
+	if len(rec.Headers.Origin) != 0 {
+		t.Errorf("non-string header kept: %v", rec.Headers.Origin)
+	}
+	for _, bad := range []string{
+		`{"RequestPath":"/"} trailing`,
+		`{"DownstreamStatus":1.5,"RequestPath":"/"}`,
+		`{"DownstreamStatus":99999999999999999999,"RequestPath":"/"}`,
+		`{"RequestPath":5}`,
+		`[1,2]`,
+	} {
+		if _, err := ParseRecord(bad); err == nil {
+			t.Errorf("%s: no error", bad)
+		}
+	}
+	// Records stay correct when the decoder is reused for lines of any size.
+	long := longFixtureLine(70000)
+	first := mustRecord(t, long)
+	_ = mustRecord(t, line)
+	again := mustRecord(t, long)
+	if *first.RequestPath != *again.RequestPath || !strings.HasPrefix(*again.RequestPath, "/seq/long-70000?pad=aaa") {
+		t.Errorf("reused decoder changed a value")
+	}
 }

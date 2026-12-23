@@ -1128,19 +1128,19 @@
           "n": 1,
           "bytes": 12,
           "result": "error",
-          "error": "invalid JSON log line: unexpected end of JSON input"
+          "error": "invalid JSON log line: jsontext: unexpected EOF within \"/StartUTC\" after offset 12"
         },
         {
           "n": 2,
           "bytes": 64,
           "result": "error",
-          "error": "invalid JSON log line: json: cannot unmarshal string into Go struct field jsonLine.DownstreamStatus of type int64"
+          "error": "invalid JSON log line: field DownstreamStatus: want an integer, got a string"
         },
         {
           "n": 3,
           "bytes": 72,
           "result": "error",
-          "error": "invalid JSON log line: unexpected end of JSON input"
+          "error": "invalid JSON log line: jsontext: unexpected EOF after offset 72"
         }
       ]
     },
