@@ -3,6 +3,7 @@ package analytics
 import (
 	"fmt"
 	"maps"
+	"time"
 )
 
 // equalExact compares everything that merges exactly. Top lists compare
@@ -32,3 +33,5 @@ func equalExact(want, got *Summary) error {
 	}
 	return got.Check()
 }
+
+func parse(s string) (time.Time, error) { return time.Parse(time.RFC3339Nano, s) }

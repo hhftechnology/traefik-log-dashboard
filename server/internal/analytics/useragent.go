@@ -21,7 +21,6 @@ var uaRules = []uaRule{
 	{"applebot", "Applebot"},
 	{"facebookexternalhit", "Facebook"},
 	{"gptbot", "GPTBot"},
-	{"claudebot", "ClaudeBot"},
 	{"ahrefsbot", "AhrefsBot"},
 	{"semrushbot", "SemrushBot"},
 	{"uptimerobot", "UptimeRobot"},
