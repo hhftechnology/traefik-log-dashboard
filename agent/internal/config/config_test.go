@@ -88,3 +88,23 @@ func TestFollowSettings(t *testing.T) {
 		t.Setenv("TRAEFIK_LOG_DASHBOARD_"+c.key, "")
 	}
 }
+
+func TestHistoryTailSetting(t *testing.T) {
+	t.Setenv("TRAEFIK_LOG_DASHBOARD_HISTORY_TAIL_RECORDS", "")
+	if cfg := Load(); cfg.HistoryTailRecords != 5000 {
+		t.Fatalf("default %d, want 5000", cfg.HistoryTailRecords)
+	}
+	for value, wantErr := range map[string]string{
+		"0":     "",
+		"50000": "",
+		"-1":    "between 0 and 50000",
+		"50001": "between 0 and 50000",
+		"many":  "must be a whole number",
+	} {
+		t.Setenv("TRAEFIK_LOG_DASHBOARD_HISTORY_TAIL_RECORDS", value)
+		err := Load().Validate()
+		if wantErr == "" && err != nil || wantErr != "" && (err == nil || !strings.Contains(err.Error(), wantErr)) {
+			t.Errorf("tail %q: %v, want %q", value, err, wantErr)
+		}
+	}
+}

@@ -33,6 +33,10 @@ func registerRoutes(mux *http.ServeMux, chain middleware.Middleware, handler *ro
 	mux.HandleFunc("/api/logs/get", middleware.Apply(chain, authenticator.Middleware(handler.HandleGetLog)))
 	mux.HandleFunc("/api/logs/stream", middleware.Apply(chain, authenticator.Middleware(handler.HandleStreamAccessLogs)))
 
+	// v1 log stream with a historical tail and typed events (T06.3, T10.5).
+	// Only the dashboard calls it.
+	mux.HandleFunc("/api/v1/logs/stream", middleware.Apply(chain, authenticator.Middleware(handler.HandleStreamLogs)))
+
 	// Legacy aliases kept for backwards compatibility with older clients.
 	mux.HandleFunc("/stream", middleware.Apply(chain, authenticator.Middleware(handler.HandleStreamAccessLogs)))
 
@@ -123,10 +127,21 @@ func run(cfg *config.Config, quit <-chan os.Signal, ready func(*state.StateManag
 	handler := routes.NewHandler(cfg, stateManager)
 	handler.SetMigration(routes.Migration{LegacyDetected: st.LegacyDetected(), Notice: statedir.NoticeText})
 
+	// Stream cursors are bound to this install with a key kept in the v4
+	// state directory.
+	cursorKey, err := routes.LoadCursorKey(st.Dir)
+	if err != nil {
+		logger.Log.Printf("Cannot start: stream cursor key: %v", err)
+		_ = stateManager.Close(context.Background())
+		return 1
+	}
+	handler.SetStreamIdentity(st.Marker.InstallID, cursorKey)
+
 	// Handlers get a base context that is cancelled when the agent stops,
 	// so open streams end instead of holding the shutdown.
 	baseCtx, cancelBase := context.WithCancel(context.Background())
 	defer cancelBase()
+	handler.SetBaseContext(baseCtx)
 	server := &http.Server{
 		Addr:        ":" + cfg.Port,
 		Handler:     buildMux(cfg, handler, authenticator),
