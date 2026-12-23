@@ -1175,6 +1175,26 @@ routes:
     retire_reason: Alias of /api/logs/stream with no caller in the web, CLI or private client; removed by T11.5 (TestLegacyAliasesRetired).
     decision: B3 (provisional)
 
+  - id: L-AGENT-V1-LOGS-STREAM
+    service: agent
+    method: GET
+    match_method: ANY
+    path: /api/v1/logs/stream
+    source: agent/cmd/agent/main.go:38
+    auth: Bearer token when the agent has one, else open
+    request: {query: "tail (historical records, 0 to 50000), reader (named durable reader), cursor (opaque); header Last-Event-ID wins over cursor"}
+    responses:
+      - "200 text/event-stream: log (seq, source, offset, historical, record), checkpoint, gap, end and error events (T06.3 shapes, T10.5)"
+      - "400 {error: cursor_invalid, message, requestId} for a cursor of another agent or file, before the stream starts"
+      - "409 {error: reader_busy} when the named reader already has an open stream"
+      - "503 {error: client_limit} with Retry-After when too many streams are open"
+    timeout_ms: none
+    timeout_note: "the agent ends the stream after TRAEFIK_LOG_DASHBOARD_STREAM_MAX_DURATION_SEC with end{timeout, resumeCursor}"
+    consumers: [dashboard-server]
+    features: [F-AGENT-009, F-AGENT-010]
+    disposition: keep
+    keep_reason: The v4 agent stream that replaces /api/logs/stream on the agent side (L-AGENT-LOGS-STREAM, T10.5); the dashboard reads it from T11.4. T11.5 moves it under the agent's v1 route set.
+
   - id: L-AGENT-SYSTEM-LOGS
     service: agent
     method: GET
