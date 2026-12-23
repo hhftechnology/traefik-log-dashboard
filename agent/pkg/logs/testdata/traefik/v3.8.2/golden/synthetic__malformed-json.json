@@ -1,0 +1,17 @@
+[
+  {
+    "n": 1,
+    "result": "error",
+    "error": "invalid JSON log line: unexpected end of JSON input"
+  },
+  {
+    "n": 2,
+    "result": "error",
+    "error": "invalid JSON log line: json: cannot unmarshal string into Go struct field jsonLine.DownstreamStatus of type int64"
+  },
+  {
+    "n": 3,
+    "result": "error",
+    "error": "invalid JSON log line: unexpected end of JSON input"
+  }
+]
