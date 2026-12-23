@@ -208,6 +208,23 @@ func TestConfigLoad(t *testing.T) {
 		}
 	})
 
+	t.Run("retired alert settings warn", func(t *testing.T) {
+		c, err := Load(env(map[string]string{"ALERTS_API_KEY": "synthetic-key", "ALERT_SCHEDULER_INTERVAL_MS": "60000",
+			"ALERT_FETCH_LINES": "5000"}))
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		w := strings.Join(c.Warnings(), "\n")
+		for _, name := range []string{"ALERTS_API_KEY", "ALERT_SCHEDULER_INTERVAL_MS", "ALERT_FETCH_LINES"} {
+			if !strings.Contains(w, name) {
+				t.Errorf("no warning for %s: %v", name, c.Warnings())
+			}
+		}
+		if strings.Contains(w, "synthetic-key") {
+			t.Error("a warning shows the retired key's value")
+		}
+	})
+
 	t.Run("immutability", func(t *testing.T) {
 		c, err := Load(env(map[string]string{"UI_DENSITY": "compact"}))
 		if err != nil {

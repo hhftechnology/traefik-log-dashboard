@@ -2561,7 +2561,8 @@ paths:
       tags: [alerts]
       summary: List alert rules
       description: >-
-        Alert rules on agents the caller may see.
+        Alert rules on an agent the caller may see, and rules over every
+        agent, each with the state of the agents the caller may see.
       security:
         - session: []
         - apiToken: []
@@ -2594,7 +2595,9 @@ paths:
       tags: [alerts]
       summary: Create an alert rule
       description: >-
-        Creates a rule. Every agent it names is authorized.
+        Creates a rule. The agent it names must be one the caller may see;
+        a rule over every agent needs access to every agent. A destination
+        that does not exist answers 422.
       security:
         - session: []
         - apiToken: []
@@ -2660,7 +2663,9 @@ paths:
       tags: [alerts]
       summary: Change an alert rule
       description: >-
-        Changes a rule. Every agent it names is authorized.
+        Changes a rule. The agent it names, before and after, must be one
+        the caller may see; a rule over every agent needs access to every
+        agent.
       security:
         - session: []
         - apiToken: []
@@ -2728,8 +2733,8 @@ paths:
       tags: [alerts]
       summary: Evaluate a rule without sending
       description: >-
-        Evaluates the rule now and reports each condition. Nothing is
-        delivered and no history is written.
+        Measures the rule's latest closed window on each agent and reports
+        each parameter. Nothing is delivered, stored or written to history.
       security:
         - session: []
         - apiToken: []
@@ -2761,9 +2766,11 @@ paths:
       tags: [alerts]
       summary: Start an alert run
       description: >-
-        Queues an evaluation of every enabled rule, or of the rules named, and
-        answers 202 at once instead of holding the request for the whole
-        cycle. A run already queued answers 409.
+        Queues an evaluation of every enabled rule, or of the enabled rules
+        named, and answers 202 at once instead of holding the request for
+        the whole cycle. A window already evaluated is not evaluated again,
+        so a run never sends an alert twice. While another run is queued or
+        running the request answers 409 with alert_run_in_progress.
       security:
         - session: []
         - apiToken: []
@@ -3836,7 +3843,9 @@ components:
 
         setup_required (403), setup_completed (409),
 
-        second_factor_invalid (401), sign_in_expired (401), token_conflict (401).
+        second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
+
+        alert_run_in_progress (409).
 
         '
       examples:
@@ -5972,47 +5981,163 @@ components:
                 format: int64
                 minimum: 0
                 description: Requests.
-    AlertCondition:
+    AlertParameter:
+      type: string
+      description: >-
+        What a rule measures. The threshold parameters are numbers a
+        threshold compares (error_rate and the parser ratios in percent,
+        response_time the mean in milliseconds, request_rate per second);
+        the top_ parameters are lists a report shows.
+      enum:
+      - top_ips
+      - top_locations
+      - top_routes
+      - top_status_codes
+      - top_user_agents
+      - top_routers
+      - top_services
+      - top_hosts
+      - error_rate
+      - response_time
+      - request_count
+      - request_rate
+      - parser_unknown_ratio
+      - parser_error_ratio
+      - top_request_addresses
+      - top_client_ips
+    AlertRuleParameter:
       type: object
       required:
-      - metric
-      - operator
+      - parameter
+      - enabled
+      - limit
       - threshold
-      - windowMs
       properties:
-        metric:
-          type: string
-          enum:
-          - request_rate
-          - error_rate
-          - status_5xx_count
-          - p95_latency_ms
-          - agent_offline
-        operator:
-          type: string
-          enum:
-          - gt
-          - gte
-          - lt
-          - lte
+        parameter:
+          $ref: '#/components/schemas/AlertParameter'
+        enabled:
+          type: boolean
+          description: Disabled parameters are kept but not measured.
+        limit:
+          description: Entries a list parameter shows; null means 5.
+          oneOf:
+          - type: integer
+            format: int64
+            minimum: 1
+            maximum: 50
+          - type: 'null'
         threshold:
-          type: number
-        windowMs:
-          $ref: '#/components/schemas/DurationMs'
+          description: >-
+            The value the parameter must exceed to breach; null for none.
+            Only threshold parameters take one.
+          oneOf:
+          - type: number
+            format: double
+          - type: 'null'
+      additionalProperties: false
+    AlertRuleParameterInput:
+      type: object
+      required:
+      - parameter
+      properties:
+        parameter:
+          $ref: '#/components/schemas/AlertParameter'
+        enabled:
+          type: boolean
+          description: Defaults to true.
+        limit:
+          description: Entries a list parameter shows; null or absent means 5.
+          oneOf:
+          - type: integer
+            format: int64
+            minimum: 1
+            maximum: 50
+          - type: 'null'
+        threshold:
+          description: The value to exceed; null or absent for none.
+          oneOf:
+          - type: number
+            format: double
+          - type: 'null'
+      additionalProperties: false
+    AlertRuleState:
+      type: object
+      description: >-
+        What the scheduler knows about the rule on one agent. A window
+        with missing input is unknown, never ok or breached.
+      required:
+      - agentId
+      - status
+      - reason
+      - since
+      - windowEnd
+      - firedWindowEnd
+      - skippedWindows
+      properties:
+        agentId: *id001
+        status:
+          type: string
+          enum:
+          - ok
+          - breached
+          - unknown
+          - skipped
+          - reported
+          description: The latest window's outcome.
+        reason:
+          description: >-
+            Why the status is unknown or skipped, or why a report was
+            incomplete; null otherwise.
+          oneOf:
+          - type: string
+            enum:
+            - incomplete_window
+            - no_data
+            - missed
+          - type: 'null'
+        since:
+          description: End of the first window of the current breach; null when not breached.
+          oneOf:
+          - *id002
+          - type: 'null'
+        windowEnd:
+          description: End of the latest window evaluated or skipped.
+          allOf:
+          - *id002
+        firedWindowEnd:
+          description: End of the latest window that raised an alert; null when none did.
+          oneOf:
+          - *id002
+          - type: 'null'
+        skippedWindows:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Windows missed while no scheduler ran, recorded and never sent.
     AlertRule:
       type: object
+      description: >-
+        An alert rule. A threshold rule fires when it becomes breached and
+        again only after a window that is not; interval and daily summary
+        rules send a report each window.
       required:
       - id
       - name
+      - description
       - enabled
-      - agentIds
-      - conditions
-      - match
+      - agentId
       - destinationIds
-      - cooldownMs
+      - triggerType
+      - interval
+      - scheduleTimeUtc
+      - windowMinutes
+      - match
+      - parameters
+      - state
+      - lastEvaluatedAt
+      - lastTriggeredAt
       - createdAt
       - updatedAt
-      - lastTriggeredAt
       properties:
         id: *id001
         name: &id005
@@ -6020,62 +6145,135 @@ components:
           minLength: 1
           maxLength: 256
           description: Rule name.
+        description:
+          type: string
+          maxLength: 2048
+          description: What the rule is for; empty when none.
         enabled: &id006
           type: boolean
           description: Disabled rules are not evaluated.
-        agentIds: &id007
-          type: array
-          description: Agents the rule watches.
-          items: *id001
-          uniqueItems: true
-          minItems: 1
-          maxItems: 100
-        conditions: &id008
-          type: array
-          minItems: 1
-          maxItems: 10
-          items:
-            $ref: '#/components/schemas/AlertCondition'
-        match: &id009
-          type: string
-          enum:
-          - any
-          - all
-          description: Whether any or all conditions must be met.
+        agentId:
+          description: The agent the rule watches; null for every agent.
+          oneOf:
+          - *id001
+          - type: 'null'
         destinationIds: &id010
           type: array
           description: Destinations to notify.
           items: *id001
           uniqueItems: true
-          minItems: 0
+          minItems: 1
           maxItems: 20
-        cooldownMs: &id011
-          $ref: '#/components/schemas/DurationMs'
-        createdAt: *id002
-        updatedAt: *id002
+        triggerType: &alertTrigger
+          type: string
+          enum:
+          - threshold
+          - interval
+          - daily_summary
+          description: >-
+            threshold is evaluated every closed minute; interval sends a
+            report at the end of each interval, counted from midnight UTC;
+            daily_summary sends one at scheduleTimeUtc each day.
+        interval:
+          description: The report interval of an interval rule; null for the others.
+          oneOf:
+          - &alertInterval
+            type: string
+            enum:
+            - 5m
+            - 15m
+            - 30m
+            - 1h
+            - 6h
+            - 12h
+            - 24h
+          - type: 'null'
+        scheduleTimeUtc:
+          description: HH:mm in UTC of a daily summary; null for the others.
+          oneOf:
+          - &alertScheduleTime
+            type: string
+            pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          - type: 'null'
+        windowMinutes: &alertWindowMinutes
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1440
+          description: >-
+            The window each evaluation measures, ending at the evaluation's
+            window end. A daily summary under an hour is widened to a day.
+        match: &id009
+          type: string
+          enum:
+          - any
+          - all
+          description: Whether any or all thresholds must be exceeded.
+        parameters:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/AlertRuleParameter'
+        state:
+          type: array
+          description: The rule's state on each agent it watches that the caller may see.
+          items:
+            $ref: '#/components/schemas/AlertRuleState'
+        lastEvaluatedAt:
+          description: Last evaluation; null when never evaluated.
+          oneOf:
+          - *id002
+          - type: 'null'
         lastTriggeredAt:
           description: Last trigger; null when it never triggered.
           oneOf:
           - *id002
           - type: 'null'
+        createdAt: *id002
+        updatedAt: *id002
     AlertRuleCreate:
       type: object
       required:
       - name
-      - agentIds
-      - conditions
       - destinationIds
+      - triggerType
+      - parameters
       properties: &id012
         name: *id005
+        description:
+          type: string
+          maxLength: 2048
         enabled: *id006
-        agentIds: *id007
-        conditions: *id008
-        match: *id009
+        agentId:
+          description: The agent to watch; null or absent for every agent.
+          oneOf:
+          - *id001
+          - type: 'null'
         destinationIds: *id010
-        cooldownMs: *id011
+        triggerType: *alertTrigger
+        interval:
+          description: Required for an interval rule; ignored by the others.
+          oneOf:
+          - *alertInterval
+          - type: 'null'
+        scheduleTimeUtc:
+          description: A daily summary's time; 09:00 when null or absent. Ignored by the others.
+          oneOf:
+          - *alertScheduleTime
+          - type: 'null'
+        windowMinutes: *alertWindowMinutes
+        match: *id009
+        parameters:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/AlertRuleParameterInput'
       additionalProperties: false
     AlertRuleUpdate:
       type: object
+      description: The fields to change; parameters and destinationIds replace the whole list.
       required: []
       properties: *id012
       additionalProperties: false
@@ -6093,40 +6291,133 @@ components:
             $ref: '#/components/schemas/AlertRule'
         nextCursor:
           $ref: '#/components/schemas/NextCursor'
+    AlertMeasure:
+      type: object
+      description: One parameter measured over a window.
+      required:
+      - parameter
+      - value
+      - threshold
+      - met
+      - items
+      - detail
+      - unavailable
+      properties:
+        parameter:
+          $ref: '#/components/schemas/AlertParameter'
+        value:
+          type:
+          - number
+          - 'null'
+          format: double
+          description: The measured number of a threshold parameter; null for a list or without data.
+        threshold:
+          type:
+          - number
+          - 'null'
+          format: double
+          description: The rule's threshold; null when it has none.
+        met:
+          type:
+          - boolean
+          - 'null'
+          description: Whether value exceeds threshold; null when either is missing.
+        items:
+          type:
+          - array
+          - 'null'
+          description: A list parameter's entries, largest first; null for a number.
+          items:
+            $ref: '#/components/schemas/AlertMeasureItem'
+        detail:
+          description: Related figures, such as response time p95 and p99; null when none.
+          oneOf:
+          - type: object
+            additionalProperties:
+              type: number
+              format: double
+          - type: 'null'
+        unavailable:
+          description: >-
+            Why there is no value or list: no_data, client_ips_not_stored
+            (summaries keep no client addresses) or not_summarized; null
+            when there is one.
+          oneOf:
+          - type: string
+            enum:
+            - no_data
+            - client_ips_not_stored
+            - not_summarized
+          - type: 'null'
+    AlertMeasureItem:
+      type: object
+      description: One entry of a list parameter.
+      required:
+      - key
+      - count
+      properties:
+        key:
+          type: string
+          maxLength: 512
+        count:
+          type: integer
+          format: int64
+          minimum: 0
     AlertRuleTestResult:
       type: object
+      description: >-
+        The rule's latest closed window on each agent it watches that the
+        caller may see, measured and judged, with nothing stored or sent.
       required:
       - ruleId
       - evaluatedAt
       - triggered
-      - conditions
+      - agents
       properties:
         ruleId: *id001
         evaluatedAt: *id002
         triggered:
           type: boolean
-          description: Whether the rule would trigger now.
-        conditions:
+          description: >-
+            Whether the window would raise an alert on any agent: a breach
+            for a threshold rule, any window for a report.
+        agents:
           type: array
           items:
             type: object
             required:
-            - condition
-            - value
-            - met
+            - agentId
+            - windowStart
+            - windowEnd
+            - complete
+            - status
+            - reason
+            - measures
             properties:
-              condition:
-                $ref: '#/components/schemas/AlertCondition'
-              value:
-                type:
-                - number
-                - 'null'
-                description: Measured value; null when there was no data.
-              met:
-                type:
-                - boolean
-                - 'null'
-                description: Null when there was no data to decide.
+              agentId: *id001
+              windowStart: *id002
+              windowEnd: *id002
+              complete:
+                type: boolean
+                description: False when input is missing for part of the window.
+              status:
+                type: string
+                enum:
+                - ok
+                - breached
+                - unknown
+                - reported
+              reason:
+                oneOf:
+                - type: string
+                  enum:
+                  - incomplete_window
+                  - no_data
+                - type: 'null'
+              measures:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertMeasure'
     AlertRun:
       type: object
       required:

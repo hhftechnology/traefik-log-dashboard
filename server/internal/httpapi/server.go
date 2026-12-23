@@ -126,6 +126,9 @@ type Options struct {
 	// AgentHealth serves each agent's last health check and the check-now
 	// operation; nil leaves them at 501.
 	AgentHealth AgentHealthSource
+	// Alerts serves alert rules, rule tests and manual runs; nil leaves
+	// them at 501.
+	Alerts AlertsProvider
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -218,6 +221,11 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.AgentHealth != nil {
 		for route, h := range (agentHealthHandlers{src: o.AgentHealth, log: o.Logger}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.Alerts != nil {
+		for route, h := range (alertHandlers{svc: o.Alerts, log: o.Logger}).routes() {
 			direct[route] = h
 		}
 	}

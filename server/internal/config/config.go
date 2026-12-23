@@ -335,6 +335,9 @@ var defaultNoiseServicePatterns = []string{"dashboard", "agent", "traefik-log-da
 var retired = []struct{ name, reason string }{
 	{"DASHBOARD_DENSITY", "the density setting was dropped in v4"},
 	{"UI_DENSITY", "the density setting was dropped in v4"},
+	{"ALERTS_API_KEY", "alert changes need a signed-in user or an API token with alerts:write (decision B4)"},
+	{"ALERT_SCHEDULER_INTERVAL_MS", "the alert scheduler evaluates each window as it closes, every minute for threshold rules"},
+	{"ALERT_FETCH_LINES", "alerts read the whole window from summaries instead of a log tail"},
 }
 
 // loader reads variables and collects every problem.

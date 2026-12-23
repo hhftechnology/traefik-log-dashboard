@@ -17,6 +17,8 @@ import (
 
 	_ "modernc.org/sqlite" // read raw rows
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/alerts"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/analytics"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/archive"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
@@ -70,6 +72,8 @@ type siteOptions struct {
 	audit   httpapi.AuditFunc
 	// agentHealth, when set, serves the agent health operations.
 	agentHealth func(t *testing.T, s store.Store) httpapi.AgentHealthSource
+	// alerts serves the alert operations from the site's store.
+	alerts bool
 }
 
 // site is a dashboard with a completed setup, served by the real API.
@@ -154,12 +158,18 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	if o.agentHealth != nil {
 		health = o.agentHealth(t, s)
 	}
+	var alertsProvider httpapi.AlertsProvider
+	if o.alerts {
+		svc := &httpapi.AlertsService{Store: s, Scheduler: &alerts.Scheduler{Store: s,
+			Summaries: &analytics.Service{Summaries: s.Summaries(), Gaps: s.Ingest().Gaps}}}
+		alertsProvider = func() *httpapi.AlertsService { return svc }
+	}
 	api := httpapi.NewHandler(httpapi.Options{
 		Logger: log, MaxBodyBytes: 1 << 20, Setup: setup, UI: config.UISettings{BasePath: o.basePath},
 		Auth: svc, Accounts: func() *identity.Service { return svc },
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
 		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health,
-		Archive: archiveProvider, Audit: o.audit,
+		Archive: archiveProvider, Audit: o.audit, Alerts: alertsProvider,
 	})
 	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token)), store: s, archive: arch}
 	w := x.do(t, http.MethodPost, "/api/v1/setup", map[string]string{

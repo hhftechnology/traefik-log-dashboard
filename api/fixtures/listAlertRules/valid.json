@@ -15,31 +15,51 @@
     "body": {
       "items": [
         {
-          "id": "res_01",
-          "name": "edge-01",
+          "id": "rul_01",
+          "name": "edge-01 errors",
+          "description": "",
           "enabled": true,
-          "agentIds": [
-            "agt_01"
-          ],
-          "conditions": [
-            {
-              "metric": "request_rate",
-              "operator": "gt",
-              "threshold": 5,
-              "windowMs": 1250
-            }
-          ],
-          "match": "any",
+          "agentId": "agt_01",
           "destinationIds": [
             "dst_01"
           ],
-          "cooldownMs": 1250,
+          "triggerType": "threshold",
+          "interval": null,
+          "scheduleTimeUtc": null,
+          "windowMinutes": 5,
+          "match": "any",
+          "parameters": [
+            {
+              "parameter": "error_rate",
+              "enabled": true,
+              "limit": null,
+              "threshold": 5
+            },
+            {
+              "parameter": "top_hosts",
+              "enabled": true,
+              "limit": 3,
+              "threshold": null
+            }
+          ],
+          "state": [
+            {
+              "agentId": "agt_01",
+              "status": "breached",
+              "reason": null,
+              "since": "2026-01-02T03:00:00.000Z",
+              "windowEnd": "2026-01-02T03:04:00.000Z",
+              "firedWindowEnd": "2026-01-02T03:00:00.000Z",
+              "skippedWindows": 0
+            }
+          ],
+          "lastEvaluatedAt": "2026-01-02T03:04:05.678Z",
+          "lastTriggeredAt": "2026-01-02T03:00:10.678Z",
           "createdAt": "2026-01-02T03:04:05.678Z",
-          "updatedAt": "2026-01-02T03:04:05.678Z",
-          "lastTriggeredAt": "2026-01-02T03:04:05.678Z"
+          "updatedAt": "2026-01-02T03:04:05.678Z"
         }
       ],
-      "nextCursor": "c2VxPTEwNTA"
+      "nextCursor": null
     }
   }
 }

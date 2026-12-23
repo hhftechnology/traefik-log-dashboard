@@ -65,6 +65,7 @@ warning.
 | `GET` and `PATCH /api/v1/settings/retention` | how long summaries are kept, administrators only; see "Summaries" |
 | `GET /api/v1/agents/{agentId}/archive/records`, `GET /api/v1/agents/{agentId}/archive/records/export` | search and export of the opt-in raw archive, by grant only; see "Raw archive" |
 | `GET` and `PATCH /api/v1/settings/archive`, `DELETE /api/v1/settings/archive/records?confirm=purge` | the raw archive's settings, state and purge, administrators only; see "Raw archive" |
+| `GET` and `POST /api/v1/alerts/rules`, `GET`, `PATCH` and `DELETE /api/v1/alerts/rules/{ruleId}`, `POST /api/v1/alerts/rules/{ruleId}/test`, `POST /api/v1/alerts/runs`, `GET /api/v1/alerts/runs/{runId}` | alert rules, a rule's test and manual runs; see "Alerts" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
@@ -570,6 +571,45 @@ fixes it with `DASHBOARD_ARCHIVE_ENABLED`; every change is audited.
   server log as `audit` lines (who, what, which agent, which filters but not
   their values) until the audit log is added.
 
+## Alerts
+
+Alert rules are evaluated on the server, from the stored summaries, with
+or without a browser open (#122, #155). A rule keeps the v3 fields: a
+trigger (`threshold`, `interval` or `daily_summary`), a window of 1 to
+1,440 minutes, `any` or `all` thresholds, and up to 16 parameters. The
+threshold parameters are `error_rate` (answers of 400 or more, percent),
+`response_time` (mean in ms, with p95 and p99), `request_count`,
+`request_rate` (per second), `parser_unknown_ratio` and
+`parser_error_ratio` (percent of the lines read); the `top_` parameters are
+lists a report shows. Summaries keep no client addresses, so `top_ips` and
+`top_client_ips` report `client_ips_not_stored`, and `top_request_addresses`
+reports `not_summarized`.
+
+Every dashboard process runs the scheduler; a lease in the store lets one
+of them evaluate at a time, and another takes over within 30 s of a crash.
+Each rule's latest closed window is evaluated once, 10 s after it ends: a
+threshold rule every minute, an interval rule at each interval counted
+from midnight UTC, a daily summary at its time. The outcome and its alert
+commit together, so a breach fires once, when it starts, and again only
+after a window that is not breached; reports send each window.
+
+- A window with missing input is `unknown`, never `ok` or `breached`, and
+  neither raises nor ends a breach. A report still goes out and says it
+  is incomplete.
+- Windows that closed more than 5 minutes before any scheduler ran, as
+  during an outage, are recorded as skipped and never sent; the rule's
+  state counts them.
+- `POST /api/v1/alerts/runs` queues a run and answers 202; another run
+  while one is queued or running answers `409 alert_run_in_progress`. A run
+  evaluates only windows not evaluated yet, so it never sends an alert
+  twice.
+- A rule on an agent needs access to that agent; creating, changing or
+  running a rule over every agent needs access to every agent. Callers see
+  only the state and test results of their agents.
+
+Alerts are kept in the store; delivery to Discord, Telegram and webhooks
+comes with the delivery packets.
+
 ## Agent registry
 
 The store's agents come from two places only: the environment, and users
@@ -666,7 +706,9 @@ started at the end of the log, the cursor resumes after the whole batch.
 | `DASHBOARD_DEFAULT_AGENT_URL`, `defaultAgentConfigured` | not read; the server never makes up a default agent |
 | Falling back to the first agent when the selected one is gone | retired; the user has no selected agent |
 | Database setup and syncing agents from the environment | store, and "Agent registry" |
-| Alerting schema and scheduler | move to the alerting packet |
+| Alerting schema and scheduler | evaluated on the server from summaries, see "Alerts" |
+| `ALERTS_API_KEY` | retired; a set value logs a warning. Changing alerts needs a signed-in user or an API token with `alerts:write` |
+| `ALERT_SCHEDULER_INTERVAL_MS`, `ALERT_FETCH_LINES` | retired; a set value logs a warning. Each window is evaluated as it closes, from summaries, never from a log tail |
 | `runtime-config.js` and static files | served by the Go server, see "Web app" below |
 | API routes | added operation by operation against `api/openapi.yaml` |
 

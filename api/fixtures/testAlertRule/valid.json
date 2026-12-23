@@ -13,16 +13,56 @@
       "ruleId": "rul_01",
       "evaluatedAt": "2026-01-02T03:04:05.678Z",
       "triggered": true,
-      "conditions": [
+      "agents": [
         {
-          "condition": {
-            "metric": "request_rate",
-            "operator": "gt",
-            "threshold": 5,
-            "windowMs": 1250
-          },
-          "value": 12.5,
-          "met": true
+          "agentId": "agt_01",
+          "windowStart": "2026-01-02T02:59:00.000Z",
+          "windowEnd": "2026-01-02T03:04:00.000Z",
+          "complete": true,
+          "status": "breached",
+          "reason": null,
+          "measures": [
+            {
+              "parameter": "error_rate",
+              "value": 12.5,
+              "threshold": 5,
+              "met": true,
+              "items": null,
+              "detail": null,
+              "unavailable": null
+            },
+            {
+              "parameter": "response_time",
+              "value": 42.5,
+              "threshold": null,
+              "met": null,
+              "items": null,
+              "detail": {
+                "average": 42.5,
+                "p95": 120,
+                "p99": 310
+              },
+              "unavailable": null
+            },
+            {
+              "parameter": "top_hosts",
+              "value": null,
+              "threshold": null,
+              "met": null,
+              "items": [
+                {
+                  "key": "app.example.test",
+                  "count": 80
+                },
+                {
+                  "key": "api.example.test",
+                  "count": 20
+                }
+              ],
+              "detail": null,
+              "unavailable": null
+            }
+          ]
         }
       ]
     }

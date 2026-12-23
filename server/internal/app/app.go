@@ -44,6 +44,7 @@ type App struct {
 	metrics     metricsSlot
 	retention   retentionSlot
 	archive     archiveSlot
+	alerts      alertsSlot
 	health      *healthSlot
 }
 
@@ -143,6 +144,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Retention:    a.retention.get,
 		Archive:      a.archive.get,
 		AgentHealth:  a.health,
+		Alerts:       a.alerts.get,
 	})
 	return a, nil
 }

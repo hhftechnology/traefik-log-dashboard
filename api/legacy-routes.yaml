@@ -589,7 +589,7 @@ routes:
       operationId: createAlertRun
       owner: T06.4
       implemented_by: T13.1
-      notes: Returns 202 with a run id rather than holding the request for the whole cycle.
+      notes: Returns 202 with a run id rather than holding the request for the whole cycle; another run while one is queued or running answers 409 alert_run_in_progress (P6, provisional; T13.1).
 
   # location (also mounted under /api/mobile/location)
   - id: L-DASH-LOCATION-STATUS
