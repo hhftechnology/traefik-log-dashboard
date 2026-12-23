@@ -5,9 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/token"
 )
 
 // AccountsOptions are what NewAccounts needs.
@@ -149,11 +153,23 @@ type Service struct {
 	Login    *Login
 	Accounts *Accounts
 	Sessions *session.Manager
+	Tokens   *token.Service
 	// Access holds each user's agents and grants (T09.6).
 	Access store.Access
 	// OIDC is OpenID Connect sign-in; nil when no provider is
 	// configured.
 	OIDC *OIDC
+}
+
+// Authenticate implements auth.Authenticator: an API token when the
+// request carries one, otherwise the session cookie. A request with a
+// token is decided by the token alone, so a bad token is never rescued by
+// a cookie.
+func (s *Service) Authenticate(r *http.Request) (auth.Principal, error) {
+	if token.Present(r) {
+		return s.Tokens.Authenticate(r)
+	}
+	return s.Sessions.Authenticate(r)
 }
 
 // ServiceOptions are what NewService needs.
@@ -165,6 +181,9 @@ type ServiceOptions struct {
 	// Limits for sign-in; zero values mean the defaults.
 	ClientLimit  Limit
 	AccountLimit Limit
+	// AgentKnown reports whether an agent exists, to check the agents a
+	// new API token is limited to; nil accepts any ID.
+	AgentKnown func(ctx context.Context, id string) (bool, error)
 	// Key encrypts authenticator secrets; nil means none can be stored,
 	// and accounts that have one can sign in only with a recovery code.
 	Key *SecretKey
@@ -194,6 +213,9 @@ func NewService(o ServiceOptions) (*Service, error) {
 		Login:    login,
 		Accounts: NewAccounts(AccountsOptions{Users: o.Store.Users(), Hasher: o.Hasher, Logger: o.Logger}),
 		Sessions: sessions,
-		Access:   o.Store.Access(),
+		Tokens: token.New(token.Options{
+			Store: o.Store.APITokens(), Policy: policy.StoreSource{Access: o.Store.Access()}, AgentKnown: o.AgentKnown, Now: so.Now,
+		}),
+		Access: o.Store.Access(),
 	}, nil
 }

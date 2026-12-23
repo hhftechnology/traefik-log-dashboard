@@ -12,6 +12,10 @@ type UserChange struct {
 	// RevokeSessions is true when the patch changes the password or the
 	// role, or disables the user.
 	RevokeSessions bool
+	// RevokeTokens is true when the patch disables the user. A disabled
+	// owner's API tokens never work again, even if the user is enabled
+	// later.
+	RevokeTokens bool
 }
 
 // PlanUserChange compares a patch with the user's current state.
@@ -22,6 +26,7 @@ func PlanUserChange(cur User, p UserPatch) UserChange {
 	return UserChange{
 		LeavesAdmins:   enabledAdmin && (roleChanged || disabling),
 		RevokeSessions: p.PasswordHash != nil || roleChanged || disabling,
+		RevokeTokens:   disabling,
 	}
 }
 

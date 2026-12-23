@@ -1,11 +1,12 @@
 // Package auth is how request handlers learn who is calling. The session
-// package authenticates signed-in users; API tokens come with a later
-// packet. A build with no sign-in method refuses every caller with DenyAll.
+// package authenticates signed-in users and the token package API tokens.
+// A build with no sign-in method refuses every caller with DenyAll.
 package auth
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 )
@@ -21,10 +22,17 @@ type Principal struct {
 	// SessionID is the public ID of the session the request came with;
 	// empty when it came with another credential.
 	SessionID string
+	// TokenID is the public ID of the API token the request came with;
+	// empty when it came with another credential.
+	TokenID string
 	// Scopes narrow what the credential may do to the permissions listed,
 	// within what the user holds. Nil means it is not narrowed, as for a
 	// session; an API token sets its scopes.
 	Scopes []string
+	// AgentIDs limits an API token to these agents, within the ones its
+	// user may see; nil means the credential is not limited, as for a
+	// session or a token without a list.
+	AgentIDs []string
 }
 
 type principalKey struct{}
@@ -49,6 +57,10 @@ type Authenticator interface {
 
 // ErrUnauthenticated means the request carries no valid credential.
 var ErrUnauthenticated = errors.New("no valid credential")
+
+// ErrCredentialConflict means the request carries two different API
+// tokens, one in each header that may hold one.
+var ErrCredentialConflict = fmt.Errorf("%w: two different tokens", ErrUnauthenticated)
 
 // DenyAll refuses every request. It is the authenticator of a build with no
 // sign-in method, so nothing is served without one.

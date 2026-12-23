@@ -162,6 +162,10 @@ type Subject struct {
 	// permissions in both its scopes and its user's. Nil means the
 	// credential is not narrowed, as for a session.
 	Scopes []string
+	// AgentLimit narrows the credential's agents: an API token limited
+	// to agents sees only those of them its user may see. Nil means no
+	// limit.
+	AgentLimit []string
 }
 
 // Has reports whether the subject holds perm: from its role or a grant,
@@ -190,6 +194,9 @@ func (s Subject) Permissions() []string {
 
 // SeesEveryAgent reports whether the subject may see every agent.
 func (s Subject) SeesEveryAgent() bool {
+	if s.AgentLimit != nil {
+		return false
+	}
 	return s.Role == Admin || (s.AllAgents && knownRole(s.Role))
 }
 
@@ -197,6 +204,14 @@ func (s Subject) SeesEveryAgent() bool {
 func (s Subject) SeesAgent(agentID string) bool {
 	if agentID == "" || !knownRole(s.Role) {
 		return false
+	}
+	if s.AgentLimit != nil {
+		if !slices.Contains(s.AgentLimit, agentID) {
+			return false
+		}
+		user := s
+		user.AgentLimit = nil
+		return user.SeesAgent(agentID)
 	}
 	return s.SeesEveryAgent() || slices.Contains(s.Agents, agentID)
 }

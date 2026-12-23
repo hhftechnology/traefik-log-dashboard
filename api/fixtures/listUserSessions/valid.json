@@ -1,0 +1,28 @@
+{
+  "description": "List a user's device sessions: a successful call by an administrator.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/users/usr_01/sessions",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "ses_01",
+          "current": false,
+          "createdAt": "2026-01-02T03:04:05.678Z",
+          "lastSeenAt": "2026-01-02T03:04:05.678Z",
+          "expiresAt": "2026-01-02T15:04:05.678Z",
+          "userAgent": "ExampleBrowser/1.0",
+          "kind": "web",
+          "deviceLabel": null,
+          "ipPrefix": "192.0.2.0/24"
+        }
+      ]
+    }
+  }
+}
