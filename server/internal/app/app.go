@@ -51,6 +51,7 @@ type App struct {
 	// channel packet (T13.3) adds them.
 	alertSenders map[string]delivery.Sender
 	health       *healthSlot
+	agentOps     agentOpsSlot
 }
 
 // Option changes how New builds the process.
@@ -151,6 +152,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Archive:      a.archive.get,
 		AgentHealth:  a.health,
 		Alerts:       a.alerts.get,
+		AgentOps:     &a.agentOps,
 		// Forwarded headers count only from these peers.
 		TrustedProxies: cfg.Proxy().Trusted,
 	})
@@ -201,6 +203,7 @@ func (a *App) RemoveAgent(id string) {
 		a.ingest.Stop(id)
 	}
 	a.stream.Hubs().RemoveAgent(id)
+	a.agentOps.forget(id)
 }
 
 // RegisterReadiness adds a required check to GET /api/v1/health/ready.

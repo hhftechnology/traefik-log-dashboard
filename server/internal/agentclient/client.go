@@ -43,6 +43,9 @@ type Options struct {
 	// MaxLineBytes and MaxFrameBytes bound what a stream may send.
 	MaxLineBytes  int
 	MaxFrameBytes int
+	// OpTimeout bounds one v1 operation (ops.go); zero means
+	// DefaultOpTimeout.
+	OpTimeout time.Duration
 }
 
 // Errors a call returns, wrapped with detail that never holds the token.
@@ -61,6 +64,9 @@ type StatusError struct {
 	// Code is the error code of the agent's JSON error body, when it sent
 	// one.
 	Code string
+	// RetryAfter is the agent's Retry-After, when it sent one (at most an
+	// hour).
+	RetryAfter time.Duration
 }
 
 func (e *StatusError) Error() string {

@@ -133,6 +133,10 @@ type Options struct {
 	// Alerts serves alert rules, rule tests and manual runs; nil leaves
 	// them at 501.
 	Alerts AlertsProvider
+	// AgentOps serves the operations forwarded to an agent: its system
+	// report, access and error log pages and log files; nil leaves them at
+	// 501.
+	AgentOps AgentOpsSource
 	// TrustedProxies are the peers whose X-Forwarded-For names the client
 	// for rate limits and session records; the zero value trusts none.
 	TrustedProxies proxyheaders.Trusted
@@ -242,6 +246,11 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.Alerts != nil {
 		for route, h := range (alertHandlers{svc: o.Alerts, log: o.Logger}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.AgentOps != nil {
+		for route, h := range (agentOpsHandlers{src: o.AgentOps, log: o.Logger, key: newOpsCursorKey()}).routes() {
 			direct[route] = h
 		}
 	}
