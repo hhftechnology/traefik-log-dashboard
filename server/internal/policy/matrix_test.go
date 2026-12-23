@@ -149,8 +149,9 @@ func TestEveryRouteDeclaresPermission(t *testing.T) {
 		}
 	}
 	wantPublic := []string{
+		"GET /api/v1/auth/methods", "GET /api/v1/auth/oidc/callback", "GET /api/v1/auth/oidc/start",
 		"GET /api/v1/health/live", "GET /api/v1/health/ready", "GET /api/v1/settings/client",
-		"GET /api/v1/setup", "GET /api/v1/version", "POST /api/v1/sessions",
+		"GET /api/v1/setup", "GET /api/v1/version", "POST /api/v1/auth/mobile/exchange", "POST /api/v1/sessions",
 		// The second sign-in step: public, but it needs the challenge cookie
 		// a right password set.
 		"POST /api/v1/sessions/second-factor", "POST /api/v1/setup",

@@ -178,6 +178,9 @@ func NewHandler(o Options) http.Handler {
 		for route, h := range (accountHandlers{svc: o.Accounts, log: o.Logger, changes: o.Changes}).routes() {
 			direct[route] = h
 		}
+		for route, h := range (oidcHandlers{svc: o.Accounts, log: o.Logger, changes: o.Changes}).routes() {
+			direct[route] = h
+		}
 	}
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
 		BaseURL:          BaseURL,

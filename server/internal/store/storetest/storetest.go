@@ -41,6 +41,9 @@ func Run(t *testing.T, f Factory) {
 		{"SecondFactorsTOTP", testSecondFactorsTOTP},
 		{"RecoveryCodes", testRecoveryCodes},
 		{"AgentGrants", testAccess},
+		{"OIDCIdentities", testOIDCIdentities},
+		{"OIDCPendingOnce", testOIDCPendingOnce},
+		{"OIDCAppCodes", testOIDCAppCodes},
 		{"IngestProgress", testIngestProgress},
 		{"IngestRollback", testIngestRollback},
 	} {

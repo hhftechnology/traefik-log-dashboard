@@ -234,7 +234,7 @@ func (h accountHandlers) startTotp(w http.ResponseWriter, r *http.Request) {
 		h.accountFailure(w, r, "start authenticator enrollment", "password", err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, gen.TotpEnrollment{Secret: e.Secret, OtpauthUri: e.URI, ExpiresAt: apitime.New(e.ExpiresAt)})
+	writeJSON(w, http.StatusCreated, gen.TotpEnrollment{Secret: &e.Secret, OtpauthUri: e.URI, ExpiresAt: apitime.New(e.ExpiresAt)})
 }
 
 func (h accountHandlers) confirmTotp(w http.ResponseWriter, r *http.Request) {

@@ -31,6 +31,7 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | `POST /api/v1/me/password` | changes the caller's password |
 | `POST /api/v1/sessions/second-factor`, `GET` and `POST /api/v1/me/totp`, `POST /api/v1/me/totp/confirm`, `POST /api/v1/me/totp/disable`, `POST /api/v1/me/recovery-codes`, `DELETE /api/v1/users/{userId}/totp` | authenticator codes and recovery codes; see "Authenticator codes" |
 | `GET` and `POST /api/v1/users`, `GET`, `PATCH` and `DELETE /api/v1/users/{userId}` | user administration, administrators only |
+| `GET /api/v1/auth/methods`, `GET /api/v1/auth/oidc/start`, `GET /api/v1/auth/oidc/callback`, `POST /api/v1/auth/oidc/sign-out`, `POST /api/v1/auth/mobile/exchange` | OpenID Connect sign-in; see "OpenID Connect sign-in" |
 | `GET /api/v1/agents/{agentId}/logs/stream` | the agent's access log as server-sent events; see below |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
@@ -91,6 +92,15 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_SESSION_IDLE_TIMEOUT` | none | `12h` | 5m to 30 days, at most `DASHBOARD_SESSION_MAX_AGE`; a session not used this long ends |
 | `DASHBOARD_SESSION_MAX_AGE` | none | `720h` (30 days) | 1h to 8760h; a session ends this long after sign-in |
 | `DASHBOARD_COOKIE_SECURE` | none | `auto` | `auto` (Secure over HTTPS, seen on the connection or in `X-Forwarded-Proto`), `always`, `never` |
+| `DASHBOARD_OIDC_ISSUER` | none | unset (off) | the OpenID Connect provider's issuer URL; every other `DASHBOARD_OIDC_` setting needs it |
+| `DASHBOARD_OIDC_CLIENT_ID` | none | none | required with an issuer |
+| `DASHBOARD_OIDC_CLIENT_SECRET_FILE` | none | unset (public client, PKCE only) | absolute path to a file holding the client secret; never read from the environment |
+| `DASHBOARD_OIDC_SCOPES` | none | `openid,profile,email` | comma-separated; `openid` is always sent |
+| `DASHBOARD_OIDC_GROUPS_CLAIM` | none | `groups` | the ID token claim that lists the user's groups |
+| `DASHBOARD_OIDC_ROLE_MAP` | none | unset | `group=role` pairs separated by commas, roles `viewer`, `operator`, `admin`; when set, a user's role follows the groups at every sign-in |
+| `DASHBOARD_OIDC_AUTO_CREATE` | none | `false` | create a viewer at the first sign-in of a provider account no user is linked to |
+| `DASHBOARD_PUBLIC_URL` | none | none | required with an issuer: the dashboard's address with its base path, such as `https://dashboard.example.com/logs` |
+| `DASHBOARD_OIDC_MOBILE_REDIRECTS` | none | unset | comma-separated app redirects a mobile sign-in may return to: `https` URLs or private-use schemes in reverse-DNS form |
 
 Logs are JSON lines on stdout. Keys that look like credentials
 (authorization, cookie, token, password, secret, api key) are written as
@@ -224,8 +234,8 @@ The administrator then signs in as "Accounts and sign-in" describes.
 ## Accounts and sign-in
 
 Once setup is done, every operation except the probes, the version, client
-settings, setup and sign-in needs a signed-in session and answers
-`401 unauthorized` without one. Authenticated answers carry
+settings, setup, the sign-in methods and sign-in needs a signed-in session
+and answers `401 unauthorized` without one. Authenticated answers carry
 `Cache-Control: no-store`.
 
 - **Sign-in**: `POST /api/v1/sessions` with `{"username", "password"}`. An
@@ -323,6 +333,61 @@ codes. SMS and email codes are not offered.
   `/api/v1/health/ready` fails its `secret_key` check while any stored
   secret can't be read. Codes are never skipped for a missing key; recovery
   codes still work, and an administrator can reset the authenticator.
+
+## OpenID Connect sign-in
+
+Optional, and off unless `DASHBOARD_OIDC_ISSUER` is set. The dashboard is
+an OpenID Connect relying party with the authorization code flow and PKCE
+(S256). Register `DASHBOARD_PUBLIC_URL` followed by
+`/api/v1/auth/oidc/callback` as the client's redirect URI, and
+`DASHBOARD_PUBLIC_URL` followed by `/` as its post-logout redirect.
+
+- **Provider down**: discovery runs in the background and retries with a
+  doubling wait up to 5 minutes. Until it succeeds `GET
+  /api/v1/auth/methods` answers `oidc.available: false`, the start answers
+  `503`, and local sign-in works as before: keep a local administrator as
+  the way in when the provider is away.
+- **Web**: `GET /api/v1/auth/oidc/start?returnTo=/path` sends the browser
+  to the provider with a fresh state, nonce and PKCE challenge, kept
+  server-side for 10 minutes by their SHA-256, and a short-lived
+  `tld_oidc` cookie that ties the sign-in to this browser. The callback
+  takes the state once, checks the cookie, exchanges the code with the
+  PKCE verifier and checks the ID token's signature, issuer, audience,
+  expiry and nonce. It then sets the session cookie and returns to
+  `returnTo`, which must be a path under the base path. A refusal returns
+  there with `oidc_error` set to `access_denied`, `not_linked`,
+  `link_conflict` or `sign_in_failed`.
+- **Accounts**: a provider account is bound to a user by issuer and
+  subject, never by email. With `DASHBOARD_OIDC_AUTO_CREATE=true` an
+  unknown account becomes a new `viewer` with no agent access, named after
+  its preferred username or email (a taken name gets a random suffix, so
+  no existing user is taken over); otherwise it is refused. A signed-in
+  user links a provider account with `intent=link` on the start URL. Users
+  created this way have no local password until an administrator sets one.
+- **Roles**: with `DASHBOARD_OIDC_ROLE_MAP` the role follows the groups at
+  every sign-in: the highest mapped role, or `viewer` when no group maps.
+  A change that would demote the last enabled administrator refuses the
+  sign-in instead.
+- **Mobile app**: the app opens
+  `/api/v1/auth/oidc/start?client=mobile&appChallenge=<S256>&redirect=<allowed redirect>&appState=<value>`
+  in the system browser. After the provider, the dashboard redirects to the
+  app with a single-use `app_code` valid for 60 seconds, never a session
+  token. The app posts `{appCode, appVerifier, deviceName}` to
+  `/api/v1/auth/mobile/exchange` and gets a device session token once.
+- **Sign-out**: `POST /api/v1/auth/oidc/sign-out` ends the session and
+  returns the provider's end-session URL, with `client_id` and the
+  post-logout redirect, for the browser to open; `null` when the provider
+  has none or the user has no provider account.
+- **Logs**: no client secret, code, state, token or app code is logged or
+  stored in the clear.
+
+A disposable Dex provider for the integration test is in `test/oidc/`:
+
+```sh
+docker compose -f test/oidc/compose.yml up -d --wait
+OIDC_TEST_ISSUER=http://127.0.0.1:5556/dex go test -race -count=1 -tags integration -run TestOIDCRealRedirects ./internal/identity/
+docker compose -f test/oidc/compose.yml down -v
+```
 
 ## Log stream
 

@@ -47,10 +47,10 @@ func enrollAdmin(t *testing.T, x *site, c *clock, cookies []*http.Cookie) (strin
 		t.Fatalf("start enrollment = %d %q %s", w.Code, w.Header().Get("Cache-Control"), w.Body)
 	}
 	e := decodeBody[gen.TotpEnrollment](t, w.Body.Bytes())
-	if !strings.HasPrefix(e.OtpauthUri, "otpauth://totp/") || len(e.Secret) != 32 {
+	if !strings.HasPrefix(e.OtpauthUri, "otpauth://totp/") || e.Secret == nil || len(*e.Secret) != 32 {
 		t.Fatalf("enrollment = %+v", e)
 	}
-	secret, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(e.Secret)
+	secret, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(*e.Secret)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func enrollAdmin(t *testing.T, x *site, c *clock, cookies []*http.Cookie) (strin
 		t.Fatalf("%d recovery codes", len(codes))
 	}
 	c.add(identity.TOTPPeriod)
-	return e.Secret, secret, codes
+	return *e.Secret, secret, codes
 }
 
 func TestTOTPSignInOverHTTP(t *testing.T) {

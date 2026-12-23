@@ -61,6 +61,7 @@ type Store interface {
 	Sessions() Sessions
 	SecondFactors() SecondFactors
 	Access() Access
+	OIDC() OIDC
 	Ingest() Ingest
 	// Engine names the engine, such as "sqlite".
 	Engine() string
