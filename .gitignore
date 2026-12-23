@@ -155,3 +155,7 @@ id_rsa
 id_dsa
 id_ecdsa
 id_ed25519
+
+# Compose secret files (docker-compose.postgres.yml) and dashboard backups
+/secrets/
+/backups/
