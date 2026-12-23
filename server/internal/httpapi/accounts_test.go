@@ -19,6 +19,8 @@ import (
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agents"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/alerts"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/analytics"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/archive"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
@@ -77,6 +79,8 @@ type siteOptions struct {
 	audit   httpapi.AuditFunc
 	// agentHealth, when set, serves the agent health operations.
 	agentHealth func(t *testing.T, s store.Store) httpapi.AgentHealthSource
+	// alerts serves the alert operations from the site's store.
+	alerts bool
 	// trusted lists the trusted proxies; forwardedUser names the
 	// forwarded user header (both T09.8).
 	trusted       string
@@ -170,6 +174,12 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	if o.agentHealth != nil {
 		health = o.agentHealth(t, s)
 	}
+	var alertsProvider httpapi.AlertsProvider
+	if o.alerts {
+		svc := &httpapi.AlertsService{Store: s, Scheduler: &alerts.Scheduler{Store: s,
+			Summaries: &analytics.Service{Summaries: s.Summaries(), Gaps: s.Ingest().Gaps}}}
+		alertsProvider = func() *httpapi.AlertsService { return svc }
+	}
 	changes := policy.NewChanges()
 	var sh httpapi.StreamHandler
 	if o.agent != nil {
@@ -187,7 +197,7 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		Auth: svc, Accounts: func() *identity.Service { return svc },
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: changes,
 		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health,
-		Archive: archiveProvider, Audit: o.audit, Stream: sh, TrustedProxies: trusted,
+		Archive: archiveProvider, Audit: o.audit, Alerts: alertsProvider, Stream: sh, TrustedProxies: trusted,
 		Agents: func() *agents.Service {
 			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
 		},

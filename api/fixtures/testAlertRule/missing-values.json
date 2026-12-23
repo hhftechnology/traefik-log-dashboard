@@ -12,17 +12,35 @@
     "body": {
       "ruleId": "rul_01",
       "evaluatedAt": "2026-01-02T03:04:05.678Z",
-      "triggered": true,
-      "conditions": [
+      "triggered": false,
+      "agents": [
         {
-          "condition": {
-            "metric": "request_rate",
-            "operator": "gt",
-            "threshold": 5,
-            "windowMs": 1250
-          },
-          "value": null,
-          "met": null
+          "agentId": "agt_01",
+          "windowStart": "2026-01-02T02:59:00.000Z",
+          "windowEnd": "2026-01-02T03:04:00.000Z",
+          "complete": false,
+          "status": "unknown",
+          "reason": "no_data",
+          "measures": [
+            {
+              "parameter": "error_rate",
+              "value": null,
+              "threshold": 5,
+              "met": null,
+              "items": null,
+              "detail": null,
+              "unavailable": "no_data"
+            },
+            {
+              "parameter": "top_client_ips",
+              "value": null,
+              "threshold": null,
+              "met": null,
+              "items": null,
+              "detail": null,
+              "unavailable": "client_ips_not_stored"
+            }
+          ]
         }
       ]
     }

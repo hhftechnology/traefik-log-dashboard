@@ -158,6 +158,9 @@ func run() int {
 		// Summaries older than the retention are pruned in short batches.
 		a.StartPruning(s)
 		a.UseAgents(s)
+		// Alert rules are evaluated on the server from the summaries, with
+		// or without a browser open; one process at a time holds the lease.
+		a.StartAlerts(s)
 		key := loadSecretKey(ctx, cfg.SecretKeyFile(), st.Dir, s, a.RegisterReadiness, log)
 		accounts, err := identity.NewService(identity.ServiceOptions{
 			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log, Key: key,

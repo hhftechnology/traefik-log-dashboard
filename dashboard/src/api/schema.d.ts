@@ -1127,13 +1127,13 @@ export interface paths {
         };
         /**
          * List alert rules
-         * @description Alert rules on agents the caller may see.
+         * @description Alert rules on an agent the caller may see, and rules over every agent, each with the state of the agents the caller may see.
          */
         get: operations["listAlertRules"];
         put?: never;
         /**
          * Create an alert rule
-         * @description Creates a rule. Every agent it names is authorized.
+         * @description Creates a rule. The agent it names must be one the caller may see; a rule over every agent needs access to every agent. A destination that does not exist answers 422.
          */
         post: operations["createAlertRule"];
         delete?: never;
@@ -1165,7 +1165,7 @@ export interface paths {
         head?: never;
         /**
          * Change an alert rule
-         * @description Changes a rule. Every agent it names is authorized.
+         * @description Changes a rule. The agent it names, before and after, must be one the caller may see; a rule over every agent needs access to every agent.
          */
         patch: operations["updateAlertRule"];
         trace?: never;
@@ -1181,7 +1181,7 @@ export interface paths {
         put?: never;
         /**
          * Evaluate a rule without sending
-         * @description Evaluates the rule now and reports each condition. Nothing is delivered and no history is written.
+         * @description Measures the rule's latest closed window on each agent and reports each parameter. Nothing is delivered, stored or written to history.
          */
         post: operations["testAlertRule"];
         delete?: never;
@@ -1201,7 +1201,7 @@ export interface paths {
         put?: never;
         /**
          * Start an alert run
-         * @description Queues an evaluation of every enabled rule, or of the rules named, and answers 202 at once instead of holding the request for the whole cycle. A run already queued answers 409.
+         * @description Queues an evaluation of every enabled rule, or of the enabled rules named, and answers 202 at once instead of holding the request for the whole cycle. A window already evaluated is not evaluated again, so a run never sends an alert twice. While another run is queued or running the request answers 409 with alert_run_in_progress.
          */
         post: operations["createAlertRun"];
         delete?: never;
@@ -1513,7 +1513,8 @@ export interface components {
          *     an error event on a stream), agent_incompatible (502),
          *     setup_required (403), setup_completed (409),
          *     second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
-         *     agent_env_managed (409), agents_env_only (409), agent_url_exists (409).
+         *     agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
+         *     alert_run_in_progress (409).
          * @example not_found
          */
         ErrorCode: string;
@@ -2502,86 +2503,207 @@ export interface components {
                 requests: number;
             }[];
         };
-        AlertCondition: {
-            /** @enum {string} */
-            metric: "request_rate" | "error_rate" | "status_5xx_count" | "p95_latency_ms" | "agent_offline";
-            /** @enum {string} */
-            operator: "gt" | "gte" | "lt" | "lte";
-            threshold: number;
-            windowMs: components["schemas"]["DurationMs"];
+        /**
+         * @description What a rule measures. The threshold parameters are numbers a threshold compares (error_rate and the parser ratios in percent, response_time the mean in milliseconds, request_rate per second); the top_ parameters are lists a report shows.
+         * @enum {string}
+         */
+        AlertParameter: "top_ips" | "top_locations" | "top_routes" | "top_status_codes" | "top_user_agents" | "top_routers" | "top_services" | "top_hosts" | "error_rate" | "response_time" | "request_count" | "request_rate" | "parser_unknown_ratio" | "parser_error_ratio" | "top_request_addresses" | "top_client_ips";
+        AlertRuleParameter: {
+            parameter: components["schemas"]["AlertParameter"];
+            /** @description Disabled parameters are kept but not measured. */
+            enabled: boolean;
+            /** @description Entries a list parameter shows; null means 5. */
+            limit: number | null;
+            /** @description The value the parameter must exceed to breach; null for none. Only threshold parameters take one. */
+            threshold: number | null;
         };
+        AlertRuleParameterInput: {
+            parameter: components["schemas"]["AlertParameter"];
+            /** @description Defaults to true. */
+            enabled?: boolean;
+            /** @description Entries a list parameter shows; null or absent means 5. */
+            limit?: number | null;
+            /** @description The value to exceed; null or absent for none. */
+            threshold?: number | null;
+        };
+        /** @description What the scheduler knows about the rule on one agent. A window with missing input is unknown, never ok or breached. */
+        AlertRuleState: {
+            agentId: components["schemas"]["Id"];
+            /**
+             * @description The latest window's outcome.
+             * @enum {string}
+             */
+            status: "ok" | "breached" | "unknown" | "skipped" | "reported";
+            /** @description Why the status is unknown or skipped, or why a report was incomplete; null otherwise. */
+            reason: ("incomplete_window" | "no_data" | "missed") | null;
+            /** @description End of the first window of the current breach; null when not breached. */
+            since: components["schemas"]["Timestamp"] | null;
+            /** @description End of the latest window evaluated or skipped. */
+            windowEnd: components["schemas"]["Timestamp"];
+            /** @description End of the latest window that raised an alert; null when none did. */
+            firedWindowEnd: components["schemas"]["Timestamp"] | null;
+            /**
+             * Format: int64
+             * @description Windows missed while no scheduler ran, recorded and never sent.
+             */
+            skippedWindows: number;
+        };
+        /** @description An alert rule. A threshold rule fires when it becomes breached and again only after a window that is not; interval and daily summary rules send a report each window. */
         AlertRule: {
             id: components["schemas"]["Id"];
             /** @description Rule name. */
             name: string;
+            /** @description What the rule is for; empty when none. */
+            description: string;
             /** @description Disabled rules are not evaluated. */
             enabled: boolean;
-            /** @description Agents the rule watches. */
-            agentIds: components["schemas"]["Id"][];
-            conditions: components["schemas"]["AlertCondition"][];
+            /** @description The agent the rule watches; null for every agent. */
+            agentId: components["schemas"]["Id"] | null;
+            /** @description Destinations to notify. */
+            destinationIds: components["schemas"]["Id"][];
             /**
-             * @description Whether any or all conditions must be met.
+             * @description threshold is evaluated every closed minute; interval sends a report at the end of each interval, counted from midnight UTC; daily_summary sends one at scheduleTimeUtc each day.
+             * @enum {string}
+             */
+            triggerType: "threshold" | "interval" | "daily_summary";
+            /** @description The report interval of an interval rule; null for the others. */
+            interval: ("5m" | "15m" | "30m" | "1h" | "6h" | "12h" | "24h") | null;
+            /** @description HH:mm in UTC of a daily summary; null for the others. */
+            scheduleTimeUtc: string | null;
+            /**
+             * Format: int64
+             * @description The window each evaluation measures, ending at the evaluation's window end. A daily summary under an hour is widened to a day.
+             */
+            windowMinutes: number;
+            /**
+             * @description Whether any or all thresholds must be exceeded.
              * @enum {string}
              */
             match: "any" | "all";
-            /** @description Destinations to notify. */
-            destinationIds: components["schemas"]["Id"][];
-            cooldownMs: components["schemas"]["DurationMs"];
-            createdAt: components["schemas"]["Timestamp"];
-            updatedAt: components["schemas"]["Timestamp"];
+            parameters: components["schemas"]["AlertRuleParameter"][];
+            /** @description The rule's state on each agent it watches that the caller may see. */
+            state: components["schemas"]["AlertRuleState"][];
+            /** @description Last evaluation; null when never evaluated. */
+            lastEvaluatedAt: components["schemas"]["Timestamp"] | null;
             /** @description Last trigger; null when it never triggered. */
             lastTriggeredAt: components["schemas"]["Timestamp"] | null;
+            createdAt: components["schemas"]["Timestamp"];
+            updatedAt: components["schemas"]["Timestamp"];
         };
         AlertRuleCreate: {
             /** @description Rule name. */
             name: string;
+            description?: string;
             /** @description Disabled rules are not evaluated. */
             enabled?: boolean;
-            /** @description Agents the rule watches. */
-            agentIds: components["schemas"]["Id"][];
-            conditions: components["schemas"]["AlertCondition"][];
+            /** @description The agent to watch; null or absent for every agent. */
+            agentId?: components["schemas"]["Id"] | null;
+            /** @description Destinations to notify. */
+            destinationIds: components["schemas"]["Id"][];
             /**
-             * @description Whether any or all conditions must be met.
+             * @description threshold is evaluated every closed minute; interval sends a report at the end of each interval, counted from midnight UTC; daily_summary sends one at scheduleTimeUtc each day.
+             * @enum {string}
+             */
+            triggerType: "threshold" | "interval" | "daily_summary";
+            /** @description Required for an interval rule; ignored by the others. */
+            interval?: ("5m" | "15m" | "30m" | "1h" | "6h" | "12h" | "24h") | null;
+            /** @description A daily summary's time; 09:00 when null or absent. Ignored by the others. */
+            scheduleTimeUtc?: string | null;
+            /**
+             * Format: int64
+             * @description The window each evaluation measures, ending at the evaluation's window end. A daily summary under an hour is widened to a day.
+             */
+            windowMinutes?: number;
+            /**
+             * @description Whether any or all thresholds must be exceeded.
              * @enum {string}
              */
             match?: "any" | "all";
-            /** @description Destinations to notify. */
-            destinationIds: components["schemas"]["Id"][];
-            cooldownMs?: components["schemas"]["DurationMs"];
+            parameters: components["schemas"]["AlertRuleParameterInput"][];
         };
+        /** @description The fields to change; parameters and destinationIds replace the whole list. */
         AlertRuleUpdate: {
             /** @description Rule name. */
             name?: string;
+            description?: string;
             /** @description Disabled rules are not evaluated. */
             enabled?: boolean;
-            /** @description Agents the rule watches. */
-            agentIds?: components["schemas"]["Id"][];
-            conditions?: components["schemas"]["AlertCondition"][];
+            /** @description The agent to watch; null or absent for every agent. */
+            agentId?: components["schemas"]["Id"] | null;
+            /** @description Destinations to notify. */
+            destinationIds?: components["schemas"]["Id"][];
             /**
-             * @description Whether any or all conditions must be met.
+             * @description threshold is evaluated every closed minute; interval sends a report at the end of each interval, counted from midnight UTC; daily_summary sends one at scheduleTimeUtc each day.
+             * @enum {string}
+             */
+            triggerType?: "threshold" | "interval" | "daily_summary";
+            /** @description Required for an interval rule; ignored by the others. */
+            interval?: ("5m" | "15m" | "30m" | "1h" | "6h" | "12h" | "24h") | null;
+            /** @description A daily summary's time; 09:00 when null or absent. Ignored by the others. */
+            scheduleTimeUtc?: string | null;
+            /**
+             * Format: int64
+             * @description The window each evaluation measures, ending at the evaluation's window end. A daily summary under an hour is widened to a day.
+             */
+            windowMinutes?: number;
+            /**
+             * @description Whether any or all thresholds must be exceeded.
              * @enum {string}
              */
             match?: "any" | "all";
-            /** @description Destinations to notify. */
-            destinationIds?: components["schemas"]["Id"][];
-            cooldownMs?: components["schemas"]["DurationMs"];
+            parameters?: components["schemas"]["AlertRuleParameterInput"][];
         };
         /** @description A page of alert rules. */
         AlertRulePage: {
             items: components["schemas"]["AlertRule"][];
             nextCursor: components["schemas"]["NextCursor"];
         };
+        /** @description One parameter measured over a window. */
+        AlertMeasure: {
+            parameter: components["schemas"]["AlertParameter"];
+            /**
+             * Format: double
+             * @description The measured number of a threshold parameter; null for a list or without data.
+             */
+            value: number | null;
+            /**
+             * Format: double
+             * @description The rule's threshold; null when it has none.
+             */
+            threshold: number | null;
+            /** @description Whether value exceeds threshold; null when either is missing. */
+            met: boolean | null;
+            /** @description A list parameter's entries, largest first; null for a number. */
+            items: components["schemas"]["AlertMeasureItem"][] | null;
+            /** @description Related figures, such as response time p95 and p99; null when none. */
+            detail: {
+                [key: string]: number;
+            } | null;
+            /** @description Why there is no value or list: no_data, client_ips_not_stored (summaries keep no client addresses) or not_summarized; null when there is one. */
+            unavailable: ("no_data" | "client_ips_not_stored" | "not_summarized") | null;
+        };
+        /** @description One entry of a list parameter. */
+        AlertMeasureItem: {
+            key: string;
+            /** Format: int64 */
+            count: number;
+        };
+        /** @description The rule's latest closed window on each agent it watches that the caller may see, measured and judged, with nothing stored or sent. */
         AlertRuleTestResult: {
             ruleId: components["schemas"]["Id"];
             evaluatedAt: components["schemas"]["Timestamp"];
-            /** @description Whether the rule would trigger now. */
+            /** @description Whether the window would raise an alert on any agent: a breach for a threshold rule, any window for a report. */
             triggered: boolean;
-            conditions: {
-                condition: components["schemas"]["AlertCondition"];
-                /** @description Measured value; null when there was no data. */
-                value: number | null;
-                /** @description Null when there was no data to decide. */
-                met: boolean | null;
+            agents: {
+                agentId: components["schemas"]["Id"];
+                windowStart: components["schemas"]["Timestamp"];
+                windowEnd: components["schemas"]["Timestamp"];
+                /** @description False when input is missing for part of the window. */
+                complete: boolean;
+                /** @enum {string} */
+                status: "ok" | "breached" | "unknown" | "reported";
+                reason: ("incomplete_window" | "no_data") | null;
+                measures: components["schemas"]["AlertMeasure"][];
             }[];
         };
         AlertRun: {

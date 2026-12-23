@@ -15,28 +15,48 @@
     "body": {
       "items": [
         {
-          "id": "res_01",
-          "name": "edge-01",
+          "id": "rul_01",
+          "name": "edge-01 errors",
+          "description": "",
           "enabled": true,
-          "agentIds": [
-            "agt_01"
-          ],
-          "conditions": [
-            {
-              "metric": "request_rate",
-              "operator": "gt",
-              "threshold": 5,
-              "windowMs": 1250
-            }
-          ],
-          "match": "any",
+          "agentId": null,
           "destinationIds": [
             "dst_01"
           ],
-          "cooldownMs": 1250,
+          "triggerType": "threshold",
+          "interval": null,
+          "scheduleTimeUtc": null,
+          "windowMinutes": 5,
+          "match": "any",
+          "parameters": [
+            {
+              "parameter": "error_rate",
+              "enabled": true,
+              "limit": null,
+              "threshold": 5
+            },
+            {
+              "parameter": "top_hosts",
+              "enabled": true,
+              "limit": 3,
+              "threshold": null
+            }
+          ],
+          "state": [
+            {
+              "agentId": "agt_01",
+              "status": "unknown",
+              "reason": "incomplete_window",
+              "since": null,
+              "windowEnd": "2026-01-02T03:04:00.000Z",
+              "firedWindowEnd": null,
+              "skippedWindows": 2
+            }
+          ],
+          "lastEvaluatedAt": null,
+          "lastTriggeredAt": null,
           "createdAt": "2026-01-02T03:04:05.678Z",
-          "updatedAt": "2026-01-02T03:04:05.678Z",
-          "lastTriggeredAt": null
+          "updatedAt": "2026-01-02T03:04:05.678Z"
         }
       ],
       "nextCursor": null

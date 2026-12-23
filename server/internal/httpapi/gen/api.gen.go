@@ -174,57 +174,6 @@ func (e AgentSystemMonitoring) Valid() bool {
 	}
 }
 
-// Defines values for AlertConditionMetric.
-const (
-	AgentOffline   AlertConditionMetric = "agent_offline"
-	ErrorRate      AlertConditionMetric = "error_rate"
-	P95LatencyMs   AlertConditionMetric = "p95_latency_ms"
-	RequestRate    AlertConditionMetric = "request_rate"
-	Status5xxCount AlertConditionMetric = "status_5xx_count"
-)
-
-// Valid indicates whether the value is a known member of the AlertConditionMetric enum.
-func (e AlertConditionMetric) Valid() bool {
-	switch e {
-	case AgentOffline:
-		return true
-	case ErrorRate:
-		return true
-	case P95LatencyMs:
-		return true
-	case RequestRate:
-		return true
-	case Status5xxCount:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AlertConditionOperator.
-const (
-	Gt  AlertConditionOperator = "gt"
-	Gte AlertConditionOperator = "gte"
-	Lt  AlertConditionOperator = "lt"
-	Lte AlertConditionOperator = "lte"
-)
-
-// Valid indicates whether the value is a known member of the AlertConditionOperator enum.
-func (e AlertConditionOperator) Valid() bool {
-	switch e {
-	case Gt:
-		return true
-	case Gte:
-		return true
-	case Lt:
-		return true
-	case Lte:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for AlertHistoryEntryDeliveryStatus.
 const (
 	AlertHistoryEntryDeliveryStatusDelivered AlertHistoryEntryDeliveryStatus = "delivered"
@@ -249,6 +198,120 @@ func (e AlertHistoryEntryDeliveryStatus) Valid() bool {
 	}
 }
 
+// Defines values for AlertMeasureUnavailable.
+const (
+	AlertMeasureUnavailableClientIpsNotStored AlertMeasureUnavailable = "client_ips_not_stored"
+	AlertMeasureUnavailableNoData             AlertMeasureUnavailable = "no_data"
+	AlertMeasureUnavailableNotSummarized      AlertMeasureUnavailable = "not_summarized"
+)
+
+// Valid indicates whether the value is a known member of the AlertMeasureUnavailable enum.
+func (e AlertMeasureUnavailable) Valid() bool {
+	switch e {
+	case AlertMeasureUnavailableClientIpsNotStored:
+		return true
+	case AlertMeasureUnavailableNoData:
+		return true
+	case AlertMeasureUnavailableNotSummarized:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertParameter.
+const (
+	ErrorRate           AlertParameter = "error_rate"
+	ParserErrorRatio    AlertParameter = "parser_error_ratio"
+	ParserUnknownRatio  AlertParameter = "parser_unknown_ratio"
+	RequestCount        AlertParameter = "request_count"
+	RequestRate         AlertParameter = "request_rate"
+	ResponseTime        AlertParameter = "response_time"
+	TopClientIps        AlertParameter = "top_client_ips"
+	TopHosts            AlertParameter = "top_hosts"
+	TopIps              AlertParameter = "top_ips"
+	TopLocations        AlertParameter = "top_locations"
+	TopRequestAddresses AlertParameter = "top_request_addresses"
+	TopRouters          AlertParameter = "top_routers"
+	TopRoutes           AlertParameter = "top_routes"
+	TopServices         AlertParameter = "top_services"
+	TopStatusCodes      AlertParameter = "top_status_codes"
+	TopUserAgents       AlertParameter = "top_user_agents"
+)
+
+// Valid indicates whether the value is a known member of the AlertParameter enum.
+func (e AlertParameter) Valid() bool {
+	switch e {
+	case ErrorRate:
+		return true
+	case ParserErrorRatio:
+		return true
+	case ParserUnknownRatio:
+		return true
+	case RequestCount:
+		return true
+	case RequestRate:
+		return true
+	case ResponseTime:
+		return true
+	case TopClientIps:
+		return true
+	case TopHosts:
+		return true
+	case TopIps:
+		return true
+	case TopLocations:
+		return true
+	case TopRequestAddresses:
+		return true
+	case TopRouters:
+		return true
+	case TopRoutes:
+		return true
+	case TopServices:
+		return true
+	case TopStatusCodes:
+		return true
+	case TopUserAgents:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleInterval.
+const (
+	AlertRuleIntervalN12h AlertRuleInterval = "12h"
+	AlertRuleIntervalN15m AlertRuleInterval = "15m"
+	AlertRuleIntervalN1h  AlertRuleInterval = "1h"
+	AlertRuleIntervalN24h AlertRuleInterval = "24h"
+	AlertRuleIntervalN30m AlertRuleInterval = "30m"
+	AlertRuleIntervalN5m  AlertRuleInterval = "5m"
+	AlertRuleIntervalN6h  AlertRuleInterval = "6h"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleInterval enum.
+func (e AlertRuleInterval) Valid() bool {
+	switch e {
+	case AlertRuleIntervalN12h:
+		return true
+	case AlertRuleIntervalN15m:
+		return true
+	case AlertRuleIntervalN1h:
+		return true
+	case AlertRuleIntervalN24h:
+		return true
+	case AlertRuleIntervalN30m:
+		return true
+	case AlertRuleIntervalN5m:
+		return true
+	case AlertRuleIntervalN6h:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlertRuleMatch.
 const (
 	AlertRuleMatchAll AlertRuleMatch = "all"
@@ -261,6 +324,60 @@ func (e AlertRuleMatch) Valid() bool {
 	case AlertRuleMatchAll:
 		return true
 	case AlertRuleMatchAny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleTriggerType.
+const (
+	AlertRuleTriggerTypeDailySummary AlertRuleTriggerType = "daily_summary"
+	AlertRuleTriggerTypeInterval     AlertRuleTriggerType = "interval"
+	AlertRuleTriggerTypeThreshold    AlertRuleTriggerType = "threshold"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleTriggerType enum.
+func (e AlertRuleTriggerType) Valid() bool {
+	switch e {
+	case AlertRuleTriggerTypeDailySummary:
+		return true
+	case AlertRuleTriggerTypeInterval:
+		return true
+	case AlertRuleTriggerTypeThreshold:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleCreateInterval.
+const (
+	AlertRuleCreateIntervalN12h AlertRuleCreateInterval = "12h"
+	AlertRuleCreateIntervalN15m AlertRuleCreateInterval = "15m"
+	AlertRuleCreateIntervalN1h  AlertRuleCreateInterval = "1h"
+	AlertRuleCreateIntervalN24h AlertRuleCreateInterval = "24h"
+	AlertRuleCreateIntervalN30m AlertRuleCreateInterval = "30m"
+	AlertRuleCreateIntervalN5m  AlertRuleCreateInterval = "5m"
+	AlertRuleCreateIntervalN6h  AlertRuleCreateInterval = "6h"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleCreateInterval enum.
+func (e AlertRuleCreateInterval) Valid() bool {
+	switch e {
+	case AlertRuleCreateIntervalN12h:
+		return true
+	case AlertRuleCreateIntervalN15m:
+		return true
+	case AlertRuleCreateIntervalN1h:
+		return true
+	case AlertRuleCreateIntervalN24h:
+		return true
+	case AlertRuleCreateIntervalN30m:
+		return true
+	case AlertRuleCreateIntervalN5m:
+		return true
+	case AlertRuleCreateIntervalN6h:
 		return true
 	default:
 		return false
@@ -285,6 +402,150 @@ func (e AlertRuleCreateMatch) Valid() bool {
 	}
 }
 
+// Defines values for AlertRuleCreateTriggerType.
+const (
+	AlertRuleCreateTriggerTypeDailySummary AlertRuleCreateTriggerType = "daily_summary"
+	AlertRuleCreateTriggerTypeInterval     AlertRuleCreateTriggerType = "interval"
+	AlertRuleCreateTriggerTypeThreshold    AlertRuleCreateTriggerType = "threshold"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleCreateTriggerType enum.
+func (e AlertRuleCreateTriggerType) Valid() bool {
+	switch e {
+	case AlertRuleCreateTriggerTypeDailySummary:
+		return true
+	case AlertRuleCreateTriggerTypeInterval:
+		return true
+	case AlertRuleCreateTriggerTypeThreshold:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleStateReason.
+const (
+	AlertRuleStateReasonIncompleteWindow AlertRuleStateReason = "incomplete_window"
+	AlertRuleStateReasonMissed           AlertRuleStateReason = "missed"
+	AlertRuleStateReasonNoData           AlertRuleStateReason = "no_data"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleStateReason enum.
+func (e AlertRuleStateReason) Valid() bool {
+	switch e {
+	case AlertRuleStateReasonIncompleteWindow:
+		return true
+	case AlertRuleStateReasonMissed:
+		return true
+	case AlertRuleStateReasonNoData:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleStateStatus.
+const (
+	AlertRuleStateStatusBreached AlertRuleStateStatus = "breached"
+	AlertRuleStateStatusOk       AlertRuleStateStatus = "ok"
+	AlertRuleStateStatusReported AlertRuleStateStatus = "reported"
+	AlertRuleStateStatusSkipped  AlertRuleStateStatus = "skipped"
+	AlertRuleStateStatusUnknown  AlertRuleStateStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleStateStatus enum.
+func (e AlertRuleStateStatus) Valid() bool {
+	switch e {
+	case AlertRuleStateStatusBreached:
+		return true
+	case AlertRuleStateStatusOk:
+		return true
+	case AlertRuleStateStatusReported:
+		return true
+	case AlertRuleStateStatusSkipped:
+		return true
+	case AlertRuleStateStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleTestResultAgentsReason.
+const (
+	AlertRuleTestResultAgentsReasonIncompleteWindow AlertRuleTestResultAgentsReason = "incomplete_window"
+	AlertRuleTestResultAgentsReasonNoData           AlertRuleTestResultAgentsReason = "no_data"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleTestResultAgentsReason enum.
+func (e AlertRuleTestResultAgentsReason) Valid() bool {
+	switch e {
+	case AlertRuleTestResultAgentsReasonIncompleteWindow:
+		return true
+	case AlertRuleTestResultAgentsReasonNoData:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleTestResultAgentsStatus.
+const (
+	AlertRuleTestResultAgentsStatusBreached AlertRuleTestResultAgentsStatus = "breached"
+	AlertRuleTestResultAgentsStatusOk       AlertRuleTestResultAgentsStatus = "ok"
+	AlertRuleTestResultAgentsStatusReported AlertRuleTestResultAgentsStatus = "reported"
+	AlertRuleTestResultAgentsStatusUnknown  AlertRuleTestResultAgentsStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleTestResultAgentsStatus enum.
+func (e AlertRuleTestResultAgentsStatus) Valid() bool {
+	switch e {
+	case AlertRuleTestResultAgentsStatusBreached:
+		return true
+	case AlertRuleTestResultAgentsStatusOk:
+		return true
+	case AlertRuleTestResultAgentsStatusReported:
+		return true
+	case AlertRuleTestResultAgentsStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleUpdateInterval.
+const (
+	AlertRuleUpdateIntervalN12h AlertRuleUpdateInterval = "12h"
+	AlertRuleUpdateIntervalN15m AlertRuleUpdateInterval = "15m"
+	AlertRuleUpdateIntervalN1h  AlertRuleUpdateInterval = "1h"
+	AlertRuleUpdateIntervalN24h AlertRuleUpdateInterval = "24h"
+	AlertRuleUpdateIntervalN30m AlertRuleUpdateInterval = "30m"
+	AlertRuleUpdateIntervalN5m  AlertRuleUpdateInterval = "5m"
+	AlertRuleUpdateIntervalN6h  AlertRuleUpdateInterval = "6h"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleUpdateInterval enum.
+func (e AlertRuleUpdateInterval) Valid() bool {
+	switch e {
+	case AlertRuleUpdateIntervalN12h:
+		return true
+	case AlertRuleUpdateIntervalN15m:
+		return true
+	case AlertRuleUpdateIntervalN1h:
+		return true
+	case AlertRuleUpdateIntervalN24h:
+		return true
+	case AlertRuleUpdateIntervalN30m:
+		return true
+	case AlertRuleUpdateIntervalN5m:
+		return true
+	case AlertRuleUpdateIntervalN6h:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlertRuleUpdateMatch.
 const (
 	AlertRuleUpdateMatchAll AlertRuleUpdateMatch = "all"
@@ -297,6 +558,27 @@ func (e AlertRuleUpdateMatch) Valid() bool {
 	case AlertRuleUpdateMatchAll:
 		return true
 	case AlertRuleUpdateMatchAny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertRuleUpdateTriggerType.
+const (
+	AlertRuleUpdateTriggerTypeDailySummary AlertRuleUpdateTriggerType = "daily_summary"
+	AlertRuleUpdateTriggerTypeInterval     AlertRuleUpdateTriggerType = "interval"
+	AlertRuleUpdateTriggerTypeThreshold    AlertRuleUpdateTriggerType = "threshold"
+)
+
+// Valid indicates whether the value is a known member of the AlertRuleUpdateTriggerType enum.
+func (e AlertRuleUpdateTriggerType) Valid() bool {
+	switch e {
+	case AlertRuleUpdateTriggerTypeDailySummary:
+		return true
+	case AlertRuleUpdateTriggerTypeInterval:
+		return true
+	case AlertRuleUpdateTriggerTypeThreshold:
 		return true
 	default:
 		return false
@@ -1545,7 +1827,8 @@ type AgentImportResult struct {
 		// an error event on a stream), agent_incompatible (502),
 		// setup_required (403), setup_completed (409),
 		// second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
-		// agent_env_managed (409), agents_env_only (409), agent_url_exists (409).
+		// agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
+		// alert_run_in_progress (409).
 		//
 		//
 		// Examples: not_found
@@ -1646,22 +1929,6 @@ type AgentUpdate struct {
 	Url *string `json:"url,omitempty"`
 }
 
-// AlertCondition defines model for AlertCondition.
-type AlertCondition struct {
-	Metric    AlertConditionMetric   `json:"metric"`
-	Operator  AlertConditionOperator `json:"operator"`
-	Threshold float32                `json:"threshold"`
-
-	// WindowMs A duration in whole milliseconds. Fields of this type end in `Ms`.
-	WindowMs DurationMs `json:"windowMs"`
-}
-
-// AlertConditionMetric defines model for AlertCondition.Metric.
-type AlertConditionMetric string
-
-// AlertConditionOperator defines model for AlertCondition.Operator.
-type AlertConditionOperator string
-
 // AlertHistoryEntry defines model for AlertHistoryEntry.
 type AlertHistoryEntry struct {
 	// AgentId Agent that triggered it; null for a rule over several agents.
@@ -1720,19 +1987,54 @@ type AlertHistoryStats struct {
 	Total int64 `json:"total"`
 }
 
-// AlertRule defines model for AlertRule.
-type AlertRule struct {
-	// AgentIds Agents the rule watches.
-	AgentIds   []Id             `json:"agentIds"`
-	Conditions []AlertCondition `json:"conditions"`
+// AlertMeasure One parameter measured over a window.
+type AlertMeasure struct {
+	// Detail Related figures, such as response time p95 and p99; null when none.
+	Detail nullable.Nullable[map[string]float64] `json:"detail"`
 
-	// CooldownMs A duration in whole milliseconds. Fields of this type end in `Ms`.
-	CooldownMs DurationMs `json:"cooldownMs"`
+	// Items A list parameter's entries, largest first; null for a number.
+	Items nullable.Nullable[[]AlertMeasureItem] `json:"items"`
+
+	// Met Whether value exceeds threshold; null when either is missing.
+	Met nullable.Nullable[bool] `json:"met"`
+
+	// Parameter What a rule measures. The threshold parameters are numbers a threshold compares (error_rate and the parser ratios in percent, response_time the mean in milliseconds, request_rate per second); the top_ parameters are lists a report shows.
+	Parameter AlertParameter `json:"parameter"`
+
+	// Threshold The rule's threshold; null when it has none.
+	Threshold nullable.Nullable[float64] `json:"threshold"`
+
+	// Unavailable Why there is no value or list: no_data, client_ips_not_stored (summaries keep no client addresses) or not_summarized; null when there is one.
+	Unavailable nullable.Nullable[AlertMeasureUnavailable] `json:"unavailable"`
+
+	// Value The measured number of a threshold parameter; null for a list or without data.
+	Value nullable.Nullable[float64] `json:"value"`
+}
+
+// AlertMeasureUnavailable defines model for AlertMeasure.Unavailable.
+type AlertMeasureUnavailable string
+
+// AlertMeasureItem One entry of a list parameter.
+type AlertMeasureItem struct {
+	Count int64  `json:"count"`
+	Key   string `json:"key"`
+}
+
+// AlertParameter What a rule measures. The threshold parameters are numbers a threshold compares (error_rate and the parser ratios in percent, response_time the mean in milliseconds, request_rate per second); the top_ parameters are lists a report shows.
+type AlertParameter string
+
+// AlertRule An alert rule. A threshold rule fires when it becomes breached and again only after a window that is not; interval and daily summary rules send a report each window.
+type AlertRule struct {
+	// AgentId The agent the rule watches; null for every agent.
+	AgentId nullable.Nullable[Id] `json:"agentId"`
 
 	// CreatedAt RFC 3339 time in UTC with millisecond precision.
 	//
 	// Examples: 2026-01-02T03:04:05.678Z
 	CreatedAt Timestamp `json:"createdAt"`
+
+	// Description What the rule is for; empty when none.
+	Description string `json:"description"`
 
 	// DestinationIds Destinations to notify.
 	DestinationIds []Id `json:"destinationIds"`
@@ -1745,32 +2047,54 @@ type AlertRule struct {
 	// Examples: agt_01
 	Id Id `json:"id"`
 
+	// Interval The report interval of an interval rule; null for the others.
+	Interval nullable.Nullable[AlertRuleInterval] `json:"interval"`
+
+	// LastEvaluatedAt Last evaluation; null when never evaluated.
+	LastEvaluatedAt nullable.Nullable[Timestamp] `json:"lastEvaluatedAt"`
+
 	// LastTriggeredAt Last trigger; null when it never triggered.
 	LastTriggeredAt nullable.Nullable[Timestamp] `json:"lastTriggeredAt"`
 
-	// Match Whether any or all conditions must be met.
+	// Match Whether any or all thresholds must be exceeded.
 	Match AlertRuleMatch `json:"match"`
 
 	// Name Rule name.
-	Name string `json:"name"`
+	Name       string               `json:"name"`
+	Parameters []AlertRuleParameter `json:"parameters"`
+
+	// ScheduleTimeUtc HH:mm in UTC of a daily summary; null for the others.
+	ScheduleTimeUtc nullable.Nullable[string] `json:"scheduleTimeUtc"`
+
+	// State The rule's state on each agent it watches that the caller may see.
+	State []AlertRuleState `json:"state"`
+
+	// TriggerType threshold is evaluated every closed minute; interval sends a report at the end of each interval, counted from midnight UTC; daily_summary sends one at scheduleTimeUtc each day.
+	TriggerType AlertRuleTriggerType `json:"triggerType"`
 
 	// UpdatedAt RFC 3339 time in UTC with millisecond precision.
 	//
 	// Examples: 2026-01-02T03:04:05.678Z
 	UpdatedAt Timestamp `json:"updatedAt"`
+
+	// WindowMinutes The window each evaluation measures, ending at the evaluation's window end. A daily summary under an hour is widened to a day.
+	WindowMinutes int64 `json:"windowMinutes"`
 }
 
-// AlertRuleMatch Whether any or all conditions must be met.
+// AlertRuleInterval defines model for AlertRule.Interval.
+type AlertRuleInterval string
+
+// AlertRuleMatch Whether any or all thresholds must be exceeded.
 type AlertRuleMatch string
+
+// AlertRuleTriggerType threshold is evaluated every closed minute; interval sends a report at the end of each interval, counted from midnight UTC; daily_summary sends one at scheduleTimeUtc each day.
+type AlertRuleTriggerType string
 
 // AlertRuleCreate defines model for AlertRuleCreate.
 type AlertRuleCreate struct {
-	// AgentIds Agents the rule watches.
-	AgentIds   []Id             `json:"agentIds"`
-	Conditions []AlertCondition `json:"conditions"`
-
-	// CooldownMs A duration in whole milliseconds. Fields of this type end in `Ms`.
-	CooldownMs *DurationMs `json:"cooldownMs,omitempty"`
+	// AgentId The agent to watch; null or absent for every agent.
+	AgentId     nullable.Nullable[Id] `json:"agentId,omitempty"`
+	Description *string               `json:"description,omitempty"`
 
 	// DestinationIds Destinations to notify.
 	DestinationIds []Id `json:"destinationIds"`
@@ -1778,15 +2102,34 @@ type AlertRuleCreate struct {
 	// Enabled Disabled rules are not evaluated.
 	Enabled *bool `json:"enabled,omitempty"`
 
-	// Match Whether any or all conditions must be met.
+	// Interval Required for an interval rule; ignored by the others.
+	Interval nullable.Nullable[AlertRuleCreateInterval] `json:"interval,omitempty"`
+
+	// Match Whether any or all thresholds must be exceeded.
 	Match *AlertRuleCreateMatch `json:"match,omitempty"`
 
 	// Name Rule name.
-	Name string `json:"name"`
+	Name       string                    `json:"name"`
+	Parameters []AlertRuleParameterInput `json:"parameters"`
+
+	// ScheduleTimeUtc A daily summary's time; 09:00 when null or absent. Ignored by the others.
+	ScheduleTimeUtc nullable.Nullable[string] `json:"scheduleTimeUtc,omitempty"`
+
+	// TriggerType threshold is evaluated every closed minute; interval sends a report at the end of each interval, counted from midnight UTC; daily_summary sends one at scheduleTimeUtc each day.
+	TriggerType AlertRuleCreateTriggerType `json:"triggerType"`
+
+	// WindowMinutes The window each evaluation measures, ending at the evaluation's window end. A daily summary under an hour is widened to a day.
+	WindowMinutes *int64 `json:"windowMinutes,omitempty"`
 }
 
-// AlertRuleCreateMatch Whether any or all conditions must be met.
+// AlertRuleCreateInterval defines model for AlertRuleCreate.Interval.
+type AlertRuleCreateInterval string
+
+// AlertRuleCreateMatch Whether any or all thresholds must be exceeded.
 type AlertRuleCreateMatch string
+
+// AlertRuleCreateTriggerType threshold is evaluated every closed minute; interval sends a report at the end of each interval, counted from midnight UTC; daily_summary sends one at scheduleTimeUtc each day.
+type AlertRuleCreateTriggerType string
 
 // AlertRulePage A page of alert rules.
 type AlertRulePage struct {
@@ -1796,17 +2139,92 @@ type AlertRulePage struct {
 	NextCursor nullable.Nullable[NextCursor] `json:"nextCursor"`
 }
 
-// AlertRuleTestResult defines model for AlertRuleTestResult.
+// AlertRuleParameter defines model for AlertRuleParameter.
+type AlertRuleParameter struct {
+	// Enabled Disabled parameters are kept but not measured.
+	Enabled bool `json:"enabled"`
+
+	// Limit Entries a list parameter shows; null means 5.
+	Limit nullable.Nullable[int64] `json:"limit"`
+
+	// Parameter What a rule measures. The threshold parameters are numbers a threshold compares (error_rate and the parser ratios in percent, response_time the mean in milliseconds, request_rate per second); the top_ parameters are lists a report shows.
+	Parameter AlertParameter `json:"parameter"`
+
+	// Threshold The value the parameter must exceed to breach; null for none. Only threshold parameters take one.
+	Threshold nullable.Nullable[float64] `json:"threshold"`
+}
+
+// AlertRuleParameterInput defines model for AlertRuleParameterInput.
+type AlertRuleParameterInput struct {
+	// Enabled Defaults to true.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Limit Entries a list parameter shows; null or absent means 5.
+	Limit nullable.Nullable[int64] `json:"limit,omitempty"`
+
+	// Parameter What a rule measures. The threshold parameters are numbers a threshold compares (error_rate and the parser ratios in percent, response_time the mean in milliseconds, request_rate per second); the top_ parameters are lists a report shows.
+	Parameter AlertParameter `json:"parameter"`
+
+	// Threshold The value to exceed; null or absent for none.
+	Threshold nullable.Nullable[float64] `json:"threshold,omitempty"`
+}
+
+// AlertRuleState What the scheduler knows about the rule on one agent. A window with missing input is unknown, never ok or breached.
+type AlertRuleState struct {
+	// AgentId Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
+	//
+	// Examples: agt_01
+	AgentId Id `json:"agentId"`
+
+	// FiredWindowEnd End of the latest window that raised an alert; null when none did.
+	FiredWindowEnd nullable.Nullable[Timestamp] `json:"firedWindowEnd"`
+
+	// Reason Why the status is unknown or skipped, or why a report was incomplete; null otherwise.
+	Reason nullable.Nullable[AlertRuleStateReason] `json:"reason"`
+
+	// Since End of the first window of the current breach; null when not breached.
+	Since nullable.Nullable[Timestamp] `json:"since"`
+
+	// SkippedWindows Windows missed while no scheduler ran, recorded and never sent.
+	SkippedWindows int64 `json:"skippedWindows"`
+
+	// Status The latest window's outcome.
+	Status AlertRuleStateStatus `json:"status"`
+
+	// WindowEnd End of the latest window evaluated or skipped.
+	WindowEnd Timestamp `json:"windowEnd"`
+}
+
+// AlertRuleStateReason defines model for AlertRuleState.Reason.
+type AlertRuleStateReason string
+
+// AlertRuleStateStatus The latest window's outcome.
+type AlertRuleStateStatus string
+
+// AlertRuleTestResult The rule's latest closed window on each agent it watches that the caller may see, measured and judged, with nothing stored or sent.
 type AlertRuleTestResult struct {
-	Conditions []struct {
-		Condition AlertCondition `json:"condition"`
+	Agents []struct {
+		// AgentId Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
+		//
+		// Examples: agt_01
+		AgentId Id `json:"agentId"`
 
-		// Met Null when there was no data to decide.
-		Met nullable.Nullable[bool] `json:"met"`
+		// Complete False when input is missing for part of the window.
+		Complete bool                                               `json:"complete"`
+		Measures []AlertMeasure                                     `json:"measures"`
+		Reason   nullable.Nullable[AlertRuleTestResultAgentsReason] `json:"reason"`
+		Status   AlertRuleTestResultAgentsStatus                    `json:"status"`
 
-		// Value Measured value; null when there was no data.
-		Value nullable.Nullable[float32] `json:"value"`
-	} `json:"conditions"`
+		// WindowEnd RFC 3339 time in UTC with millisecond precision.
+		//
+		// Examples: 2026-01-02T03:04:05.678Z
+		WindowEnd Timestamp `json:"windowEnd"`
+
+		// WindowStart RFC 3339 time in UTC with millisecond precision.
+		//
+		// Examples: 2026-01-02T03:04:05.678Z
+		WindowStart Timestamp `json:"windowStart"`
+	} `json:"agents"`
 
 	// EvaluatedAt RFC 3339 time in UTC with millisecond precision.
 	//
@@ -1818,18 +2236,21 @@ type AlertRuleTestResult struct {
 	// Examples: agt_01
 	RuleId Id `json:"ruleId"`
 
-	// Triggered Whether the rule would trigger now.
+	// Triggered Whether the window would raise an alert on any agent: a breach for a threshold rule, any window for a report.
 	Triggered bool `json:"triggered"`
 }
 
-// AlertRuleUpdate defines model for AlertRuleUpdate.
-type AlertRuleUpdate struct {
-	// AgentIds Agents the rule watches.
-	AgentIds   *[]Id             `json:"agentIds,omitempty"`
-	Conditions *[]AlertCondition `json:"conditions,omitempty"`
+// AlertRuleTestResultAgentsReason defines model for AlertRuleTestResult.Agents.Reason.
+type AlertRuleTestResultAgentsReason string
 
-	// CooldownMs A duration in whole milliseconds. Fields of this type end in `Ms`.
-	CooldownMs *DurationMs `json:"cooldownMs,omitempty"`
+// AlertRuleTestResultAgentsStatus defines model for AlertRuleTestResult.Agents.Status.
+type AlertRuleTestResultAgentsStatus string
+
+// AlertRuleUpdate The fields to change; parameters and destinationIds replace the whole list.
+type AlertRuleUpdate struct {
+	// AgentId The agent to watch; null or absent for every agent.
+	AgentId     nullable.Nullable[Id] `json:"agentId,omitempty"`
+	Description *string               `json:"description,omitempty"`
 
 	// DestinationIds Destinations to notify.
 	DestinationIds *[]Id `json:"destinationIds,omitempty"`
@@ -1837,15 +2258,34 @@ type AlertRuleUpdate struct {
 	// Enabled Disabled rules are not evaluated.
 	Enabled *bool `json:"enabled,omitempty"`
 
-	// Match Whether any or all conditions must be met.
+	// Interval Required for an interval rule; ignored by the others.
+	Interval nullable.Nullable[AlertRuleUpdateInterval] `json:"interval,omitempty"`
+
+	// Match Whether any or all thresholds must be exceeded.
 	Match *AlertRuleUpdateMatch `json:"match,omitempty"`
 
 	// Name Rule name.
-	Name *string `json:"name,omitempty"`
+	Name       *string                    `json:"name,omitempty"`
+	Parameters *[]AlertRuleParameterInput `json:"parameters,omitempty"`
+
+	// ScheduleTimeUtc A daily summary's time; 09:00 when null or absent. Ignored by the others.
+	ScheduleTimeUtc nullable.Nullable[string] `json:"scheduleTimeUtc,omitempty"`
+
+	// TriggerType threshold is evaluated every closed minute; interval sends a report at the end of each interval, counted from midnight UTC; daily_summary sends one at scheduleTimeUtc each day.
+	TriggerType *AlertRuleUpdateTriggerType `json:"triggerType,omitempty"`
+
+	// WindowMinutes The window each evaluation measures, ending at the evaluation's window end. A daily summary under an hour is widened to a day.
+	WindowMinutes *int64 `json:"windowMinutes,omitempty"`
 }
 
-// AlertRuleUpdateMatch Whether any or all conditions must be met.
+// AlertRuleUpdateInterval defines model for AlertRuleUpdate.Interval.
+type AlertRuleUpdateInterval string
+
+// AlertRuleUpdateMatch Whether any or all thresholds must be exceeded.
 type AlertRuleUpdateMatch string
+
+// AlertRuleUpdateTriggerType threshold is evaluated every closed minute; interval sends a report at the end of each interval, counted from midnight UTC; daily_summary sends one at scheduleTimeUtc each day.
+type AlertRuleUpdateTriggerType string
 
 // AlertRun defines model for AlertRun.
 type AlertRun struct {
@@ -2359,7 +2799,8 @@ type Error struct {
 	// an error event on a stream), agent_incompatible (502),
 	// setup_required (403), setup_completed (409),
 	// second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
-	// agent_env_managed (409), agents_env_only (409), agent_url_exists (409).
+	// agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
+	// alert_run_in_progress (409).
 	//
 	//
 	// Examples: not_found
@@ -2383,7 +2824,8 @@ type Error struct {
 // an error event on a stream), agent_incompatible (502),
 // setup_required (403), setup_completed (409),
 // second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
-// agent_env_managed (409), agents_env_only (409), agent_url_exists (409).
+// agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
+// alert_run_in_progress (409).
 //
 // Examples: not_found
 type ErrorCode = string

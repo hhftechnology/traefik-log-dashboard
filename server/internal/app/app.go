@@ -45,6 +45,7 @@ type App struct {
 	retention   retentionSlot
 	agents      agentsSlot
 	archive     archiveSlot
+	alerts      alertsSlot
 	health      *healthSlot
 }
 
@@ -145,6 +146,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Agents:       a.agents.get,
 		Archive:      a.archive.get,
 		AgentHealth:  a.health,
+		Alerts:       a.alerts.get,
 		// Forwarded headers count only from these peers.
 		TrustedProxies: cfg.Proxy().Trusted,
 	})

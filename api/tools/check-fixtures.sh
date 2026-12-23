@@ -95,7 +95,7 @@ codes_by_status = {
     401: {"unauthorized", "second_factor_invalid", "sign_in_expired"},
     403: {"forbidden", "setup_required"},
     404: {"not_found"},
-    409: {"conflict", "cursor_expired", "setup_completed"},
+    409: {"conflict", "cursor_expired", "setup_completed", "alert_run_in_progress"},
     422: {"validation_failed"},
     429: {"rate_limited"},
     500: {"internal"},

@@ -7,24 +7,24 @@
       "Cookie": "tld_session=synthetic-session-0001"
     },
     "body": {
-      "name": "edge-01",
-      "enabled": true,
-      "agentIds": [
-        "agt_01"
-      ],
-      "conditions": [
-        {
-          "metric": "request_rate",
-          "operator": "gt",
-          "threshold": 5,
-          "windowMs": 1250
-        }
-      ],
-      "match": "any",
+      "name": "edge-01 errors",
+      "agentId": "agt_01",
       "destinationIds": [
         "dst_01"
       ],
-      "cooldownMs": 1250
+      "triggerType": "threshold",
+      "windowMinutes": 5,
+      "match": "any",
+      "parameters": [
+        {
+          "parameter": "error_rate",
+          "threshold": 5
+        },
+        {
+          "parameter": "top_hosts",
+          "limit": 3
+        }
+      ]
     }
   },
   "response": {

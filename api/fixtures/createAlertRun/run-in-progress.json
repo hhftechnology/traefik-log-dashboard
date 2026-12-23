@@ -1,0 +1,18 @@
+{
+  "description": "Start an alert run while another is queued or running: 409 alert_run_in_progress (decision P6).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/alerts/runs",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": "alert_run_in_progress",
+      "message": "Another alert run is queued or running; try again when it ends.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

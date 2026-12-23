@@ -61,6 +61,18 @@ func TestRestoreOlderSchemaMigratesForward(t *testing.T) {
 			VALUES (?, 'edge', 'http://edge:5000', 'user', 'on-site', 1)`, agentID); err != nil {
 			t.Fatal(err)
 		}
+		// From schema 12 on, a registration keeps its times; the store
+		// itself would have written them.
+		var dated int
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('agents') WHERE name = 'created_at'`).Scan(&dated); err != nil {
+			t.Fatal(err)
+		}
+		if dated > 0 {
+			if _, err := db.ExecContext(ctx, `UPDATE agents SET created_at = '2026-12-23T00:00:00.000000Z',
+				updated_at = '2026-12-23T00:00:00.000000Z' WHERE id = ?`, agentID); err != nil {
+				t.Fatal(err)
+			}
+		}
 		_ = db.Close()
 		h, err := backup.SQLite(ctx, st.Dir, out, nil)
 		if err != nil {
