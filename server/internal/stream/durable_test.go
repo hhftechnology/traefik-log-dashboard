@@ -2,6 +2,7 @@ package stream
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -146,10 +147,19 @@ func TestDurableOverflowIsAGap(t *testing.T) {
 		for i := 0; i < 400 && !fellBehind(hs, gaps, 8); i++ {
 			time.Sleep(5 * time.Millisecond)
 		}
-		ok := false
-		for i := 0; i < 200 && !ok; i++ {
+		// Read until the gap and the round's last record have both come,
+		// so the next round starts with nothing unread.
+		last := fmt.Sprintf("ac-%d", round*100+22)
+		lastAt, err := time.Parse(time.RFC3339Nano, recordTime(round*100+22))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ok, done := false, false
+		for i := 0; i < 400 && !(ok && done); i++ {
 			for _, it := range d.ReadItems(buf) {
 				ok = ok || it.Kind == ItemGap && it.GapReason == "buffer_overflow"
+				done = done || it.Kind == ItemRecord && it.AgentCursor == last ||
+					it.Kind == ItemGap && it.GapTo.Equal(lastAt)
 			}
 			time.Sleep(5 * time.Millisecond)
 		}
