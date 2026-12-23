@@ -37,7 +37,7 @@ func appendLines(t *testing.T, path string, from, to, status int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	for i := from; i <= to; i++ {
 		if _, err := f.WriteString(jsonAccessLine(i, status) + "\n"); err != nil {
 			t.Fatal(err)
@@ -482,7 +482,7 @@ func TestNoDuplicateAtJoin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	writerDone := make(chan struct{})
 	go func() {
 		defer close(writerDone)

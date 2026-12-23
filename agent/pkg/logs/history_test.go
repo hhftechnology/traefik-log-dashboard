@@ -86,9 +86,11 @@ func writeLines(t *testing.T, path string, from, to int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	for i := from; i <= to; i++ {
-		fmt.Fprintf(f, "line-%06d\n", i)
+		if _, err := fmt.Fprintf(f, "line-%06d\n", i); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -130,7 +132,7 @@ func TestTailEmptyFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer w.Close()
+	defer func() { _ = w.Close() }()
 	if w.Start != 0 || w.Boundary != 0 {
 		t.Fatalf("window %+v", w)
 	}

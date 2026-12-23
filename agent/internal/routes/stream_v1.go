@@ -510,12 +510,14 @@ func (s *streamSession) commit(src logs.RecordSource, off, consumed int64) {
 	}
 }
 
-// gapReason maps the follower's gap reasons to the stream's.
+// gapReason maps the follower's gap reasons to the stream's: a file
+// truncated in place (copy-truncate) or a rotated file that ended inside a
+// line is "truncated"; a file replaced while no follower ran is "rotated".
 func gapReason(r string) string {
-	if r == logs.GapIncompleteLine {
-		return "truncated"
+	if r == logs.GapRotatedWhileStopped {
+		return "rotated"
 	}
-	return "rotated" // rotated, rotated while stopped
+	return "truncated"
 }
 
 // contractRecord is the contract's LogRecord (api/events/log.schema.json):
