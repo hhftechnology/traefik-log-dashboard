@@ -2,6 +2,7 @@ package stream
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -123,19 +124,42 @@ func TestDurableOverflowIsAGap(t *testing.T) {
 	buf := make([]Item, 16)
 	for round := range 3 {
 		gaps := hubGaps(hs)
+		// Past its own buffer (4) a durable reader keeps its place; only
+		// records the replay window (8) no longer holds are skipped.
 		for n := 1; n <= 6; n++ {
-			send(t, frames, logFrame(round*10+n))
+			send(t, frames, logFrame(round*100+n))
 		}
-		// Read only once the hub holds the round's frames past the
-		// reader's buffer; reading while it still takes them in lets the
-		// reader keep up, and then there is no overflow to report.
-		for i := 0; i < 400 && !fellBehind(hs, gaps, 4); i++ {
+		for i := 0; i < 400 && !fellBehind(hs, gaps, 5); i++ {
 			time.Sleep(5 * time.Millisecond)
 		}
-		ok := false
-		for i := 0; i < 200 && !ok; i++ {
+		for _, it := range d.ReadItems(buf) {
+			if it.Kind == ItemGap {
+				t.Fatalf("round %d: gap %+v with 6 unread records in a window of 8", round, it)
+			}
+		}
+		gaps = hubGaps(hs)
+		for n := 11; n <= 22; n++ {
+			send(t, frames, logFrame(round*100+n))
+		}
+		// Read only once the hub holds the round's frames past the
+		// window; reading while it still takes them in lets the reader
+		// keep up, and then there is no overflow to report.
+		for i := 0; i < 400 && !fellBehind(hs, gaps, 8); i++ {
+			time.Sleep(5 * time.Millisecond)
+		}
+		// Read until the gap and the round's last record have both come,
+		// so the next round starts with nothing unread.
+		last := fmt.Sprintf("ac-%d", round*100+22)
+		lastAt, err := time.Parse(time.RFC3339Nano, recordTime(round*100+22))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ok, done := false, false
+		for i := 0; i < 400 && (!ok || !done); i++ {
 			for _, it := range d.ReadItems(buf) {
 				ok = ok || it.Kind == ItemGap && it.GapReason == "buffer_overflow"
+				done = done || it.Kind == ItemRecord && it.AgentCursor == last ||
+					it.Kind == ItemGap && it.GapTo.Equal(lastAt)
 			}
 			time.Sleep(5 * time.Millisecond)
 		}

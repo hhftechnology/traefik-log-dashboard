@@ -84,8 +84,11 @@ func (s *Subscriber) read(buf []event) ([]event, *overflow) {
 	if s.next > h.last {
 		return buf[:0], nil
 	}
+	// A durable reader may fall as far behind as the replay window holds:
+	// it only skips records the window no longer has. Others skip once
+	// they are past their own, smaller buffer.
 	behind := s.next < h.first
-	if !behind {
+	if !behind && !s.durable {
 		// One event larger than the byte bound still goes through.
 		lag := h.last - s.next + 1
 		lagBytes := h.at(h.last).cum - h.cumBefore(s.next)
