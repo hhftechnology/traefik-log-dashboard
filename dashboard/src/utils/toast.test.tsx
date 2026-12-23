@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { Toast } from '@/yads/components/Toast';
 import { setTheme } from '@/test/theme';
 import { textContrast } from '@/test/contrast';
@@ -41,14 +41,15 @@ describe('toast', () => {
   });
 
   it('keeps an error until it is dismissed', async () => {
-    const screen = await render(<App />);
+    await render(<App />);
     track(toast.error('Synthetic failure'));
 
     await expect.poll(() => card('Synthetic failure')?.checkVisibility()).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(card('Synthetic failure')?.checkVisibility()).toBe(true);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }).first());
+    // The stack is portalled to the body, outside the rendered container.
+    await userEvent.click(page.getByRole('button', { name: 'Dismiss' }).first());
     await expect.poll(() => card('Synthetic failure')).toBeUndefined();
     clear();
   });
