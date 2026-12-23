@@ -401,7 +401,8 @@ func checkWindow(t *testing.T, st store.Store, v variant, events []oracle.Event,
 		if res.Complete {
 			t.Error("the window reads complete although records were lost")
 		}
-		t.Logf("gap recorded at %s; %d records lost from %s to %s", gaps[0].FirstAt.Format("15:04:05"), len(lost),
+		t.Logf("gap recorded from %s to %s; %d records lost from %s to %s", gaps[0].FirstAt.Format("15:04:05.000"),
+			gaps[0].LastAt.Format("15:04:05.000"), len(lost),
 			rotateAt.Format("15:04:05"), resumeAt.Format("15:04:05"))
 	default:
 		if len(gaps) != 0 {
