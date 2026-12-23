@@ -67,6 +67,8 @@ type siteOptions struct {
 	// agentsEnvOnly refuses every agent change, as
 	// DASHBOARD_AGENTS_ENV_ONLY does.
 	agentsEnvOnly bool
+	// agentHealth, when set, serves the agent health operations.
+	agentHealth func(t *testing.T, s store.Store) httpapi.AgentHealthSource
 }
 
 // site is a dashboard with a completed setup, served by the real API.
@@ -133,11 +135,15 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		src := o.metrics(t, s)
 		metrics = func() httpapi.MetricsSource { return src }
 	}
+	var health httpapi.AgentHealthSource
+	if o.agentHealth != nil {
+		health = o.agentHealth(t, s)
+	}
 	api := httpapi.NewHandler(httpapi.Options{
 		Logger: log, MaxBodyBytes: 1 << 20, Setup: setup, UI: config.UISettings{BasePath: o.basePath},
 		Auth: svc, Accounts: func() *identity.Service { return svc },
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
-		Metrics: metrics, Retention: retentionFor(s, o.clock),
+		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health,
 		Agents: func() *agents.Service {
 			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
 		},

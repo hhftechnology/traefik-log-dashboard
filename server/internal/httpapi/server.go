@@ -120,6 +120,9 @@ type Options struct {
 	// Agents serves agent registrations, import, export and each user's
 	// agent selection; nil leaves those operations at 501.
 	Agents AgentsProvider
+	// AgentHealth serves each agent's last health check and the check-now
+	// operation; nil leaves them at 501.
+	AgentHealth AgentHealthSource
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -203,6 +206,11 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.Agents != nil {
 		for route, h := range (agentHandlers{svc: o.Agents, log: o.Logger}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.AgentHealth != nil {
+		for route, h := range (agentHealthHandlers{src: o.AgentHealth, log: o.Logger}).routes() {
 			direct[route] = h
 		}
 	}

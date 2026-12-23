@@ -1,0 +1,156 @@
+package agents
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// Agent routes the prober calls.
+const (
+	// agentLivePath needs no token and sits outside the agent's rate
+	// limiter.
+	agentLivePath = "/api/v1/health/live"
+	// agentStatusPath needs the token. Agents before T11.5 answer 404,
+	// and the token is then not confirmed until the agent has the route.
+	agentStatusPath = "/api/v1/status"
+)
+
+// HTTPProber checks an agent over HTTP: its liveness route first, then,
+// when that answers, its authenticated status route to confirm the token.
+// It never retries and never follows a redirect.
+type HTTPProber struct {
+	client *http.Client
+}
+
+// NewHTTPProber returns a prober whose connection attempts are bounded by
+// timeout. The caller's context bounds each whole check.
+func NewHTTPProber(timeout time.Duration) *HTTPProber {
+	if timeout <= 0 {
+		timeout = DefaultCheckTimeout
+	}
+	tr := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: timeout}).DialContext,
+		TLSHandshakeTimeout:   timeout,
+		ResponseHeaderTimeout: timeout,
+		MaxIdleConnsPerHost:   1,
+		IdleConnTimeout:       90 * time.Second,
+		ForceAttemptHTTP2:     true,
+	}
+	return &HTTPProber{client: &http.Client{
+		Transport: tr,
+		// A redirect would carry the token's header somewhere else.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
+}
+
+// Probe implements Prober.
+func (p *HTTPProber) Probe(ctx context.Context, t Target) Result {
+	base, err := url.Parse(t.URL)
+	if err != nil || base.Host == "" {
+		return failed(StatusOffline, CodeUnreachable, "the agent URL can't be used")
+	}
+	host := base.Hostname()
+
+	start := time.Now()
+	code, err := p.get(ctx, base, agentLivePath, "")
+	latency := time.Since(start)
+	if err != nil {
+		return classify(ctx, err, host)
+	}
+	switch {
+	case code == http.StatusNotFound || code == http.StatusMethodNotAllowed:
+		r := failed(StatusOffline, CodeIncompatible, fmt.Sprintf(
+			"the agent at %s has no %s route; it may run a version older than v4", host, agentLivePath))
+		r.Latency, r.LatencyOK = latency, true
+		return r
+	case code != http.StatusOK:
+		r := failed(StatusOffline, CodeUnreachable, fmt.Sprintf("the agent at %s answered %d to its health check", host, code))
+		r.Latency, r.LatencyOK = latency, true
+		return r
+	}
+
+	ok := Result{Status: StatusOnline, Latency: latency, LatencyOK: true}
+	code, err = p.get(ctx, base, agentStatusPath, t.Token)
+	switch {
+	case err != nil:
+		// The agent answered its liveness check; a failure here is
+		// reported only once the liveness route fails too.
+		return ok
+	case code == http.StatusUnauthorized || code == http.StatusForbidden:
+		r := failed(StatusUnauthorized, CodeUnauthorized, fmt.Sprintf("the agent at %s refused the dashboard's token", host))
+		r.Latency, r.LatencyOK = latency, true
+		return r
+	}
+	return ok
+}
+
+// get sends one GET and returns the status code. The body is drained up
+// to a small bound so the connection can be reused.
+func (p *HTTPProber) get(ctx context.Context, base *url.URL, path, token string) (int, error) {
+	u := *base
+	u.Path = strings.TrimRight(u.Path, "/") + path
+	u.RawQuery, u.Fragment = "", ""
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("Accept", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := p.client.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
+	_ = resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
+func failed(status, code, msg string) Result {
+	return Result{Status: status, Code: code, Message: msg}
+}
+
+// classify turns a transport error into a typed result. The message names
+// the host, never the URL, its user information or the token.
+func classify(ctx context.Context, err error, host string) Result {
+	var dns *net.DNSError
+	switch {
+	case errors.As(err, &dns) && (dns.IsNotFound || !dns.IsTimeout):
+		return failed(StatusOffline, CodeUnresolvable, fmt.Sprintf(
+			"the agent host %q does not resolve; check the agent URL and the service or container name", host))
+	case errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) || isTimeout(err):
+		return failed(StatusOffline, CodeTimeout, fmt.Sprintf("the agent at %s did not answer in time", host))
+	default:
+		return failed(StatusOffline, CodeUnreachable, fmt.Sprintf("the agent at %s can't be reached: %s", host, reason(err)))
+	}
+}
+
+func isTimeout(err error) bool {
+	var ne net.Error
+	return errors.As(err, &ne) && ne.Timeout()
+}
+
+// reason names the kind of failure without echoing the URL.
+func reason(err error) string {
+	var op *net.OpError
+	switch {
+	case errors.As(err, &op) && op.Op == "dial":
+		if strings.Contains(op.Err.Error(), "refused") {
+			return "connection refused"
+		}
+		return "connection failed"
+	case strings.Contains(err.Error(), "tls:") || strings.Contains(err.Error(), "x509:"):
+		return "TLS handshake failed"
+	default:
+		return "connection failed"
+	}
+}

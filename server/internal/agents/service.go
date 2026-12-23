@@ -47,6 +47,15 @@ type Service struct {
 	// Removed, when set, is told the ID of every agent a call deleted, so
 	// its pipelines and open streams stop.
 	Removed func(id string)
+	// Changed, when set, is told after every call that may have added,
+	// changed or removed an agent, such as the health checker's Notify.
+	Changed func()
+}
+
+func (s *Service) changed() {
+	if s.Changed != nil {
+		s.Changed()
+	}
 }
 
 // Input is a registration as the API sends it: create, and each import
@@ -90,7 +99,11 @@ func (s *Service) Create(ctx context.Context, in Input) (store.Agent, error) {
 		return store.Agent{}, err
 	}
 	na.UniqueURL = true
-	return s.Agents.Create(ctx, na)
+	a, err := s.Agents.Create(ctx, na)
+	if err == nil {
+		s.changed()
+	}
+	return a, err
 }
 
 // Update changes a user agent. An environment agent is store.ErrImmutable.
@@ -137,7 +150,11 @@ func (s *Service) Update(ctx context.Context, id string, c Change) (store.Agent,
 	if !p.ChangesRegistration() {
 		return store.Agent{}, fieldError("body", "changes nothing")
 	}
-	return s.Agents.Update(ctx, id, p)
+	a, err := s.Agents.Update(ctx, id, p)
+	if err == nil {
+		s.changed()
+	}
+	return a, err
 }
 
 // Delete removes a user agent with its selections and grants.
@@ -149,6 +166,7 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	s.removed(id)
+	s.changed()
 	return nil
 }
 
@@ -176,6 +194,7 @@ func (s *Service) Bulk(ctx context.Context, action store.BulkAction, ids []strin
 	if err != nil {
 		return nil, err
 	}
+	s.changed()
 	if action == store.BulkDelete {
 		for _, o := range out {
 			if o.Err == nil {
@@ -212,6 +231,9 @@ func (s *Service) Import(ctx context.Context, entries []Input, o store.ImportOpt
 		res, err := s.Agents.Import(ctx, valid, o)
 		if err != nil {
 			return nil, err
+		}
+		if !o.DryRun {
+			s.changed()
 		}
 		for k, r := range res {
 			r.Index = at[k]

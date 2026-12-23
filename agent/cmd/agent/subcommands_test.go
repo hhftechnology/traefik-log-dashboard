@@ -34,7 +34,7 @@ func TestHealthcheck(t *testing.T) {
 		{http.StatusServiceUnavailable, 1},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path != statusPath {
+			if r.URL.Path != healthLivePath {
 				http.NotFound(w, r)
 				return
 			}
@@ -46,6 +46,31 @@ func TestHealthcheck(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("status %d: healthcheck = %d, want %d (%s)", tc.status, got, tc.want, stderr.String())
 		}
+	}
+}
+
+// TestHealthcheckListenAddr: the probe follows the agent's own listen
+// setting, and a wildcard host is probed on loopback.
+func TestHealthcheckListenAddr(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != healthLivePath || r.Header.Get("Authorization") != "" {
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	env := func(k string) string {
+		switch k {
+		case "TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR":
+			return "0.0.0.0:" + port
+		case "PORT":
+			return "1" // ignored while the agent's own setting is set
+		}
+		return ""
+	}
+	var stderr bytes.Buffer
+	if got := healthcheck(env, &stderr); got != 0 {
+		t.Fatalf("healthcheck = %d, want 0 (%s)", got, stderr.String())
 	}
 }
 

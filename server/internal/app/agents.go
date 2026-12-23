@@ -18,12 +18,24 @@ func (s *agentsSlot) get() *agents.Service { return s.svc.Load() }
 // UseAgents serves agent registrations, import, export and each user's
 // agent selection from s. With DASHBOARD_AGENTS_ENV_ONLY every change is
 // refused. An agent deleted through the API has its ingest pipeline and
-// open streams stopped.
+// open streams stopped, and the health checker hears of every change.
 func (a *App) UseAgents(s store.Store) {
 	a.agents.svc.Store(&agents.Service{
 		Agents:    s.Agents(),
 		Selection: s.Selection(),
 		EnvOnly:   a.cfg.UI().AgentsEnvOnly,
 		Removed:   a.RemoveAgent,
+		Changed:   a.agentsChanged,
 	})
+}
+
+// agentsChanged tells the health checker, once started, that the registry
+// changed, so new, edited and removed agents are seen at once.
+func (a *App) agentsChanged() {
+	if a.health == nil {
+		return
+	}
+	if c := a.health.c.Load(); c != nil {
+		c.Notify()
+	}
 }
