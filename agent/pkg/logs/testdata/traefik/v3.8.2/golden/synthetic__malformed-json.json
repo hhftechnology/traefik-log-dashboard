@@ -1,0 +1,17 @@
+[
+  {
+    "n": 1,
+    "result": "error",
+    "error": "invalid JSON log line: jsontext: unexpected EOF within \"/StartUTC\" after offset 12"
+  },
+  {
+    "n": 2,
+    "result": "error",
+    "error": "invalid JSON log line: field DownstreamStatus: want an integer, got a string"
+  },
+  {
+    "n": 3,
+    "result": "error",
+    "error": "invalid JSON log line: jsontext: unexpected EOF after offset 72"
+  }
+]

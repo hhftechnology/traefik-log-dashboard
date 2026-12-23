@@ -1,6 +1,7 @@
 {
-  "note": "Behaviour of today's parser that T10.2 is expected to fix. Each case must still show its gap; when a fix lands, remove the case (and the gap once it has no case).",
-  "gaps": [
+  "note": "Wrong results of the old parser. \"gaps\" lists those still open: each case must still show its gap. \"fixed\" lists those the parser rewrite fixed: each case must no longer show its gap, so a return of the old behaviour fails the test.",
+  "gaps": [],
+  "fixed": [
     {
       "name": "clf-status-zero-dropped",
       "summary": "A common-format line with status 0 (client gave up) is skipped without an error.",
