@@ -15,8 +15,10 @@
 #
 # A suite that does not exist yet passes only when scripts/check-pending.txt
 # lists it (the same list scripts/check.sh reads); the warning names the change
-# that delivers it. Any other missing suite fails. Before web:test:e2e, the Playwright browser is installed and
-# Playwright must be 1.64.1 or later.
+# that delivers it. Any other missing suite fails. Before web:test:components
+# and web:test:e2e, Playwright's Chromium and its system libraries are
+# installed (component tests run in it; end-to-end tests run in the runner's
+# installed Chrome) and Playwright must be 1.64.1 or later.
 set -euo pipefail
 
 suite=${1:?usage: run-suite.sh SUITE}
@@ -47,7 +49,7 @@ case "$suite" in
       pending
       exit 0
     fi
-    if [ "$script" = test:e2e ]; then
+    if [ "$script" = test:components ] || [ "$script" = test:e2e ]; then
       pnpm exec playwright install --with-deps chromium
       have=$(pnpm exec playwright --version | awk '{ print $2 }')
       if [ "$(printf '%s\n%s\n' "$playwright_floor" "$have" | sort -V | head -1)" != "$playwright_floor" ]; then

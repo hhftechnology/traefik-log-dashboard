@@ -37,7 +37,11 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
 # The final image design is left to a later change.
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
-RUN apk --no-cache add ca-certificates
+# busybox, busybox-binsh and ssl_client are raised to the Alpine security
+# release (CVE-2026-124747, fixed in 1.38.0-r12) until the base image digest
+# is republished with it.
+RUN apk --no-cache upgrade busybox busybox-binsh ssl_client \
+    && apk --no-cache add ca-certificates
 
 WORKDIR /app/
 

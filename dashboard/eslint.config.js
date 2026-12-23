@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'dist-server', 'node_modules'] },
+  { ignores: ['dist', 'dist-server', 'dist-e2e', 'node_modules', 'test-results', 'playwright-report'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
@@ -45,6 +45,13 @@ export default tseslint.config(
             'Direct use of React.useEffect is banned. Use derived state, event handlers, or useMountEffect() instead.',
         },
       ],
+    },
+  },
+  {
+    // Browser tests, their helpers and the tool configs run in Node.
+    files: ['tests/ui/**/*.ts', '*.config.ts'],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
     },
   }
 );

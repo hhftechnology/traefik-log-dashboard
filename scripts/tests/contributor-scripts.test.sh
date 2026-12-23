@@ -84,6 +84,7 @@ case "$1" in
 --version) echo "${STUB_PNPM_VERSION:-12.29.0}" ;;
 install) ! fails install ;;
 run) if [ "$2" = build ] && fails dirty; then echo built >>package.json; fi; ! fails "$2" ;;
+exec) [ "${2:-} ${3:-}" = "playwright --version" ] && echo "Version ${STUB_PLAYWRIGHT_VERSION:-1.66.0}" ;;
 esac'
 stub docker '
 case "$1" in
@@ -116,6 +117,8 @@ cat >"$seed/dashboard/package.json" <<'EOF'
     "type-check:server": "true",
     "lint": "true",
     "test:unit": "true",
+    "test:components": "true",
+    "test:e2e": "true",
     "build": "true"
   }
 }
@@ -182,10 +185,23 @@ rm .env
 
 run scripts/check.sh web
 check 'check.sh web passes when every present suite passes' eval '[ "$rc" -eq 0 ] && has "web:lint +PASS"'
-check 'test:components shows BLOCKED with its owner, not PASS' eval 'has "web:test:components +BLOCKED.*T16\.2"'
-check 'test:e2e shows BLOCKED with its owner, not PASS' eval 'has "web:test:e2e +BLOCKED.*T16\.2"'
+check 'check.sh web runs the component tests' eval 'has "web:test:components +PASS"'
+check 'check.sh web runs the end-to-end tests' eval 'has "web:test:e2e +PASS"'
+check 'check.sh web checks the Playwright version floor' eval 'has "web:playwright-version +PASS"'
 check 'the summary is written to the git directory' \
 	eval '[ -f "$summary" ] && grep -Eq "web:test:unit +PASS" "$summary"'
+
+run env STUB_PLAYWRIGHT_VERSION=1.55.0 scripts/check.sh web
+check 'Playwright below 1.64.1 fails the version floor' eval '[ "$rc" -eq 1 ] && has "web:playwright-version +FAIL"'
+
+grep -v '"test:e2e"' dashboard/package.json >dashboard/package.json.new && mv dashboard/package.json.new dashboard/package.json
+cp scripts/check-pending.txt "$tmp/check-pending.saved"
+echo 'web:test:e2e | T99.9 demo change | not written yet' >>scripts/check-pending.txt
+run scripts/check.sh web
+check 'a missing suite listed in check-pending.txt shows BLOCKED with its owner, not PASS' \
+	eval '[ "$rc" -eq 0 ] && has "web:test:e2e +BLOCKED.*T99\.9"'
+cp "$tmp/check-pending.saved" scripts/check-pending.txt
+git checkout -q -- dashboard/package.json
 
 run env STUB_FAIL=lint scripts/check.sh web
 check 'a failing suite makes check.sh exit non-zero and lists it' eval '[ "$rc" -eq 1 ] && has "web:lint +FAIL"'
