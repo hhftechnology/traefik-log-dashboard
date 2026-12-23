@@ -287,7 +287,7 @@ func TestAgentCRUDContract(t *testing.T) {
 	matchesSchema(t, "Agent", w.Body.Bytes())
 	u := decodeAs[gen.Agent](t, w)
 	if u.Name != "edge-renamed" || !u.Enabled || !u.Description.IsNull() || u.Url != "https://agent-01b.example.test:5000" ||
-		u.CreatedAt.Time != a.CreatedAt.Time || u.UpdatedAt.Time.Before(a.UpdatedAt.Time) {
+		u.CreatedAt.Time != a.CreatedAt.Time || u.UpdatedAt.Before(a.UpdatedAt.Time) {
 		t.Fatalf("updated = %+v", u)
 	}
 	for _, c := range []struct {
