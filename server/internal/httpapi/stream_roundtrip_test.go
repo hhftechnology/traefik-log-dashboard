@@ -35,11 +35,15 @@ import (
 
 const agentID = "agent-1"
 
+// roundTripGrace is the hub's grace period in these tests.
+const roundTripGrace = 200 * time.Millisecond
+
 // TestDashboardStreamRoundTrip runs the real agent binary on a numbered
 // log, streams it through the dashboard to two readers signed in with a
-// disposable test identity, and checks ordering, the contract, that one
-// reader leaving does not disturb the other, and that the agent request
-// ends within a second of the last reader leaving.
+// disposable test identity, and checks ordering, the contract, that both
+// readers share one agent request, that one reader leaving does not disturb
+// the other, and that the agent request ends within a second of the hub's
+// grace period after the last reader leaves.
 func TestDashboardStreamRoundTrip(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs the agent")
@@ -62,7 +66,7 @@ func TestDashboardStreamRoundTrip(t *testing.T) {
 
 	a := openReader(t, suite, dash.URL, userToken)
 	b := openReader(t, suite, dash.URL, userToken)
-	waitFor(t, "both agent requests open", 5*time.Second, func() bool { return proxy.Active() == 2 })
+	waitFor(t, "the shared agent request to open", 5*time.Second, func() bool { return proxy.Active() == 1 })
 
 	opened := time.Now()
 	appendLines(t, logPath, 1001, 1100)
@@ -75,14 +79,16 @@ func TestDashboardStreamRoundTrip(t *testing.T) {
 	})
 
 	a.close()
-	waitFor(t, "the agent request of reader A to end", time.Second, func() bool { return proxy.Active() == 1 })
 	appendLines(t, logPath, 1101, 1110)
 	b.expectLogs(t, "B", 1101, 1110)
 
+	if n := proxy.Total(); n != 1 {
+		t.Errorf("two readers made %d agent requests, want 1", n)
+	}
 	closed := time.Now()
 	b.close()
-	waitFor(t, "the last agent request to end", time.Second, func() bool { return proxy.Active() == 0 })
-	t.Logf("agent request ended %s after the last reader left", time.Since(closed).Round(time.Millisecond))
+	waitFor(t, "the agent request to end", roundTripGrace+time.Second, func() bool { return proxy.Active() == 0 })
+	t.Logf("agent request ended %s after the last reader left (grace %s)", time.Since(closed).Round(time.Millisecond), roundTripGrace)
 
 	dash.Close()
 	for _, secret := range []string{agentToken, userToken} {
@@ -93,6 +99,44 @@ func TestDashboardStreamRoundTrip(t *testing.T) {
 	if !strings.Contains(logs.String(), `"msg":"stream ended"`) {
 		t.Errorf("the log has no stream record:\n%s", logs.String())
 	}
+}
+
+// TestSharedUpstreamRealAgent opens ten readers on the real agent and
+// checks that the dashboard reads the agent over one connection and that
+// every reader gets every numbered record once, in order.
+func TestSharedUpstreamRealAgent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds and runs the agent")
+	}
+	checkNoGoroutineLeak(t)
+	suite := loadSuite(t)
+
+	dir := t.TempDir()
+	logPath := filepath.Join(dir, "access.log")
+	if err := os.WriteFile(logPath, []byte(streamcheck.AccessLines(1, 10)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, agentToken := testauth.New()
+	proxy := newCountingProxy(t, startAgent(t, dir, logPath, agentToken))
+	authn, userToken := testauth.New()
+	dash := newDashboard(t, proxy.URL(), agentToken, authn, io.Discard)
+
+	readers := make([]*reader, 10)
+	for i := range readers {
+		readers[i] = openReader(t, suite, dash.URL, userToken)
+	}
+	appendLines(t, logPath, 11, 210)
+	for i, r := range readers {
+		r.expectLogs(t, fmt.Sprintf("R%d", i), 11, 210)
+	}
+	if n := proxy.Total(); n != 1 {
+		t.Errorf("the dashboard opened %d agent requests for 10 readers, want 1", n)
+	}
+	for _, r := range readers {
+		r.close()
+	}
+	waitFor(t, "the agent request to end after the grace period", 5*time.Second, func() bool { return proxy.Active() == 0 })
+	dash.Close()
 }
 
 // TestStreamRejectsWithoutCredentials checks that a caller without a valid
@@ -155,13 +199,19 @@ func streamPath(agent string) string { return "/api/v1/agents/" + agent + "/logs
 type dashboard struct {
 	*httptest.Server
 	client *agentclient.Client
+	stream *stream.Handler
+	done   chan struct{}
 	once   sync.Once
 }
 
+// Close stops the dashboard as a shutdown does: open streams end, the hubs
+// stop and their agent requests close.
 func (d *dashboard) Close() {
 	d.once.Do(func() {
+		close(d.done)
 		d.CloseClientConnections()
 		d.Server.Close()
+		d.stream.Hubs().Wait()
 		d.client.CloseIdleConnections()
 	})
 }
@@ -178,18 +228,18 @@ func newDashboard(t *testing.T, agentURL, agentToken string, authn *testauth.Aut
 		t.Fatal(err)
 	}
 	log := logging.New(logs, slog.LevelDebug)
-	h := httpapi.NewHandler(httpapi.Options{
+	done := make(chan struct{})
+	sh := stream.New(stream.Options{
+		Auth:         authn,
+		Agent:        &stream.Agent{ID: agentID, Client: client},
 		Logger:       log,
-		MaxBodyBytes: 1 << 20,
-		Stream: stream.New(stream.Options{
-			Auth:         authn,
-			Agent:        &stream.Agent{ID: agentID, Client: client},
-			Logger:       log,
-			PingInterval: time.Second,
-			MaxDuration:  time.Minute,
-		}),
+		PingInterval: time.Second,
+		MaxDuration:  time.Minute,
+		Hub:          stream.HubOptions{Grace: roundTripGrace},
+		Done:         done,
 	})
-	d := &dashboard{Server: httptest.NewServer(h), client: client}
+	h := httpapi.NewHandler(httpapi.Options{Logger: log, MaxBodyBytes: 1 << 20, Stream: sh})
+	d := &dashboard{Server: httptest.NewServer(h), client: client, stream: sh, done: done}
 	t.Cleanup(d.Close)
 	return d
 }
@@ -405,6 +455,7 @@ func startAgent(t *testing.T, dir, logPath, token string) string {
 type countingProxy struct {
 	srv    *httptest.Server
 	active atomic.Int64
+	total  atomic.Int64
 }
 
 func newCountingProxy(t *testing.T, target string) *countingProxy {
@@ -419,6 +470,7 @@ func newCountingProxy(t *testing.T, target string) *countingProxy {
 	rp.Transport = tr
 	p := &countingProxy{}
 	p.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p.total.Add(1)
 		p.active.Add(1)
 		defer p.active.Add(-1)
 		rp.ServeHTTP(w, r)
@@ -433,6 +485,7 @@ func newCountingProxy(t *testing.T, target string) *countingProxy {
 
 func (p *countingProxy) URL() string   { return p.srv.URL }
 func (p *countingProxy) Active() int64 { return p.active.Load() }
+func (p *countingProxy) Total() int64  { return p.total.Load() }
 
 // --- helpers --------------------------------------------------------------
 

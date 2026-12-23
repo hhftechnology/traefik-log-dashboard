@@ -1,91 +1,88 @@
 package stream
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
 	"errors"
-	"fmt"
-	"strconv"
-	"strings"
 )
 
-// cursor is a resume position. Its text form is
+// cursor is a resume position in an agent's hub: the client has every
+// event of hub run epoch up to and including seq. Its text form is base64url
+// of
 //
-//	c1-<agentId>-g<generation>-o<offset>[-s<skip>]
+//	version (1) | length of agentId (1) | agentId | epoch (8) | seq (8) | MAC (16)
 //
-// offset is a byte position the agent can read from, and skip the number of
-// records after it the client already has. Records from the same offset of
-// the same file come back in the same order, so skipping that many gives an
-// exact resume. Clients never parse cursors; the format can change with the
-// c prefix's version.
-//
-// The cursor is bound to its agent by the ID it holds. It is not signed yet:
-// it only ever points into a log the caller may already read.
+// where MAC is the first 16 bytes of HMAC-SHA256 over the bytes before it,
+// with a key the process draws at start. The agent ID is readable, so a
+// cursor of another agent is refused before any check of the MAC. A cursor
+// whose MAC does not verify was issued by an earlier process (or altered);
+// it cannot resume and counts as expired. Clients never parse cursors.
 type cursor struct {
-	agentID    string
-	generation int64
-	offset     int64
-	skip       int64
+	agentID string
+	epoch   uint64
+	seq     uint64
 }
 
 const (
-	cursorPrefix = "c1-"
-	maxSkip      = 1 << 31
+	cursorVersion = 1
+	macBytes      = 16
+	maxCursorLen  = 1024
 )
-
-func (c cursor) String() string {
-	s := fmt.Sprintf("%s%s-g%d-o%08d", cursorPrefix, c.agentID, c.generation, c.offset)
-	if c.skip > 0 {
-		s += fmt.Sprintf("-s%d", c.skip)
-	}
-	return s
-}
 
 var errCursor = errors.New("not a cursor of this server")
 
-// parseCursor reads a cursor's text form. Its parts are taken from the
-// right, so an agent ID with dashes cannot be confused with them.
-func parseCursor(s string) (cursor, error) {
-	if len(s) > 1024 || !strings.HasPrefix(s, cursorPrefix) {
-		return cursor{}, errCursor
-	}
-	parts := strings.Split(s[len(cursorPrefix):], "-")
-	var c cursor
-	if last := parts[len(parts)-1]; strings.HasPrefix(last, "s") {
-		n, ok := number(last[1:])
-		if !ok || n < 1 || n > maxSkip {
-			return cursor{}, errCursor
-		}
-		c.skip = n
-		parts = parts[:len(parts)-1]
-	}
-	if len(parts) < 3 {
-		return cursor{}, errCursor
-	}
-	off, okOff := number(strings.TrimPrefix(parts[len(parts)-1], "o"))
-	gen, okGen := number(strings.TrimPrefix(parts[len(parts)-2], "g"))
-	if !strings.HasPrefix(parts[len(parts)-1], "o") || !strings.HasPrefix(parts[len(parts)-2], "g") ||
-		!okOff || !okGen || gen < 1 {
-		return cursor{}, errCursor
-	}
-	c.offset, c.generation = off, gen
-	c.agentID = strings.Join(parts[:len(parts)-2], "-")
-	if !validID(c.agentID) {
-		return cursor{}, errCursor
-	}
-	return c, nil
+// signer issues and checks cursors with one process key.
+type signer struct {
+	key [32]byte
 }
 
-// number reads 1 to 18 decimal digits, so it cannot overflow int64.
-func number(s string) (int64, bool) {
-	if s == "" || len(s) > 18 {
-		return 0, false
+func newSigner() *signer {
+	s := &signer{}
+	_, _ = rand.Read(s.key[:]) // crypto/rand.Read never fails
+	return s
+}
+
+func (k *signer) mac(b []byte) []byte {
+	m := hmac.New(sha256.New, k.key[:])
+	m.Write(b)
+	return m.Sum(nil)[:macBytes]
+}
+
+func (k *signer) encode(c cursor) string {
+	b := make([]byte, 0, 2+len(c.agentID)+16+macBytes)
+	b = append(b, cursorVersion, byte(len(c.agentID)))
+	b = append(b, c.agentID...)
+	b = binary.BigEndian.AppendUint64(b, c.epoch)
+	b = binary.BigEndian.AppendUint64(b, c.seq)
+	b = append(b, k.mac(b)...)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// decode reads a cursor and reports whether this process issued it. An
+// error means the text is not a cursor at all.
+func (k *signer) decode(s string) (c cursor, issued bool, err error) {
+	if s == "" || len(s) > maxCursorLen {
+		return cursor{}, false, errCursor
 	}
-	for i := 0; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return 0, false
-		}
+	b, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil || len(b) < 2 || b[0] != cursorVersion {
+		return cursor{}, false, errCursor
 	}
-	n, err := strconv.ParseInt(s, 10, 64)
-	return n, err == nil
+	n := int(b[1])
+	if len(b) != 2+n+16+macBytes {
+		return cursor{}, false, errCursor
+	}
+	body := b[:2+n+16]
+	c.agentID = string(b[2 : 2+n])
+	if !validID(c.agentID) {
+		return cursor{}, false, errCursor
+	}
+	c.epoch = binary.BigEndian.Uint64(b[2+n:])
+	c.seq = binary.BigEndian.Uint64(b[2+n+8:])
+	return c, hmac.Equal(k.mac(body), b[2+n+16:]), nil
 }
 
 // validID applies the contract's Id pattern, ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$.

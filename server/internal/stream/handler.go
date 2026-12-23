@@ -1,10 +1,12 @@
 // Package stream serves GET /api/v1/agents/{agentId}/logs/stream: it signs
-// the caller in, opens the agent's v3 log stream for each request and
-// translates it into the v1 events of api/events/ (log, checkpoint, end,
-// error), flushing as it goes.
+// the caller in, subscribes it to the agent's hub and writes the v1 events
+// of api/events/ (log, checkpoint, gap, end, error), flushing as it goes.
 //
-// One reader means one agent request: the shared fan-out comes with T11.4,
-// the agent registry with T11.1 and per-agent permissions with T09.6.
+// Each agent has one hub (hub.go): one connection to the agent's v1 stream,
+// shared by every subscriber, each with its own bounded position in a
+// shared ring of recent events (subscriber.go). A slow reader skips ahead
+// with a gap and never stalls the others. The agent registry comes with
+// T11.1, per-agent permissions with T09.6.
 package stream
 
 import (
@@ -15,6 +17,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
@@ -28,27 +31,22 @@ import (
 const (
 	DefaultPingInterval = 15 * time.Second
 	DefaultMaxDuration  = 30 * time.Minute
+	// DefaultWriteTimeout ends a stream whose client takes this long to
+	// accept one write.
+	DefaultWriteTimeout = 30 * time.Second
 	// retryAfter is what an end event asks a client to wait before it
 	// reconnects.
 	retryAfter = time.Second
-	// maxPending bounds the records held while waiting for the agent's
-	// cursor event, which follows every batch.
-	maxPending = 100_000
+	// batchEvents is how many events one read takes before a flush.
+	batchEvents = 256
 )
 
-// The legacy agent stream has no source ID, path or generation, so every
-// record names the one access log it reads. T10.x puts the real ones on the
-// wire.
-const (
-	legacySourceID   = "access"
-	legacySourcePath = "access.log"
-	legacyGeneration = 1
-)
-
-// Agent is the one agent this packet streams from.
+// Agent is an agent the dashboard streams from.
 type Agent struct {
 	ID     string
 	Client *agentclient.Client
+	// open replaces Client in tests.
+	open opener
 }
 
 // Options configure New.
@@ -61,19 +59,25 @@ type Options struct {
 	// Logger receives one record per stream; nil discards them.
 	Logger *slog.Logger
 	// Done closes when the server starts shutting down. Open streams then
-	// send end with reason server_shutdown.
+	// send end with reason server_shutdown, and the hubs stop.
 	Done <-chan struct{}
 	// PingInterval is how often a comment line goes out while nothing else
-	// does. MaxDuration ends a stream with reason timeout.
+	// does. MaxDuration ends a stream with reason timeout. WriteTimeout
+	// ends a stream whose client stops accepting data.
 	PingInterval time.Duration
 	MaxDuration  time.Duration
+	WriteTimeout time.Duration
+	// Hub configures the per-agent hubs; its Logger and Done default to
+	// these options'.
+	Hub HubOptions
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 }
 
 // Handler serves the stream operation.
 type Handler struct {
-	o Options
+	o    Options
+	hubs *Hubs
 }
 
 // New returns the handler.
@@ -90,20 +94,38 @@ func New(o Options) *Handler {
 	if o.MaxDuration <= 0 {
 		o.MaxDuration = DefaultMaxDuration
 	}
+	if o.WriteTimeout <= 0 {
+		o.WriteTimeout = DefaultWriteTimeout
+	}
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	return &Handler{o: o}
+	if o.Hub.Logger == nil {
+		o.Hub.Logger = o.Logger
+	}
+	if o.Hub.Done == nil {
+		o.Hub.Done = o.Done
+	}
+	if o.Hub.Now == nil {
+		o.Hub.Now = o.Now
+	}
+	return &Handler{o: o, hubs: NewHubs(o.Hub)}
 }
+
+// Hubs returns the handler's hubs, for the ingest subscriber (T12.1), the
+// agent registry (T11.1) and diagnostics.
+func (h *Handler) Hubs() *Hubs { return h.hubs }
 
 // Error codes of the contract this handler writes.
 const (
 	codeUnauthorized      = "unauthorized"
 	codeNotFound          = "not_found"
 	codeCursorInvalid     = "cursor_invalid"
+	codeCursorExpired     = "cursor_expired"
 	codeAgentUnreachable  = "agent_unreachable"
 	codeAgentIncompatible = "agent_incompatible"
 	codeUnavailable       = "unavailable"
+	codeSlowConsumer      = "slow_consumer"
 )
 
 // StreamAgentLogs implements httpapi.StreamHandler.
@@ -120,28 +142,24 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 		return
 	}
 
-	var resume *cursor
+	var so SubscribeOptions
 	if raw := pickCursor(params); raw != "" {
-		c, err := parseCursor(raw)
-		if err != nil || c.agentID != agent.ID || c.generation != legacyGeneration {
+		c, issued, err := h.hubs.signer.decode(raw)
+		if err != nil || c.agentID != agent.ID {
 			httpapi.WriteError(w, r, http.StatusBadRequest, codeCursorInvalid,
 				"The cursor was not issued for this agent's stream.", nil)
 			return
 		}
-		resume = &c
+		so.from, so.issued = &c, issued
 	}
 
-	// A stream outlives the server's write timeout.
+	// A stream outlives the server's write timeout; each write gets its own.
 	if err := httpapi.LiftWriteDeadline(w); err != nil {
 		httpapi.WriteError(w, r, http.StatusInternalServerError, "internal", "The server cannot stream on this connection.", nil)
 		return
 	}
 
-	position := agentclient.FromEnd
-	if resume != nil {
-		position = resume.offset
-	}
-	upstream, err := agent.Client.StreamAccessLogs(r.Context(), position)
+	sub, err := h.hubs.Subscribe(r.Context(), agent, so)
 	if err != nil {
 		if r.Context().Err() != nil {
 			return
@@ -149,29 +167,27 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 		h.writeUpstreamError(w, r, err)
 		return
 	}
+	defer sub.Close()
 
 	s := &session{
-		w:        w,
-		rc:       http.NewResponseController(w),
-		agentID:  agent.ID,
-		reqID:    httpapi.RequestIDFrom(r.Context()),
-		now:      h.o.Now,
-		start:    -1,
-		lastOff:  -1,
-		upstream: upstream,
+		w:       w,
+		rc:      http.NewResponseController(w),
+		o:       h.o,
+		signer:  h.hubs.signer,
+		sub:     sub,
+		agentID: agent.ID,
+		reqID:   httpapi.RequestIDFrom(r.Context()),
+		buf:     make([]event, 0, batchEvents),
 	}
-	if resume != nil {
-		s.start = resume.offset
-		s.skip = resume.skip
-	}
-	reason := s.run(r.Context(), h.o, resume)
+	reason := s.run(r.Context())
 	h.o.Logger.LogAttrs(r.Context(), slog.LevelInfo, "stream ended",
 		slog.String("request_id", s.reqID),
 		slog.String("principal", principal.ID),
 		slog.String("agent_id", agent.ID),
 		slog.String("reason", reason),
 		slog.Int64("records", s.seq),
-		slog.Bool("resumed", resume != nil),
+		slog.Int("gaps", s.gaps),
+		slog.Bool("resumed", so.from != nil),
 	)
 }
 
@@ -186,10 +202,12 @@ func pickCursor(p gen.StreamAgentLogsParams) string {
 	return ""
 }
 
-// writeUpstreamError answers a stream the agent would not open.
+// writeUpstreamError answers a stream that could not start.
 func (h *Handler) writeUpstreamError(w http.ResponseWriter, r *http.Request, err error) {
 	var se *agentclient.StatusError
 	switch {
+	case errors.Is(err, ErrShutdown):
+		httpapi.WriteError(w, r, http.StatusServiceUnavailable, codeUnavailable, "The server is shutting down.", nil)
 	case errors.As(err, &se) && (se.Status == http.StatusTooManyRequests || se.Status == http.StatusServiceUnavailable):
 		httpapi.WriteError(w, r, http.StatusServiceUnavailable, codeUnavailable,
 			"The agent has too many open streams. Try again later.", map[string]any{"agentStatus": se.Status})
@@ -213,53 +231,27 @@ func (h *Handler) writeUpstreamError(w http.ResponseWriter, r *http.Request, err
 
 // session is one open stream.
 type session struct {
-	w        http.ResponseWriter
-	rc       *http.ResponseController
-	agentID  string
-	reqID    string
-	now      func() time.Time
-	upstream *agentclient.Stream
+	w       http.ResponseWriter
+	rc      *http.ResponseController
+	o       Options
+	signer  *signer
+	sub     *Subscriber
+	agentID string
+	reqID   string
+	buf     []event
 
-	seq     int64       // last log seq sent
-	start   int64       // byte offset the current batch starts at; -1 unknown
-	skip    int64       // records still to skip after a resume
-	pending []legacyLog // records of the batch, waiting for its cursor
-	lastID  string      // last cursor sent as a frame id
-	lastOff int64       // last offset sent
-	wrote   bool        // an event was written since the last ping tick
+	epoch  uint64
+	seq    int64  // last log seq sent on this connection
+	gaps   int    // gap events sent
+	lastID string // last cursor sent as a frame id
+	wrote  bool   // an event was written since the last ping tick
 }
 
-type upstreamItem struct {
-	f   agentclient.Frame
-	err error
-}
-
-// run writes the stream until it ends and says why. It closes the agent
-// request and waits for its reader before it returns.
-func (s *session) run(ctx context.Context, o Options, resume *cursor) string {
-	stop := make(chan struct{})
-	items := make(chan upstreamItem)
-	readerDone := make(chan struct{})
-	defer func() {
-		close(stop)
-		_ = s.upstream.Close()
-		<-readerDone
-	}()
-	go func() {
-		defer close(readerDone)
-		for {
-			f, err := s.upstream.Next()
-			select {
-			case items <- upstreamItem{f, err}:
-			case <-stop:
-				return
-			}
-			if err != nil {
-				return
-			}
-		}
-	}()
-
+// run writes the stream until it ends and says why.
+func (s *session) run(ctx context.Context) string {
+	epoch, at, expired := s.sub.start()
+	s.epoch = epoch
+	s.arm()
 	h := s.w.Header()
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
@@ -267,23 +259,25 @@ func (s *session) run(ctx context.Context, o Options, resume *cursor) string {
 	h.Set("X-Content-Type-Options", "nosniff")
 	s.w.WriteHeader(http.StatusOK)
 	s.comment("stream opened")
-	if resume != nil {
-		s.checkpoint(resume.String())
+	if expired {
+		s.errorEvent(codeCursorExpired, "The resume position is no longer available.")
+		s.gap(gapEvent("cursor_expired"))
 	}
+	s.checkpoint(at)
 	if s.flush() != nil {
 		return "client-gone"
 	}
 
-	ping := time.NewTicker(o.PingInterval)
+	ping := time.NewTicker(s.o.PingInterval)
 	defer ping.Stop()
-	limit := time.NewTimer(o.MaxDuration)
+	limit := time.NewTimer(s.o.MaxDuration)
 	defer limit.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return "client-gone"
-		case <-o.Done:
+		case <-s.o.Done:
 			s.end("server_shutdown")
 			return "server-shutdown"
 		case <-limit.C:
@@ -291,134 +285,90 @@ func (s *session) run(ctx context.Context, o Options, resume *cursor) string {
 			return "max-duration"
 		case <-ping.C:
 			if !s.wrote {
+				s.arm()
 				s.comment("ping")
 				if s.flush() != nil {
 					return "client-gone"
 				}
 			}
 			s.wrote = false
-		case it := <-items:
-			if it.err != nil {
-				return s.upstreamFailed(ctx, it.err)
-			}
-			done, reason := s.handle(it.f)
-			if s.flush() != nil {
-				return "client-gone"
-			}
-			if done {
+		case <-s.sub.Wake():
+			if reason := s.drain(); reason != "" {
 				return reason
 			}
+		case <-s.sub.Done():
+			// Events stored before the end still go out.
+			if reason := s.drain(); reason != "" {
+				return reason
+			}
+			return s.ended(s.sub.Err())
 		}
 	}
 }
 
-// handle takes one legacy frame. It reports whether the stream is over.
-func (s *session) handle(f agentclient.Frame) (bool, string) {
-	switch f.Event {
-	case "log":
-		var l legacyLog
-		if err := json.Unmarshal([]byte(f.Data), &l); err != nil || len(s.pending) >= maxPending {
-			s.errorEvent(codeAgentIncompatible, "The agent sent a log record this dashboard cannot read.")
-			return true, "agent-incompatible"
+// drain writes what the subscriber has, flushing after each read. It
+// returns a reason when the stream is over.
+func (s *session) drain() string {
+	for {
+		evs, ov := s.sub.read(s.buf)
+		if ov == nil && len(evs) == 0 {
+			return ""
 		}
-		s.pending = append(s.pending, l)
-	case "cursor":
-		var c struct {
-			Position *int64 `json:"position"`
+		s.arm()
+		if ov != nil {
+			s.gap(ov.gap)
+			if ov.slow {
+				s.errorEvent(codeSlowConsumer, "The client read too slowly and fell behind twice.")
+				_ = s.flush()
+				return "slow-consumer"
+			}
 		}
-		if err := json.Unmarshal([]byte(f.Data), &c); err != nil || c.Position == nil || *c.Position < 0 {
-			s.errorEvent(codeAgentIncompatible, "The agent sent a position this dashboard cannot read.")
-			return true, "agent-incompatible"
+		for i := range evs {
+			ev := &evs[i]
+			switch ev.kind {
+			case kindLog:
+				s.seq++
+				id := s.cursor(ev.seq)
+				s.raw("log", id, `{"seq":`+strconv.FormatInt(s.seq, 10), ev.body)
+			case kindCheckpoint:
+				s.checkpoint(ev.seq)
+			case kindGap:
+				s.gap(*ev)
+			}
 		}
-		s.batch(*c.Position)
-	case "end":
-		s.end("timeout")
-		return true, "agent-timeout"
+		if s.flush() != nil {
+			return "client-gone"
+		}
 	}
-	return false, ""
 }
 
-// batch sends the records held since the last cursor, then a checkpoint at
-// end, the byte position after them.
-//
-// The legacy agent sends no per-record offset. A record's offset is set to
-// end minus the records after it in the batch: each record took at least
-// one byte, so this is at or above its real offset, below end, and goes up
-// through the stream. A record's id resumes exactly: the batch start and how
-// many records of the batch to skip. Only when the start is unknown, in the
-// first batch of a stream opened at the end of the log, the id resumes after
-// the whole batch, which the dashboard sends in one write.
-func (s *session) batch(end int64) {
-	n := int64(len(s.pending))
-	for i := range s.pending {
-		l := &s.pending[i]
-		if s.skip > 0 {
-			s.skip--
-			continue
-		}
-		if !l.isAccess() {
-			continue
-		}
-		off := max(end-n+int64(i), s.lastOff+1, 0)
-		id := cursor{agentID: s.agentID, generation: legacyGeneration, offset: end}
-		if s.start >= 0 {
-			id = cursor{agentID: s.agentID, generation: legacyGeneration, offset: s.start, skip: int64(i) + 1}
-		}
-		s.seq++
-		s.lastOff = off
-		s.frame("log", id.String(), logEvent{
-			Seq:     s.seq,
-			AgentID: s.agentID,
-			Source:  logSource{ID: legacySourceID, Path: legacySourcePath, Generation: legacyGeneration},
-			Offset:  off,
-			Record:  l.toRecord(),
-		})
-	}
-	s.pending = s.pending[:0]
-	s.start = end
-	s.checkpoint(cursor{agentID: s.agentID, generation: legacyGeneration, offset: end}.String())
-}
-
-// upstreamFailed ends the stream after the agent request broke: an error
-// event, then the connection closes. A client that left is not written to.
-func (s *session) upstreamFailed(ctx context.Context, err error) string {
-	if ctx.Err() != nil {
-		return "client-gone"
-	}
-	var reason string
+// ended closes a stream the hub ended.
+func (s *session) ended(err error) string {
 	switch {
-	case errors.Is(err, agentclient.ErrIncompatible):
-		s.errorEvent(codeAgentIncompatible, "The agent sent more than this dashboard accepts in one event.")
-		reason = "agent-incompatible"
-	case errors.Is(err, agentclient.ErrIdleTimeout):
-		s.errorEvent(codeAgentUnreachable, "The agent stopped sending.")
-		reason = "agent-idle"
-	case errors.Is(err, io.EOF):
-		s.errorEvent(codeAgentUnreachable, "The agent closed the stream.")
-		reason = "agent-closed"
+	case errors.Is(err, ErrShutdown):
+		s.end("server_shutdown")
+		return "server-shutdown"
+	case errors.Is(err, ErrAgentRemoved):
+		s.errorEvent(codeNotFound, "The agent was removed.")
+		_ = s.flush()
+		return "agent-removed"
+	}
+	var se *agentclient.StatusError
+	switch {
+	case errors.As(err, &se) && (se.Status == http.StatusUnauthorized || se.Status == http.StatusForbidden):
+		s.errorEvent(codeAgentUnreachable, "The agent refused the dashboard's credentials.")
 	default:
-		s.errorEvent(codeAgentUnreachable, "The connection to the agent broke.")
-		reason = "agent-broken"
+		s.errorEvent(codeAgentIncompatible, "The agent sent something this dashboard cannot read.")
 	}
 	_ = s.flush()
-	return reason
+	return "agent-error"
+}
+
+func (s *session) cursor(seq uint64) string {
+	return s.signer.encode(cursor{agentID: s.agentID, epoch: s.epoch, seq: seq})
 }
 
 // --- events -------------------------------------------------------------
-
-type logSource struct {
-	ID         string `json:"id"`
-	Path       string `json:"path"`
-	Generation int64  `json:"generation"`
-}
-
-type logEvent struct {
-	Seq     int64     `json:"seq"`
-	AgentID string    `json:"agentId"`
-	Source  logSource `json:"source"`
-	Offset  int64     `json:"offset"`
-	Record  logRecord `json:"record"`
-}
 
 type checkpointEvent struct {
 	Seq     int64        `json:"seq"`
@@ -439,13 +389,20 @@ type errorEvent struct {
 	RequestID string `json:"requestId"`
 }
 
-func (s *session) checkpoint(id string) {
+func (s *session) checkpoint(seq uint64) {
+	id := s.cursor(seq)
 	s.frame("checkpoint", id, checkpointEvent{
-		Seq: s.seq, Cursor: id, AgentID: s.agentID, At: apitime.New(s.now().UTC().Truncate(time.Millisecond)),
+		Seq: s.seq, Cursor: id, AgentID: s.agentID, At: apitime.New(s.o.Now().UTC().Truncate(time.Millisecond)),
 	})
 }
 
+func (s *session) gap(ev event) {
+	s.gaps++
+	s.raw("gap", "", `{"reason":"`+ev.reason+`","afterSeq":`+strconv.FormatInt(s.seq, 10), ev.body)
+}
+
 func (s *session) end(reason string) {
+	s.arm()
 	retry := retryAfter.Milliseconds()
 	ev := endEvent{Reason: reason, RetryAfterMs: &retry}
 	if s.lastID != "" {
@@ -467,7 +424,12 @@ func (s *session) frame(event, id string, data any) {
 		// Every event type marshals; a failure here is a programming error.
 		panic(fmt.Sprintf("stream: marshal %s event: %v", event, err))
 	}
-	buf := make([]byte, 0, len(b)+len(id)+len(event)+24)
+	s.raw(event, id, "", b)
+}
+
+// raw writes one event whose data is head followed by body.
+func (s *session) raw(event, id, head string, body []byte) {
+	buf := make([]byte, 0, len(head)+len(body)+len(id)+len(event)+24)
 	if id != "" {
 		buf = append(buf, "id: "...)
 		buf = append(buf, id...)
@@ -477,7 +439,8 @@ func (s *session) frame(event, id string, data any) {
 	buf = append(buf, "event: "...)
 	buf = append(buf, event...)
 	buf = append(buf, "\ndata: "...)
-	buf = append(buf, b...)
+	buf = append(buf, head...)
+	buf = append(buf, body...)
 	buf = append(buf, "\n\n"...)
 	_, _ = s.w.Write(buf)
 	s.wrote = true
@@ -485,6 +448,12 @@ func (s *session) frame(event, id string, data any) {
 
 func (s *session) comment(text string) {
 	_, _ = io.WriteString(s.w, ": "+text+"\n\n")
+}
+
+// arm gives the writes that follow WriteTimeout to complete, so a client
+// that stops reading cannot hold the stream open.
+func (s *session) arm() {
+	_ = s.rc.SetWriteDeadline(time.Now().Add(s.o.WriteTimeout))
 }
 
 // flush sends what was written. An error means the client is gone.
