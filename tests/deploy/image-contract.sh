@@ -13,9 +13,9 @@
 #     shell, wget or curl;
 #   - the OCI labels source, revision, version and licenses are set;
 #   - the filesystem holds no shell, wget, curl, Node runtime or
-#     node_modules, no database file, no .env file, no agent or editor
-#     folders (.claude, .agents, .codex, .omc), no CLAUDE.md or AGENTS.md,
-#     and no mobile/ or docs/ folder;
+#     node_modules, no database file, no hidden file or folder (which
+#     covers .env files and tool or editor folders), no Markdown file, and
+#     no mobile/ or docs/ folder;
 #   - the binary is built for the image's own platform (read with file).
 # An image for the machine's own platform is also started:
 #   - "IMAGE healthcheck --help" and "IMAGE version" exit 0 with a read-only
@@ -101,12 +101,14 @@ created=$(docker create --label tld-v4-test "$image")
 containers+=("$created")
 docker export "$created" | tar -t | sed 's|^\./||; s|/$||' >"$work/files"
 forbidden='(^|/)(sh|bash|ash|busybox|wget|curl|node|nodejs|npm|npx|pnpm|yarn|corepack)$'
-forbidden+='|(^|/)(node_modules|\.claude|\.agents|\.codex|\.omc|mobile|docs)(/|$)'
-forbidden+='|(^|/)(CLAUDE|AGENTS)\.md$|(^|/)\.env(\..*)?$'
-forbidden+='|\.db(-wal|-shm|-journal)?$|\.sqlite[^/]*$|\.node$'
-found=$(grep -E "$forbidden" "$work/files" | head -20 || true)
+forbidden+='|(^|/)(node_modules|mobile|docs)(/|$)'
+# Any hidden name, except the empty marker Docker itself adds to every
+# container's root.
+forbidden+='|(^|/)\.[^/]'
+forbidden+='|\.[mM][dD]$|\.db(-wal|-shm|-journal)?$|\.sqlite[^/]*$|\.node$'
+found=$(grep -E "$forbidden" "$work/files" | grep -vx '\.dockerenv' | head -20 || true)
 if [[ -z $found ]]; then
-  ok "no shell, download tool, Node file, database, .env or tool folder ($(wc -l <"$work/files") paths)"
+  ok "no shell, download tool, Node file, database, hidden or Markdown file ($(wc -l <"$work/files") paths)"
 else
   fail "the image holds files it must not" "$found"
 fi
