@@ -58,6 +58,10 @@
             "integration_id": 15368
           },
           {
+            "context": "checks / go (tests/load)",
+            "integration_id": 15368
+          },
+          {
             "context": "checks / web",
             "integration_id": 15368
           },
