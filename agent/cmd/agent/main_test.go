@@ -1,11 +1,20 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/config"
@@ -273,6 +282,197 @@ func TestLegacyRouteAliases(t *testing.T) {
 			}
 		})
 	}
+}
+
+// shutdownConfig is an agent config on a free port with its own state
+// directory.
+func shutdownConfig(t *testing.T) *config.Config {
+	t.Helper()
+	root := t.TempDir()
+	stateDir := filepath.Join(root, "data", "v4", "agent")
+	return &config.Config{
+		Port:                    "0",
+		AccessPath:              "/tmp/test-access.log",
+		ErrorPath:               "/tmp/test-error.log",
+		StateDir:                stateDir,
+		CheckpointFile:          filepath.Join(stateDir, state.CheckpointFileName),
+		LegacyPositionFile:      filepath.Join(root, "data", ".position"),
+		CheckpointFlushInterval: time.Hour,
+		ShutdownTimeout:         5 * time.Second,
+		StreamBatchLines:        10,
+		StreamFlushIntervalMS:   20,
+		StreamMaxClients:        5,
+		StreamMaxDurationSec:    300,
+		StreamMaxBytesPerBatch:  64 * 1024,
+		RateLimitRPM:            0,
+		MonitorInterval:         2000,
+	}
+}
+
+var testSource = state.Source{Path: "/tmp/test-access.log", Device: 1, Inode: 2, Generation: 1}
+
+// TestFlushOnShutdown starts the agent with an open stream and a checkpoint
+// that the hourly writer has not written, stops it with a signal and checks
+// it returns 0 well inside the timeout with the checkpoint on disk.
+func TestFlushOnShutdown(t *testing.T) {
+	cfg := shutdownConfig(t)
+	quit := make(chan os.Signal, 2)
+	ready := make(chan net.Addr, 1)
+	code := make(chan int, 1)
+	go func() {
+		code <- run(cfg, quit, func(sm *state.StateManager, addr net.Addr) {
+			if err := sm.Checkpoints().Commit(state.ReaderDashboardIngest, testSource, 1234, 5); err != nil {
+				t.Errorf("Commit: %v", err)
+			}
+			ready <- addr
+		})
+	}()
+	addr := <-ready
+
+	// An open stream must not hold the shutdown.
+	resp, err := http.Get(fmt.Sprintf("http://%s/api/logs/stream", addr)) //nolint:noctx // ended by the shutdown
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close() //nolint:errcheck // test
+	if _, err := bufio.NewReader(resp.Body).ReadString('\n'); err != nil {
+		t.Fatalf("stream did not start: %v", err)
+	}
+
+	start := time.Now()
+	quit <- syscall.SIGTERM
+	select {
+	case c := <-code:
+		if c != 0 {
+			t.Fatalf("exit code %d, want 0", c)
+		}
+	case <-time.After(cfg.ShutdownTimeout + time.Second):
+		t.Fatal("the agent did not stop within the shutdown timeout")
+	}
+	t.Logf("stopped in %v with a stream open", time.Since(start))
+	assertCheckpoint(t, cfg.CheckpointFile, 1234)
+}
+
+func assertCheckpoint(t *testing.T, path string, want int64) {
+	t.Helper()
+	data, err := os.ReadFile(path) //nolint:gosec // test file
+	if err != nil {
+		t.Fatalf("checkpoint not flushed: %v", err)
+	}
+	var f struct {
+		Version     int                `json:"version"`
+		Checkpoints []state.Checkpoint `json:"checkpoints"`
+	}
+	if err := json.Unmarshal(data, &f); err != nil || f.Version != state.CheckpointFormatVersion || len(f.Checkpoints) != 1 || f.Checkpoints[0].Offset != want {
+		t.Fatalf("checkpoint file %s (%v), want one checkpoint at %d", data, err, want)
+	}
+}
+
+// TestSecondSignalForcesExit keeps the graceful stop waiting on a client
+// that opened a connection and sent nothing, then checks a second signal
+// ends the agent at once with a non-zero code.
+func TestSecondSignalForcesExit(t *testing.T) {
+	cfg := shutdownConfig(t)
+	cfg.ShutdownTimeout = time.Minute
+	quit := make(chan os.Signal, 2)
+	ready := make(chan net.Addr, 1)
+	code := make(chan int, 1)
+	go func() {
+		code <- run(cfg, quit, func(_ *state.StateManager, addr net.Addr) { ready <- addr })
+	}()
+	conn, err := net.Dial("tcp", (<-ready).String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close() //nolint:errcheck // test
+	quit <- syscall.SIGTERM
+	select {
+	case c := <-code:
+		t.Fatalf("the agent stopped (%d) while a connection was still new", c)
+	case <-time.After(300 * time.Millisecond):
+	}
+	start := time.Now()
+	quit <- syscall.SIGINT
+	select {
+	case c := <-code:
+		if c == 0 {
+			t.Fatal("a forced exit must not report success")
+		}
+		t.Logf("forced exit %v after the second signal", time.Since(start))
+	case <-time.After(2 * time.Second):
+		t.Fatal("the second signal did not end the agent")
+	}
+}
+
+// TestSIGTERMFlushesCheckpoint runs the agent as a real process, sends it
+// SIGTERM and checks it exits 0 within the shutdown timeout with the
+// checkpoint written.
+func TestSIGTERMFlushesCheckpoint(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs SIGTERM")
+	}
+	if os.Getenv(agentHelperEnv) != "" {
+		t.Skip("helper")
+	}
+	root := t.TempDir()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestAgentHelperProcess$", "-test.count=1") //nolint:gosec // the test binary itself
+	cmd.Env = append(os.Environ(), agentHelperEnv+"="+root)
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	sc := bufio.NewScanner(out)
+	for sc.Scan() {
+		if sc.Text() == "ready" {
+			break
+		}
+	}
+	start := time.Now()
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		for sc.Scan() {
+		}
+		done <- cmd.Wait()
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("agent exited with %v", err)
+		}
+	case <-time.After(15 * time.Second):
+		_ = cmd.Process.Kill()
+		t.Fatal("the agent did not exit within the shutdown timeout")
+	}
+	t.Logf("exited %v after SIGTERM", time.Since(start))
+	assertCheckpoint(t, filepath.Join(root, "data", "v4", "agent", state.CheckpointFileName), 4321)
+}
+
+const agentHelperEnv = "TLD_AGENT_SIGTERM_ROOT"
+
+// TestAgentHelperProcess is the agent process for TestSIGTERMFlushesCheckpoint.
+func TestAgentHelperProcess(t *testing.T) {
+	root := os.Getenv(agentHelperEnv)
+	if root == "" {
+		t.Skip("helper for TestSIGTERMFlushesCheckpoint")
+	}
+	cfg := shutdownConfig(t)
+	cfg.StateDir = filepath.Join(root, "data", "v4", "agent")
+	cfg.CheckpointFile = filepath.Join(cfg.StateDir, state.CheckpointFileName)
+	cfg.LegacyPositionFile = filepath.Join(root, "data", ".position")
+	cfg.ShutdownTimeout = 10 * time.Second
+	quit := make(chan os.Signal, 2)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	code := run(cfg, quit, func(sm *state.StateManager, _ net.Addr) {
+		_ = sm.Checkpoints().Commit(state.ReaderDashboardIngest, testSource, 4321, 1)
+		fmt.Println("ready")
+	})
+	os.Exit(code)
 }
 
 func TestMain(m *testing.M) {

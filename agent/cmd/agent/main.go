@@ -2,13 +2,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo"
@@ -71,6 +74,17 @@ func main() {
 		logger.Log.Fatalf("Invalid configuration: %v", err)
 	}
 
+	// Two slots: the first signal starts a graceful stop, a second one
+	// forces the exit.
+	quit := make(chan os.Signal, 2)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	os.Exit(run(cfg, quit, nil))
+}
+
+// run starts the agent and serves until a signal arrives on quit, then stops
+// gracefully and returns the exit code. ready, when set, is called once the
+// listener is open.
+func run(cfg *config.Config, quit <-chan os.Signal, ready func(*state.StateManager, net.Addr)) int {
 	logger.Log.Printf("Starting Traefik Log Dashboard Agent %s (commit %s, built %s)", buildinfo.Version, buildinfo.Commit, buildinfo.BuildTime)
 	logger.Log.Printf("Access Log Path: %s", cfg.AccessPath)
 	logger.Log.Printf("Error Log Path: %s", cfg.ErrorPath)
@@ -89,16 +103,100 @@ func main() {
 	// position file is only checked for, never read or written.
 	st, err := openState(context.Background(), cfg)
 	if err != nil {
-		logger.Log.Fatalf("Cannot start: %v", err)
+		logger.Log.Printf("Cannot start: %v", err)
+		return 1
 	}
 
-	// Initialize state manager
-	stateManager := state.NewStateManager(cfg)
+	// Open the checkpoints in the v4 state directory. A corrupt file is
+	// left as it is; durable readers then stay stopped and the status
+	// payload says why.
+	stateManager, err := state.Open(cfg)
+	if err != nil {
+		logger.Log.Printf("Cannot start: %v", err)
+		return 1
+	}
+	if s := stateManager.CheckpointStatus(); s != nil && s.State == state.CheckpointStateCorrupt {
+		logger.Log.Printf("Warning: %s: %v", stateManager.Checkpoints().Path(), state.ErrCheckpointCorrupt)
+	}
 
 	// Initialize route handler
 	handler := routes.NewHandler(cfg, stateManager)
 	handler.SetMigration(routes.Migration{LegacyDetected: st.LegacyDetected(), Notice: statedir.NoticeText})
 
+	// Handlers get a base context that is cancelled when the agent stops,
+	// so open streams end instead of holding the shutdown.
+	baseCtx, cancelBase := context.WithCancel(context.Background())
+	defer cancelBase()
+	server := &http.Server{
+		Addr:        ":" + cfg.Port,
+		Handler:     buildMux(cfg, handler, authenticator),
+		BaseContext: func(net.Listener) context.Context { return baseCtx },
+	}
+
+	ln, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		logger.Log.Printf("Server error: %v", err)
+		_ = stateManager.Close(context.Background())
+		return 1
+	}
+	serveErr := make(chan error, 1)
+	go func() {
+		logger.Log.Printf("Server listening on port %s", cfg.Port)
+		serveErr <- server.Serve(ln)
+	}()
+	if ready != nil {
+		ready(stateManager, ln.Addr())
+	}
+
+	select {
+	case <-quit:
+	case err := <-serveErr:
+		if !errors.Is(err, http.ErrServerClosed) {
+			logger.Log.Printf("Server error: %v", err)
+			_ = stateManager.Close(context.Background())
+			return 1
+		}
+	}
+	return shutdown(server, cancelBase, stateManager, cfg.ShutdownTimeout, quit)
+}
+
+// shutdown stops accepting requests, ends open ones, then flushes the
+// checkpoints, all within timeout. A second signal exits at once.
+func shutdown(server *http.Server, cancelBase context.CancelFunc, sm *state.StateManager, timeout time.Duration, quit <-chan os.Signal) int {
+	logger.Log.Printf("Shutting down server...")
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	done := make(chan int, 1)
+	go func() {
+		code := 0
+		shutErr := make(chan error, 1)
+		go func() { shutErr <- server.Shutdown(ctx) }()
+		cancelBase()
+		if err := <-shutErr; err != nil {
+			logger.Log.Printf("Server did not stop in time: %v", err)
+			_ = server.Close()
+			code = 1
+		}
+		if err := sm.Close(ctx); err != nil {
+			logger.Log.Printf("Checkpoints were not flushed: %v", err)
+			code = 1
+		}
+		done <- code
+	}()
+
+	select {
+	case code := <-done:
+		logger.Log.Printf("Server exited")
+		return code
+	case <-quit:
+		logger.Log.Printf("Second signal: exiting without waiting for the checkpoint flush")
+		return 1
+	}
+}
+
+// buildMux registers the API routes and the dashboard or health fallback.
+func buildMux(cfg *config.Config, handler *routes.Handler, authenticator *auth.Authenticator) *http.ServeMux {
 	// Create middleware chain
 	chain := middleware.Chain(
 		middleware.Recovery(),
@@ -156,29 +254,5 @@ func main() {
 		}))
 	}
 
-	// Create HTTP server
-	server := &http.Server{
-		Addr:    ":" + cfg.Port,
-		Handler: mux,
-	}
-
-	// Start server in a goroutine
-	go func() {
-		logger.Log.Printf("Server listening on port %s", cfg.Port)
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			logger.Log.Fatalf("Server error: %v", err)
-		}
-	}()
-
-	// Wait for interrupt signal to gracefully shutdown the server
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	<-quit
-
-	logger.Log.Printf("Shutting down server...")
-	if err := server.Close(); err != nil {
-		logger.Log.Fatalf("Server forced to shutdown: %v", err)
-	}
-
-	logger.Log.Printf("Server exited")
+	return mux
 }
