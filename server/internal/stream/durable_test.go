@@ -72,6 +72,11 @@ func TestDurableResumeFromAgentCursor(t *testing.T) {
 	if got[0].AgentCursor != "ac-8" || got[0].Source.ID == "" || got[0].Offset < 0 || len(got[0].Record) == 0 || got[0].Record[0] != '{' {
 		t.Fatalf("first record = %+v", got[0])
 	}
+	// The record's own time reaches the reader, so ingestion can date a
+	// gap by the records around it.
+	if want, _ := time.Parse(time.RFC3339Nano, recordTime(8)); !got[0].At.Equal(want) {
+		t.Fatalf("record time = %v, want %v", got[0].At, want)
+	}
 	mu.Lock()
 	if len(resumes) != 1 || resumes[0] != "ac-7" {
 		t.Fatalf("hub opened the agent stream after %q, want ac-7", resumes)
