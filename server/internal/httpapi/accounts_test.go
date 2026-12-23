@@ -68,6 +68,8 @@ type siteOptions struct {
 	// set, receives audit events.
 	archive bool
 	audit   httpapi.AuditFunc
+	// agentHealth, when set, serves the agent health operations.
+	agentHealth func(t *testing.T, s store.Store) httpapi.AgentHealthSource
 }
 
 // site is a dashboard with a completed setup, served by the real API.
@@ -148,11 +150,16 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		}
 		archiveProvider = func() *archive.Service { return arch }
 	}
+	var health httpapi.AgentHealthSource
+	if o.agentHealth != nil {
+		health = o.agentHealth(t, s)
+	}
 	api := httpapi.NewHandler(httpapi.Options{
 		Logger: log, MaxBodyBytes: 1 << 20, Setup: setup, UI: config.UISettings{BasePath: o.basePath},
 		Auth: svc, Accounts: func() *identity.Service { return svc },
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
-		Metrics: metrics, Retention: retentionFor(s, o.clock), Archive: archiveProvider, Audit: o.audit,
+		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health,
+		Archive: archiveProvider, Audit: o.audit,
 	})
 	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token)), store: s, archive: arch}
 	w := x.do(t, http.MethodPost, "/api/v1/setup", map[string]string{

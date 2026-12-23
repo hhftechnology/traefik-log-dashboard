@@ -123,6 +123,9 @@ type Options struct {
 	// Audit records settings changes, purges and exports; nil writes them
 	// to Logger.
 	Audit AuditFunc
+	// AgentHealth serves each agent's last health check and the check-now
+	// operation; nil leaves them at 501.
+	AgentHealth AgentHealthSource
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -210,6 +213,11 @@ func NewHandler(o Options) http.Handler {
 			audit = logAudit(o.Logger)
 		}
 		for route, h := range (archiveHandlers{svc: o.Archive, log: o.Logger, audit: audit}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.AgentHealth != nil {
+		for route, h := range (agentHealthHandlers{src: o.AgentHealth, log: o.Logger}).routes() {
 			direct[route] = h
 		}
 	}

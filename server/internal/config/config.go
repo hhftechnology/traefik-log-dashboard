@@ -285,8 +285,9 @@ func (c Config) Store() StoreSettings { return c.store }
 // UI returns a copy of the web app settings.
 func (c Config) UI() UISettings { return c.ui.clone() }
 
-// Warnings lists retired settings that were set and are now ignored. Log
-// them at start so an operator sees what no longer applies.
+// Warnings lists retired settings that were set and are now ignored, and
+// deprecated ones that are still read, such as PORT. Log them at start so
+// an operator sees what to change.
 func (c Config) Warnings() []string { return slices.Clone(c.warnings) }
 
 // FieldError is a problem with one environment variable.
@@ -338,8 +339,9 @@ var retired = []struct{ name, reason string }{
 
 // loader reads variables and collects every problem.
 type loader struct {
-	env  func(string) (string, bool)
-	errs []error
+	env      func(string) (string, bool)
+	errs     []error
+	warnings []string
 }
 
 // lookup returns the first non-empty value among names, v4 name first, and
@@ -542,11 +544,18 @@ func (l *loader) listenAddr() string {
 		}
 		return v
 	}
-	v := l.str(defaultPort, "PORT")
+	v, _, ok := l.lookup("PORT")
+	if !ok {
+		return ":" + defaultPort
+	}
 	if !validPort(v) {
 		l.fail("PORT", v, "want a port from 1 to 65535")
 		return ":" + defaultPort
 	}
+	// The agent reads PORT too, so one environment file with PORT gives
+	// both services the same port (#217).
+	l.warnings = append(l.warnings, "PORT is deprecated for the dashboard and will be removed; set DASHBOARD_LISTEN_ADDR=:"+v+
+		" instead. The agent reads PORT too, so one environment file with PORT gives both services the same port.")
 	return ":" + v
 }
 
@@ -921,6 +930,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 			InternalNoiseServicePatterns: l.list(defaultNoiseServicePatterns, "DASHBOARD_INTERNAL_NOISE_SERVICE_PATTERNS"),
 		},
 	}
+	c.warnings = append(c.warnings, l.warnings...)
 	for _, r := range retired {
 		if _, _, ok := l.lookup(r.name); ok {
 			c.warnings = append(c.warnings, fmt.Sprintf("%s is ignored: %s", r.name, r.reason))

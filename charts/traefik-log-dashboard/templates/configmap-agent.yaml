@@ -6,7 +6,7 @@ metadata:
   labels:
     {{- include "traefik-log-dashboard.agent.labels" . | nindent 4 }}
 data:
-  PORT: {{ .Values.agent.service.port | quote }}
+  TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR: {{ printf ":%v" .Values.agent.service.port | quote }}
   TRAEFIK_LOG_DASHBOARD_ACCESS_PATH: {{ .Values.agent.config.accessPath | quote }}
   TRAEFIK_LOG_DASHBOARD_ERROR_PATH: {{ .Values.agent.config.errorPath | quote }}
   TRAEFIK_LOG_DASHBOARD_LOG_FORMAT: {{ .Values.agent.config.logFormat | quote }}

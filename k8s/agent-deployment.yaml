@@ -70,24 +70,25 @@ spec:
               readOnly: true
             - name: position-data
               mountPath: /data
-          # /api/logs/status needs no token and depends on nothing else.
+          # /api/v1/health/live needs no token, sits outside the rate limiter
+          # and depends on nothing else.
           startupProbe:
             httpGet:
-              path: /api/logs/status
+              path: /api/v1/health/live
               port: http
             periodSeconds: 2
             timeoutSeconds: 2
             failureThreshold: 30
           livenessProbe:
             httpGet:
-              path: /api/logs/status
+              path: /api/v1/health/live
               port: http
             periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /api/logs/status
+              path: /api/v1/health/live
               port: http
             periodSeconds: 10
             timeoutSeconds: 5

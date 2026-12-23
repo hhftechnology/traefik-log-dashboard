@@ -44,6 +44,7 @@ type App struct {
 	metrics     metricsSlot
 	retention   retentionSlot
 	archive     archiveSlot
+	health      *healthSlot
 }
 
 // Option changes how New builds the process.
@@ -96,7 +97,9 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		stopWork:  stopWork,
 		setup:     &setupSlot{},
 		accounts:  &accountsSlot{},
+		health:    &healthSlot{},
 	}
+	readiness.SetAgents(a.health.Summary)
 	if o.auth == nil {
 		o.auth = a.accounts
 	}
@@ -139,6 +142,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Metrics:      a.metrics.source,
 		Retention:    a.retention.get,
 		Archive:      a.archive.get,
+		AgentHealth:  a.health,
 	})
 	return a, nil
 }

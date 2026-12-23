@@ -51,6 +51,27 @@ func registerRoutes(mux *http.ServeMux, chain middleware.Middleware, handler *ro
 	mux.HandleFunc("/api/notify", middleware.Apply(chain, authenticator.Middleware(handler.HandleNotify)))
 }
 
+// healthLivePath is the agent's liveness route: no token, outside the rate
+// limiter, so container probes and the dashboard's health checker never get
+// 429 (#216, #165).
+const healthLivePath = "/api/v1/health/live"
+
+// registerHealth adds the liveness route with recovery and security headers
+// only. Its body says the process serves and nothing else: no paths,
+// settings or version (the authenticated status belongs to T11.5).
+func registerHealth(mux *http.ServeMux) {
+	chain := middleware.Chain(middleware.Recovery(), middleware.SecurityHeaders())
+	live := middleware.Apply(chain, func(w http.ResponseWriter, _ *http.Request) {
+		h := w.Header()
+		h.Set("Content-Type", "application/json")
+		h.Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte(`{"status":"ok"}` + "\n"))
+	})
+	// GET also answers HEAD. The pattern is a literal so the route checks
+	// read it; healthLivePath names the same path.
+	mux.HandleFunc("GET /api/v1/health/live", live)
+}
+
 // openState prepares the agent's v4 state directory and logs the result.
 // The v3 agent has no readiness endpoint, so a failure stops the start.
 func openState(ctx context.Context, cfg *config.Config) (*statedir.State, error) {
@@ -98,7 +119,10 @@ func run(cfg *config.Config, quit <-chan os.Signal, ready func(*state.StateManag
 	logger.Log.Printf("Access Log Path: %s", cfg.AccessPath)
 	logger.Log.Printf("Error Log Path: %s", cfg.ErrorPath)
 	logger.Log.Printf("System Monitoring: %v", cfg.SystemMonitoring)
-	logger.Log.Printf("Port: %s", cfg.Port)
+	logger.Log.Printf("Listen address: %s", cfg.ListenAddr)
+	for _, w := range cfg.Warnings {
+		logger.Log.Printf("Warning: %s", w)
+	}
 
 	// Initialize authentication
 	authenticator := auth.NewAuthenticator(cfg.AuthToken)
@@ -148,7 +172,7 @@ func run(cfg *config.Config, quit <-chan os.Signal, ready func(*state.StateManag
 	defer cancelBase()
 	handler.SetBaseContext(baseCtx)
 	server := &http.Server{
-		Addr:        ":" + cfg.Port,
+		Addr:        cfg.ListenAddr,
 		Handler:     buildMux(cfg, handler, authenticator),
 		BaseContext: func(net.Listener) context.Context { return baseCtx },
 	}
@@ -161,7 +185,7 @@ func run(cfg *config.Config, quit <-chan os.Signal, ready func(*state.StateManag
 	}
 	serveErr := make(chan error, 1)
 	go func() {
-		logger.Log.Printf("Server listening on port %s", cfg.Port)
+		logger.Log.Printf("Server listening on %s", ln.Addr())
 		serveErr <- server.Serve(ln)
 	}()
 	if ready != nil {
@@ -230,6 +254,7 @@ func buildMux(cfg *config.Config, handler *routes.Handler, authenticator *auth.A
 	// Set up HTTP routes with middleware
 	mux := http.NewServeMux()
 
+	registerHealth(mux)
 	registerRoutes(mux, chain, handler, authenticator)
 
 	// SPA static file serving or JSON health check fallback

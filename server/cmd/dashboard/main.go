@@ -114,6 +114,9 @@ func run() int {
 			}
 			return 1
 		}
+		// Agents are checked in the background from now on; their health
+		// is reported but never makes the server unready (#216).
+		a.StartAgentHealth(s.Agents())
 		// One hasher, so its bound on concurrent hashes covers setup,
 		// sign-in and password changes together.
 		hasher := identity.NewArgon2id()

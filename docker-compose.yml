@@ -59,7 +59,7 @@ services:
       - agent-state:/data/v4/agent
       - ./data/positions:/v3:ro
     environment:
-      PORT: "5000"
+      TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR: ":5000"
       TRAEFIK_LOG_DASHBOARD_ACCESS_PATH: /logs/access.log
       TRAEFIK_LOG_DASHBOARD_ERROR_PATH: /logs/traefik.log
       TRAEFIK_LOG_DASHBOARD_LOG_FORMAT: json
