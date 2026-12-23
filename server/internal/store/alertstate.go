@@ -70,6 +70,11 @@ type AlertTx interface {
 	// AddEvent stores an event. ErrConflict means the rule, agent and
 	// window already raised one.
 	AddEvent(ctx context.Context, e AlertEvent) (AlertEvent, error)
+	// EnqueueDeliveries adds one pending outbox item for each enabled
+	// destination of e's rule, due at once, and returns how many it
+	// added. An item that already exists for the rule, agent, window and
+	// destination is left as it is, so enqueueing twice adds nothing.
+	EnqueueDeliveries(ctx context.Context, e AlertEvent) (int, error)
 }
 
 // AlertCommit is the outcome of one window for one rule and agent.

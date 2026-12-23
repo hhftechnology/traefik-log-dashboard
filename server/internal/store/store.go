@@ -60,6 +60,8 @@ type Store interface {
 	AlertStates() AlertStates
 	AlertRuns() AlertRuns
 	SchedulerLease() SchedulerLease
+	// Outbox holds alert notifications until they are delivered (T13.2).
+	Outbox() Outbox
 	Settings() Settings
 	Setup() Setup
 	Users() Users
@@ -77,8 +79,8 @@ type Store interface {
 	// Ping reports whether the store can serve requests.
 	Ping(ctx context.Context) error
 	Close() error
-	// contract extension point: audit (T09) and the delivery
-	// outbox (T13) add their own interfaces here.
+	// contract extension point: audit (T09) adds its own interface
+	// here.
 }
 
 // AgentSource says who manages an agent.

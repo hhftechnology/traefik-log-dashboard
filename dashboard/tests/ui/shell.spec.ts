@@ -7,9 +7,14 @@ const agentOne = {
   id: 'agt_synthetic_1',
   name: 'Synthetic Agent One',
   url: 'http://127.0.0.1:9/',
-  location: 'on-site',
-  number: 1,
-  source: 'user',
+  enabled: true,
+  source: 'dashboard',
+  description: null,
+  tokenSet: false,
+  status: 'unknown',
+  lastCheckedAt: null,
+  createdAt: '2026-01-02T03:04:05.678Z',
+  updatedAt: '2026-01-02T03:04:05.678Z',
 };
 
 async function appKeys(page: Page) {
@@ -39,12 +44,11 @@ async function signOut(page: Page) {
 test('TestAccountSwitchClearsState', async ({ page }) => {
   const server: FakeServer = { signedIn: null };
   await mockSessions(page, server, [
-    // The v3 agent list the agent store still reads until T17.5: the server
-    // answers only what the signed-in user may see.
+    // The server answers only the agents the signed-in user may see.
     {
       method: 'GET',
-      path: '/api/dashboard/agents',
-      respond: () => ({ status: 200, body: server.signedIn?.id === viewerA.id ? [agentOne] : [] }),
+      path: '/api/v1/agents',
+      respond: () => ({ status: 200, body: { items: server.signedIn?.id === viewerA.id ? [agentOne] : [], nextCursor: null } }),
     },
   ]);
 
