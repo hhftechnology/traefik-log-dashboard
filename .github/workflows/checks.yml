@@ -190,7 +190,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [agent, cli, server, api/tools/validate]
+        module: [agent, cli, server, api/tools/validate, tests/load]
     defaults:
       run:
         working-directory: ${{ matrix.module }}
