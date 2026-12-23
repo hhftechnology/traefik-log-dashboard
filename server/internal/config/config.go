@@ -1,0 +1,305 @@
+// Package config loads the dashboard server's settings from the environment.
+//
+// Load is a pure function over an environment lookup, so tests pass a map.
+// It checks every value, reports every problem at once with the variable's
+// name, and returns an immutable Config: its fields are unexported and its
+// getters return copies.
+//
+// v4 names start with DASHBOARD_. The names v3 read are still accepted as
+// fallbacks; when both are set, the v4 name wins. server/README.md maps every
+// v3 setting to its v4 name, its new home or the reason it was retired.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// UISettings are the values the web app reads at start. T07.3 serves them;
+// they mirror v3's runtime-config.js where a setting survived.
+type UISettings struct {
+	BasePath                     string
+	BaseDomain                   string
+	ShowDemoPage                 bool
+	SkipIntroPage                bool
+	RefreshIntervalMs            int64
+	MaxLogsDisplay               int64
+	MaxHistoryLoad               int64
+	TrafficTopItemsLimit         int64
+	ParserTrendWindowMinutes     int64
+	AgentsEnvOnly                bool
+	HideInternalTrafficDefault   bool
+	InternalNoisePathPrefixes    []string
+	InternalNoiseServicePatterns []string
+}
+
+// clone returns a copy that shares no slice with u.
+func (u UISettings) clone() UISettings {
+	u.InternalNoisePathPrefixes = slices.Clone(u.InternalNoisePathPrefixes)
+	u.InternalNoiseServicePatterns = slices.Clone(u.InternalNoiseServicePatterns)
+	return u
+}
+
+// Config is the validated configuration. The zero value is not useful; get
+// one from Load.
+type Config struct {
+	listenAddr          string
+	dataDir             string
+	logLevel            slog.Level
+	shutdownTimeout     time.Duration
+	maxRequestBodyBytes int64
+	ui                  UISettings
+	warnings            []string
+}
+
+// ListenAddr is the host:port the server binds, ":3000" by default.
+func (c Config) ListenAddr() string { return c.listenAddr }
+
+// DataDir is where v4 keeps its state. T08.1 decides the layout inside it
+// and keeps v3 files apart; the skeleton never opens it.
+func (c Config) DataDir() string { return c.dataDir }
+
+// LogLevel is the lowest level written to the log.
+func (c Config) LogLevel() slog.Level { return c.logLevel }
+
+// ShutdownTimeout bounds how long in-flight requests may run after SIGINT or
+// SIGTERM before their connections are closed.
+func (c Config) ShutdownTimeout() time.Duration { return c.shutdownTimeout }
+
+// MaxRequestBodyBytes is the largest request body the API reads.
+func (c Config) MaxRequestBodyBytes() int64 { return c.maxRequestBodyBytes }
+
+// UI returns a copy of the web app settings.
+func (c Config) UI() UISettings { return c.ui.clone() }
+
+// Warnings lists retired settings that were set and are now ignored. Log
+// them at start so an operator sees what no longer applies.
+func (c Config) Warnings() []string { return slices.Clone(c.warnings) }
+
+// FieldError is a problem with one environment variable.
+type FieldError struct {
+	Name   string // the variable that was read
+	Value  string // what it held
+	Reason string
+}
+
+func (e *FieldError) Error() string {
+	return fmt.Sprintf("%s=%q: %s", e.Name, e.Value, e.Reason)
+}
+
+const (
+	defaultPort            = "3000"
+	defaultDataDir         = "/data"
+	defaultShutdownTimeout = 15 * time.Second
+	defaultMaxBodyBytes    = 1 << 20
+	maxMaxBodyBytes        = 64 << 20
+)
+
+// v3 listed the routes the dashboard polls; v4 serves everything under
+// /api/v1/. The v3 prefixes stay so a v3 dashboard behind the same Traefik
+// is still hidden during a migration.
+var defaultNoisePathPrefixes = []string{
+	"/api/v1/",
+	"/api/system/resources",
+	"/api/logs/status",
+	"/api/location",
+	"/api/dashboard/agents/check-status",
+}
+
+var defaultNoiseServicePatterns = []string{"dashboard", "agent", "traefik-log-dashboard", "log-dashboard"}
+
+// retired names are read only to warn that they no longer do anything.
+var retired = []struct{ name, reason string }{
+	{"DASHBOARD_DENSITY", "the density setting was dropped in v4"},
+	{"UI_DENSITY", "the density setting was dropped in v4"},
+}
+
+// loader reads variables and collects every problem.
+type loader struct {
+	env  func(string) (string, bool)
+	errs []error
+}
+
+// lookup returns the first non-empty value among names, v4 name first, and
+// the name it came from. An empty value counts as unset, as it did in v3.
+func (l *loader) lookup(names ...string) (value, from string, ok bool) {
+	for _, n := range names {
+		if v, set := l.env(n); set && strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v), n, true
+		}
+	}
+	return "", "", false
+}
+
+func (l *loader) fail(name, value, format string, args ...any) {
+	l.errs = append(l.errs, &FieldError{Name: name, Value: value, Reason: fmt.Sprintf(format, args...)})
+}
+
+func (l *loader) str(def string, names ...string) string {
+	if v, _, ok := l.lookup(names...); ok {
+		return v
+	}
+	return def
+}
+
+func (l *loader) boolean(def bool, names ...string) bool {
+	v, from, ok := l.lookup(names...)
+	if !ok {
+		return def
+	}
+	switch strings.ToLower(v) {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	}
+	l.fail(from, v, "want one of 1, true, yes, on, 0, false, no, off")
+	return def
+}
+
+func (l *loader) integer(def, lo, hi int64, names ...string) int64 {
+	v, from, ok := l.lookup(names...)
+	if !ok {
+		return def
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		l.fail(from, v, "want a whole number")
+		return def
+	}
+	if n < lo || n > hi {
+		l.fail(from, v, "want a number from %d to %d", lo, hi)
+		return def
+	}
+	return n
+}
+
+func (l *loader) duration(def, lo, hi time.Duration, names ...string) time.Duration {
+	v, from, ok := l.lookup(names...)
+	if !ok {
+		return def
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		l.fail(from, v, "want a duration such as 15s or 1m")
+		return def
+	}
+	if d < lo || d > hi {
+		l.fail(from, v, "want a duration from %s to %s", lo, hi)
+		return def
+	}
+	return d
+}
+
+func (l *loader) list(def []string, names ...string) []string {
+	v, _, ok := l.lookup(names...)
+	if !ok {
+		return slices.Clone(def)
+	}
+	var out []string
+	for item := range strings.SplitSeq(v, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			out = append(out, item)
+		}
+	}
+	if len(out) == 0 {
+		return slices.Clone(def)
+	}
+	return out
+}
+
+func (l *loader) listenAddr() string {
+	if v, from, ok := l.lookup("DASHBOARD_LISTEN_ADDR"); ok {
+		if _, port, err := net.SplitHostPort(v); err != nil || !validPort(port) {
+			l.fail(from, v, "want host:port or :port, such as :3000")
+		}
+		return v
+	}
+	v := l.str(defaultPort, "PORT")
+	if !validPort(v) {
+		l.fail("PORT", v, "want a port from 1 to 65535")
+		return ":" + defaultPort
+	}
+	return ":" + v
+}
+
+func validPort(p string) bool {
+	n, err := strconv.Atoi(p)
+	return err == nil && n >= 1 && n <= 65535
+}
+
+func (l *loader) logLevel() slog.Level {
+	v, from, ok := l.lookup("DASHBOARD_LOG_LEVEL")
+	if !ok {
+		return slog.LevelInfo
+	}
+	switch strings.ToLower(v) {
+	case "debug":
+		return slog.LevelDebug
+	case "info":
+		return slog.LevelInfo
+	case "warn", "warning":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	}
+	l.fail(from, v, "want debug, info, warn or error")
+	return slog.LevelInfo
+}
+
+// basePath accepts a path starting with "/" and drops trailing slashes, so
+// "/tld/" and "/tld" mean the same subpath and "/" means the root.
+func (l *loader) basePath() string {
+	v, from, ok := l.lookup("DASHBOARD_BASE_PATH", "BASE_PATH", "VITE_BASE_PATH")
+	if !ok {
+		return ""
+	}
+	if !strings.HasPrefix(v, "/") || strings.ContainsAny(v, "?#\\ ") || strings.Contains(v, "//") {
+		l.fail(from, v, "want a path that starts with /, such as /dashboard")
+		return ""
+	}
+	return strings.TrimRight(v, "/")
+}
+
+// Load reads and checks every setting. On error the returned Config is the
+// zero value and the error joins one FieldError per bad variable.
+func Load(env func(string) (string, bool)) (Config, error) {
+	l := &loader{env: env}
+	c := Config{
+		listenAddr:          l.listenAddr(),
+		dataDir:             l.str(defaultDataDir, "DASHBOARD_DATA_DIR", "DATA_DIR"),
+		logLevel:            l.logLevel(),
+		shutdownTimeout:     l.duration(defaultShutdownTimeout, time.Second/10, 10*time.Minute, "DASHBOARD_SHUTDOWN_TIMEOUT"),
+		maxRequestBodyBytes: l.integer(defaultMaxBodyBytes, 1024, maxMaxBodyBytes, "DASHBOARD_MAX_REQUEST_BODY_BYTES"),
+		ui: UISettings{
+			BasePath:                     l.basePath(),
+			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),
+			ShowDemoPage:                 l.boolean(true, "DASHBOARD_SHOW_DEMO_PAGE", "SHOW_DEMO_PAGE"),
+			SkipIntroPage:                l.boolean(false, "DASHBOARD_SKIP_INTRO"),
+			RefreshIntervalMs:            l.integer(5000, 250, 3_600_000, "DASHBOARD_REFRESH_INTERVAL_MS", "REFRESH_INTERVAL_MS"),
+			MaxLogsDisplay:               l.integer(1000, 1, 100_000, "DASHBOARD_MAX_LOGS_DISPLAY", "MAX_LOGS_DISPLAY"),
+			MaxHistoryLoad:               l.integer(5000, 1, 1_000_000, "DASHBOARD_MAX_HISTORY_LOAD", "MAX_HISTORY_LOAD"),
+			TrafficTopItemsLimit:         l.integer(10, 3, 200, "DASHBOARD_TRAFFIC_TOP_ITEMS_LIMIT"),
+			ParserTrendWindowMinutes:     l.integer(30, 15, 30, "DASHBOARD_PARSER_TREND_WINDOW_MINUTES"),
+			AgentsEnvOnly:                l.boolean(false, "DASHBOARD_AGENTS_ENV_ONLY"),
+			HideInternalTrafficDefault:   l.boolean(true, "DASHBOARD_HIDE_INTERNAL_TRAFFIC_DEFAULT"),
+			InternalNoisePathPrefixes:    l.list(defaultNoisePathPrefixes, "DASHBOARD_INTERNAL_NOISE_PATH_PREFIXES"),
+			InternalNoiseServicePatterns: l.list(defaultNoiseServicePatterns, "DASHBOARD_INTERNAL_NOISE_SERVICE_PATTERNS"),
+		},
+	}
+	for _, r := range retired {
+		if _, _, ok := l.lookup(r.name); ok {
+			c.warnings = append(c.warnings, fmt.Sprintf("%s is ignored: %s", r.name, r.reason))
+		}
+	}
+	if len(l.errs) > 0 {
+		return Config{}, fmt.Errorf("invalid configuration: %w", errors.Join(l.errs...))
+	}
+	return c, nil
+}

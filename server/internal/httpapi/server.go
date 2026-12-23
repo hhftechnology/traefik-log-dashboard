@@ -1,0 +1,136 @@
+// Package httpapi serves the v1 API of the dashboard on the standard
+// library's ServeMux, through the bindings generated from api/openapi.yaml
+// (package gen).
+//
+// Every operation of the contract is routed. The ones a packet has built
+// are listed in implemented; every other one answers 501 with the
+// contract's Error body until its packet lands. Unknown paths under /api/
+// answer a typed 404, or 405 with an Allow header when the path exists for
+// another method.
+package httpapi
+
+import (
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
+)
+
+// BaseURL is the prefix of every v1 operation, the contract's server URL.
+const BaseURL = "/api/v1"
+
+// implemented lists the operations served by apiServer, as the generated
+// server registers them. A packet that implements an operation adds it here
+// and its method to apiServer.
+var implemented = map[string]bool{
+	http.MethodGet + " " + BaseURL + "/health/live":  true,
+	http.MethodGet + " " + BaseURL + "/health/ready": true,
+}
+
+// apiServer implements the operations in implemented. The embedded
+// interface is nil: the routes of the other operations answer 501 before
+// they reach it, so its methods are never called.
+type apiServer struct {
+	gen.StrictServerInterface
+	readiness *Readiness
+}
+
+// Options are what NewHandler needs.
+type Options struct {
+	Logger       *slog.Logger
+	MaxBodyBytes int64
+	Readiness    *Readiness
+}
+
+// routeMux sends the generated routes of implemented operations to the
+// generated handlers, and every other route to the 501 answer.
+type routeMux struct{ *http.ServeMux }
+
+func (m routeMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	if implemented[pattern] {
+		m.ServeMux.HandleFunc(pattern, h)
+		return
+	}
+	m.Handle(pattern, notImplemented(pattern))
+}
+
+// NewHandler returns the API with its middleware.
+func NewHandler(o Options) http.Handler {
+	if o.Readiness == nil {
+		o.Readiness = NewReadiness()
+	}
+	mux := http.NewServeMux()
+	strict := gen.NewStrictHandlerWithOptions(&apiServer{readiness: o.Readiness}, nil, gen.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  writeRequestError,
+		ResponseErrorHandlerFunc: responseErrorHandler(o.Logger),
+	})
+	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
+		BaseURL:          BaseURL,
+		BaseRouter:       routeMux{mux},
+		ErrorHandlerFunc: writeRequestError,
+	})
+	mux.Handle(apiPrefix, unknownAPI(mux))
+	return chain(mux, o.Logger, o.MaxBodyBytes)
+}
+
+// apiPrefix catches every API path no operation matched. Paths outside it
+// are the web app's (T07.3).
+const apiPrefix = "/api/"
+
+// probeMethods are the methods an Allow header can name.
+var probeMethods = []string{
+	http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
+}
+
+// unknownAPI answers 405 when the path is an operation's under another
+// method, and 404 otherwise.
+func unknownAPI(mux *http.ServeMux) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var allow []string
+		for _, m := range probeMethods {
+			probe := r.Clone(r.Context())
+			probe.Method = m
+			if _, pattern := mux.Handler(probe); pattern != "" && pattern != apiPrefix {
+				allow = append(allow, m)
+			}
+		}
+		if len(allow) > 0 {
+			w.Header().Set("Allow", strings.Join(allow, ", "))
+			writeError(w, r, http.StatusMethodNotAllowed, codeMethodNotAllowed,
+				"This path does not accept the "+r.Method+" method.", nil)
+			return
+		}
+		writeError(w, r, http.StatusNotFound, codeNotFound, "No API operation has this path.", nil)
+	}
+}
+
+// Server limits. Streams lift the write deadline per response with
+// LiftWriteDeadline; everything else must finish within WriteTimeout.
+const (
+	readHeaderTimeout = 10 * time.Second
+	readTimeout       = 30 * time.Second
+	writeTimeout      = 60 * time.Second
+	idleTimeout       = 120 * time.Second
+	maxHeaderBytes    = 64 << 10
+)
+
+// NewServer returns an http.Server for h with the server's timeouts and
+// header limit. errLog receives the server's own errors, such as TLS
+// handshake failures; nil keeps the standard logger.
+func NewServer(addr string, h http.Handler, errLog *slog.Logger) *http.Server {
+	s := &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
+	}
+	if errLog != nil {
+		s.ErrorLog = slog.NewLogLogger(errLog.Handler(), slog.LevelWarn)
+	}
+	return s
+}
