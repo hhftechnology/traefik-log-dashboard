@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -250,4 +251,91 @@ func affected(res sql.Result, err error) error {
 		return sql.ErrNoRows
 	}
 	return nil
+}
+
+func (g agents) SyncEnv(ctx context.Context, in []store.EnvAgent) (store.EnvSyncResult, error) {
+	want, err := store.NormalizeEnvAgents(in)
+	if err != nil {
+		return store.EnvSyncResult{}, err
+	}
+	var res store.EnvSyncResult
+	err = g.s.write(ctx, func(tx *sql.Tx) error {
+		res = store.EnvSyncResult{}
+		stale, err := staleEnvAgents(ctx, tx, want)
+		if err != nil {
+			return err
+		}
+		for _, id := range stale {
+			var n int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM agent_selections WHERE agent_id = ?`, id).Scan(&n); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM agent_grants WHERE agent_id = ?`, id); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM agents WHERE id = ? AND source = 'env'`, id); err != nil {
+				return err
+			}
+			res.ClearedSelections += n
+			res.Removed = append(res.Removed, id)
+		}
+		for _, a := range want {
+			cur, token, err := getAgentTx(ctx, tx, a.ID)
+			switch {
+			case errors.Is(err, sql.ErrNoRows):
+				var next int64
+				if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(number), 0) + 1 FROM agents`).Scan(&next); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx, `INSERT INTO agents
+					(id, name, url, configured_url, token, source, location, number, status, description, tags)
+					VALUES (?, ?, ?, ?, ?, 'env', ?, ?, 'checking', ?, ?)`,
+					a.ID, a.Name, a.URL, a.URL, a.Token, a.Location, next, a.Description, tagsJSON(a.Tags)); err != nil {
+					return err
+				}
+				res.Added = append(res.Added, a.ID)
+			case err != nil:
+				return err
+			case cur.Source != store.SourceEnv:
+				return fmt.Errorf("%w: agent %s was added by a user; the environment cannot take it over", store.ErrConflict, a.ID)
+			case store.EnvAgentUnchanged(cur, token, a):
+			default:
+				if _, err := tx.ExecContext(ctx, `UPDATE agents SET name = ?, url = ?, configured_url = ?, token = ?,
+					location = ?, description = ?, tags = ? WHERE id = ?`,
+					a.Name, a.URL, a.URL, a.Token, a.Location, a.Description, tagsJSON(a.Tags), a.ID); err != nil {
+					return err
+				}
+				res.Updated = append(res.Updated, a.ID)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return store.EnvSyncResult{}, err
+	}
+	return res, nil
+}
+
+// staleEnvAgents lists the environment agents want leaves out.
+func staleEnvAgents(ctx context.Context, tx *sql.Tx, want []store.EnvAgent) ([]string, error) {
+	keep := make(map[string]bool, len(want))
+	for _, a := range want {
+		keep[a.ID] = true
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM agents WHERE source = 'env' ORDER BY number`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var stale []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		if !keep[id] {
+			stale = append(stale, id)
+		}
+	}
+	return stale, rows.Err()
 }
