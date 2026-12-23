@@ -36,8 +36,9 @@ stop() {
 }
 
 wait_ready() { # wait_ready <container>
-	local i
-	for i in $(seq 1 60); do
+	local tries=60
+	while [ "$tries" -gt 0 ]; do
+		tries=$((tries - 1))
 		if docker exec "$1" pg_isready -q -U postgres -h 127.0.0.1 2>/dev/null; then
 			return 0
 		fi
