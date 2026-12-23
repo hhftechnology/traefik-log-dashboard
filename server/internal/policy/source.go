@@ -23,7 +23,7 @@ type RoleOnly struct{}
 
 // Subject implements Source.
 func (RoleOnly) Subject(_ context.Context, p auth.Principal) (Subject, error) {
-	return Subject{Role: p.Role, Scopes: p.Scopes}, nil
+	return Subject{Role: p.Role, Scopes: p.Scopes, AgentLimit: p.AgentIDs}, nil
 }
 
 // StoreSource reads each user's agents and grants from the store.
@@ -34,7 +34,7 @@ type StoreSource struct {
 // Subject implements Source. A caller that is not a stored user, or a
 // user deleted since it signed in, gets its role and nothing else.
 func (s StoreSource) Subject(ctx context.Context, p auth.Principal) (Subject, error) {
-	sub := Subject{Role: p.Role, Scopes: p.Scopes}
+	sub := Subject{Role: p.Role, Scopes: p.Scopes, AgentLimit: p.AgentIDs}
 	if p.ID == "" || s.Access == nil {
 		return sub, nil
 	}

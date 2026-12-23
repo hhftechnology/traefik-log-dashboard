@@ -126,7 +126,11 @@ export interface paths {
          * @description Checks a local username and password, then sets the session cookie. Wrong credentials and an unknown user answer the same 401. For an account with an authenticator, a right password without a code answers 202 with a sign-in challenge cookie, and POST /sessions/second-factor finishes the sign-in within five minutes; a code sent with the password (totpCode or recoveryCode) finishes it at once, and a wrong one answers 401 second_factor_invalid. Rate limited per client and per username, and codes per client and per account.
          */
         post: operations["createSession"];
-        delete?: never;
+        /**
+         * Sign out everywhere else
+         * @description Ends every session of the caller except the one of this request; streams open on them end with reason revoked. Repeating it is harmless. Needs a session, not an API token.
+         */
+        delete: operations["revokeOtherSessions"];
         options?: never;
         head?: never;
         patch?: never;
@@ -368,6 +372,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/{userId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a user's device sessions
+         * @description Every unexpired session of one user, for an administrator who needs to end one. current is always false.
+         */
+        get: operations["listUserSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a user's device session
+         * @description Ends one session of one user; streams open on it end with reason revoked.
+         */
+        delete: operations["revokeUserSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roles": {
         parameters: {
             query?: never;
@@ -511,6 +555,50 @@ export interface paths {
          */
         post: operations["regenerateRecoveryCodes"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's API tokens
+         * @description Every unrevoked, unexpired API token of the signed-in user, newest first. A token's secret is never returned after creation. Needs a session, not an API token.
+         */
+        get: operations["listApiTokens"];
+        put?: never;
+        /**
+         * Create an API token
+         * @description Issues a token for scripts, the CLI or another client, shown once in the answer and never again. Scopes must be permissions the caller holds; on every request the token may use only the scopes its owner still holds. agentIds limits it to those agents; null or absent means every agent the owner may see. It expires after expiresInDays (default 90, at most 365). Send it as Authorization Bearer, or in X-TLD-Token when a proxy owns the Authorization header. Needs a session, not an API token.
+         */
+        post: operations["createApiToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an API token
+         * @description Ends one of the caller's tokens at once; streams open with it end with reason revoked. Needs a session, not an API token.
+         */
+        delete: operations["revokeApiToken"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1424,7 +1512,7 @@ export interface components {
          *     gateway_timeout (504), cursor_invalid (400), cursor_expired (409, or
          *     an error event on a stream), agent_incompatible (502),
          *     setup_required (403), setup_completed (409),
-         *     second_factor_invalid (401), sign_in_expired (401).
+         *     second_factor_invalid (401), sign_in_expired (401), token_conflict (401).
          * @example not_found
          */
         ErrorCode: string;
@@ -1796,10 +1884,48 @@ export interface components {
             expiresAt: components["schemas"]["Timestamp"];
             /** @description User agent that created the session, cut to 256 characters; null when none was sent. */
             userAgent: string | null;
+            /**
+             * @description web for a browser sign-in, device for a mobile app's sign-in.
+             * @enum {string}
+             */
+            kind?: "web" | "device";
+            /** @description Name the device gave itself; null for a browser. */
+            deviceLabel?: string | null;
+            /** @description Network the session signed in from, such as 192.0.2.0/24, never the full address; null when unknown. */
+            ipPrefix?: string | null;
             user?: components["schemas"]["SessionUser"];
         };
         SessionList: {
             items: components["schemas"]["Session"][];
+        };
+        /** @description An API token without its secret. */
+        ApiToken: {
+            id: components["schemas"]["Id"];
+            /** @description What the token is for. */
+            name: string;
+            /** @description Permissions the token may use while its owner holds them. */
+            scopes: components["schemas"]["Permission"][];
+            /** @description Agents the token is limited to; null when it may use every agent its owner may see. */
+            agentIds: components["schemas"]["Id"][] | null;
+            createdAt: components["schemas"]["Timestamp"];
+            expiresAt: components["schemas"]["Timestamp"];
+            /** @description Last use, written at most once a minute; null when never used. */
+            lastUsedAt: components["schemas"]["Timestamp"] | null;
+        };
+        ApiTokenList: {
+            items: components["schemas"]["ApiToken"][];
+        };
+        ApiTokenCreate: {
+            name: string;
+            scopes: components["schemas"]["Permission"][];
+            agentIds?: components["schemas"]["Id"][] | null;
+            /** @default 90 */
+            expiresInDays: number;
+        };
+        /** @description A new API token with its secret, which is never shown again. */
+        ApiTokenCreated: components["schemas"]["ApiToken"] & {
+            /** @description The full token, shown this once. Store it now; the server keeps only the SHA-256 of its secret. */
+            readonly token: string;
         };
         AuthMethods: {
             /** @description Local username and password sign-in; always true. */
@@ -3166,6 +3292,10 @@ export interface components {
         UserIdPath: components["schemas"]["Id"];
         /** @description One of the caller's sessions. */
         SessionIdPath: components["schemas"]["Id"];
+        /** @description A session of that user. */
+        UserSessionIdPath: components["schemas"]["Id"];
+        /** @description One of the caller's API tokens. */
+        TokenIdPath: components["schemas"]["Id"];
         /** @description The alert rule. */
         RuleIdPath: components["schemas"]["Id"];
         /** @description The alert run. */
@@ -3472,6 +3602,32 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    revokeOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every other session is revoked. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
         };
     };
     completeSignIn: {
@@ -3958,6 +4114,70 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listUserSessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path: {
+                /** @description The user. */
+                userId: components["parameters"]["UserIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user's sessions. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    revokeUserSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path: {
+                /** @description The user. */
+                userId: components["parameters"]["UserIdPath"];
+                /** @description A session of that user. */
+                sessionId: components["parameters"]["UserSessionIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The session is revoked. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listRoles: {
         parameters: {
             query?: never;
@@ -4247,6 +4467,98 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listApiTokens: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's tokens. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createApiToken: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiTokenCreate"];
+            };
+        };
+        responses: {
+            /** @description The token, with its secret this once. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenCreated"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    revokeApiToken: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path: {
+                /** @description One of the caller's API tokens. */
+                tokenId: components["parameters"]["TokenIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The token is revoked. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
         };
     };
     listAgents: {

@@ -298,6 +298,32 @@ and answers `401 unauthorized` without one. Authenticated answers carry
   user's next request. The server generates its route table from the
   contract (`go generate ./internal/policy`) and refuses to start when an
   operation it serves has no permission.
+- **Device sessions**: `GET /api/v1/sessions` lists the caller's sessions
+  with their kind (`web` or `device`), device label, client network and
+  user agent, the current one marked. `DELETE /api/v1/sessions/{id}` ends
+  one, `DELETE /api/v1/sessions` ends every one but the current.
+  Administrators list a user's sessions with
+  `GET /api/v1/users/{userId}/sessions` and end one with
+  `DELETE /api/v1/users/{userId}/sessions/{sessionId}`.
+- **API tokens**: for scripts and the CLI. `POST /api/v1/me/tokens` with
+  `{"name", "scopes", "agentIds"?, "expiresInDays"?}` answers the token
+  once, in `token`; it reads `tld_<id>_<secret>` and the store keeps only
+  the SHA-256 of the 256-bit secret. Scopes are permission names the
+  caller holds now; on every request the token may use only the scopes
+  its owner still holds, so demoting the owner takes rights away from
+  its tokens at once. `agentIds` limits a token to those agents. A token
+  lasts 90 days unless `expiresInDays` (1 to 365) says otherwise. Send it
+  as `Authorization: Bearer <token>`, or in `X-TLD-Token` when a Basic
+  Auth proxy owns the `Authorization` header: Basic credentials are never
+  an identity here, and two different tokens in the two headers answer
+  `401 token_conflict`. A request with a token is decided by the token
+  alone. Token requests without a session cookie are not checked as
+  cross-site, since no browser sends one by itself. `GET /api/v1/me/tokens`
+  lists the caller's live tokens without secrets and
+  `DELETE /api/v1/me/tokens/{id}` revokes one. Listing, creating and
+  revoking tokens, and the session operations, need a session: a token
+  can't make another token or hide itself. Disabling or deleting a user
+  revokes its tokens for good.
 - **Recovery**: with access to the installation, run
   `dashboard admin reset-password --user NAME` with the server's
   environment (for example `docker exec` into the container). It prints a
@@ -564,8 +590,9 @@ one agent set with `DASHBOARD_AGENT_URL`. Agents from the registry (below)
 are listed and stored but not streamed yet; a later packet streams every
 registered agent.
 
-- **Sign-in and access**: the caller must be signed in with a session;
-  without one the stream answers `401 unauthorized`, and without
+- **Sign-in and access**: the caller must be signed in with a session or send
+  an API token that holds `logs:read` (and names this agent, if it is
+  limited to agents); without one the stream answers `401 unauthorized`, and without
   `logs:read` on the agent `403 forbidden`. An open stream checks again
   every 30 seconds and at once when the caller's role, agents, grants,
   account or sessions change; a caller that lost access gets `end` with
@@ -582,7 +609,8 @@ registered agent.
   without one the stream starts at the end of the log. A cursor of another
   agent, or one the server did not issue, gets `400 cursor_invalid`.
 - **Ends**: `end` with reason `timeout` when the agent's or the dashboard's
-  time limit is reached, `server_shutdown` when the server stops; `error`
+  time limit is reached, `server_shutdown` when the server stops, `revoked`
+  when the caller lost access (above); `error`
   then a closed connection when the agent cannot be reached, stops sending
   for `DASHBOARD_STREAM_IDLE_TIMEOUT` or sends something unreadable. A `: ping`
   comment goes out every 15 seconds while nothing else does.
