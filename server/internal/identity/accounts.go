@@ -85,7 +85,12 @@ type AccountPatch struct {
 func (a *Accounts) Update(ctx context.Context, id string, p AccountPatch) (store.User, error) {
 	sp := store.UserPatch{SetDisplayName: p.SetDisplayName, DisplayName: p.DisplayName, Role: p.Role, Disabled: p.Disabled}
 	if p.Password != nil {
-		if err := CheckPassword(*p.Password, false); err != nil {
+		// The shorter minimum holds only for a user with an authenticator.
+		cur, err := a.o.Users.Get(ctx, id)
+		if err != nil {
+			return store.User{}, err
+		}
+		if err := CheckPassword(*p.Password, cur.SecondFactor); err != nil {
 			return store.User{}, err
 		}
 		hash, err := a.o.Hasher.Hash(*p.Password)
@@ -179,6 +184,9 @@ type ServiceOptions struct {
 	// AgentKnown reports whether an agent exists, to check the agents a
 	// new API token is limited to; nil accepts any ID.
 	AgentKnown func(ctx context.Context, id string) (bool, error)
+	// Key encrypts authenticator secrets; nil means none can be stored,
+	// and accounts that have one can sign in only with a recovery code.
+	Key *SecretKey
 }
 
 // NewService wires sign-in, account operations and sessions over one
@@ -196,6 +204,7 @@ func NewService(o ServiceOptions) (*Service, error) {
 	login, err := NewLogin(LoginOptions{
 		Users: o.Store.Users(), Sessions: sessions, Hasher: o.Hasher, Logger: o.Logger,
 		ClientLimit: o.ClientLimit, AccountLimit: o.AccountLimit, Now: so.Now,
+		Factors: o.Store.SecondFactors(), Key: o.Key,
 	})
 	if err != nil {
 		return nil, err

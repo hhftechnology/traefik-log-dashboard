@@ -39,6 +39,8 @@ func Run(t *testing.T, f Factory) {
 		{"UsersCRUD", testUsersCRUD},
 		{"SessionsLifecycle", testSessionsLifecycle},
 		{"APITokensLifecycle", testAPITokensLifecycle},
+		{"SecondFactorsTOTP", testSecondFactorsTOTP},
+		{"RecoveryCodes", testRecoveryCodes},
 		{"AgentGrants", testAccess},
 		{"OIDCIdentities", testOIDCIdentities},
 		{"OIDCPendingOnce", testOIDCPendingOnce},

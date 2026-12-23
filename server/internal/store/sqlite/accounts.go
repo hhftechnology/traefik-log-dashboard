@@ -21,7 +21,8 @@ func (s *Store) Users() store.Users { return users{s} }
 func (s *Store) Sessions() store.Sessions { return sessions{s} }
 
 const userColumns = `u.id, u.username, u.display_name, u.role, u.disabled, u.created_at,
-	u.updated_at, u.password_changed_at, u.last_sign_in_at`
+	u.updated_at, u.password_changed_at, u.last_sign_in_at,
+	EXISTS (SELECT 1 FROM user_totp t WHERE t.user_id = u.id AND t.confirmed_at IS NOT NULL)`
 
 // userRow holds the raw columns of userColumns.
 type userRow struct {
@@ -31,7 +32,7 @@ type userRow struct {
 }
 
 func (r *userRow) dest() []any {
-	return []any{&r.u.ID, &r.u.Username, &r.display, &r.u.Role, &r.u.Disabled, &r.created, &r.updated, &r.changed, &r.lastSignIn}
+	return []any{&r.u.ID, &r.u.Username, &r.display, &r.u.Role, &r.u.Disabled, &r.created, &r.updated, &r.changed, &r.lastSignIn, &r.u.SecondFactor}
 }
 
 func (r *userRow) user() (store.User, error) {

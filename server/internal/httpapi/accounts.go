@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -52,7 +53,7 @@ const (
 // signedOut reports whether an operation is served without a session once
 // setup is complete: the ones open before setup, and sign-in itself.
 func signedOut(pattern string) bool {
-	return openBeforeSetup[pattern] || pattern == signInRoute || signedOutAuth[pattern]
+	return openBeforeSetup[pattern] || pattern == signInRoute || pattern == completeSignInRoute || signedOutAuth[pattern]
 }
 
 // AccountsProvider returns the account service, or nil while it is not
@@ -111,7 +112,8 @@ type accountHandlers struct {
 }
 
 func (h accountHandlers) routes() map[string]http.HandlerFunc {
-	return map[string]http.HandlerFunc{
+	m := h.secondFactorRoutes()
+	maps.Copy(m, map[string]http.HandlerFunc{
 		signInRoute:         h.signIn,
 		listSessionsRoute:   h.listSessions,
 		currentSessionRoute: h.currentSession,
@@ -131,7 +133,8 @@ func (h accountHandlers) routes() map[string]http.HandlerFunc {
 		revokeOtherSessionsRoute: h.revokeOtherSessions,
 		listUserSessionsRoute:    h.listUserSessions,
 		revokeUserSessionRoute:   h.revokeUserSession,
-	}
+	})
+	return m
 }
 
 // service returns the account service or answers 503.
@@ -206,39 +209,24 @@ func (h accountHandlers) signIn(w http.ResponseWriter, r *http.Request) {
 	case body.Password == nil || *body.Password == "" || length(*body.Password) > identity.MaxPasswordBytes:
 		invalidField(w, r, http.StatusBadRequest, "password", "The body is not valid.")
 		return
+	case deref(body.TotpCode) != "" && deref(body.RecoveryCode) != "":
+		writeError(w, r, http.StatusBadRequest, codeValidationFailed, oneCodeMessage, nil)
+		return
 	}
-	prev, hadPrev := svc.Sessions.Previous(r)
 	in, err := svc.Login.SignIn(r.Context(), identity.SignInAttempt{
 		Client: clientPrefix(r), Username: body.Username, Password: *body.Password, UserAgent: r.UserAgent(),
+		TOTPCode: deref(body.TotpCode), RecoveryCode: deref(body.RecoveryCode),
 	})
-	var limited *identity.RateLimitError
 	switch {
-	case errors.As(err, &limited):
-		writeRateLimited(w, r, limited)
-		return
-	case errors.Is(err, identity.ErrSignInFailed):
-		writeError(w, r, http.StatusUnauthorized, codeUnauthorized, "The username or password is wrong.", nil)
-		return
 	case err != nil:
-		h.storeFailure(w, r, "sign-in", err)
-		return
+		if !h.signInFailure(w, r, err) {
+			h.storeFailure(w, r, "sign-in", err)
+		}
+	case in.Pending != nil:
+		pendingSignIn(w, r, svc, in.Pending)
+	default:
+		h.signedIn(w, r, svc, in)
 	}
-	access, err := svc.Access.Get(r.Context(), in.User.ID)
-	if err != nil {
-		_ = svc.Sessions.Revoke(r.Context(), in.User.ID, in.Session.ID)
-		h.storeFailure(w, r, "read user access", err)
-		return
-	}
-	// A new sign-in replaces the session this browser had, so a session
-	// planted before sign-in never becomes the one that holds privileges.
-	if hadPrev {
-		_ = svc.Sessions.Revoke(r.Context(), prev.UserID, prev.ID)
-		h.changed(prev.UserID)
-	}
-	svc.Sessions.SetCookie(w, r, in.Secret, in.Session)
-	out := sessionJSON(in.Session, in.Session.ID)
-	out.User = sessionUserJSON(in.User, access)
-	writeJSON(w, http.StatusCreated, out)
 }
 
 func (h accountHandlers) currentSession(w http.ResponseWriter, r *http.Request) {
@@ -374,7 +362,7 @@ func (h accountHandlers) changePassword(w http.ResponseWriter, r *http.Request) 
 }
 
 // passwordRule is the policy in words, for a refused new password.
-const passwordRule = "The password must be at least 15 characters and at most 1024 bytes."
+const passwordRule = "The password must be at least 15 characters (8 with an authenticator) and at most 1024 bytes."
 
 const (
 	defaultPageSize = 100
@@ -693,7 +681,7 @@ func userJSON(u store.User, a store.UserAccess) gen.User {
 		Disabled:     u.Disabled,
 		AgentAccess:  agentAccessJSON(u, a),
 		Grants:       permissionsJSON(a.Grants),
-		TotpEnabled:  false,
+		TotpEnabled:  u.SecondFactor,
 		CreatedAt:    apitime.New(u.CreatedAt),
 		UpdatedAt:    apitime.New(u.UpdatedAt),
 		LastSignInAt: nullable.NewNullNullable[gen.Timestamp](),

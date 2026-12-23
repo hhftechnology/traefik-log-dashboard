@@ -1,0 +1,13 @@
+{
+  "description": "Reset a user's authenticator: removed, and the user's sessions ended.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/users/usr_01/totp",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

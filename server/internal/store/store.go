@@ -60,6 +60,7 @@ type Store interface {
 	Users() Users
 	Sessions() Sessions
 	APITokens() APITokens
+	SecondFactors() SecondFactors
 	Access() Access
 	OIDC() OIDC
 	Ingest() Ingest
@@ -352,6 +353,9 @@ type User struct {
 	UpdatedAt         time.Time
 	PasswordChangedAt time.Time
 	LastSignInAt      *time.Time
+	// SecondFactor is true when the user has a confirmed authenticator,
+	// so sign-in asks for a code after the password.
+	SecondFactor bool
 }
 
 // SetupState says whether the first administrator exists. CompletedAt and

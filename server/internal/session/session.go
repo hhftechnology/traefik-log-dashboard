@@ -219,12 +219,6 @@ func (m *Manager) Revoke(ctx context.Context, userID, id string) error {
 	return m.store.Revoke(ctx, userID, id, m.now().UTC())
 }
 
-// RevokeOthers ends every session of the user except keep and returns how
-// many it ended.
-func (m *Manager) RevokeOthers(ctx context.Context, userID, keep string) (int64, error) {
-	return m.store.RevokeUser(ctx, userID, keep, m.now().UTC())
-}
-
 // List returns the user's live sessions, newest first.
 func (m *Manager) List(ctx context.Context, userID string) ([]store.Session, error) {
 	return m.store.List(ctx, userID, m.now().UTC())
@@ -233,4 +227,10 @@ func (m *Manager) List(ctx context.Context, userID string) ([]store.Session, err
 // Prune deletes sessions that ended more than a day ago.
 func (m *Manager) Prune(ctx context.Context) (int64, error) {
 	return m.store.Prune(ctx, m.now().UTC().Add(-24*time.Hour))
+}
+
+// RevokeOthers ends every session of the user except keep ("" ends them
+// all) and returns how many it ended.
+func (m *Manager) RevokeOthers(ctx context.Context, userID, keep string) (int64, error) {
+	return m.store.RevokeUser(ctx, userID, keep, m.now().UTC())
 }

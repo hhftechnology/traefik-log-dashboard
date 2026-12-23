@@ -417,3 +417,18 @@ func TestStoreSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestSecretKeyFile(t *testing.T) {
+	c, err := Load(env(map[string]string{}))
+	if err != nil || c.SecretKeyFile() != "" {
+		t.Fatalf("default = %q, %v; want none", c.SecretKeyFile(), err)
+	}
+	c, err = Load(env(map[string]string{"DASHBOARD_SECRET_KEY_FILE": "/run/secrets/tld//key"}))
+	if err != nil || c.SecretKeyFile() != "/run/secrets/tld/key" {
+		t.Fatalf("absolute path = %q, %v", c.SecretKeyFile(), err)
+	}
+	_, err = Load(env(map[string]string{"DASHBOARD_SECRET_KEY_FILE": "secrets/key"}))
+	if err == nil || !strings.Contains(err.Error(), "DASHBOARD_SECRET_KEY_FILE") {
+		t.Fatalf("relative path = %v, want an error naming the variable", err)
+	}
+}

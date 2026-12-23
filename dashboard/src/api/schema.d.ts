@@ -123,7 +123,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in
-         * @description Checks a local username and password, and the authenticator code when the account has one, then sets the session cookie. Wrong credentials and an unknown user answer the same 401. Rate limited per client and per username.
+         * @description Checks a local username and password, then sets the session cookie. Wrong credentials and an unknown user answer the same 401. For an account with an authenticator, a right password without a code answers 202 with a sign-in challenge cookie, and POST /sessions/second-factor finishes the sign-in within five minutes; a code sent with the password (totpCode or recoveryCode) finishes it at once, and a wrong one answers 401 second_factor_invalid. Rate limited per client and per username, and codes per client and per account.
          */
         post: operations["createSession"];
         /**
@@ -131,6 +131,26 @@ export interface paths {
          * @description Ends every session of the caller except the one of this request; streams open on them end with reason revoked. Repeating it is harmless. Needs a session, not an API token.
          */
         delete: operations["revokeOtherSessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/second-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish signing in with a second factor
+         * @description Finishes a sign-in that answered 202, with the challenge cookie and exactly one of an authenticator code or an unused recovery code, then sets the session cookie and expires the challenge cookie. The challenge is single-use and bound to the client network it started from. A wrong code answers 401 second_factor_invalid (five end the challenge); a missing, used or expired challenge answers 401 sign_in_expired. A recovery code is used up. Rate limited per client and per account.
+         */
+        post: operations["completeSignIn"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -332,6 +352,26 @@ export interface paths {
         patch: operations["updateUser"];
         trace?: never;
     };
+    "/users/{userId}/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Reset a user's authenticator
+         * @description For a user who lost both the authenticator and the recovery codes: removes them and ends every session of that user, who then signs in with the password alone and may enroll again. A user without an authenticator answers 404.
+         */
+        delete: operations["resetUserTotp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{userId}/sessions": {
         parameters: {
             query?: never;
@@ -427,9 +467,93 @@ export interface paths {
         put?: never;
         /**
          * Change the caller's password
-         * @description Checks the current password, sets the new one and ends the caller's other sessions; the session of this request stays. A wrong current password answers 422 with details.field currentPassword; a new password outside the server's policy (at least 15 characters while the account has no authenticator) answers 422 with details.field newPassword. Rate limited per client and per account.
+         * @description Checks the current password, sets the new one and ends the caller's other sessions; the session of this request stays. A wrong current password answers 422 with details.field currentPassword; a new password outside the server's policy (at least 15 characters while the account has no authenticator, 8 once it has one) answers 422 with details.field newPassword. Rate limited per client and per account.
          */
         post: operations["changeOwnPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's authenticator
+         * @description Whether the caller's account signs in with an authenticator, whether an enrollment waits for confirmation, how many recovery codes are unused and when one was last used. Never returns a secret or a code.
+         */
+        get: operations["getOwnTotp"];
+        put?: never;
+        /**
+         * Start enrolling an authenticator
+         * @description Checks the caller's password and returns a new authenticator secret, once, as base32 text and as an otpauth URI for a QR code. The enrollment waits 30 minutes for POST /me/totp/confirm; an authenticator already in use stays in use until then. A wrong password answers 422 with details.field password. 503 when the server's secret key is not loaded. Rate limited per client and per account.
+         */
+        post: operations["startTotpEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/totp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a new authenticator
+         * @description Checks one code from the authenticator being enrolled and makes it the account's second factor. Returns ten new recovery codes, once; earlier codes stop working. The caller's other sessions end. A wrong code answers 422 with details.field totpCode; no enrollment waiting answers 409. Rate limited per client and per account.
+         */
+        post: operations["confirmTotpEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/totp/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove the caller's authenticator
+         * @description Removes the caller's authenticator and recovery codes. Needs the password and, when an authenticator is in use, exactly one of a current authenticator code or an unused recovery code. The password must be at least 15 characters, the policy for an account without a second factor; otherwise 422 with details.field password and the authenticator stays. A wrong password or code answers 422 with details.field naming it; nothing to remove answers 409. Rate limited per client and per account.
+         */
+        post: operations["disableOwnTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the caller's recovery codes
+         * @description Checks a current authenticator code and returns ten new recovery codes, once; every earlier code stops working. A wrong code answers 422 with details.field totpCode; an account without an authenticator answers 409. Rate limited per client and per account.
+         */
+        post: operations["regenerateRecoveryCodes"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1279,7 +1403,8 @@ export interface components {
          *     internal (500), agent_unreachable (502), unavailable (503),
          *     gateway_timeout (504), cursor_invalid (400), cursor_expired (409, or
          *     an error event on a stream), agent_incompatible (502),
-         *     setup_required (403), setup_completed (409), token_conflict (401).
+         *     setup_required (403), setup_completed (409),
+         *     second_factor_invalid (401), sign_in_expired (401), token_conflict (401).
          * @example not_found
          */
         ErrorCode: string;
@@ -1557,12 +1682,72 @@ export interface components {
             /** @description Local username. */
             username: string;
             password: string;
-            /** @description Authenticator code; required when the account has one. */
+            /** @description Authenticator code, to finish signing in in one request when the account has an authenticator. Without it (and without recoveryCode) such an account answers 202 and finishes with POST /sessions/second-factor. */
             totpCode?: string;
+            recoveryCode?: components["schemas"]["RecoveryCodeInput"];
+        };
+        /** @description An unused recovery code, as shown (four groups of four letters and digits) or without the hyphens; case and spaces are ignored. It is used up when accepted. */
+        RecoveryCodeInput: string;
+        /** @description A sign-in that waits for its second step. The challenge itself is only in the cookie. */
+        SignInChallenge: {
+            /**
+             * @description Always required; the account needs a second factor.
+             * @enum {string}
+             */
+            secondFactor: "required";
+            /** @description Codes the second step accepts. */
+            methods: ("totp" | "recoveryCode")[];
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        /** @description Exactly one of totpCode or recoveryCode. */
+        SecondFactorRequest: {
+            totpCode?: components["schemas"]["TotpCodeInput"];
+            recoveryCode?: components["schemas"]["RecoveryCodeInput"];
+        };
+        /** @description The 6-digit code the authenticator shows now. */
+        TotpCodeInput: string;
+        /** @description The caller's second factor. Never holds a secret or a code. */
+        TotpStatus: {
+            /** @description Whether sign-in asks for an authenticator code. */
+            enabled: boolean;
+            /** @description Whether a new authenticator waits for confirmation. */
+            enrollmentPending: boolean;
+            /** @description When the authenticator in use was confirmed; null without one. */
+            confirmedAt: components["schemas"]["Timestamp"] | null;
+            /** @description Unused recovery codes; 0 without an authenticator. */
+            recoveryCodesRemaining: number;
+            /** @description When a recovery code was last used; null when never. */
+            recoveryCodeUsedAt: components["schemas"]["Timestamp"] | null;
+        };
+        TotpEnrollmentRequest: {
+            /** @description The caller's current password. */
+            password: string;
+        };
+        /** @description A new authenticator secret, shown once. The server never returns it again; it keeps the secret only encrypted. */
+        TotpEnrollment: {
+            /** @description The secret as base32 text, for typing into an authenticator app. */
+            readonly secret: string;
+            /** @description otpauth://totp/ key URI with the secret, issuer and parameters, for a QR code. */
+            otpauthUri: string;
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        TotpCodeRequest: {
+            totpCode: components["schemas"]["TotpCodeInput"];
+        };
+        /** @description Recovery codes, shown once. Each works once; earlier codes no longer work. */
+        RecoveryCodes: {
+            codes: string[];
+        };
+        /** @description The password, and one of totpCode or recoveryCode when an authenticator is in use. */
+        TotpDisableRequest: {
+            /** @description The caller's current password. */
+            password: string;
+            totpCode?: components["schemas"]["TotpCodeInput"];
+            recoveryCode?: components["schemas"]["RecoveryCodeInput"];
         };
         PasswordChange: {
             currentPassword: string;
-            /** @description New password. The server's policy can ask for more than the schema's floor: at least 15 characters while the account has no authenticator, and at most 1024 bytes. */
+            /** @description New password. The server's policy can ask for more than the schema's floor: at least 15 characters while the account has no authenticator (8 once it has one), and at most 1024 bytes. */
             newPassword: string;
         };
         SessionUser: {
@@ -2914,6 +3099,8 @@ export interface components {
         RetryAfter: number;
         /** @description Sets the session cookie (HttpOnly, Secure, SameSite=Lax). */
         SetSessionCookie: string;
+        /** @description Sets the sign-in challenge cookie (tld_signin, or __Host-tld_signin over HTTPS at the root; HttpOnly, SameSite=Strict, five minutes). */
+        SetSignInChallengeCookie: string;
         /** @description Expires the session cookie. */
         ClearSessionCookie: string;
         /** @description Where the browser goes next. */
@@ -3146,11 +3333,23 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
+            /** @description The password is right and the account needs its second step; no session exists yet. The challenge cookie is set. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Set-Cookie": components["headers"]["SetSignInChallengeCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInChallenge"];
+                };
+            };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     revokeOtherSessions: {
@@ -3177,6 +3376,41 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    completeSignIn: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactorRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in; the session cookie is set and the challenge cookie expired. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Set-Cookie": components["headers"]["SetSessionCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getCurrentSession: {
@@ -3598,6 +3832,36 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    resetUserTotp: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path: {
+                /** @description The user. */
+                userId: components["parameters"]["UserIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The authenticator is removed and the user's sessions ended. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listUserSessions: {
         parameters: {
             query?: never;
@@ -3782,6 +4046,175 @@ export interface operations {
             422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    getOwnTotp: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's authenticator state. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startTotpEnrollment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpEnrollmentRequest"];
+            };
+        };
+        responses: {
+            /** @description The new secret, shown once. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpEnrollment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    confirmTotpEnrollment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The authenticator is in use; the new recovery codes, shown once. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    disableOwnTotp: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpDisableRequest"];
+            };
+        };
+        responses: {
+            /** @description The authenticator and recovery codes are removed. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    regenerateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The new recovery codes, shown once. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     listApiTokens: {

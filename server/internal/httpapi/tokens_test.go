@@ -389,6 +389,8 @@ func TestTokenCannotManageCredentials(t *testing.T) {
 		{http.MethodDelete, "/api/v1/me/tokens/" + tok.Id},
 		{http.MethodGet, "/api/v1/sessions"},
 		{http.MethodDelete, "/api/v1/sessions"},
+		{http.MethodGet, "/api/v1/me/totp"},
+		{http.MethodPost, "/api/v1/me/recovery-codes"},
 	} {
 		w := x.withToken(t, c.method, c.path, "X-TLD-Token", tok.Token, map[string]any{"name": "n", "scopes": []string{"account:read"}})
 		if w.Code != http.StatusForbidden {

@@ -105,3 +105,57 @@ func (m *Manager) ClearCookie(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 	})
 }
+
+// Sign-in challenge cookies hold the secret of a sign-in that waits for
+// its second step. They are SameSite=Strict and live only as long as the
+// challenge.
+const (
+	ChallengeCookieName     = "tld_signin"
+	HostChallengeCookieName = "__Host-tld_signin"
+)
+
+func (c CookieOptions) challengeName(secure bool) string {
+	if secure && c.BasePath == "" {
+		return HostChallengeCookieName
+	}
+	return ChallengeCookieName
+}
+
+// SetChallengeCookie writes the sign-in challenge cookie, kept for maxAge.
+func (m *Manager) SetChallengeCookie(w http.ResponseWriter, r *http.Request, secret string, maxAge time.Duration) {
+	secure := m.cookies.overHTTPS(r)
+	http.SetCookie(w, &http.Cookie{
+		Name:     m.cookies.challengeName(secure),
+		Value:    secret,
+		Path:     m.cookies.path(),
+		MaxAge:   max(int(maxAge/time.Second), 1),
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteStrictMode,
+	})
+}
+
+// ChallengeSecret reads the sign-in challenge cookie, preferring the
+// __Host- one.
+func (m *Manager) ChallengeSecret(r *http.Request) (string, bool) {
+	for _, name := range []string{HostChallengeCookieName, ChallengeCookieName} {
+		if ck, err := r.Cookie(name); err == nil && ck.Value != "" {
+			return ck.Value, true
+		}
+	}
+	return "", false
+}
+
+// ClearChallengeCookie expires the sign-in challenge cookie.
+func (m *Manager) ClearChallengeCookie(w http.ResponseWriter, r *http.Request) {
+	secure := m.cookies.overHTTPS(r)
+	http.SetCookie(w, &http.Cookie{
+		Name:     m.cookies.challengeName(secure),
+		Value:    "",
+		Path:     m.cookies.path(),
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteStrictMode,
+	})
+}
