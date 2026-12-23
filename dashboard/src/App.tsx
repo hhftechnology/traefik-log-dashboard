@@ -85,6 +85,10 @@ const signedInRoute = createRoute({
 function SignedInLayout() {
   const { status } = useSession();
   const href = useRouterState({ select: (state) => state.location.href });
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // Already on the way to sign-in or setup: a second redirect from here would
+  // replace `next` with the sign-in page itself.
+  if (status !== 'signed-in' && (pathname === '/sign-in' || pathname === '/setup')) return null;
   if (status === 'signed-out') return <Navigate to="/sign-in" search={{ next: safeNext(href) }} replace />;
   if (status === 'setup-required') return <Navigate to="/setup" replace />;
   if (status !== 'signed-in') return <SessionUnavailable />;

@@ -66,14 +66,19 @@ test('TestAccountSwitchClearsState', async ({ page }) => {
         };
       };
     });
-    localStorage.setItem('tld-alerts', '[{"id":"synthetic"}]');
+    localStorage.setItem('tld-alerts', '[{"id":"synthetic-a-alert"}]');
+    localStorage.setItem('traefik-filter-settings', '{"marker":"synthetic-a-filter"}');
     localStorage.setItem('tld-theme', 'dark');
   }, `tld:v4:logs:${viewerA.id}:agt_synthetic_1`);
 
   await signOut(page);
   const after = await appKeys(page);
   expect(after.idb.filter((k) => k.startsWith('tld:'))).toEqual([]);
-  expect(after.storage).toEqual(['tld-theme']);
+  // The theme is the browser's and stays; the filter page writes its defaults
+  // again when it remounts, but nothing of A's is left.
+  expect(after.storage).not.toContain('tld-alerts');
+  expect(after.storage).toContain('tld-theme');
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toMatch(/synthetic-a-/);
 
   await signIn(page, viewerB.username);
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();

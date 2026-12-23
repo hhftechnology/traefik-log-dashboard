@@ -91,7 +91,14 @@ test.describe('sign-in', () => {
 
 test.describe('setup', () => {
   test('refuses a missing or wrong setup token', async ({ page }) => {
-    await mockApi(page);
+    await mockApi(page, [
+      {
+        method: 'POST',
+        path: '/api/v1/setup',
+        status: 401,
+        body: { error: 'unauthorized', message: 'The setup token is wrong.', requestId: 'synthetic-request-0004' },
+      },
+    ]);
     await page.goto('setup');
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByLabel('Confirm password').fill(PASSWORD);
@@ -132,7 +139,7 @@ test.describe('account', () => {
     await mockSessions(page, { signedIn: viewerA });
     await page.goto('settings/account');
     await page.getByRole('button', { name: 'Create token' }).click();
-    await page.getByLabel('Name').fill('synthetic-backup-script');
+    await page.getByRole('textbox', { name: 'Name' }).fill('synthetic-backup-script');
     await page.getByRole('checkbox', { name: 'logs:read' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Create token' }).click();
     const secret = page.getByTestId('new-token');
@@ -146,7 +153,18 @@ test.describe('account', () => {
   });
 
   test('revoking a device session asks first', async ({ page }) => {
-    const api = await mockSessions(page, { signedIn: viewerA });
+    const phone = {
+      ...sessionBody(viewerA),
+      id: 'ses_synthetic_phone',
+      current: false,
+      kind: 'device',
+      deviceLabel: 'Synthetic phone',
+      user: undefined,
+    };
+    const api = await mockSessions(page, { signedIn: viewerA }, [
+      { method: 'GET', path: '/api/v1/sessions', body: { items: [sessionBody(viewerA), phone] } },
+      { method: 'DELETE', path: '/api/v1/sessions/ses_synthetic_phone', status: 204 },
+    ]);
     await page.goto('settings/account');
     const signOut = page.getByRole('table', { name: 'Your sessions' }).getByRole('button', { name: 'Sign out' }).first();
     await signOut.click();
