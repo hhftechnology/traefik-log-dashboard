@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strconv"
 	"testing"
 )
@@ -197,39 +198,17 @@ func TestRateLimit_DifferentIPsAreIndependent(t *testing.T) {
 // extractIP tests
 // ---------------------------------------------------------------------------
 
+// TestExtractIP_XForwardedFor: v3 took the first X-Forwarded-For entry from
+// any peer, so a caller could pick its own bucket. v4 ignores the header
+// unless the peer is a trusted proxy (TestClientIPTrustedProxies).
 func TestExtractIP_XForwardedFor(t *testing.T) {
-	tests := []struct {
-		name string
-		xff  string
-		want string
-	}{
-		{
-			name: "single IP",
-			xff:  "192.0.2.1",
-			want: "192.0.2.1",
-		},
-		{
-			name: "comma-separated list uses first entry",
-			xff:  "192.0.2.1, 10.0.0.1, 172.16.0.5",
-			want: "192.0.2.1",
-		},
-		{
-			name: "two IPs no spaces",
-			xff:  "198.51.100.7,10.1.2.3",
-			want: "198.51.100.7",
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
-			req.Header.Set("X-Forwarded-For", tc.xff)
-
-			got := extractIP(req)
-			if got != tc.want {
-				t.Errorf("extractIP with XFF %q = %q, want %q", tc.xff, got, tc.want)
-			}
-		})
+	for _, xff := range []string{"192.0.2.1", "192.0.2.1, 10.0.0.1, 172.16.0.5", "198.51.100.7,10.1.2.3"} {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = "203.0.113.77:1234"
+		req.Header.Set("X-Forwarded-For", xff)
+		if got := extractIP(req); got != "203.0.113.77" {
+			t.Errorf("extractIP with XFF %q = %q, want the peer 203.0.113.77", xff, got)
+		}
 	}
 }
 
@@ -271,14 +250,18 @@ func TestExtractIP_RemoteAddr(t *testing.T) {
 	}
 }
 
+// TestExtractIP_XForwardedForPreferredOverRemoteAddr: the v3 test asserted
+// the opposite; RemoteAddr now wins unless the peer is trusted.
 func TestExtractIP_XForwardedForPreferredOverRemoteAddr(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.RemoteAddr = "10.0.0.1:9000"
 	req.Header.Set("X-Forwarded-For", "203.0.113.5")
-
-	got := extractIP(req)
-	if got != "203.0.113.5" {
-		t.Errorf("expected XFF IP %q, got %q", "203.0.113.5", got)
+	if got := extractIP(req); got != "10.0.0.1" {
+		t.Errorf("untrusted peer: got %q, want 10.0.0.1", got)
+	}
+	trusted := []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}
+	if got := ClientIP(req, trusted); got != "203.0.113.5" {
+		t.Errorf("trusted peer: got %q, want 203.0.113.5", got)
 	}
 }
 

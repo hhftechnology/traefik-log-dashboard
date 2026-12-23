@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -55,28 +57,60 @@ func startCleanup(window time.Duration) {
 	})
 }
 
-// extractIP returns the client IP address, preferring X-Forwarded-For over RemoteAddr.
-func extractIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		// X-Forwarded-For may contain a comma-separated list; use the first entry.
-		for i := 0; i < len(xff); i++ {
-			if xff[i] == ',' {
-				return xff[:i]
-			}
-		}
-		return xff
-	}
+// extractIP returns the client address with no proxy trusted: the peer's
+// own address. X-Forwarded-For is ignored, so a caller can't pick its own
+// rate-limit bucket.
+func extractIP(r *http.Request) string { return ClientIP(r, nil) }
 
+// ClientIP returns the address of the caller. X-Forwarded-For counts only
+// when the peer is one of the trusted proxies; then the list is read from
+// the right, past every trusted hop, and the first untrusted address is
+// the client. Entries a client wrote itself, to the left, are never used.
+func ClientIP(r *http.Request, trusted []netip.Prefix) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
 	}
-	return host
+	peer, err := netip.ParseAddr(host)
+	if err != nil {
+		return host
+	}
+	peer = peer.Unmap()
+	if !isTrusted(peer, trusted) {
+		return peer.String()
+	}
+	hops := r.Header.Values("X-Forwarded-For")
+	client := peer
+	for i := len(hops) - 1; i >= 0; i-- {
+		parts := strings.Split(hops[i], ",")
+		for j := len(parts) - 1; j >= 0; j-- {
+			a, err := netip.ParseAddr(strings.TrimSpace(parts[j]))
+			if err != nil {
+				// Not an address: keep the last hop we could read.
+				return client.String()
+			}
+			client = a.Unmap()
+			if !isTrusted(client, trusted) {
+				return client.String()
+			}
+		}
+	}
+	return client.String()
 }
 
-// RateLimit returns a middleware that enforces a per-IP sliding window rate limit.
+func isTrusted(a netip.Addr, trusted []netip.Prefix) bool {
+	for _, p := range trusted {
+		if p.Contains(a) {
+			return true
+		}
+	}
+	return false
+}
+
+// RateLimit returns a middleware that enforces a per-IP sliding window rate limit,
+// keyed on ClientIP with the trusted proxies given.
 // If requestsPerMinute is <= 0 the middleware is a no-op (rate limiting disabled).
-func RateLimit(requestsPerMinute int) Middleware {
+func RateLimit(requestsPerMinute int, trusted ...netip.Prefix) Middleware {
 	return func(next http.Handler) http.Handler {
 		// Disabled — pass through.
 		if requestsPerMinute <= 0 {
@@ -87,7 +121,7 @@ func RateLimit(requestsPerMinute int) Middleware {
 		startCleanup(window)
 
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ip := extractIP(r)
+			ip := ClientIP(r, trusted)
 			now := time.Now()
 			cutoff := now.Add(-window)
 

@@ -176,6 +176,8 @@ else
     chmod 0755 "$work/logs"
     chmod 0644 "$work/logs/access.log" "$work/logs/traefik.log"
     args+=(-v "$work/logs:/var/log/traefik:ro")
+    # The agent does not start without a credential; this one is synthetic.
+    args+=(-e TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN=image-contract-synthetic-token)
   fi
   containers+=("$name")
   started=yes

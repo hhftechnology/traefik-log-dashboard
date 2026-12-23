@@ -23,32 +23,36 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logger"
 )
 
+// registerRoutes sets the scope each route needs. A credential with only
+// read can't open a stream or reach the host's system data.
 func registerRoutes(mux *http.ServeMux, chain middleware.Middleware, handler *routes.Handler, authenticator *auth.Authenticator) {
-	// Health check endpoint (no auth required)
+	read := func(h http.HandlerFunc) http.HandlerFunc { return authenticator.Require(auth.ScopeRead, h) }
+	stream := func(h http.HandlerFunc) http.HandlerFunc { return authenticator.Require(auth.ScopeStream, h) }
+	system := func(h http.HandlerFunc) http.HandlerFunc { return authenticator.Require(auth.ScopeSystem, h) }
+
+	// Health check endpoint (no auth required; T11.3 owns health).
 	mux.HandleFunc("/api/logs/status", middleware.Apply(chain, handler.HandleStatus))
 
-	// Log endpoints (with auth)
-	mux.HandleFunc("/api/logs/access", middleware.Apply(chain, authenticator.Middleware(handler.HandleAccessLogs)))
-	mux.HandleFunc("/api/logs/error", middleware.Apply(chain, authenticator.Middleware(handler.HandleErrorLogs)))
-	mux.HandleFunc("/api/logs/get", middleware.Apply(chain, authenticator.Middleware(handler.HandleGetLog)))
-	mux.HandleFunc("/api/logs/stream", middleware.Apply(chain, authenticator.Middleware(handler.HandleStreamAccessLogs)))
+	// Log reads.
+	mux.HandleFunc("/api/logs/access", middleware.Apply(chain, read(handler.HandleAccessLogs)))
+	mux.HandleFunc("/api/logs/error", middleware.Apply(chain, read(handler.HandleErrorLogs)))
+	mux.HandleFunc("/api/logs/get", middleware.Apply(chain, read(handler.HandleGetLog)))
 
+	// Log streams.
+	mux.HandleFunc("/api/logs/stream", middleware.Apply(chain, stream(handler.HandleStreamAccessLogs)))
 	// v1 log stream with a historical tail and typed events (T06.3, T10.5).
 	// Only the dashboard calls it.
-	mux.HandleFunc("/api/v1/logs/stream", middleware.Apply(chain, authenticator.Middleware(handler.HandleStreamLogs)))
-
+	mux.HandleFunc("/api/v1/logs/stream", middleware.Apply(chain, stream(handler.HandleStreamLogs)))
 	// Legacy aliases kept for backwards compatibility with older clients.
-	mux.HandleFunc("/stream", middleware.Apply(chain, authenticator.Middleware(handler.HandleStreamAccessLogs)))
+	mux.HandleFunc("/stream", middleware.Apply(chain, stream(handler.HandleStreamAccessLogs)))
 
-	// System endpoints (with auth)
-	mux.HandleFunc("/api/system/logs", middleware.Apply(chain, authenticator.Middleware(handler.HandleSystemLogs)))
-	mux.HandleFunc("/api/system/resources", middleware.Apply(chain, authenticator.Middleware(handler.HandleSystemResources)))
-
+	// System endpoints.
+	mux.HandleFunc("/api/system/logs", middleware.Apply(chain, system(handler.HandleSystemLogs)))
+	mux.HandleFunc("/api/system/resources", middleware.Apply(chain, system(handler.HandleSystemResources)))
 	// Legacy aliases kept for backwards compatibility with older clients.
-	mux.HandleFunc("/resources", middleware.Apply(chain, authenticator.Middleware(handler.HandleSystemResources)))
-
-	// Notification proxy (with auth) — browsers can't POST to Discord/Telegram directly
-	mux.HandleFunc("/api/notify", middleware.Apply(chain, authenticator.Middleware(handler.HandleNotify)))
+	mux.HandleFunc("/resources", middleware.Apply(chain, system(handler.HandleSystemResources)))
+	// Notification proxy: browsers can't POST to Discord/Telegram directly.
+	mux.HandleFunc("/api/notify", middleware.Apply(chain, system(handler.HandleNotify)))
 }
 
 // healthLivePath is the agent's liveness route: no token, outside the rate
@@ -71,6 +75,32 @@ func registerHealth(mux *http.ServeMux) {
 	// read it; healthLivePath names the same path.
 	mux.HandleFunc("GET /api/v1/health/live", live)
 }
+
+// newAuthenticator builds the agent's credential set and says how many
+// credentials are in force, never which.
+func newAuthenticator(cfg *config.Config) (*auth.Authenticator, error) {
+	a, err := auth.New(auth.Options{Token: cfg.AuthToken, TokensFile: cfg.AuthTokensFile, Disabled: cfg.AuthDisabled})
+	if err != nil {
+		return nil, err
+	}
+	if a.Disabled() {
+		logger.Log.Printf("Warning: authentication is turned off (TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED=true): anyone who can reach this agent can read its logs")
+	} else {
+		logger.Log.Printf("Authentication: enabled, %d credential(s)", a.Count())
+	}
+	a.OnReload(func(n int, err error) {
+		if err != nil {
+			logger.Log.Printf("Warning: agent credentials not reloaded, the previous ones stay in force: %v", err)
+			return
+		}
+		logger.Log.Printf("Agent credentials reloaded: %d credential(s)", n)
+	})
+	return a, nil
+}
+
+// credentialReloadInterval is how often the credential file is checked
+// for changes.
+const credentialReloadInterval = 2 * time.Second
 
 // openState prepares the agent's v4 state directory and logs the result.
 // The v3 agent has no readiness endpoint, so a failure stops the start.
@@ -124,12 +154,12 @@ func run(cfg *config.Config, quit <-chan os.Signal, ready func(*state.StateManag
 		logger.Log.Printf("Warning: %s", w)
 	}
 
-	// Initialize authentication
-	authenticator := auth.NewAuthenticator(cfg.AuthToken)
-	if authenticator.IsEnabled() {
-		logger.Log.Printf("Authentication: Enabled")
-	} else {
-		logger.Log.Printf("Authentication: Disabled (no token configured)")
+	// Without a credential the agent does not start, unless
+	// authentication is turned off on purpose.
+	authenticator, err := newAuthenticator(cfg)
+	if err != nil {
+		logger.Log.Printf("Cannot start: %v", err)
+		return 1
 	}
 
 	// Prepare the v4 state directory before any state is read. v3's
@@ -171,6 +201,22 @@ func run(cfg *config.Config, quit <-chan os.Signal, ready func(*state.StateManag
 	baseCtx, cancelBase := context.WithCancel(context.Background())
 	defer cancelBase()
 	handler.SetBaseContext(baseCtx)
+
+	// The credential file is read again when it changes and on SIGHUP.
+	go authenticator.Watch(baseCtx, credentialReloadInterval)
+	hup := make(chan os.Signal, 1)
+	signal.Notify(hup, syscall.SIGHUP)
+	defer signal.Stop(hup)
+	go func() {
+		for {
+			select {
+			case <-baseCtx.Done():
+				return
+			case <-hup:
+				_ = authenticator.Reload()
+			}
+		}
+	}()
 	server := &http.Server{
 		Addr:        cfg.ListenAddr,
 		Handler:     buildMux(cfg, handler, authenticator),
@@ -245,7 +291,7 @@ func buildMux(cfg *config.Config, handler *routes.Handler, authenticator *auth.A
 	chain := middleware.Chain(
 		middleware.Recovery(),
 		middleware.SecurityHeaders(),
-		middleware.RateLimit(cfg.RateLimitRPM),
+		middleware.RateLimit(cfg.RateLimitRPM, cfg.TrustedProxies...),
 		middleware.MaliciousPatternScanner(),
 		middleware.Logger(),
 		middleware.CORS(middleware.DefaultCORSConfig()),

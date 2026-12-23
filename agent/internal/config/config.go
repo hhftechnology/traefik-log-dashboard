@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logger"
@@ -28,8 +30,20 @@ type Config struct {
 	AccessPath string
 	ErrorPath  string
 
-	// Authentication
-	AuthToken string
+	// Authentication. AuthToken (TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN) is one
+	// credential with every scope; AuthTokensFile
+	// (TRAEFIK_LOG_DASHBOARD_AUTH_TOKENS_FILE) lists scoped credentials and is
+	// reloaded when it changes. Without either the agent does not start,
+	// unless AuthDisabled (TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED=true) turns
+	// authentication off on purpose.
+	AuthToken      string
+	AuthTokensFile string
+	AuthDisabled   bool
+
+	// TrustedProxies are the peers whose X-Forwarded-For is read, for rate
+	// limiting (TRAEFIK_LOG_DASHBOARD_TRUSTED_PROXIES: comma-separated CIDR
+	// ranges or addresses; empty trusts none).
+	TrustedProxies []netip.Prefix
 
 	// System monitoring
 	SystemMonitoring bool
@@ -111,6 +125,18 @@ func Load() *Config {
 	maxFiles := getEnvIntChecked("TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES", 32, &invalid)
 	historyTail := getEnvIntChecked("TRAEFIK_LOG_DASHBOARD_HISTORY_TAIL_RECORDS", logs.DefaultHistoryTailRecords, &invalid)
 	listen, warnings := ListenAddrFrom(os.Getenv)
+	authDisabled := false
+	switch v := strings.ToLower(strings.TrimSpace(os.Getenv("TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED"))); v {
+	case "", "false":
+	case "true":
+		authDisabled = true
+	default:
+		invalid = append(invalid, "TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED")
+	}
+	trusted, err := ParseTrustedProxies(os.Getenv("TRAEFIK_LOG_DASHBOARD_TRUSTED_PROXIES"))
+	if err != nil {
+		invalid = append(invalid, "TRAEFIK_LOG_DASHBOARD_TRUSTED_PROXIES")
+	}
 
 	return &Config{
 		ListenAddr:              listen,
@@ -118,6 +144,9 @@ func Load() *Config {
 		AccessPath:              getEnv("TRAEFIK_LOG_DASHBOARD_ACCESS_PATH", "/var/log/traefik/access.log"),
 		ErrorPath:               getEnv("TRAEFIK_LOG_DASHBOARD_ERROR_PATH", "/var/log/traefik/traefik.log"),
 		AuthToken:               getEnv("TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN", ""),
+		AuthTokensFile:          getEnv("TRAEFIK_LOG_DASHBOARD_AUTH_TOKENS_FILE", ""),
+		AuthDisabled:            authDisabled,
+		TrustedProxies:          trusted,
 		SystemMonitoring:        getEnvBool("TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING", true),
 		MonitorInterval:         getEnvInt("TRAEFIK_LOG_DASHBOARD_MONITOR_INTERVAL", 2000),
 		LogFormat:               getEnv("TRAEFIK_LOG_DASHBOARD_LOG_FORMAT", "json"),
@@ -265,6 +294,13 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_STATE_DIR must be an absolute path, got %q", v)
 	}
 	if len(c.invalid) > 0 {
+		switch c.invalid[0] {
+		case "TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED":
+			return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED must be true or false")
+		case "TRAEFIK_LOG_DASHBOARD_TRUSTED_PROXIES":
+			_, err := ParseTrustedProxies(os.Getenv("TRAEFIK_LOG_DASHBOARD_TRUSTED_PROXIES"))
+			return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_TRUSTED_PROXIES: %w", err)
+		}
 		if c.invalid[0] == "TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES" || c.invalid[0] == "TRAEFIK_LOG_DASHBOARD_HISTORY_TAIL_RECORDS" {
 			return fmt.Errorf("%s must be a whole number", c.invalid[0])
 		}
@@ -288,8 +324,34 @@ func (c *Config) Validate() error {
 	if c.ShutdownTimeout < time.Second || c.ShutdownTimeout > 5*time.Minute {
 		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_SHUTDOWN_TIMEOUT must be between 1s and 5m, got %s", c.ShutdownTimeout)
 	}
+	if c.AuthTokensFile != "" && !filepath.IsAbs(c.AuthTokensFile) {
+		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_AUTH_TOKENS_FILE must be an absolute path, got %q", c.AuthTokensFile)
+	}
 	if c.RateLimitRPM < 0 {
 		return fmt.Errorf("RateLimitRPM must be >= 0, got %d", c.RateLimitRPM)
 	}
 	return nil
+}
+
+// ParseTrustedProxies reads a comma-separated list of CIDR ranges or single
+// addresses.
+func ParseTrustedProxies(list string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for item := range strings.SplitSeq(list, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		if p, err := netip.ParsePrefix(item); err == nil {
+			out = append(out, p.Masked())
+			continue
+		}
+		a, err := netip.ParseAddr(item)
+		if err != nil {
+			return nil, fmt.Errorf("%q is not an address or CIDR range", item)
+		}
+		a = a.Unmap()
+		out = append(out, netip.PrefixFrom(a, a.BitLen()))
+	}
+	return out, nil
 }
