@@ -15,6 +15,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/delivery"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/geo"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/ingest"
@@ -47,8 +48,11 @@ type App struct {
 	agents      agentsSlot
 	archive     archiveSlot
 	alerts      alertsSlot
-	health      *healthSlot
-	geo         *geo.Resolver
+	// alertSenders deliver alert notifications by destination type; the
+	// channel packet (T13.3) adds them.
+	alertSenders map[string]delivery.Sender
+	health       *healthSlot
+	geo          *geo.Resolver
 }
 
 // Option changes how New builds the process.

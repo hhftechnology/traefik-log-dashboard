@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/analytics"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/delivery"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
 
@@ -53,7 +54,7 @@ type Summaries interface {
 type Scheduler struct {
 	Store      store.Store
 	Summaries  Summaries
-	Dispatcher Dispatcher // nil means EventLog
+	Dispatcher Dispatcher // nil means delivery.Outbox
 	// Holder names this process in the lease; empty picks a random one.
 	Holder string
 	// Now returns the current time; nil means time.Now.
@@ -73,7 +74,7 @@ func (s *Scheduler) init() {
 			s.Holder = store.NewID("sched_")
 		}
 		if s.Dispatcher == nil {
-			s.Dispatcher = EventLog{}
+			s.Dispatcher = delivery.Outbox{}
 		}
 		if s.Logger == nil {
 			s.Logger = slog.New(slog.DiscardHandler)

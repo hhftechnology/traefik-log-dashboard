@@ -652,8 +652,35 @@ after a window that is not breached; reports send each window.
   running a rule over every agent needs access to every agent. Callers see
   only the state and test results of their agents.
 
-Alerts are kept in the store; delivery to Discord, Telegram and webhooks
-comes with the delivery packets.
+### Delivery
+
+Each alert's notifications are written to an outbox in the transaction
+that commits the alert, one item per enabled destination of its rule, and
+sent from there by a delivery worker that every process runs. A
+notification reaches a destination at most once:
+
+- An item is claimed by one worker at a time (on PostgreSQL with
+  `FOR UPDATE SKIP LOCKED` and a lock per destination, on SQLite in its
+  single write transaction), and one destination never has two sends at
+  once. A worker runs up to 4 sends.
+- A failed send waits 30 s, doubling to at most 15 minutes, with jitter
+  and the receiver's `Retry-After` up to that cap, for at most 8 attempts;
+  a refusal that will not change fails at once. An item still waiting after
+  24 hours expires.
+- A claim holds 2 minutes and a send 30 s. An item whose worker died
+  before sending goes back to waiting; one whose worker died while sending
+  becomes `uncertain` and is not sent again, unless its channel's receiver
+  drops repeated idempotency keys. Every item has an idempotency key made
+  from the rule, agent, window and destination.
+- On shutdown a worker stops claiming, lets sends finish within 10 s,
+  marks a send it cuts short `uncertain` and returns the rest.
+- Waiting items of a deleted rule, or of a deleted or disabled
+  destination, are cancelled.
+
+Every attempt is kept with its outcome, a status class and an error with
+URLs and tokens removed; no destination URL, token or payload is kept with
+an attempt or logged. The Discord, Telegram and webhook senders come with
+the channel packet; until then notifications wait in the outbox.
 
 ## Agent registry
 
