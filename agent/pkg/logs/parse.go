@@ -264,8 +264,8 @@ type jsonLine struct {
 
 	// Values live here so a line costs one allocation; the fields above
 	// point into these arrays.
-	strs    [24]string
-	nums    [12]int64
+	strs    [22]string
+	nums    [10]int64
 	nStr    int
 	nNum    int
 	headers Headers
