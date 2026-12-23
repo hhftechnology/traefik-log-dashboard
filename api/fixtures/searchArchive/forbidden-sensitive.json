@@ -1,0 +1,21 @@
+{
+  "description": "The caller may read logs but lacks the logs:read-sensitive grant that archive search needs.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/archive/records",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You don't have permission for this.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "permission": "logs:read-sensitive"
+      }
+    }
+  }
+}

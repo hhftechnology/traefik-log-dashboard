@@ -1,0 +1,39 @@
+{
+  "description": "Turn the raw archive on with truncated client addresses and a 2-day limit.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/settings/archive",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "enabled": true,
+      "clientAddress": "truncated",
+      "maxAgeMs": 172800000
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "enabled": true,
+      "maxAgeMs": 172800000,
+      "maxBytes": 1073741824,
+      "clientAddress": "truncated",
+      "storeQueryString": false,
+      "fixed": [],
+      "state": {
+        "status": "recording",
+        "records": 182340,
+        "storedBytes": 36468000,
+        "droppedRecords": 0,
+        "range": {
+          "oldest": "2026-01-01T12:00:00.000Z",
+          "newest": "2026-01-02T03:10:00.000Z"
+        },
+        "reserveBytes": 268435456,
+        "freeBytes": 8589934592,
+        "purging": false
+      }
+    }
+  }
+}

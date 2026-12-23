@@ -87,8 +87,8 @@ x-permissions:
   agents:read: {description: Read assigned agents and their health., roles: [viewer, operator, admin]}
   agents:write: {description: Register, change, import, export and delete agents., roles: [admin]}
   logs:read: {description: List access and error records of assigned agents without sensitive details., roles: [viewer, operator, admin]}
-  logs:read-sensitive: {description: Read one record with its query string, headers and client details., roles: []}
-  logs:export: {description: Download access records in bulk., roles: []}
+  logs:read-sensitive: {description: Read one record with its query string, headers and client details, and search the opt-in raw archive., roles: []}
+  logs:export: {description: Download access records and archived requests in bulk., roles: []}
   log-files:read: {description: List and read an agent's log files., roles: [admin]}
   metrics:read: {description: Read summaries and host resources of assigned agents., roles: [viewer, operator, admin]}
   geography:read: {description: Look up IP locations and read country summaries., roles: [viewer, operator, admin]}
@@ -1789,6 +1789,123 @@ paths:
         '504':
           $ref: '#/components/responses/GatewayTimeout'
 
+  /agents/{agentId}/archive/records:
+    get:
+      operationId: searchArchive
+      tags: [logs]
+      summary: Search archived requests
+      description: >-
+        Requests of one agent from the opt-in raw archive, newest first, with
+        cursor paging. The archive is off by default; when it is off or
+        empty the page is empty and range says what is searchable. Records
+        hold only the archive's stored fields: no headers, no user agent,
+        and the query string only when storing it is turned on, with its
+        values redacted. Needs the logs:read-sensitive grant. The cursor is
+        bound to the agent and the filters; a filter change needs a new
+        first page.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: logs:read-sensitive
+      x-timeout-class: read
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/ArchiveFromQuery'
+        - $ref: '#/components/parameters/ArchiveToQuery'
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/MethodQuery'
+        - $ref: '#/components/parameters/HostQuery'
+        - $ref: '#/components/parameters/ServiceQuery'
+        - $ref: '#/components/parameters/RouterQuery'
+        - $ref: '#/components/parameters/PathPrefixQuery'
+        - $ref: '#/components/parameters/ClientIpQuery'
+      responses:
+        '200':
+          description: A page of archived requests.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Cache-Control:
+              description: Always no-store.
+              required: true
+              schema: {type: string, enum: [no-store]}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ArchivePage'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+
+  /agents/{agentId}/archive/records/export:
+    get:
+      operationId: exportArchive
+      tags: [logs]
+      summary: Export archived requests
+      description: >-
+        The archived requests matching the filters, newest first, as NDJSON
+        or CSV, streamed as one download of at most 100,000 records; the
+        X-Export-Truncated header says when more matched. Needs the
+        logs:export grant. The query string is included only when the
+        caller also holds logs:read-sensitive. Every export is audited.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: logs:export
+      x-timeout-class: export
+      x-agent-authorization: path
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdPath'
+        - $ref: '#/components/parameters/ArchiveFromQuery'
+        - $ref: '#/components/parameters/ArchiveToQuery'
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/MethodQuery'
+        - $ref: '#/components/parameters/HostQuery'
+        - $ref: '#/components/parameters/ServiceQuery'
+        - $ref: '#/components/parameters/RouterQuery'
+        - $ref: '#/components/parameters/PathPrefixQuery'
+        - $ref: '#/components/parameters/ClientIpQuery'
+        - $ref: '#/components/parameters/ExportFormatQuery'
+      responses:
+        '200':
+          description: The export.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Content-Disposition: {$ref: '#/components/headers/ContentDisposition'}
+            X-Export-Truncated:
+              description: true when more records matched than the export holds; set before the body, from a count of one more than the cap.
+              required: true
+              schema: {type: string, enum: ['true', 'false']}
+          content:
+            application/x-ndjson: {schema: {$ref: '#/components/schemas/ArchiveRecord'}}
+            text/csv: {schema: {type: string}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+
   /agents/{agentId}/logs/error:
     get:
       operationId: listErrorLogs
@@ -3033,6 +3150,123 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 
+  /settings/archive:
+    get:
+      operationId: getArchiveSettings
+      tags: [settings]
+      summary: Raw archive settings and state
+      description: >-
+        Whether the opt-in raw archive records requests, its age and byte
+        budgets, the fields it stores, which values an environment variable
+        fixes, and its state: what it holds, from when, how many records it
+        dropped and why it is not recording. Analytics and live viewing do
+        not depend on it.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: settings:read
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Archive settings.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ArchiveSettings'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateArchiveSettings
+      tags: [settings]
+      summary: Change the raw archive
+      description: >-
+        Turns the raw archive on or off and changes its budgets and stored
+        fields. Turning it off stops new records at once; stored ones stay
+        until they expire or are purged. A value fixed by an environment
+        variable answers 409. Every change is audited. Records are expired
+        by age or by size, whichever limit is reached first.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: settings:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ArchiveSettingsUpdate'}}}
+      responses:
+        '200':
+          description: Archive settings.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ArchiveSettings'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /settings/archive/records:
+    delete:
+      operationId: purgeArchive
+      tags: [settings]
+      summary: Purge the raw archive
+      description: >-
+        Deletes every record archived before the request, of every agent,
+        in the background; state.purging is true until it is done, and it
+        resumes after a restart. confirm must be purge. Records archived
+        after the request are kept. The purge is audited and cannot be
+        undone.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: settings:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - name: confirm
+          in: query
+          required: true
+          description: Must be purge, so a stray request deletes nothing.
+          schema: {type: string, enum: [purge]}
+      responses:
+        '202':
+          description: The purge started.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ArchiveSettings'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
 components:
   securitySchemes:
     session:
@@ -3263,6 +3497,27 @@ components:
         type: string
         pattern: ^/
         maxLength: 2048
+    ArchiveFromQuery:
+      name: from
+      in: query
+      required: false
+      description: Start of the interval, inclusive. Defaults to the oldest archived record.
+      schema:
+        $ref: '#/components/schemas/Timestamp'
+    ArchiveToQuery:
+      name: to
+      in: query
+      required: false
+      description: End of the interval, exclusive. Defaults to now.
+      schema:
+        $ref: '#/components/schemas/Timestamp'
+    ClientIpQuery:
+      name: clientIp
+      in: query
+      required: false
+      description: Exact client address as the archive stores it (truncated when the archive truncates addresses).
+      schema:
+        $ref: '#/components/schemas/IpAddress'
     ExportFormatQuery:
       name: format
       in: query
@@ -6161,6 +6416,263 @@ components:
           format: int64
           minimum: 86400000
           maximum: 315360000000
+      additionalProperties: false
+      minProperties: 1
+    ArchiveRecord:
+      type: object
+      description: One archived request, with only the fields the archive stores. A missing field is
+        null, never 0 or an empty string.
+      required:
+      - id
+      - time
+      - clientIp
+      - method
+      - host
+      - path
+      - queryString
+      - status
+      - durationMs
+      - sizeBytes
+      - service
+      - router
+      - entryPoint
+      properties:
+        id:
+          $ref: '#/components/schemas/Cursor'
+        time:
+          $ref: '#/components/schemas/Timestamp'
+        clientIp:
+          description: Client address, truncated to its /24 (IPv4) or /48 (IPv6) network when the archive
+            truncates addresses; null when the archive stores none or the record had none.
+          oneOf:
+          - $ref: '#/components/schemas/IpAddress'
+          - type: 'null'
+        method:
+          type:
+          - string
+          - 'null'
+          maxLength: 16
+          description: Request method; null when the record has none.
+        host:
+          type:
+          - string
+          - 'null'
+          maxLength: 253
+          description: Requested host; null when the record has none.
+        path:
+          type:
+          - string
+          - 'null'
+          maxLength: 2048
+          description: Request path without the query string; null when the record has none.
+        queryString:
+          type:
+          - string
+          - 'null'
+          maxLength: 8192
+          description: Query string without the leading ?, with every value replaced by [redacted]; null
+            when the archive stores none or there was none.
+        status:
+          type:
+          - integer
+          - 'null'
+          minimum: 100
+          maximum: 599
+          description: HTTP status; null when the record has none.
+        durationMs:
+          description: Total duration; null when the record has none.
+          oneOf:
+          - $ref: '#/components/schemas/DurationMs'
+          - type: 'null'
+        sizeBytes:
+          description: Response size; null when the record has none.
+          oneOf:
+          - $ref: '#/components/schemas/SizeBytes'
+          - type: 'null'
+        service:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: Traefik service; null when the record has none.
+        router:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: Traefik router; null when the record has none.
+        entryPoint:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: Traefik entry point; null when the record has none.
+    ArchiveRange:
+      type: object
+      description: The time range the archive can search, from its oldest to its newest record; both
+        null when it holds none.
+      required:
+      - oldest
+      - newest
+      properties:
+        oldest:
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        newest:
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+    ArchiveStatus:
+      type: string
+      description: 'What the archive is doing: off (not recording), recording, full (at its byte budget
+        until cleanup frees room; new records are dropped), low_disk (free space is at the reserve kept
+        for the dashboard''s own state; new records are dropped) or failing (records could not be
+        written; analytics go on).'
+      enum:
+      - 'off'
+      - recording
+      - full
+      - low_disk
+      - failing
+    ArchivePage:
+      type: object
+      description: A page of archived requests, newest first, with what the archive can search for this
+        agent.
+      required:
+      - items
+      - nextCursor
+      - range
+      - status
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArchiveRecord'
+        nextCursor:
+          $ref: '#/components/schemas/NextCursor'
+        range:
+          $ref: '#/components/schemas/ArchiveRange'
+        status:
+          $ref: '#/components/schemas/ArchiveStatus'
+    ArchiveSettings:
+      type: object
+      description: The opt-in raw archive (off by default) and its state.
+      required:
+      - enabled
+      - maxAgeMs
+      - maxBytes
+      - clientAddress
+      - storeQueryString
+      - fixed
+      - state
+      properties:
+        enabled:
+          type: boolean
+          description: Whether new requests are archived.
+        maxAgeMs:
+          type: integer
+          format: int64
+          minimum: 3600000
+          maximum: 604800000
+          description: How long records are kept; 3 days by default, 7 at most.
+        maxBytes:
+          type: integer
+          format: int64
+          minimum: 16777216
+          maximum: 1099511627776
+          description: Most bytes of records kept, as the server counts them; 1 GiB by default. The oldest
+            records go first when it is reached.
+        clientAddress:
+          type: string
+          enum:
+          - none
+          - truncated
+          - full
+          description: Whether client addresses are stored; none by default.
+        storeQueryString:
+          type: boolean
+          description: Whether query strings are stored, with their values redacted; false by default.
+        fixed:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - enabled
+            - maxAgeMs
+            - maxBytes
+            description: A value fixed by an environment variable.
+        state:
+          $ref: '#/components/schemas/ArchiveState'
+    ArchiveState:
+      description: What the archive holds and does now.
+      type: object
+      required:
+      - status
+      - records
+      - storedBytes
+      - droppedRecords
+      - range
+      - reserveBytes
+      - freeBytes
+      - purging
+      properties:
+        status:
+          $ref: '#/components/schemas/ArchiveStatus'
+        records:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Records held, over every agent.
+        storedBytes:
+          $ref: '#/components/schemas/SizeBytes'
+        droppedRecords:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Records not archived since the server started because the archive was full,
+            low on disk or failing.
+        range:
+          $ref: '#/components/schemas/ArchiveRange'
+        reserveBytes:
+          description: Free space kept for the dashboard's own state on the SQLite volume; null on
+            PostgreSQL, whose disk the server cannot see.
+          oneOf:
+          - $ref: '#/components/schemas/SizeBytes'
+          - type: 'null'
+        freeBytes:
+          description: Free space on the SQLite volume; null on PostgreSQL.
+          oneOf:
+          - $ref: '#/components/schemas/SizeBytes'
+          - type: 'null'
+        purging:
+          type: boolean
+          description: Whether a purge is still deleting records.
+    ArchiveSettingsUpdate:
+      type: object
+      required: []
+      properties:
+        enabled:
+          type: boolean
+        maxAgeMs:
+          type: integer
+          format: int64
+          minimum: 3600000
+          maximum: 604800000
+        maxBytes:
+          type: integer
+          format: int64
+          minimum: 16777216
+          maximum: 1099511627776
+        clientAddress:
+          type: string
+          enum:
+          - none
+          - truncated
+          - full
+        storeQueryString:
+          type: boolean
       additionalProperties: false
       minProperties: 1
   responses:

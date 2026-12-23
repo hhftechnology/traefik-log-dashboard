@@ -1,0 +1,25 @@
+{
+  "description": "A maximum age over the 7-day limit.",
+  "requestValid": false,
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/settings/archive",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "maxAgeMs": 864000000
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "validation_failed",
+      "message": "The value is outside the allowed range.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "field": "maxAgeMs"
+      }
+    }
+  }
+}
