@@ -352,3 +352,7 @@ func (c *Container) WaitPostgres(t testing.TB) {
 	}
 	t.Fatalf("PostgreSQL in %s did not start:\n%s", c.ID, c.Logs())
 }
+
+// DockerErr runs the docker command with args and returns its output and
+// error, for a command that is expected to fail.
+func DockerErr(args ...string) (string, error) { return docker(args...) }
