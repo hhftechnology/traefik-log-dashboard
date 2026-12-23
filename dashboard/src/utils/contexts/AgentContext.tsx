@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { useMountEffect } from '@/hooks/useMountEffect';
 import { Agent } from '../types/agent';
-import { toast } from 'sonner';
+import { toast } from '@/utils/toast';
 import { agentStore } from '../stores/agent-store';
 
 interface AgentContextType {

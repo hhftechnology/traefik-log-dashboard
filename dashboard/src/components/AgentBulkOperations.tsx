@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useAgents } from '@/utils/contexts/AgentContext';
 import { AgentImportExport } from '@/utils/agent-import-export';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import { Badge } from '@/yads/components/Badge';
 import {
   Download,
@@ -211,9 +211,7 @@ export default function AgentBulkOperations({ onClose }: BulkOperationsProps) {
           </p>
         </div>
         {onClose && (
-          <Button onClick={onClose} variant="ghost" size="icon">
-            <X className="w-4 h-4" />
-          </Button>
+          <Button onClick={onClose} appearance="ghost" startIcon={X} aria-label="Close" />
         )}
       </div>
 
@@ -283,7 +281,7 @@ export default function AgentBulkOperations({ onClose }: BulkOperationsProps) {
           <div className="space-y-2">
             <Button
               onClick={handleExport}
-              variant="outline"
+              appearance="secondary"
               className="w-full justify-start"
               disabled={isProcessing || agents.length === 0}
             >
@@ -293,7 +291,7 @@ export default function AgentBulkOperations({ onClose }: BulkOperationsProps) {
 
             <Button
               onClick={handleCopyToClipboard}
-              variant="outline"
+              appearance="secondary"
               className="w-full justify-start"
               disabled={isProcessing || agents.length === 0}
             >
@@ -303,7 +301,7 @@ export default function AgentBulkOperations({ onClose }: BulkOperationsProps) {
 
             <Button
               onClick={handleCreateBackup}
-              variant="outline"
+              appearance="secondary"
               className="w-full justify-start"
               disabled={isProcessing || agents.length === 0}
             >
@@ -330,7 +328,7 @@ export default function AgentBulkOperations({ onClose }: BulkOperationsProps) {
                 disabled={isProcessing}
               />
               <Button
-                variant="outline"
+                appearance="secondary"
                 className="w-full justify-start"
                 disabled={isProcessing}
                 onClick={(e) => {
@@ -345,7 +343,7 @@ export default function AgentBulkOperations({ onClose }: BulkOperationsProps) {
 
             <Button
               onClick={handleImportFromClipboard}
-              variant="outline"
+              appearance="secondary"
               className="w-full justify-start"
               disabled={isProcessing}
             >
@@ -365,7 +363,7 @@ export default function AgentBulkOperations({ onClose }: BulkOperationsProps) {
 
         <Button
           onClick={handleCheckAllStatus}
-          variant="outline"
+          appearance="secondary"
           className="w-full justify-start"
           disabled={isProcessing || agents.length === 0}
         >

@@ -2,7 +2,7 @@
 
 import React, { Component, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import { Button } from './ui/button';
+import { Button } from '@/yads/components/Button';
 
 interface Props {
   children: ReactNode;
@@ -88,7 +88,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="flex gap-3">
               <Button
                 onClick={this.handleReset}
-                variant="default"
+                appearance="primary"
                 className="flex items-center gap-2"
               >
                 <RefreshCw className="w-4 h-4" />
@@ -96,7 +96,7 @@ export class ErrorBoundary extends Component<Props, State> {
               </Button>
               <Button
                 onClick={() => window.location.reload()}
-                variant="outline"
+                appearance="secondary"
               >
                 Reload page
               </Button>

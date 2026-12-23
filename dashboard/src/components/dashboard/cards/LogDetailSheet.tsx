@@ -1,13 +1,7 @@
 'use client';
 
 import { memo } from 'react';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from '@/components/ui/sheet';
+import { Drawer } from '@/yads/components/Drawer';
 import { Badge } from '@/yads/components/Badge';
 import { httpMethodHue, httpStatusHue } from '@/utils/status-badge';
 import type { TraefikLog } from '@/utils/types';
@@ -32,7 +26,7 @@ function Field({ label, value }: { label: string; value: string | number | undef
   if (!value && value !== 0) return null;
   return (
     <div className="flex items-start justify-between gap-4 py-1.5">
-      <span className="text-xs text-muted-foreground shrink-0">{label}</span>
+      <span className="text-xs text-content-subtle shrink-0">{label}</span>
       <span className="text-xs font-mono text-right break-all">{String(value)}</span>
     </div>
   );
@@ -41,8 +35,8 @@ function Field({ label, value }: { label: string; value: string | number | undef
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">{title}</h4>
-      <div className="rounded-lg border bg-muted/30 px-3 py-1">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-content-subtle mb-2">{title}</h3>
+      <div className="rounded-container-inner border border-surface-border bg-surface-background-subtle px-3 py-1">
         {children}
       </div>
     </div>
@@ -53,17 +47,16 @@ function LogDetailSheet({ log, open, onOpenChange }: LogDetailSheetProps) {
   if (!log) return null;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-[400px] sm:w-[480px] overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2">
+    <Drawer open={open} onOpenChange={(next) => onOpenChange(next)}>
+      <Drawer.Popup width={480}>
+        <Drawer.Header>
+          <span className="flex items-center gap-2">
             <Badge color={httpMethodHue(log.RequestMethod)}>{log.RequestMethod}</Badge>
             <Badge color={httpStatusHue(log.DownstreamStatus)}>{log.DownstreamStatus}</Badge>
-          </SheetTitle>
-          <SheetDescription className="font-mono text-xs break-all">
-            {log.RequestPath}
-          </SheetDescription>
-        </SheetHeader>
+          </span>
+        </Drawer.Header>
+        <Drawer.Body>
+        <Drawer.Description className="font-mono text-xs break-all">{log.RequestPath}</Drawer.Description>
 
         <div className="space-y-4 mt-6">
           <Section title="Request">
@@ -106,8 +99,9 @@ function LogDetailSheet({ log, open, onOpenChange }: LogDetailSheetProps) {
             <Field label="Duration" value={formatDuration(log.Duration)} />
           </Section>
         </div>
-      </SheetContent>
-    </Sheet>
+        </Drawer.Body>
+      </Drawer.Popup>
+    </Drawer>
   );
 }
 

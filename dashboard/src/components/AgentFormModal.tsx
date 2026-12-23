@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'; // eslint-disable-line no-restricte
 import { Agent } from '@/utils/types/agent';
 import { useAgents } from '@/utils/contexts/AgentContext';
 import { AgentConfigManager } from '@/utils/agent-config-manager';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import { X, AlertCircle } from 'lucide-react';
 
 interface AgentFormModalProps {
@@ -107,14 +107,7 @@ export default function AgentFormModal({ isOpen, onClose, agent }: AgentFormModa
           <h2 className="text-2xl font-bold text-foreground">
             {agent ? 'Edit Agent' : 'Add New Agent'}
           </h2>
-          <Button
-            onClick={onClose}
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <X className="w-5 h-5" />
-          </Button>
+          <Button onClick={onClose} appearance="ghost" startIcon={X} aria-label="Close" />
         </div>
 
         {/* Form */}
@@ -269,7 +262,7 @@ export default function AgentFormModal({ isOpen, onClose, agent }: AgentFormModa
             <Button
               type="button"
               onClick={onClose}
-              variant="outline"
+              appearance="secondary"
               className="flex-1"
             >
               Cancel
