@@ -475,8 +475,11 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: false
 
-      - name: Check the Compose file
-        run: docker compose config --quiet
+      # Renders docker-compose.yml alone and with the PostgreSQL option and
+      # checks the result: pinned tags, required token, read-only logs,
+      # separate storage, own health checks, locked-down services.
+      - name: Check the Compose files
+        run: bash tests/deploy/compose-test.sh static
 
       # helm is built from its release tag with the patched Go and x/net,
       # then checked for known vulnerabilities.

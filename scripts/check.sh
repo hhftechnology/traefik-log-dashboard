@@ -340,7 +340,13 @@ scope_docker() {
 		docker buildx version >/dev/null 2>&1 || problems+=("docker buildx (BuildKit) not available")
 	fi
 	tools_ok docker ${problems[@]+"${problems[@]}"} || return 0
-	run_suite docker:compose-config "$root" docker compose -f docker-compose.yml config --quiet
+	# The Compose file needs a release tag and a token; placeholders are
+	# enough to render it. compose-test.sh checks what the file says.
+	run_suite docker:compose-config "$root" env TLD_IMAGE_TAG=check TLD_AGENT_TOKEN=check \
+		docker compose -f docker-compose.yml config --quiet
+	if [ -f "$root/tests/deploy/compose-test.sh" ]; then
+		run_suite docker:compose-static "$root" bash tests/deploy/compose-test.sh static
+	fi
 	# The images need a running engine; without one, say so once.
 	if ! docker info >/dev/null 2>&1; then
 		add_row docker:engine FAIL 0 "no running Docker engine; the image builds did not run"
