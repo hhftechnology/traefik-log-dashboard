@@ -2133,7 +2133,7 @@ type RecoveryCodes struct {
 // Examples: 01JF8ZQ3V6Y2N9C4K7M5T1R0XB
 type RequestId = string
 
-// Role Role of a user. Provisional until T09.6 confirms the roles.
+// Role Role of a user. Each role holds the permissions x-permissions lists for it.
 type Role string
 
 // RoleList defines model for RoleList.
@@ -2142,7 +2142,7 @@ type RoleList struct {
 		// Description What the role is for.
 		Description string `json:"description"`
 
-		// Name Role of a user. Provisional until T09.6 confirms the roles.
+		// Name Role of a user. Each role holds the permissions x-permissions lists for it.
 		Name        Role         `json:"name"`
 		Permissions []Permission `json:"permissions"`
 	} `json:"items"`
@@ -2208,7 +2208,7 @@ type SessionUser struct {
 	// Permissions Effective permissions: the role's plus the user's grants.
 	Permissions []Permission `json:"permissions"`
 
-	// Role Role of a user. Provisional until T09.6 confirms the roles.
+	// Role Role of a user. Each role holds the permissions x-permissions lists for it.
 	Role Role `json:"role"`
 
 	// Username Username.
@@ -2257,7 +2257,7 @@ type SetupRequest struct {
 
 // SetupResult defines model for SetupResult.
 type SetupResult struct {
-	// Role Role of a user. Provisional until T09.6 confirms the roles.
+	// Role Role of a user. Each role holds the permissions x-permissions lists for it.
 	Role Role `json:"role"`
 
 	// UserId Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
@@ -2487,7 +2487,7 @@ type User struct {
 	// LastSignInAt Last sign-in; null when the user never signed in.
 	LastSignInAt nullable.Nullable[Timestamp] `json:"lastSignInAt"`
 
-	// Role Role of a user. Provisional until T09.6 confirms the roles.
+	// Role Role of a user. Each role holds the permissions x-permissions lists for it.
 	Role Role `json:"role"`
 
 	// TotpEnabled Whether the account uses an authenticator.
@@ -2512,7 +2512,7 @@ type UserCreate struct {
 	Grants      *[]Permission             `json:"grants,omitempty"`
 	Password    *string                   `json:"password,omitempty"`
 
-	// Role Role of a user. Provisional until T09.6 confirms the roles.
+	// Role Role of a user. Each role holds the permissions x-permissions lists for it.
 	Role Role `json:"role"`
 
 	// Username Username.
@@ -2540,7 +2540,7 @@ type UserUpdate struct {
 	Grants      *[]Permission             `json:"grants,omitempty"`
 	Password    *string                   `json:"password,omitempty"`
 
-	// Role Role of a user. Provisional until T09.6 confirms the roles.
+	// Role Role of a user. Each role holds the permissions x-permissions lists for it.
 	Role *Role `json:"role,omitempty"`
 }
 

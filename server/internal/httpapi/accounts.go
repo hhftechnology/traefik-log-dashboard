@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/oapi-codegen/nullable"
@@ -21,6 +22,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
 
@@ -44,6 +46,7 @@ const (
 	getUserRoute        = http.MethodGet + " " + BaseURL + "/users/{userId}"
 	updateUserRoute     = http.MethodPatch + " " + BaseURL + "/users/{userId}"
 	deleteUserRoute     = http.MethodDelete + " " + BaseURL + "/users/{userId}"
+	listRolesRoute      = http.MethodGet + " " + BaseURL + "/roles"
 )
 
 // signedOut reports whether an operation is served without a session once
@@ -89,8 +92,9 @@ func crossOrigin(next http.Handler) http.Handler {
 // accountHandlers serves sign-in, sessions, the caller's password and
 // user administration.
 type accountHandlers struct {
-	svc AccountsProvider
-	log *slog.Logger
+	svc     AccountsProvider
+	log     *slog.Logger
+	changes *policy.Changes
 }
 
 func (h accountHandlers) routes() map[string]http.HandlerFunc {
@@ -102,11 +106,12 @@ func (h accountHandlers) routes() map[string]http.HandlerFunc {
 		signOutRoute:        h.signOut,
 		revokeSessionRoute:  h.revokeSession,
 		changePasswordRoute: h.changePassword,
-		listUsersRoute:      admin(h.listUsers),
-		createUserRoute:     admin(h.createUser),
-		getUserRoute:        admin(h.getUser),
-		updateUserRoute:     admin(h.updateUser),
-		deleteUserRoute:     admin(h.deleteUser),
+		listUsersRoute:      h.listUsers,
+		createUserRoute:     h.createUser,
+		getUserRoute:        h.getUser,
+		updateUserRoute:     h.updateUser,
+		deleteUserRoute:     h.deleteUser,
+		listRolesRoute:      listRoles,
 	})
 	return m
 }
@@ -129,24 +134,6 @@ func sessionCaller(w http.ResponseWriter, r *http.Request) (auth.Principal, bool
 		return auth.Principal{}, false
 	}
 	return p, true
-}
-
-// admin guards user administration with the administrator role. The role
-// and permission work (T09.6) replaces this check with users:read and
-// users:write.
-func admin(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		p, ok := auth.FromContext(r.Context())
-		if !ok {
-			writeError(w, r, http.StatusUnauthorized, codeUnauthorized, "Sign in first.", nil)
-			return
-		}
-		if p.Role != store.RoleAdmin {
-			writeError(w, r, http.StatusForbidden, codeForbidden, "Only administrators manage users.", nil)
-			return
-		}
-		next(w, r)
-	}
 }
 
 // decode reads a JSON body into v, refusing unknown fields.
@@ -232,6 +219,10 @@ func (h accountHandlers) currentSession(w http.ResponseWriter, r *http.Request) 
 	}
 	i := slices.IndexFunc(list, func(s store.Session) bool { return s.ID == p.SessionID })
 	u, err := svc.Accounts.Get(r.Context(), p.ID)
+	var access store.UserAccess
+	if err == nil {
+		access, err = svc.Access.Get(r.Context(), p.ID)
+	}
 	if i < 0 || errors.Is(err, store.ErrNotFound) {
 		writeError(w, r, http.StatusUnauthorized, codeUnauthorized, "Sign in first.", nil)
 		return
@@ -241,7 +232,7 @@ func (h accountHandlers) currentSession(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	out := sessionJSON(list[i], p.SessionID)
-	out.User = sessionUserJSON(u)
+	out.User = sessionUserJSON(u, access)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -259,6 +250,7 @@ func (h accountHandlers) signOut(w http.ResponseWriter, r *http.Request) {
 		h.storeFailure(w, r, "sign-out", err)
 		return
 	}
+	h.changed(p.ID)
 	svc.Sessions.ClearCookie(w, r)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -300,6 +292,7 @@ func (h accountHandlers) revokeSession(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		h.storeFailure(w, r, "revoke session", err)
 	default:
+		h.changed(p.ID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -329,6 +322,7 @@ func (h accountHandlers) changePassword(w http.ResponseWriter, r *http.Request) 
 	var limited *identity.RateLimitError
 	switch {
 	case err == nil:
+		h.changed(p.ID) // the user's other sessions ended
 		w.WriteHeader(http.StatusNoContent)
 	case errors.As(err, &limited):
 		writeRateLimited(w, r, limited)
@@ -403,26 +397,18 @@ func (h accountHandlers) listUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	page.Items = make([]gen.User, 0, len(list))
 	for _, u := range list {
-		page.Items = append(page.Items, userJSON(u))
+		access, err := svc.Access.Get(r.Context(), u.ID)
+		switch {
+		case errors.Is(err, store.ErrNotFound): // deleted meanwhile
+			continue
+		case err != nil:
+			h.storeFailure(w, r, "list users", err)
+			return
+		}
+		page.Items = append(page.Items, userJSON(u, access))
 	}
 	writeJSON(w, http.StatusOK, page)
 }
-
-// unsupportedAccess names a field that sets agent access or grants, which
-// the role and permission work (T09.6) adds. Until then access follows the
-// role only, and a request that asks for more is refused, never silently
-// cut down.
-func unsupportedAccess(access *gen.AgentAccess, grants *[]gen.Permission) string {
-	switch {
-	case access != nil && (access.All || len(access.AgentIds) > 0):
-		return "agentAccess"
-	case grants != nil && len(*grants) > 0:
-		return "grants"
-	}
-	return ""
-}
-
-const accessMessage = "Agent access and grants can't be set yet; access follows the role."
 
 func (h accountHandlers) createUser(w http.ResponseWriter, r *http.Request) {
 	svc := h.service(w, r)
@@ -433,12 +419,13 @@ func (h accountHandlers) createUser(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	if f := unsupportedAccess(body.AgentAccess, body.Grants); f != "" {
-		invalidField(w, r, http.StatusUnprocessableEntity, f, accessMessage)
-		return
-	}
 	if body.Password == nil {
 		invalidField(w, r, http.StatusBadRequest, "password", "The body is not valid.")
+		return
+	}
+	access, field := accessFromBody(store.UserAccess{}, body.AgentAccess, body.Grants)
+	if field != "" {
+		invalidField(w, r, http.StatusUnprocessableEntity, field, accessRule)
 		return
 	}
 	in := identity.NewAccount{Username: body.Username, Role: string(body.Role), Password: *body.Password}
@@ -448,16 +435,28 @@ func (h accountHandlers) createUser(w http.ResponseWriter, r *http.Request) {
 	u, err := svc.Accounts.Create(r.Context(), in)
 	switch {
 	case err == nil:
-		writeJSON(w, http.StatusCreated, userJSON(u))
 	case errors.Is(err, identity.ErrInvalidInput):
 		invalidField(w, r, http.StatusUnprocessableEntity, "password", passwordRule)
+		return
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, r, http.StatusUnprocessableEntity, codeValidationFailed, "The body is not valid.", nil)
+		return
 	case errors.Is(err, store.ErrConflict):
 		writeError(w, r, http.StatusConflict, codeConflict, "That username is taken.", map[string]any{"field": "username"})
+		return
 	default:
 		h.storeFailure(w, r, "create user", err)
+		return
 	}
+	// A new user has no agents and no grants; only what the body asks
+	// for is added.
+	if err := svc.Access.Set(r.Context(), u.ID, access, callerID(r), time.Now()); err != nil {
+		// Without its access the user is not what was asked for: remove it.
+		_ = svc.Accounts.Delete(r.Context(), u.ID)
+		h.storeFailure(w, r, "set user access", err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, userJSON(u, access))
 }
 
 func (h accountHandlers) getUser(w http.ResponseWriter, r *http.Request) {
@@ -465,10 +464,15 @@ func (h accountHandlers) getUser(w http.ResponseWriter, r *http.Request) {
 	if svc == nil {
 		return
 	}
-	u, err := svc.Accounts.Get(r.Context(), r.PathValue("userId"))
+	id := r.PathValue("userId")
+	u, err := svc.Accounts.Get(r.Context(), id)
+	var access store.UserAccess
+	if err == nil {
+		access, err = svc.Access.Get(r.Context(), id)
+	}
 	switch {
 	case err == nil:
-		writeJSON(w, http.StatusOK, userJSON(u))
+		writeJSON(w, http.StatusOK, userJSON(u, access))
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, r, http.StatusNotFound, codeNotFound, "No such user.", nil)
 	default:
@@ -485,10 +489,6 @@ func (h accountHandlers) updateUser(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
-	if f := unsupportedAccess(body.AgentAccess, body.Grants); f != "" {
-		invalidField(w, r, http.StatusUnprocessableEntity, f, accessMessage)
-		return
-	}
 	p := identity.AccountPatch{Disabled: body.Disabled, Password: body.Password}
 	if body.Role != nil {
 		role := string(*body.Role)
@@ -500,24 +500,61 @@ func (h accountHandlers) updateUser(w http.ResponseWriter, r *http.Request) {
 			p.DisplayName = &v
 		}
 	}
-	if !p.SetDisplayName && p.Role == nil && p.Disabled == nil && p.Password == nil && body.AgentAccess == nil && body.Grants == nil {
+	changesUser := p.SetDisplayName || p.Role != nil || p.Disabled != nil || p.Password != nil
+	changesAccess := body.AgentAccess != nil || body.Grants != nil
+	if !changesUser && !changesAccess {
 		writeError(w, r, http.StatusBadRequest, codeValidationFailed, "The body changes nothing.", nil)
 		return
 	}
-	u, err := svc.Accounts.Update(r.Context(), r.PathValue("userId"), p)
+	if _, field := accessFromBody(store.UserAccess{}, body.AgentAccess, body.Grants); field != "" {
+		invalidField(w, r, http.StatusUnprocessableEntity, field, accessRule)
+		return
+	}
+	id := r.PathValue("userId")
+	var (
+		u   store.User
+		err error
+	)
+	if changesUser {
+		u, err = svc.Accounts.Update(r.Context(), id, p)
+	} else {
+		u, err = svc.Accounts.Get(r.Context(), id)
+	}
+	if err == nil {
+		// Open streams of the user re-check at once, whatever changed.
+		defer h.changed(id)
+	}
 	switch {
 	case err == nil:
-		writeJSON(w, http.StatusOK, userJSON(u))
 	case errors.Is(err, identity.ErrInvalidInput):
 		invalidField(w, r, http.StatusUnprocessableEntity, "password", passwordRule)
+		return
 	case errors.Is(err, store.ErrInvalid):
 		writeError(w, r, http.StatusUnprocessableEntity, codeValidationFailed, "The body is not valid.", nil)
+		return
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, r, http.StatusNotFound, codeNotFound, "No such user.", nil)
+		return
 	case errors.Is(err, store.ErrConflict):
 		writeError(w, r, http.StatusConflict, codeConflict, "The last enabled administrator can't be demoted or disabled.", nil)
+		return
 	default:
 		h.storeFailure(w, r, "change user", err)
+		return
+	}
+	access, err := svc.Access.Get(r.Context(), id)
+	if err == nil && changesAccess {
+		// Fields the body leaves out keep their value.
+		access, _ = accessFromBody(access, body.AgentAccess, body.Grants)
+		err = svc.Access.Set(r.Context(), id, access, callerID(r), time.Now())
+	}
+	switch {
+	case err == nil:
+		writeJSON(w, http.StatusOK, userJSON(u, access))
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, r, http.StatusNotFound, codeNotFound, "No such user.", nil)
+	default:
+		h.storeFailure(w, r, "change user access", err)
 	}
 }
 
@@ -526,9 +563,11 @@ func (h accountHandlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 	if svc == nil {
 		return
 	}
-	err := svc.Accounts.Delete(r.Context(), r.PathValue("userId"))
+	id := r.PathValue("userId")
+	err := svc.Accounts.Delete(r.Context(), id)
 	switch {
 	case err == nil:
+		h.changed(id)
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, r, http.StatusNotFound, codeNotFound, "No such user.", nil)
@@ -579,12 +618,6 @@ func sessionJSON(s store.Session, current string) gen.Session {
 	return out
 }
 
-// agentAccess follows the role until per-user access arrives (T09.6):
-// administrators see every agent, other users none yet.
-func agentAccess(role string) gen.AgentAccess {
-	return gen.AgentAccess{All: role == store.RoleAdmin, AgentIds: []gen.Id{}}
-}
-
 func displayName(name *string) nullable.Nullable[string] {
 	if name == nil {
 		return nullable.NewNullNullable[string]()
@@ -592,26 +625,26 @@ func displayName(name *string) nullable.Nullable[string] {
 	return nullable.NewNullableWithValue(*name)
 }
 
-func sessionUserJSON(u store.User) *gen.SessionUser {
+func sessionUserJSON(u store.User, a store.UserAccess) *gen.SessionUser {
 	return &gen.SessionUser{
 		Id:          u.ID,
 		Username:    u.Username,
 		DisplayName: displayName(u.DisplayName),
 		Role:        gen.Role(u.Role),
-		Permissions: identity.Permissions(u.Role),
-		AgentAccess: agentAccess(u.Role),
+		Permissions: permissionsJSON(subjectOf(u, a).Permissions()),
+		AgentAccess: agentAccessJSON(u, a),
 	}
 }
 
-func userJSON(u store.User) gen.User {
+func userJSON(u store.User, a store.UserAccess) gen.User {
 	out := gen.User{
 		Id:           u.ID,
 		Username:     u.Username,
 		DisplayName:  displayName(u.DisplayName),
 		Role:         gen.Role(u.Role),
 		Disabled:     u.Disabled,
-		AgentAccess:  agentAccess(u.Role),
-		Grants:       []gen.Permission{},
+		AgentAccess:  agentAccessJSON(u, a),
+		Grants:       permissionsJSON(a.Grants),
 		TotpEnabled:  u.SecondFactor,
 		CreatedAt:    apitime.New(u.CreatedAt),
 		UpdatedAt:    apitime.New(u.UpdatedAt),

@@ -60,6 +60,7 @@ type Store interface {
 	Users() Users
 	Sessions() Sessions
 	SecondFactors() SecondFactors
+	Access() Access
 	Ingest() Ingest
 	// Engine names the engine, such as "sqlite".
 	Engine() string
@@ -133,7 +134,8 @@ type Agents interface {
 	Get(ctx context.Context, id string) (Agent, error)
 	Create(ctx context.Context, in NewAgent) (Agent, error)
 	Update(ctx context.Context, id string, p AgentPatch) (Agent, error)
-	// Delete removes a user agent and every selection of it.
+	// Delete removes a user agent, every selection of it and every
+	// user's access to it.
 	Delete(ctx context.Context, id string) error
 	// Credential returns the agent's token, for server code only.
 	Credential(ctx context.Context, id string) (string, error)

@@ -1,0 +1,82 @@
+# PostgreSQL instead of SQLite for the dashboard's state:
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+# Make the two secret files first, once:
+#   install -d -m 700 secrets
+#   openssl rand -hex 32 > secrets/postgres-password
+#   printf 'postgres://tld:%s@postgres:5432/tld?sslmode=disable\n' \
+#     "$(cat secrets/postgres-password)" > secrets/database-url
+#   chmod 644 secrets/postgres-password secrets/database-url
+# The folder keeps other users of this machine out; the files themselves are
+# readable so the database (user 999) and the dashboard (user 65532) can
+# read them. They reach the containers as secret files, never as plain
+# environment values. A state volume that already holds a SQLite store
+# refuses PostgreSQL: v4 does not move data between engines, so start a
+# PostgreSQL install on a new dashboard-state volume.
+#
+# Backups: pg_dump writes the dump to this machine, the dashboard seals it.
+#   sudo install -d -o 65532 -g 65532 -m 700 backups
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml exec -T postgres \
+#     pg_dump --username=tld --dbname=tld --format=custom --schema=public | sudo tee backups/tld.dump >/dev/null
+#   sudo chown 65532:65532 backups/tld.dump
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml run --rm --no-deps \
+#     -v ./backups:/backups traefik-dashboard backup --seal /backups/tld.dump
+# To restore, stop the dashboard, run "restore --in /backups/tld.dump" the
+# same way for its checks, then feed the dump to pg_restore in the postgres
+# service with the options restore prints, and start the dashboard again.
+#
+# PostgreSQL 19.0 (Debian 13), pinned by its multi-platform index digest.
+# It runs as its own user (999) with a read-only root filesystem; the data
+# volume and the socket folder are the only places it writes.
+
+services:
+  postgres:
+    image: postgres:19.0-trixie@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
+    user: "999:999"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    stop_grace_period: 60s
+    cpus: ${TLD_POSTGRES_CPUS:-1}
+    mem_limit: ${TLD_POSTGRES_MEMORY:-512m}
+    shm_size: 128m
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    tmpfs:
+      - /var/run/postgresql:size=1m,uid=999,gid=999,mode=2775
+      - /tmp:size=64m,mode=1777
+    environment:
+      POSTGRES_USER: tld
+      POSTGRES_DB: tld
+      POSTGRES_PASSWORD_FILE: /run/secrets/tld_postgres_password
+    secrets:
+      - tld_postgres_password
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username=tld", "--dbname=tld", "--host=/var/run/postgresql"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+  traefik-dashboard:
+    # Start after the database container; the dashboard itself waits up to
+    # DASHBOARD_DATABASE_STARTUP_TIMEOUT for the database to answer and
+    # reconnects after the database restarts.
+    depends_on:
+      - postgres
+    environment:
+      DASHBOARD_STORE: postgres
+      DASHBOARD_DATABASE_URL_FILE: /run/secrets/tld_database_url
+    secrets:
+      - tld_database_url
+
+# File secrets, because Compose cannot copy a secret into a container with
+# a read-only root filesystem.
+secrets:
+  tld_postgres_password:
+    file: ${TLD_SECRETS_DIR:-./secrets}/postgres-password
+  tld_database_url:
+    file: ${TLD_SECRETS_DIR:-./secrets}/database-url
+
+volumes:
+  postgres-data:

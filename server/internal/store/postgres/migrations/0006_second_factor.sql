@@ -1,4 +1,4 @@
--- Mirrors sqlite/migrations/0005_second_factor.sql.
+-- Mirrors sqlite/migrations/0006_second_factor.sql.
 CREATE TABLE user_totp (
   user_id TEXT COLLATE "C" PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
   secret_ciphertext TEXT,

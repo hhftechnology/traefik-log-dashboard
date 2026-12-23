@@ -46,7 +46,7 @@ func (h accountHandlers) secondFactorRoutes() map[string]http.HandlerFunc {
 		confirmTotpRoute:     h.confirmTotp,
 		disableTotpRoute:     h.disableTotp,
 		regenerateCodesRoute: h.regenerateCodes,
-		resetUserTotpRoute:   admin(h.resetUserTotp),
+		resetUserTotpRoute:   h.resetUserTotp,
 	}
 }
 
@@ -87,16 +87,23 @@ func (h accountHandlers) signInFailure(w http.ResponseWriter, r *http.Request, e
 }
 
 // signedIn sets the session cookie, ends the session the browser had
-// before, and answers 201 with the new session.
+// before, and answers 201 with the new session and the user's access.
 func (h accountHandlers) signedIn(w http.ResponseWriter, r *http.Request, svc *identity.Service, in identity.SignedIn) {
+	access, err := svc.Access.Get(r.Context(), in.User.ID)
+	if err != nil {
+		_ = svc.Sessions.Revoke(r.Context(), in.User.ID, in.Session.ID)
+		h.storeFailure(w, r, "read user access", err)
+		return
+	}
 	// A new sign-in replaces the session this browser had, so a session
 	// planted before sign-in never becomes the one that holds privileges.
 	if prev, ok := svc.Sessions.Previous(r); ok {
 		_ = svc.Sessions.Revoke(r.Context(), prev.UserID, prev.ID)
+		h.changed(prev.UserID)
 	}
 	svc.Sessions.SetCookie(w, r, in.Secret, in.Session)
 	out := sessionJSON(in.Session, in.Session.ID)
-	out.User = sessionUserJSON(in.User)
+	out.User = sessionUserJSON(in.User, access)
 	writeJSON(w, http.StatusCreated, out)
 }
 
@@ -252,6 +259,7 @@ func (h accountHandlers) confirmTotp(w http.ResponseWriter, r *http.Request) {
 		h.accountFailure(w, r, "confirm authenticator", "totpCode", err)
 		return
 	}
+	h.changed(p.ID) // the user's other sessions ended
 	writeJSON(w, http.StatusOK, gen.RecoveryCodes{Codes: codes})
 }
 
@@ -318,9 +326,11 @@ func (h accountHandlers) resetUserTotp(w http.ResponseWriter, r *http.Request) {
 	if svc == nil {
 		return
 	}
-	err := svc.Login.ResetSecondFactor(r.Context(), r.PathValue("userId"))
+	id := r.PathValue("userId")
+	err := svc.Login.ResetSecondFactor(r.Context(), id)
 	switch {
 	case err == nil:
+		h.changed(id) // the user's sessions ended
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, r, http.StatusNotFound, codeNotFound, "No such user with an authenticator.", nil)

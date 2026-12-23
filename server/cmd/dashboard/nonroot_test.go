@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -187,6 +188,26 @@ func readYAML(t *testing.T, file string) []map[string]any {
 	}
 }
 
+// composeVar matches Compose interpolation: ${NAME}, ${NAME:-default},
+// ${NAME-default}, ${NAME:?message} and ${NAME?message}.
+var composeVar = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?])([^}]*))?\}`)
+
+// composeExpand interpolates s as docker compose does with none of the
+// variables set: a default is used, and a required variable gets a
+// placeholder, as a user's value would stand there.
+func composeExpand(s string) string {
+	return composeVar.ReplaceAllStringFunc(s, func(m string) string {
+		g := composeVar.FindStringSubmatch(m)
+		switch {
+		case strings.HasSuffix(g[2], "-"):
+			return g[3]
+		case strings.HasSuffix(g[2], "?"):
+			return "placeholder"
+		}
+		return ""
+	})
+}
+
 func obj(v any) map[string]any { x, _ := v.(map[string]any); return x }
 func arr(v any) []any          { x, _ := v.([]any); return x }
 func str(v any) string         { x, _ := v.(string); return x }
@@ -217,17 +238,17 @@ func TestStateDirsApartInLayouts(t *testing.T) {
 			switch e := svc["environment"].(type) {
 			case []any:
 				for _, kv := range e {
-					k, v, _ := strings.Cut(str(kv), "=")
+					k, v, _ := strings.Cut(composeExpand(str(kv)), "=")
 					env[k] = v
 				}
 			case map[string]any:
 				for k, v := range e {
-					env[k] = str(v)
+					env[k] = composeExpand(str(v))
 				}
 			}
 			var mounts []mount
 			for _, v := range arr(svc["volumes"]) {
-				parts := strings.Split(str(v), ":")
+				parts := strings.Split(composeExpand(str(v)), ":")
 				if len(parts) < 2 {
 					t.Fatalf("volume %q of %s", str(v), name)
 				}

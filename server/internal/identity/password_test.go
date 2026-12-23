@@ -127,7 +127,4 @@ func TestPasswordPolicy(t *testing.T) {
 	if err := CheckPassword("12345678", true); err != nil {
 		t.Errorf("8 characters with a second factor: %v", err)
 	}
-	if Permissions("viewer")[0] != "account:read" || len(Permissions("nobody")) != 0 {
-		t.Fatal("role permissions")
-	}
 }

@@ -2,10 +2,7 @@ package identity
 
 import (
 	"fmt"
-	"slices"
 	"unicode/utf8"
-
-	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
 
 // Password policy, after OWASP ASVS 5 (V6.2): a length floor that depends
@@ -36,29 +33,4 @@ func CheckPassword(password string, secondFactor bool) error {
 		return fmt.Errorf("%w: the password must be at least %d characters", ErrInvalidInput, minLen)
 	}
 	return nil
-}
-
-// rolePermissions mirrors x-permissions in api/openapi.yaml. The role and
-// permission work (T09.6) replaces it with the policy engine; until then
-// only these fixed sets apply and no user has extra grants.
-var rolePermissions = map[string][]string{
-	store.RoleViewer: {
-		"account:read", "account:write", "agents:read", "alerts:read", "geography:read",
-		"logs:read", "metrics:read", "system:read",
-	},
-	store.RoleOperator: {
-		"account:read", "account:write", "agents:read", "alerts:read", "alerts:write", "geography:read",
-		"logs:read", "metrics:read", "notifications:read", "system:read",
-	},
-	store.RoleAdmin: {
-		"account:read", "account:write", "agents:read", "agents:write", "alerts:read", "alerts:write",
-		"geography:read", "log-files:read", "logs:read", "metrics:read", "notifications:read",
-		"notifications:write", "settings:read", "settings:write", "system:read", "users:read", "users:write",
-	},
-}
-
-// Permissions returns the permissions a role holds, sorted. An unknown
-// role holds none.
-func Permissions(role string) []string {
-	return slices.Clone(rolePermissions[role])
 }

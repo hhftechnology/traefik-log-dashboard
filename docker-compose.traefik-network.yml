@@ -1,0 +1,20 @@
+# Joins both services to a Traefik network that already exists, so Traefik
+# can route to the dashboard by its service name:
+#   docker network create traefik-network   # once, if Traefik has none yet
+#   docker compose -f docker-compose.yml -f docker-compose.traefik-network.yml up -d
+# Set TLD_TRAEFIK_NETWORK when Traefik's network has another name.
+#
+# Fixed container names are not needed for this; if a setup relies on them,
+# add container_name to each service in an override of its own, and point
+# TLD_AGENT_URL at the agent's name when it changes.
+
+services:
+  traefik-agent:
+    networks: [default, traefik]
+  traefik-dashboard:
+    networks: [default, traefik]
+
+networks:
+  traefik:
+    name: ${TLD_TRAEFIK_NETWORK:-traefik-network}
+    external: true

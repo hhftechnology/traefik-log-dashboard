@@ -40,6 +40,7 @@ func Run(t *testing.T, f Factory) {
 		{"SessionsLifecycle", testSessionsLifecycle},
 		{"SecondFactorsTOTP", testSecondFactorsTOTP},
 		{"RecoveryCodes", testRecoveryCodes},
+		{"AgentGrants", testAccess},
 		{"IngestProgress", testIngestProgress},
 		{"IngestRollback", testIngestRollback},
 	} {

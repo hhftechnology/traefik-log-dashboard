@@ -1437,7 +1437,7 @@ export interface components {
          */
         IpAddress: string;
         /**
-         * @description Role of a user. Provisional until T09.6 confirms the roles.
+         * @description Role of a user. Each role holds the permissions x-permissions lists for it.
          * @enum {string}
          */
         Role: "viewer" | "operator" | "admin";
