@@ -7,7 +7,7 @@ metadata:
     app.kubernetes.io/name: agent
     app.kubernetes.io/part-of: traefik-log-dashboard
 data:
-  PORT: "5000"
+  TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR: ":5000"
   TRAEFIK_LOG_DASHBOARD_ACCESS_PATH: "/logs/access.log"
   TRAEFIK_LOG_DASHBOARD_ERROR_PATH: "/logs/traefik.log"
   TRAEFIK_LOG_DASHBOARD_LOG_FORMAT: "json"

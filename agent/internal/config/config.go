@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -16,8 +17,12 @@ import (
 
 // Config holds the application configuration
 type Config struct {
-	// Server configuration
-	Port string
+	// ListenAddr is the host:port the agent binds: TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR,
+	// else ":"+PORT (deprecated), else ":5000".
+	ListenAddr string
+
+	// Warnings lists deprecated settings that were used. Log them at start.
+	Warnings []string
 
 	// Log paths
 	AccessPath string
@@ -105,9 +110,11 @@ func Load() *Config {
 	drain := getEnvDuration("TRAEFIK_LOG_DASHBOARD_DRAIN_TIMEOUT", 5*time.Second, &invalid)
 	maxFiles := getEnvIntChecked("TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES", 32, &invalid)
 	historyTail := getEnvIntChecked("TRAEFIK_LOG_DASHBOARD_HISTORY_TAIL_RECORDS", logs.DefaultHistoryTailRecords, &invalid)
+	listen, warnings := ListenAddrFrom(os.Getenv)
 
 	return &Config{
-		Port:                    getEnv("PORT", "5000"),
+		ListenAddr:              listen,
+		Warnings:                warnings,
 		AccessPath:              getEnv("TRAEFIK_LOG_DASHBOARD_ACCESS_PATH", "/var/log/traefik/access.log"),
 		ErrorPath:               getEnv("TRAEFIK_LOG_DASHBOARD_ERROR_PATH", "/var/log/traefik/traefik.log"),
 		AuthToken:               getEnv("TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN", ""),
@@ -132,6 +139,38 @@ func Load() *Config {
 		RateLimitRPM:            getEnvInt("RATE_LIMIT_RPM", 300),
 		invalid:                 invalid,
 	}
+}
+
+// DefaultListenAddr is where the agent listens when nothing is set.
+const DefaultListenAddr = ":5000"
+
+// ListenAddrVar names the agent's own listen setting. It differs from the
+// dashboard's DASHBOARD_LISTEN_ADDR, so one environment file can serve both
+// services with distinct ports (#217).
+const ListenAddrVar = "TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR"
+
+// ListenAddrFrom reads ListenAddrVar, then the generic PORT, which v3
+// shared with the dashboard and which now returns a deprecation warning.
+func ListenAddrFrom(getenv func(string) string) (string, []string) {
+	if v := getenv(ListenAddrVar); v != "" {
+		return v, nil
+	}
+	if v := getenv("PORT"); v != "" {
+		return ":" + v, []string{"PORT is deprecated for the agent and will be removed; set " +
+			ListenAddrVar + "=:" + v + " instead. The dashboard reads PORT too, so one environment file " +
+			"with PORT gives both services the same port."}
+	}
+	return DefaultListenAddr, nil
+}
+
+// validListenAddr accepts host:port or :port with a port from 0 to 65535.
+func validListenAddr(addr string) bool {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n >= 0 && n <= 65535 && strconv.Itoa(n) == port
 }
 
 // getEnv retrieves an environment variable or returns a default value
@@ -201,6 +240,12 @@ func getEnvDuration(key string, defaultValue time.Duration, invalid *[]string) t
 
 // Validate checks that the configuration has valid values.
 func (c *Config) Validate() error {
+	if !validListenAddr(c.ListenAddr) {
+		if os.Getenv(ListenAddrVar) == "" && os.Getenv("PORT") != "" {
+			return fmt.Errorf("PORT must be a port from 0 to 65535, got %q", os.Getenv("PORT"))
+		}
+		return fmt.Errorf("%s must be host:port or :port, such as :5000, got %q", ListenAddrVar, c.ListenAddr)
+	}
 	if c.StreamBatchLines <= 0 {
 		return fmt.Errorf("StreamBatchLines must be > 0, got %d", c.StreamBatchLines)
 	}

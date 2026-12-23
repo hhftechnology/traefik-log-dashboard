@@ -117,6 +117,9 @@ type Options struct {
 	// Retention serves the summary retention settings; nil leaves them at
 	// 501.
 	Retention RetentionProvider
+	// AgentHealth serves each agent's last health check and the check-now
+	// operation; nil leaves them at 501.
+	AgentHealth AgentHealthSource
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -195,6 +198,11 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.Retention != nil {
 		for route, h := range (retentionHandlers{svc: o.Retention, log: o.Logger}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.AgentHealth != nil {
+		for route, h := range (agentHealthHandlers{src: o.AgentHealth, log: o.Logger}).routes() {
 			direct[route] = h
 		}
 	}

@@ -63,7 +63,7 @@ func TestStatusEndpoint(t *testing.T) {
 		AuthToken:        "",
 		SystemMonitoring: true,
 		MonitorInterval:  2000,
-		Port:             "5000",
+		ListenAddr:       ":5000",
 	}
 
 	sm := state.NewStateManager(cfg)
@@ -157,7 +157,7 @@ func TestCORSHeaders(t *testing.T) {
 		AuthToken:        "",
 		SystemMonitoring: true,
 		MonitorInterval:  2000,
-		Port:             "5000",
+		ListenAddr:       ":5000",
 	}
 
 	sm := state.NewStateManager(cfg)
@@ -180,7 +180,7 @@ func TestSystemResourcesEndpoint(t *testing.T) {
 		AuthToken:        "",
 		SystemMonitoring: true,
 		MonitorInterval:  2000,
-		Port:             "5000",
+		ListenAddr:       ":5000",
 	}
 
 	sm := state.NewStateManager(cfg)
@@ -220,7 +220,7 @@ func TestSystemResourcesDisabled(t *testing.T) {
 		AuthToken:        "",
 		SystemMonitoring: false,
 		MonitorInterval:  2000,
-		Port:             "5000",
+		ListenAddr:       ":5000",
 	}
 
 	sm := state.NewStateManager(cfg)
@@ -242,7 +242,7 @@ func TestLegacyRouteAliases(t *testing.T) {
 		AuthToken:        "",
 		SystemMonitoring: true,
 		MonitorInterval:  2000,
-		Port:             "5000",
+		ListenAddr:       ":5000",
 	}
 
 	sm := state.NewStateManager(cfg)
@@ -291,7 +291,7 @@ func shutdownConfig(t *testing.T) *config.Config {
 	root := t.TempDir()
 	stateDir := filepath.Join(root, "data", "v4", "agent")
 	return &config.Config{
-		Port:                    "0",
+		ListenAddr:              ":0",
 		AccessPath:              "/tmp/test-access.log",
 		ErrorPath:               "/tmp/test-error.log",
 		StateDir:                stateDir,

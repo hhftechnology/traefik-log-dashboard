@@ -63,6 +63,8 @@ type siteOptions struct {
 	// metrics, when set, serves the metrics operations from the site's
 	// store.
 	metrics func(t *testing.T, s store.Store) httpapi.MetricsSource
+	// agentHealth, when set, serves the agent health operations.
+	agentHealth func(t *testing.T, s store.Store) httpapi.AgentHealthSource
 }
 
 // site is a dashboard with a completed setup, served by the real API.
@@ -128,11 +130,15 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		src := o.metrics(t, s)
 		metrics = func() httpapi.MetricsSource { return src }
 	}
+	var health httpapi.AgentHealthSource
+	if o.agentHealth != nil {
+		health = o.agentHealth(t, s)
+	}
 	api := httpapi.NewHandler(httpapi.Options{
 		Logger: log, MaxBodyBytes: 1 << 20, Setup: setup, UI: config.UISettings{BasePath: o.basePath},
 		Auth: svc, Accounts: func() *identity.Service { return svc },
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
-		Metrics: metrics, Retention: retentionFor(s, o.clock),
+		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health,
 	})
 	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token))}
 	w := x.do(t, http.MethodPost, "/api/v1/setup", map[string]string{

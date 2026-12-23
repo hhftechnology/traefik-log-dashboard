@@ -6,23 +6,21 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo"
+	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/config"
 )
 
 // healthTimeout bounds the whole health probe, connection included.
 const healthTimeout = 2 * time.Second
 
-// statusPath is the route the healthcheck subcommand calls. It needs no
-// token and answers as soon as the server listens, whatever the log files
-// hold.
-const statusPath = "/api/logs/status"
-
 const subcommandUsage = `usage: agent [healthcheck | version | help]
 
   (no argument)  start the agent
-  healthcheck    exit 0 when the agent on this host answers on PORT, else 1
+  healthcheck    exit 0 when the agent on this host answers on its listen
+                 address (TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR, :5000 by default), else 1
   version        print the version and the commit the binary was built from
   help           print this text`
 
@@ -52,22 +50,40 @@ func subcommand(args []string, getenv func(string) string, stdout, stderr io.Wri
 	return 2
 }
 
-// healthcheck asks the agent running on this host for its status on the
-// port the agent listens on (PORT, 5000 by default) and returns 0 when it
-// answers 200. It lets a container probe its own health with no shell,
-// curl or wget in the image, and it never depends on the log files or on a
-// dashboard.
+// healthcheck asks the agent running on this host for its liveness on the
+// address the agent listens on, read as the agent reads it, and returns 0
+// when it answers 200. It lets a container probe its own health with no
+// shell, curl or wget in the image, and it never depends on the log files,
+// a token or a dashboard.
 func healthcheck(getenv func(string) string, stderr io.Writer) int {
-	port := getenv("PORT")
-	if port == "" {
-		port = "5000"
+	addr, _ := config.ListenAddrFrom(getenv)
+	url, err := probeURL(addr)
+	if err == nil {
+		err = probe(url)
 	}
-	url := "http://" + net.JoinHostPort("127.0.0.1", port) + statusPath
-	if err := probe(url); err != nil {
+	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "unhealthy:", err)
 		return 1
 	}
 	return 0
+}
+
+// probeURL turns a listen address into the URL of the liveness route. A
+// wildcard or empty host is reached on loopback.
+func probeURL(listenAddr string) (string, error) {
+	host, port, err := net.SplitHostPort(listenAddr)
+	if err != nil {
+		return "", fmt.Errorf("listen address %q: %w", listenAddr, err)
+	}
+	if host == "" {
+		host = "127.0.0.1"
+	} else if a, err := netip.ParseAddr(host); err == nil && a.IsUnspecified() {
+		host = "127.0.0.1"
+		if a.Is6() {
+			host = "::1"
+		}
+	}
+	return "http://" + net.JoinHostPort(host, port) + healthLivePath, nil
 }
 
 // probe sends one GET and wants a 200. It never goes through a proxy.
