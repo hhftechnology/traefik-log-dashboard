@@ -51,7 +51,11 @@ type Result struct {
 	// From and To are the query's bounds widened to whole buckets.
 	From, To time.Time
 	Bucket   time.Duration
-	Buckets  []Bucketed
+	// Level is the stored level the buckets were read from. It is wider
+	// than the bucket width asks for when the interval starts before the
+	// narrower level's retention, and Bucket is then that level's width.
+	Level   store.SummaryLevel
+	Buckets []Bucketed
 	// Total merges every bucket; nil when every bucket is missing.
 	Total    *Summary
 	Complete bool
@@ -65,6 +69,9 @@ type Service struct {
 	Summaries store.Summaries
 	Gaps      Gaps
 	Now       func() time.Time
+	// Retention, when set, makes an interval that starts before a level's
+	// cutoff read the next wider level; nil reads LevelFor's level.
+	Retention func(ctx context.Context) (Retention, error)
 }
 
 // DefaultBucket is the narrowest width that splits [from, to) into at
@@ -103,6 +110,27 @@ func (s *Service) Run(ctx context.Context, q Query) (Result, error) {
 	if !slices.Contains(BucketWidths, w) {
 		return Result{}, fmt.Errorf("analytics: bucket width %s is not offered", w)
 	}
+	now := time.Now().UTC()
+	if s.Now != nil {
+		now = s.Now().UTC()
+	}
+	level := LevelFor(w)
+	if s.Retention != nil {
+		r, err := s.Retention(ctx)
+		if err != nil {
+			return Result{}, err
+		}
+		// Older data is read from the widest level still holding it, so a
+		// pruned minute reads as its hour, never as a zero or a gap.
+		for Floor(q.From, w).Before(r.Cutoff(level, now)) {
+			wider, ok := level.Wider()
+			if !ok {
+				break
+			}
+			level = wider
+			w = max(w, level.Width())
+		}
+	}
 	from, to := Floor(q.From, w), Floor(q.To.Add(-time.Millisecond), w).Add(w)
 	if !to.After(from) {
 		to = from.Add(w)
@@ -111,7 +139,6 @@ func (s *Service) Run(ctx context.Context, q Query) (Result, error) {
 	if n > MaxBuckets {
 		return Result{}, ErrTooManyBuckets
 	}
-	level := LevelFor(w)
 	rows, err := s.Summaries.Range(ctx, level, q.AgentIDs, from, to)
 	if err != nil {
 		return Result{}, err
@@ -126,12 +153,7 @@ func (s *Service) Run(ctx context.Context, q Query) (Result, error) {
 			return Result{}, err
 		}
 	}
-	now := time.Now().UTC()
-	if s.Now != nil {
-		now = s.Now().UTC()
-	}
-
-	res := Result{From: from, To: to, Bucket: w, Buckets: make([]Bucketed, n), Complete: true}
+	res := Result{From: from, To: to, Bucket: w, Level: level, Buckets: make([]Bucketed, n), Complete: true}
 	for i := range res.Buckets {
 		res.Buckets[i] = Bucketed{Start: from.Add(time.Duration(i) * w), Complete: true}
 	}

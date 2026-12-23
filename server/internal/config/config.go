@@ -174,9 +174,37 @@ type Config struct {
 	oidc                OIDCSettings
 	agent               AgentSettings
 	store               StoreSettings
+	retention           RetentionSettings
 	ui                  UISettings
 	warnings            []string
 }
+
+// RetentionSettings are the summary retention values the environment sets
+// (DASHBOARD_RETENTION_MINUTE, _HOUR and _DAY). Zero means not set: the
+// value then comes from the settings an administrator saved, or the
+// default. A value set here is fixed and cannot be changed through the API.
+type RetentionSettings struct {
+	Minute, Hour, Day time.Duration
+}
+
+// Default summary retention, and the bounds of each value. They match
+// analytics.DefaultRetention and analytics.RetentionBounds.
+const (
+	DefaultRetentionMinute = 7 * 24 * time.Hour
+	DefaultRetentionHour   = 90 * 24 * time.Hour
+	DefaultRetentionDay    = 365 * 24 * time.Hour
+)
+
+// RetentionBounds are the shortest and longest value of each retention
+// variable, minute, hour and day in that order.
+var RetentionBounds = [3][2]time.Duration{
+	{time.Hour, 90 * 24 * time.Hour},
+	{24 * time.Hour, 730 * 24 * time.Hour},
+	{24 * time.Hour, 3650 * 24 * time.Hour},
+}
+
+// Retention is the summary retention the environment fixes.
+func (c Config) Retention() RetentionSettings { return c.retention }
 
 // ListenAddr is the host:port the server binds, ":3000" by default.
 func (c Config) ListenAddr() string { return c.listenAddr }
@@ -360,6 +388,59 @@ func (l *loader) duration(def, lo, hi time.Duration, names ...string) time.Durat
 		return def
 	}
 	return d
+}
+
+// retentionValue reads a retention variable: a Go duration such as 36h,
+// or whole days such as 7d. ok is false when it is unset or bad.
+func (l *loader) retentionValue(name string, bounds [2]time.Duration) (time.Duration, bool) {
+	v, from, ok := l.lookup(name)
+	if !ok {
+		return 0, false
+	}
+	var d time.Duration
+	var err error
+	if days, found := strings.CutSuffix(v, "d"); found {
+		var n int64
+		if n, err = strconv.ParseInt(days, 10, 64); err == nil && n > 0 && n <= 100_000 {
+			d = time.Duration(n) * 24 * time.Hour
+		} else if err == nil {
+			err = errors.New("out of range")
+		}
+	} else {
+		d, err = time.ParseDuration(v)
+	}
+	if err != nil {
+		l.fail(from, v, "want a duration such as 7d or 36h")
+		return 0, false
+	}
+	if d < bounds[0] || d > bounds[1] || d%time.Millisecond != 0 {
+		l.fail(from, v, "want a duration from %s to %s", bounds[0], bounds[1])
+		return 0, false
+	}
+	return d, true
+}
+
+// retention reads the retention variables. With the defaults in place of
+// the unset ones, minute rows must be kept no longer than hour rows and
+// hour rows no longer than day rows, so a stored value can always fall
+// back to the defaults.
+func (l *loader) retention() RetentionSettings {
+	var r RetentionSettings
+	names := [3]string{"DASHBOARD_RETENTION_MINUTE", "DASHBOARD_RETENTION_HOUR", "DASHBOARD_RETENTION_DAY"}
+	defs := [3]time.Duration{DefaultRetentionMinute, DefaultRetentionHour, DefaultRetentionDay}
+	eff := defs
+	for i, dst := range []*time.Duration{&r.Minute, &r.Hour, &r.Day} {
+		if d, ok := l.retentionValue(names[i], RetentionBounds[i]); ok {
+			*dst, eff[i] = d, d
+		}
+	}
+	if eff[0] > eff[1] {
+		l.fail(names[0], eff[0].String(), "want at most the hour retention (%s)", eff[1])
+	}
+	if eff[1] > eff[2] {
+		l.fail(names[1], eff[1].String(), "want at most the day retention (%s)", eff[2])
+	}
+	return r
 }
 
 func (l *loader) list(def []string, names ...string) []string {
@@ -747,6 +828,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		oidc:                l.oidc(base),
 		agent:               l.agent(),
 		store:               l.storeSettings(),
+		retention:           l.retention(),
 		ui: UISettings{
 			BasePath:                     base,
 			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),

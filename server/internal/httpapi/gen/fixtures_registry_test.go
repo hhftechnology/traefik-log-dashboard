@@ -378,6 +378,14 @@ var responseTypes = map[string]map[int]responseType{
 		429: {json: true, new: func() any { return new(GetOwnTotp429JSONResponse) }},
 		500: {json: true, new: func() any { return new(GetOwnTotp500JSONResponse) }},
 	},
+	"getRetentionSettings": {
+		200: {json: true, new: func() any { return new(GetRetentionSettings200JSONResponse) }},
+		401: {json: true, new: func() any { return new(GetRetentionSettings401JSONResponse) }},
+		403: {json: true, new: func() any { return new(GetRetentionSettings403JSONResponse) }},
+		429: {json: true, new: func() any { return new(GetRetentionSettings429JSONResponse) }},
+		500: {json: true, new: func() any { return new(GetRetentionSettings500JSONResponse) }},
+		503: {json: true, new: func() any { return new(GetRetentionSettings503JSONResponse) }},
+	},
 	"getSettings": {
 		200: {json: true, new: func() any { return new(GetSettings200JSONResponse) }},
 		401: {json: true, new: func() any { return new(GetSettings401JSONResponse) }},
@@ -706,6 +714,17 @@ var responseTypes = map[string]map[int]responseType{
 		422: {json: true, new: func() any { return new(UpdateNotificationDestination422JSONResponse) }},
 		429: {json: true, new: func() any { return new(UpdateNotificationDestination429JSONResponse) }},
 		500: {json: true, new: func() any { return new(UpdateNotificationDestination500JSONResponse) }},
+	},
+	"updateRetentionSettings": {
+		200: {json: true, new: func() any { return new(UpdateRetentionSettings200JSONResponse) }},
+		400: {json: true, new: func() any { return new(UpdateRetentionSettings400JSONResponse) }},
+		401: {json: true, new: func() any { return new(UpdateRetentionSettings401JSONResponse) }},
+		403: {json: true, new: func() any { return new(UpdateRetentionSettings403JSONResponse) }},
+		409: {json: true, new: func() any { return new(UpdateRetentionSettings409JSONResponse) }},
+		422: {json: true, new: func() any { return new(UpdateRetentionSettings422JSONResponse) }},
+		429: {json: true, new: func() any { return new(UpdateRetentionSettings429JSONResponse) }},
+		500: {json: true, new: func() any { return new(UpdateRetentionSettings500JSONResponse) }},
+		503: {json: true, new: func() any { return new(UpdateRetentionSettings503JSONResponse) }},
 	},
 	"updateSettings": {
 		200: {json: true, new: func() any { return new(UpdateSettings200JSONResponse) }},

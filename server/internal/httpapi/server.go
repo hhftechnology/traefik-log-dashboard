@@ -114,6 +114,9 @@ type Options struct {
 	// Metrics serves the overview and the traffic and client metrics from
 	// stored summaries; nil leaves those operations at 501.
 	Metrics MetricsProvider
+	// Retention serves the summary retention settings; nil leaves them at
+	// 501.
+	Retention RetentionProvider
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -187,6 +190,11 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.Metrics != nil {
 		for route, h := range (metricsHandlers{src: o.Metrics, log: o.Logger}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.Retention != nil {
+		for route, h := range (retentionHandlers{svc: o.Retention, log: o.Logger}).routes() {
 			direct[route] = h
 		}
 	}

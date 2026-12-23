@@ -314,7 +314,12 @@ func topParam(w http.ResponseWriter, r *http.Request, p *gen.TopQuery) (int, boo
 }
 
 func interval(res analytics.Result) gen.Interval {
-	return gen.Interval{From: apitime.New(res.From), To: apitime.New(res.To), Complete: res.Complete}
+	out := gen.Interval{From: apitime.New(res.From), To: apitime.New(res.To), Complete: res.Complete}
+	if res.Level != "" {
+		g := gen.IntervalGranularity(res.Level)
+		out.Granularity = &g
+	}
+	return out
 }
 
 func agentStatus(agents []store.Agent, id string) string {

@@ -1312,9 +1312,9 @@ documented_only:
   - path: /api/historical/config
     where: QUICK_START_GUIDE.md
     replacement:
-      operation: GET /api/v1/settings
-      operationId: getSettings
-      notes: "historical settings become part of the settings resource (T12.3)"
+      operation: GET /api/v1/settings/retention
+      operationId: getRetentionSettings
+      notes: "historical settings are the summary retention settings (T12.3, #212)"
   - path: /api/historical/data
     where: QUICK_START_GUIDE.md
     replacement:

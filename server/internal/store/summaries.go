@@ -76,6 +76,84 @@ type Summaries interface {
 	// Coverage returns the agents' spans that overlap [from, to), by agent
 	// and start.
 	Coverage(ctx context.Context, agentIDs []string, from, to time.Time) ([]CoverageSpan, error)
+
+	// NextPruneAgent returns the first agent ID after after, in byte
+	// order, that has rows in target; ok is false when there is none. ""
+	// starts at the first agent.
+	NextPruneAgent(ctx context.Context, target PruneTarget, after string) (agentID string, ok bool, err error)
+	// PruneBatch deletes, in one short transaction of its own, up to limit
+	// of the agent's rows in target that start (for coverage: end) before
+	// before, oldest first, and adds how many went to target's state, with
+	// the agent as the point a stopped cycle resumes from. A minute or
+	// hour row goes only while the row of the next wider level that holds
+	// it exists, so pruning never drops a count no wider row has.
+	PruneBatch(ctx context.Context, target PruneTarget, agentID string, before time.Time, limit int) (deleted int, err error)
+	// FinishPrune records that a cycle over target ended at at.
+	FinishPrune(ctx context.Context, target PruneTarget, at time.Time) error
+	// PruneState returns target's state; the zero value when it was never
+	// pruned.
+	PruneState(ctx context.Context, target PruneTarget) (PruneState, error)
+	// Oldest returns the earliest start of the agent's rows of level; ok
+	// is false when the agent has none.
+	Oldest(ctx context.Context, level SummaryLevel, agentID string) (start time.Time, ok bool, err error)
+}
+
+// PruneTarget is a table retention prunes: a summary level, or the
+// coverage spans.
+type PruneTarget string
+
+// PruneCoverage is the coverage spans' target.
+const PruneCoverage PruneTarget = "coverage"
+
+// PruneTargets lists the targets in the order a cycle prunes them:
+// narrower levels before the wider ones their rows are checked against.
+var PruneTargets = []PruneTarget{PruneTarget(LevelMinute), PruneTarget(LevelHour), PruneTarget(LevelDay), PruneCoverage}
+
+// Valid reports whether t is one of PruneTargets.
+func (t PruneTarget) Valid() bool { return t == PruneCoverage || SummaryLevel(t).Valid() }
+
+// PruneState is how far retention got with a target.
+type PruneState struct {
+	// Agent is the agent a cycle was pruning when it stopped; "" when no
+	// cycle is in progress.
+	Agent string
+	// Deleted counts every row pruned from the target so far.
+	Deleted int64
+	// Finished is when the last whole cycle ended; zero when none has.
+	Finished time.Time
+}
+
+// PruneTable returns target's table and the key column its batches order
+// by. Engines take table names only from here.
+func PruneTable(target PruneTarget) (table, key string) {
+	if target == PruneCoverage {
+		return "summary_coverage", "from_ms"
+	}
+	return SummaryTable(SummaryLevel(target)), "start_ms"
+}
+
+// Wider returns the next wider level and true, or false for the widest.
+func (l SummaryLevel) Wider() (SummaryLevel, bool) {
+	switch l {
+	case LevelMinute:
+		return LevelHour, true
+	case LevelHour:
+		return LevelDay, true
+	}
+	return "", false
+}
+
+// ValidatePrune checks a prune batch's arguments before an engine runs it.
+func ValidatePrune(target PruneTarget, agentID string, limit int) error {
+	switch {
+	case !target.Valid():
+		return invalid("prune target %q is not known", target)
+	case agentID == "":
+		return invalid("agent ID is required")
+	case limit < 1:
+		return invalid("prune batch limit must be positive")
+	}
+	return nil
 }
 
 // ValidateSummaryKey checks a row's level and start before an engine
