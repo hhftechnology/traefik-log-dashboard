@@ -1,7 +1,7 @@
 'use client';
 
 import { Moon, Sun, Wifi, WifiOff, Pause, Play, RefreshCw, FilterX, RotateCcw } from 'lucide-react';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@/utils/stores/theme-store';
 import { SidebarTrigger } from '@/components/ui/ui-sidebar';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';

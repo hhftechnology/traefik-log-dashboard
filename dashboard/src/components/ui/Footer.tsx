@@ -1,4 +1,4 @@
-import { Activity, Github, Heart } from 'lucide-react';
+import { Activity, GitFork as Github, Heart } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 

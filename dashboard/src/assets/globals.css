@@ -1,14 +1,18 @@
-@import url("https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300..800&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=PT+Mono&display=swap");
+/* The YADS theme: Tailwind v4, every token, the dark variant (class="dark"
+   on <html>) and the font families. Fonts are bundled from @fontsource
+   packages in main.tsx, so no stylesheet or font loads from another site.
+   App-only rules go in @layer components with semantic tokens only. */
+@import "../yads/styles/theme.css";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* ---- Legacy, until T16.4 replaces src/components/ui ----------------------
+   The shadcn variables and the Tailwind v3 config keep unmigrated components
+   rendering. The old --radius and font overrides are gone so they do not
+   shadow YADS. Do not add to this block. */
+@config "../../tailwind.config.js";
 
 @layer base {
   /* Maroon & Beige — Light Mode */
   :root {
-    --radius: 0.625rem;
     /* Surfaces: warm beige paper, cream cards */
     --background: oklch(0.96 0.02 70);
     --foreground: oklch(0.20 0.03 50);
@@ -113,13 +117,13 @@
 
   /* MapLibre popup styles */
   .maplibregl-popup-content {
-    @apply bg-transparent !important;
-    @apply shadow-none !important;
-    @apply p-0 !important;
-    @apply rounded-none !important;
+    @apply bg-transparent!;
+    @apply shadow-none!;
+    @apply p-0!;
+    @apply rounded-none!;
   }
   .maplibregl-popup-tip {
-    @apply hidden !important;
+    @apply hidden!;
   }
 
   /* Leaflet styles */
@@ -207,25 +211,6 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground m-0;
-    font-family:
-      "Funnel Display",
-      -apple-system,
-      BlinkMacSystemFont,
-      "Segoe UI",
-      "Roboto",
-      "Oxygen",
-      "Ubuntu",
-      "Cantarell",
-      "Fira Sans",
-      "Droid Sans",
-      "Helvetica Neue",
-      sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
-  code {
-    font-family:
-      source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+    @apply bg-surface-canvas text-content-primary font-sans m-0 antialiased;
   }
 }

@@ -1,3 +1,6 @@
+// Legacy Tailwind v3 config, loaded through @config in src/assets/globals.css
+// until T16.4 migrates the last shadcn component. The radius scale comes from
+// YADS now.
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: ['class'],
@@ -71,11 +74,6 @@ module.exports = {
           '4': 'var(--chart-4)',
           '5': 'var(--chart-5)',
         },
-      },
-      borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
       },
       keyframes: {
         'fade-in': {

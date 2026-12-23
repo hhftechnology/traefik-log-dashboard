@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Activity, BarChart3, Terminal, Server, Gauge, Shield, Github } from 'lucide-react';
+import { Activity, BarChart3, Terminal, Server, Gauge, Shield, GitFork as Github } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 import { useMountEffect } from '@/hooks/useMountEffect';
