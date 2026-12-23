@@ -95,8 +95,8 @@ func TestFreshStateBesideV3(t *testing.T) {
 			before := manifest(t, roots...)
 
 			cfg := loadConfig(t, vars)
-			if cfg.StateDir != wantDir || cfg.PositionFile != filepath.Join(wantDir, "positions.json") {
-				t.Fatalf("StateDir %s PositionFile %s, want them under %s", cfg.StateDir, cfg.PositionFile, wantDir)
+			if cfg.StateDir != wantDir || cfg.CheckpointFile != filepath.Join(wantDir, "checkpoints.json") {
+				t.Fatalf("StateDir %s CheckpointFile %s, want them under %s", cfg.StateDir, cfg.CheckpointFile, wantDir)
 			}
 			st, err := openCfg(t, cfg)
 			if err != nil {
@@ -132,7 +132,7 @@ func TestRestartPreservesV4(t *testing.T) {
 		t.Fatalf("first start: %v", err)
 	}
 	marker := readMarkerFile(t, first.Dir)
-	if err := os.WriteFile(cfg.PositionFile, []byte(`{"/logs/access.log":42}`), 0o600); err != nil {
+	if err := os.WriteFile(cfg.CheckpointFile, []byte(`{"/logs/access.log":42}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for i := 2; i <= 3; i++ {
@@ -146,8 +146,8 @@ func TestRestartPreservesV4(t *testing.T) {
 		if got := readMarkerFile(t, st.Dir); !bytes.Equal(got, marker) {
 			t.Errorf("start %d rewrote the marker", i)
 		}
-		if got, err := os.ReadFile(cfg.PositionFile); err != nil || string(got) != `{"/logs/access.log":42}` {
-			t.Errorf("start %d lost the v4 positions: %q %v", i, got, err)
+		if got, err := os.ReadFile(cfg.CheckpointFile); err != nil || string(got) != `{"/logs/access.log":42}` {
+			t.Errorf("start %d lost the v4 checkpoints: %q %v", i, got, err)
 		}
 	}
 	assertUnchanged(t, before, manifest(t, data))
@@ -415,8 +415,8 @@ func TestDistinctAgentAndDashboardDirs(t *testing.T) {
 	if _, err := Open(context.Background(), o); err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	if cfg.PositionFile == cfg.LegacyPositionFile || !strings.HasPrefix(cfg.PositionFile, o.Dir+string(filepath.Separator)) {
-		t.Errorf("v4 positions %s must live in %s, away from v3 %s", cfg.PositionFile, o.Dir, cfg.LegacyPositionFile)
+	if cfg.CheckpointFile == cfg.LegacyPositionFile || !strings.HasPrefix(cfg.CheckpointFile, o.Dir+string(filepath.Separator)) {
+		t.Errorf("v4 positions %s must live in %s, away from v3 %s", cfg.CheckpointFile, o.Dir, cfg.LegacyPositionFile)
 	}
 }
 
