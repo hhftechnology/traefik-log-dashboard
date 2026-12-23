@@ -1,161 +1,75 @@
-'use client';
-
-import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+// The agent list for every screen, from the v1 agent store. Loaded once the
+// user is signed in; Providers remounts per user, so each user starts empty.
+import React, { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
 import { useMountEffect } from '@/hooks/useMountEffect';
-import { Agent } from '../types/agent';
+import { useSession } from '@/hooks/useSession';
+import type { Agent } from '../types/agent';
 import { toast } from '@/utils/toast';
-import { agentStore } from '../stores/agent-store';
+import { agentStore, type AgentSnapshot, type AgentStore } from '../stores/agent-store';
 
 interface AgentContextType {
   agents: Agent[];
   selectedAgent: Agent | null;
   selectAgent: (id: string) => void;
-  addAgent: (agent: Omit<Agent, 'id' | 'number'>) => Agent;
-  updateAgent: (id: string, updates: Partial<Agent>) => void;
-  deleteAgent: (id: string) => void;
-  refreshAgents: () => void;
+  refreshAgents: () => Promise<void>;
+  /** Reads the server's last health check; true when the agent is online. */
   checkAgentStatus: (id: string, signal?: AbortSignal) => Promise<boolean>;
+  snapshot: AgentSnapshot;
+  store: AgentStore;
 }
 
 const AgentContext = createContext<AgentContextType | undefined>(undefined);
 
-export function AgentProvider({ children }: { children: React.ReactNode }) {
-  const [agents, setAgents] = useState<Agent[]>(() => agentStore.getAgents());
-  const [selectedAgent, setSelectedAgent] = useState<Agent | null>(() => agentStore.getSelectedAgent());
+export function AgentProvider({ children, store = agentStore }: { children: React.ReactNode; store?: AgentStore }) {
+  const { user } = useSession();
+  const userId = user?.id ?? null;
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 
-  // Initial async load from server
   useMountEffect(() => {
-    agentStore.refresh().then(() => {
-      setAgents(agentStore.getAgents());
-      setSelectedAgent(agentStore.getSelectedAgent());
-    }).catch((err) => {
-      console.error('[AgentContext] Failed to refresh agents:', err);
-    });
+    if (!userId) return;
+    store.setUser(userId);
+    void store.load();
   });
 
-  const refreshAgents = useCallback(() => {
-    agentStore.refresh().then(() => {
-      setAgents(agentStore.getAgents());
-      setSelectedAgent(agentStore.getSelectedAgent());
-    }).catch((err) => {
-      console.error('[AgentContext] Failed to refresh agents:', err);
-      toast.error('Failed to refresh agents');
-    });
-  }, []);
+  const refreshAgents = useCallback(() => store.refreshAll(), [store]);
 
-  const selectAgent = useCallback((id: string) => {
-    agentStore.setSelectedAgentId(id);
-    const agent = agentStore.getAgentById(id);
-    setSelectedAgent(agent);
-    if (agent) {
-      toast.success('Agent selected', { description: `Switched to ${agent.name}` });
-    }
-  }, []);
+  const selectAgent = useCallback(
+    (id: string) => {
+      store.setSelectedAgentId(id);
+      const agent = store.getAgentById(id);
+      if (agent) toast.success('Agent selected', { description: `Switched to ${agent.name}` });
+    },
+    [store],
+  );
 
-  const addAgent = useCallback((agent: Omit<Agent, 'id' | 'number'>): Agent => {
-    const newAgent = agentStore.addAgent(agent);
-    setAgents(agentStore.getAgents());
+  const checkAgentStatus = useCallback(
+    async (id: string, signal?: AbortSignal) => {
+      const result = await store.fetchHealth(id);
+      if (signal?.aborted) return false;
+      return result?.status === 'online';
+    },
+    [store],
+  );
 
-    // Refresh from server to get the real ID
-    agentStore.refresh().then(() => {
-      setAgents(agentStore.getAgents());
-    });
+  const selectedAgent = useMemo(
+    () => snapshot.agents.find((a) => a.id === snapshot.selectedId) ?? snapshot.agents[0] ?? null,
+    [snapshot.agents, snapshot.selectedId],
+  );
 
-    toast.success('Agent added successfully');
-    return newAgent;
-  }, []);
-
-  const updateAgent = useCallback((id: string, updates: Partial<Agent>) => {
-    agentStore.updateAgent(id, updates);
-    const updated = agentStore.getAgents();
-    setAgents(updated);
-
-    if (selectedAgent?.id === id) {
-      setSelectedAgent(agentStore.getAgentById(id));
-    }
-
-    // Only show toast for manual updates, not status checks
-    if (!updates.status) {
-      toast.success('Agent updated successfully');
-    }
-  }, [selectedAgent]);
-
-  const deleteAgent = useCallback((id: string) => {
-    agentStore.deleteAgent(id);
-    const remaining = agentStore.getAgents();
-    setAgents(remaining);
-
-    if (selectedAgent?.id === id) {
-      const next = remaining[0] ?? null;
-      setSelectedAgent(next);
-      if (next) {
-        agentStore.setSelectedAgentId(next.id);
-      }
-    }
-
-    toast.success('Agent deleted successfully');
-  }, [selectedAgent]);
-
-  const checkAgentStatus = useCallback(async (id: string, signal?: AbortSignal): Promise<boolean> => {
-    const agent = agentStore.getAgentById(id);
-    if (!agent) {
-      console.warn(`Agent ${id} not found for status check`);
-      return false;
-    }
-
-    // Update to checking
-    agentStore.updateAgent(id, { status: 'checking' });
-    setAgents(agentStore.getAgents());
-
-    try {
-      // Use server-side status check — this can reach internal Docker URLs
-      const response = await fetch('/api/dashboard/agents/check-status', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-        signal,
-      });
-
-      const result = await response.json();
-      const isOnline = result.online === true;
-
-      // Refresh from server to get updated status
-      await agentStore.refresh();
-      setAgents(agentStore.getAgents());
-
-      return isOnline;
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        return false;
-      }
-      console.error(`Agent ${id} status check failed:`, error);
-
-      agentStore.updateAgent(id, { status: 'offline' });
-      setAgents(agentStore.getAgents());
-
-      return false;
-    }
-  }, []);
-
-  const contextValue = useMemo(
+  const value = useMemo(
     () => ({
-      agents,
+      agents: snapshot.agents,
       selectedAgent,
       selectAgent,
-      addAgent,
-      updateAgent,
-      deleteAgent,
       refreshAgents,
       checkAgentStatus,
+      snapshot,
+      store,
     }),
-    [agents, selectedAgent, selectAgent, addAgent, updateAgent, deleteAgent, refreshAgents, checkAgentStatus],
+    [snapshot, selectedAgent, selectAgent, refreshAgents, checkAgentStatus, store],
   );
 
-  return (
-    <AgentContext.Provider value={contextValue}>
-      {children}
-    </AgentContext.Provider>
-  );
+  return <AgentContext.Provider value={value}>{children}</AgentContext.Provider>;
 }
 
 export function useAgents() {

@@ -1,394 +1,179 @@
-'use client';
-
+// Bulk actions on agents: pick agents, then enable, disable or delete them in
+// one bulkAgents call. Agents defined by environment variables can't be
+// picked, and say why. A delete asks first and names every agent it removes.
 import { useState } from 'react';
-import { useAgents } from '@/utils/contexts/AgentContext';
-import { AgentImportExport } from '@/utils/agent-import-export';
-import { Button } from '@/yads/components/Button';
+import { Lock, Power, PowerOff, Trash2 } from 'lucide-react';
 import { Badge } from '@/yads/components/Badge';
-import {
-  Download,
-  Upload,
-  Copy,
-  Clipboard,
-  RefreshCw,
-  CheckCircle2,
-  AlertCircle,
-  X,
-} from 'lucide-react';
+import { Banner } from '@/yads/components/Banner';
+import { Button } from '@/yads/components/Button';
+import { Checkbox } from '@/yads/components/Checkbox';
+import { Table, type TableColumn } from '@/yads/components/Table';
+import { errorText } from '@/api/client';
+import type { AgentLoadState } from '@/utils/stores/agent-store';
+import { isEnvironmentAgent, type Agent, type ApiAgentBulkResult } from '@/utils/types/agent';
+import { ConfirmDialog } from './account/ConfirmDialog';
 
-interface BulkOperationsProps {
-  onClose?: () => void;
+export type BulkAction = 'enable' | 'disable' | 'delete';
+
+export interface AgentBulkOperationsProps {
+  agents: Agent[];
+  state: AgentLoadState;
+  canWrite: boolean;
+  envOnly: boolean;
+  onBulk: (action: BulkAction, agentIds: string[]) => Promise<ApiAgentBulkResult>;
 }
 
-export default function AgentBulkOperations({ onClose }: BulkOperationsProps) {
-  const { agents, refreshAgents, checkAgentStatus } = useAgents();
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [result, setResult] = useState<{
-    type: 'success' | 'error' | 'info';
-    message: string;
-    details?: string[];
-  } | null>(null);
+const DONE: Record<BulkAction, string> = { enable: 'Enabled', disable: 'Disabled', delete: 'Deleted' };
 
-  const handleExport = () => {
+function plural(count: number): string {
+  return `${count} ${count === 1 ? 'agent' : 'agents'}`;
+}
+
+export default function AgentBulkOperations({ agents, state, canWrite, envOnly, onBulk }: AgentBulkOperationsProps) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<{ type: 'success' | 'warning' | 'danger'; title: string; lines: string[] } | null>(null);
+
+  if (state === 'denied') {
+    return <Banner type="warning" title="You don’t have permission to see agents." />;
+  }
+
+  const changeable = agents.filter((a) => !isEnvironmentAgent(a));
+  const locked = !canWrite || envOnly;
+  const picked = agents.filter((a) => selected.includes(a.id) && !isEnvironmentAgent(a));
+  const allPicked = changeable.length > 0 && picked.length === changeable.length;
+
+  const toggle = (id: string, on: boolean) =>
+    setSelected((current) => (on ? [...new Set([...current, id])] : current.filter((x) => x !== id)));
+
+  const run = async (action: BulkAction) => {
+    if (picked.length === 0) return;
+    const names = new Map(picked.map((a) => [a.id, a.name]));
+    setBusy(true);
+    setOutcome(null);
     try {
-      AgentImportExport.downloadAgentConfig();
-      setResult({
-        type: 'success',
-        message: 'Configuration exported successfully',
+      const result = await onBulk(action, picked.map((a) => a.id));
+      const failed = result.items.filter((item) => !item.ok);
+      const ok = result.items.length - failed.length;
+      setSelected([]);
+      setOutcome({
+        type: failed.length === 0 ? 'success' : ok === 0 ? 'danger' : 'warning',
+        title: failed.length === 0 ? `${DONE[action]} ${plural(ok)}.` : `${DONE[action]} ${plural(ok)}; ${failed.length} failed.`,
+        lines: failed.map((item) => `${names.get(item.agentId) ?? item.agentId}: ${item.error ?? 'failed'}`),
       });
     } catch (error) {
-      setResult({
-        type: 'error',
-        message: 'Failed to export configuration',
-        details: [error instanceof Error ? error.message : String(error)],
-      });
-    }
-  };
-
-  const handleCopyToClipboard = async () => {
-    try {
-      const success = await AgentImportExport.copyToClipboard();
-      if (success) {
-        setResult({
-          type: 'success',
-          message: 'Configuration copied to clipboard',
-        });
-      } else {
-        setResult({
-          type: 'error',
-          message: 'Failed to copy to clipboard',
-        });
-      }
-    } catch (error) {
-      setResult({
-        type: 'error',
-        message: 'Failed to copy to clipboard',
-        details: [error instanceof Error ? error.message : String(error)],
-      });
-    }
-  };
-
-  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    setIsProcessing(true);
-    setResult(null);
-
-    try {
-      const validation = await AgentImportExport.validateImportFile(file);
-      if (!validation.valid) {
-        setResult({
-          type: 'error',
-          message: 'Invalid configuration file',
-          details: validation.errors,
-        });
-        setIsProcessing(false);
-        return;
-      }
-
-      const importResult = await AgentImportExport.importFromFile(file, {
-        mergeMode: 'merge',
-      });
-
-      if (importResult.success) {
-        refreshAgents();
-        setResult({
-          type: 'success',
-          message: `Imported ${importResult.imported} agent(s)`,
-          details: importResult.skipped > 0 ? [`Skipped ${importResult.skipped} existing agent(s)`] : undefined,
-        });
-      } else {
-        setResult({
-          type: 'error',
-          message: 'Import completed with errors',
-          details: importResult.errors,
-        });
-      }
-    } catch (error) {
-      setResult({
-        type: 'error',
-        message: 'Failed to import configuration',
-        details: [error instanceof Error ? error.message : String(error)],
-      });
+      setOutcome({ type: 'danger', title: 'The change was not made.', lines: [errorText(error)] });
     } finally {
-      setIsProcessing(false);
-      event.target.value = '';
+      setBusy(false);
     }
   };
 
-  const handleImportFromClipboard = async () => {
-    setIsProcessing(true);
-    setResult(null);
-
-    try {
-      const importResult = await AgentImportExport.importFromClipboard({
-        mergeMode: 'merge',
-      });
-
-      if (importResult.success) {
-        refreshAgents();
-        setResult({
-          type: 'success',
-          message: `Imported ${importResult.imported} agent(s) from clipboard`,
-          details: importResult.skipped > 0 ? [`Skipped ${importResult.skipped} existing agent(s)`] : undefined,
-        });
-      } else {
-        setResult({
-          type: 'error',
-          message: 'Import failed',
-          details: importResult.errors,
-        });
-      }
-    } catch (error) {
-      setResult({
-        type: 'error',
-        message: 'Failed to import from clipboard',
-        details: [error instanceof Error ? error.message : String(error)],
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleCheckAllStatus = async () => {
-    setIsProcessing(true);
-    setResult(null);
-
-    try {
-      const results = await Promise.all(
-        agents.map(agent => checkAgentStatus(agent.id))
-      );
-
-      const onlineCount = results.filter(Boolean).length;
-      
-      setResult({
-        type: 'info',
-        message: `Status check complete`,
-        details: [
-          `${onlineCount} of ${agents.length} agent(s) online`,
-          `${agents.length - onlineCount} offline`,
-        ],
-      });
-    } catch (error) {
-      setResult({
-        type: 'error',
-        message: 'Failed to check agent status',
-        details: [error instanceof Error ? error.message : String(error)],
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleCreateBackup = () => {
-    try {
-      AgentImportExport.createBackup();
-      setResult({
-        type: 'success',
-        message: 'Backup created successfully',
-        details: ['Backup file downloaded to your computer'],
-      });
-    } catch (error) {
-      setResult({
-        type: 'error',
-        message: 'Failed to create backup',
-        details: [error instanceof Error ? error.message : String(error)],
-      });
-    }
-  };
+  const columns: TableColumn<Agent>[] = [
+    {
+      key: 'select',
+      header: (
+        <Checkbox
+          name="selectAllAgents"
+          label={<span className="sr-only">Select every agent that can change</span>}
+          checked={allPicked}
+          indeterminate={picked.length > 0 && !allPicked}
+          disabled={locked || changeable.length === 0}
+          onCheckedChange={(on: boolean) => setSelected(on ? changeable.map((a) => a.id) : [])}
+        />
+      ),
+      renderCell: (a) => (
+        <Checkbox
+          name="selectAgent"
+          label={<span className="sr-only">{`Select ${a.name}`}</span>}
+          checked={selected.includes(a.id) && !isEnvironmentAgent(a)}
+          disabled={locked || isEnvironmentAgent(a)}
+          onCheckedChange={(on: boolean) => toggle(a.id, on)}
+        />
+      ),
+    },
+    { key: 'name', header: 'Agent', renderCell: (a) => <span className="font-medium text-content-emphasized">{a.name}</span> },
+    { key: 'enabled', header: 'State', renderCell: (a) => (a.enabled === false ? 'Disabled' : 'Enabled') },
+    {
+      key: 'source',
+      header: 'Notes',
+      renderCell: (a) =>
+        isEnvironmentAgent(a) ? (
+          <Badge color="neutral" startIcon={Lock}>
+            Managed by environment
+          </Badge>
+        ) : (
+          '—'
+        ),
+    },
+  ];
 
   return (
-    <div className="space-y-6 p-6 bg-card rounded-lg">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-border pb-4">
-        <div>
-          <h3 className="text-lg font-semibold text-foreground">
-            Bulk Operations
-          </h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage multiple agents at once
-          </p>
-        </div>
-        {onClose && (
-          <Button onClick={onClose} appearance="ghost" startIcon={X} aria-label="Close" />
-        )}
-      </div>
-
-      {/* Result Message */}
-      {result && (
-        <div
-          className={`p-4 rounded-lg border ${
-            result.type === 'success'
-              ? 'bg-success-muted border-success/30'
-              : result.type === 'error'
-              ? 'bg-destructive-muted border-destructive/30'
-              : 'bg-info-muted border-info/30'
-          }`}
-        >
-          <div className="flex gap-3">
-            {result.type === 'success' ? (
-              <CheckCircle2 className="w-5 h-5 text-success flex-shrink-0 mt-0.5" />
-            ) : result.type === 'error' ? (
-              <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
-            ) : (
-              <AlertCircle className="w-5 h-5 text-info flex-shrink-0 mt-0.5" />
-            )}
-            <div className="flex-1">
-              <p
-                className={`font-medium ${
-                  result.type === 'success'
-                    ? 'text-success'
-                    : result.type === 'error'
-                    ? 'text-destructive'
-                    : 'text-info'
-                }`}
-              >
-                {result.message}
-              </p>
-              {result.details && result.details.length > 0 && (
-                <ul className="mt-2 text-sm space-y-1">
-                  {result.details.map((detail, index) => (
-                    <li
-                      key={index}
-                      className={
-                        result.type === 'success'
-                          ? 'text-success/80'
-                          : result.type === 'error'
-                          ? 'text-destructive/80'
-                          : 'text-info/80'
-                      }
-                    >
-                      • {detail}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </div>
+    <div className="flex flex-col gap-4">
+      {envOnly && (
+        <Banner type="info" title="Agents are managed by environment variables.">
+          Bulk changes are off. Change the agents in the dashboard’s environment and restart it.
+        </Banner>
       )}
-
-      {/* Operations Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Export Operations */}
-        <div className="space-y-3">
-          <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <Download className="w-4 h-4" />
-            Export Configuration
-          </h4>
-          
-          <div className="space-y-2">
-            <Button
-              onClick={handleExport}
-              appearance="secondary"
-              className="w-full justify-start"
-              disabled={isProcessing || agents.length === 0}
-            >
-              <Download className="w-4 h-4 mr-2" />
-              Download as JSON
-            </Button>
-
-            <Button
-              onClick={handleCopyToClipboard}
-              appearance="secondary"
-              className="w-full justify-start"
-              disabled={isProcessing || agents.length === 0}
-            >
-              <Copy className="w-4 h-4 mr-2" />
-              Copy to Clipboard
-            </Button>
-
-            <Button
-              onClick={handleCreateBackup}
-              appearance="secondary"
-              className="w-full justify-start"
-              disabled={isProcessing || agents.length === 0}
-            >
-              <Download className="w-4 h-4 mr-2" />
-              Create Backup
-            </Button>
-          </div>
-        </div>
-
-        {/* Import Operations */}
-        <div className="space-y-3">
-          <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <Upload className="w-4 h-4" />
-            Import Configuration
-          </h4>
-
-          <div className="space-y-2">
-            <label className="block">
-              <input
-                type="file"
-                accept=".json"
-                onChange={handleImportFile}
-                className="hidden"
-                disabled={isProcessing}
-              />
-              <Button
-                appearance="secondary"
-                className="w-full justify-start"
-                disabled={isProcessing}
-                onClick={(e) => {
-                  const input = e.currentTarget.parentElement?.querySelector('input');
-                  input?.click();
-                }}
-              >
-                <Upload className="w-4 h-4 mr-2" />
-                Import from File
-              </Button>
-            </label>
-
-            <Button
-              onClick={handleImportFromClipboard}
-              appearance="secondary"
-              className="w-full justify-start"
-              disabled={isProcessing}
-            >
-              <Clipboard className="w-4 h-4 mr-2" />
-              Import from Clipboard
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Status Operations */}
-      <div className="space-y-3 pt-4 border-t border-border">
-        <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-          <RefreshCw className="w-4 h-4" />
-          Status Operations
-        </h4>
-
+      {!canWrite && !envOnly && <Banner type="info" title="You can see agents but not change them." />}
+      {outcome && (
+        <Banner type={outcome.type} title={outcome.title} onDismiss={() => setOutcome(null)} dismissLabel="Dismiss result">
+          {outcome.lines.length > 0 && (
+            <ul className="list-inside list-disc">
+              {outcome.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+        </Banner>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-content-subtle" aria-live="polite">
+          {picked.length === 0 ? 'No agents selected.' : `${plural(picked.length)} selected.`}
+        </span>
         <Button
-          onClick={handleCheckAllStatus}
           appearance="secondary"
-          className="w-full justify-start"
-          disabled={isProcessing || agents.length === 0}
+          size="small"
+          startIcon={Power}
+          disabled={locked || busy || picked.length === 0}
+          onClick={() => run('enable')}
         >
-          <RefreshCw className={`w-4 h-4 mr-2 ${isProcessing ? 'animate-spin' : ''}`} />
-          Check All Agent Status
+          Enable
         </Button>
+        <Button
+          appearance="secondary"
+          size="small"
+          startIcon={PowerOff}
+          disabled={locked || busy || picked.length === 0}
+          onClick={() => run('disable')}
+        >
+          Disable
+        </Button>
+        <ConfirmDialog
+          trigger={
+            <Button appearance="destructive" size="small" startIcon={Trash2} disabled={locked || busy || picked.length === 0}>
+              Delete
+            </Button>
+          }
+          title={`Delete ${plural(picked.length)}?`}
+          description={
+            <>
+              <span className="block">These agents are removed from the dashboard. This can’t be undone:</span>
+              <span className="mt-2 block" aria-label="Agents to delete">
+                {picked.map((a) => a.name).join(', ')}
+              </span>
+            </>
+          }
+          confirmLabel={`Delete ${plural(picked.length)}`}
+          onConfirm={() => run('delete')}
+        />
       </div>
-
-      {/* Import Modes Info */}
-      <div className="bg-info-muted border border-info/30 rounded-lg p-4">
-        <h5 className="font-semibold text-info mb-2 text-sm">
-          Import Modes
-        </h5>
-        <ul className="text-xs text-info/80 space-y-1">
-          <li><strong>Merge:</strong> Adds new agents, updates existing ones</li>
-          <li><strong>Replace:</strong> Removes all agents and imports new ones</li>
-          <li><strong>Skip Existing:</strong> Only adds new agents, keeps existing ones unchanged</li>
-        </ul>
-        <p className="text-xs text-info/70 mt-3 flex items-center gap-2">
-          Currently using:
-          <Badge color="neutral" className="text-xs">
-            Merge Mode
-          </Badge>
-        </p>
-      </div>
+      <Table
+        label="Agents for bulk actions"
+        columns={columns}
+        data={agents}
+        idKey="id"
+        emptyState={state === 'loading' || state === 'idle' ? 'Loading agents…' : 'No agents yet.'}
+      />
     </div>
   );
 }
