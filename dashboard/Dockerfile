@@ -73,6 +73,57 @@ COPY runtime/package.json runtime/pnpm-lock.yaml runtime/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --prod \
   && node -e "new (require('better-sqlite3'))(':memory:').exec('select 1')"
 
+# Target v4: the Go dashboard server with the production web assets and no
+# Node runtime, npm, pnpm or node_modules. The Go sources come from a named
+# build context, so this target builds from the repository root with:
+#   docker build -f dashboard/Dockerfile --build-context server=server \
+#     --target v4 dashboard
+# The default target (the last stage) stays the Node image until the Node
+# server is retired; building it needs no server context.
+
+# The web app alone (vite build), with the relative base, so the Go server
+# can serve one build at any DASHBOARD_BASE_PATH.
+FROM node-pnpm AS web-build
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --ignore-scripts
+COPY . .
+RUN pnpm run build:client && test -f dist/index.html
+
+# The Go server, cross-compiled on the build platform for the target
+# platform. go.sum is checked before anything is built, and the build never
+# rewrites go.mod or go.sum.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS go-build
+WORKDIR /src
+COPY --from=server go.mod go.sum ./
+RUN go mod download && go mod verify
+COPY --from=server . .
+ARG TARGETOS
+ARG TARGETARCH
+ARG VERSION=dev
+ARG REVISION=unknown
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
+    -trimpath -mod=readonly \
+    -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
+    -o /out/dashboard ./cmd/dashboard \
+  && mkdir -p /out/data
+
+# distroless static (Debian 13), nonroot tag, pinned by its multi-platform
+# index digest: CA certificates, time zone data and a non-root user
+# (65532), no shell and no package manager. The health probe is the
+# binary's own healthcheck subcommand.
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS v4
+COPY --from=go-build /out/dashboard /usr/local/bin/dashboard
+COPY --from=web-build /app/dist /app/web
+# An empty /data owned by the non-root user, so a new volume mounted there
+# starts writable. A v3 volume created by the Node image is owned by root.
+COPY --from=go-build --chown=65532:65532 /out/data /data
+USER 65532:65532
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["/usr/local/bin/dashboard", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/dashboard"]
+
 # Stage 3: the Node runtime. pnpm is not part of it.
 FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 

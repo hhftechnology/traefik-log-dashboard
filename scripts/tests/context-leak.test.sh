@@ -6,7 +6,8 @@
 #   (a) git add -A plus git commit is rejected by the pre-commit hook;
 #   (b) a commit made with plumbing (git commit-tree) is rejected by pre-push;
 #   (c) scripts/guard-paths.sh --tree <that commit> rejects it;
-#   (d) the Docker build contexts of agent/ and dashboard/ hold none of them;
+#   (d) the Docker build contexts of agent/, dashboard/ and server/ hold none
+#       of them;
 #   (e) pnpm pack --dry-run in dashboard/ lists none of them.
 # Checks (a) to (c) must also name each dummy, so that a rejection for some
 # other reason does not count as a pass.
@@ -34,9 +35,11 @@ else
 		'dashboard/src/skills/a/SKILL.md'
 		'agent/internal/NOTES.md'
 		'agent/internal/store/x.db-wal'
+		'server/internal/.localtool/x.md'
+		'server/internal/NOTES.md'
 	)
 fi
-contexts=(agent dashboard)
+contexts=(agent dashboard server)
 
 tmp="$(mktemp -d)"
 wt="$tmp/worktree"
@@ -182,6 +185,7 @@ else
 		case "$ctx" in
 		agent) needed=(go.mod go.sum cmd/agent internal pkg) ;;
 		dashboard) needed=(package.json pnpm-lock.yaml pnpm-workspace.yaml runtime/package.json runtime/pnpm-lock.yaml index.html vite.config.ts src public server docker-entrypoint.sh) ;;
+		server) needed=(go.mod go.sum cmd/dashboard internal) ;;
 		*) needed=() ;;
 		esac
 		absent=()

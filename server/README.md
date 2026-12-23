@@ -295,3 +295,50 @@ Run it from a checkout:
 (cd dashboard && pnpm install --frozen-lockfile && pnpm run build:client)
 cd server && DASHBOARD_WEB_DIR=../dashboard/dist DASHBOARD_BASE_PATH=/logs go run ./cmd/dashboard
 ```
+
+## Container image
+
+`dashboard/Dockerfile` has a `v4` target that holds this server and the
+web build and nothing else: no Node runtime, npm, pnpm or `node_modules`.
+The Go sources come in as a named build context, so build from the
+repository root:
+
+```bash
+docker build -f dashboard/Dockerfile --build-context server=server \
+  --build-arg VERSION=4.0.0-dev --build-arg REVISION="$(git rev-parse --short HEAD)" \
+  --target v4 -t traefik-log-dashboard:v4 dashboard
+bash scripts/tests/image-node-free.test.sh traefik-log-dashboard:v4
+```
+
+The default target is still the Node image; the publishing workflow builds
+that one until the Node server is retired.
+
+The image is distroless static (Debian 13) and runs as user `65532`. The
+web build is in `/app/web` (the `DASHBOARD_WEB_DIR` default) and `/data`
+is an empty folder owned by that user, so a new volume mounted there is
+writable. A volume a v3 image already wrote to belongs to root, and the v4
+state folder cannot be created in it: the server starts with the `state`
+readiness check failing until the volume is given to user `65532` (for
+example `chown -R 65532:65532` on the volume, once).
+
+The image has no shell, curl or wget. The binary checks its own health:
+
+| Command | Does |
+| --- | --- |
+| `dashboard healthcheck` | `GET /api/v1/health/live` on this host's listen address (a wildcard address is reached on loopback, `DASHBOARD_BASE_PATH` doesn't matter); exit 0 on `200`, else 1 with one line on stderr |
+| `dashboard version` | prints the version and revision the image was built with |
+
+The image's `HEALTHCHECK` runs `dashboard healthcheck`. In Compose:
+
+```yaml
+healthcheck:
+  test: ["CMD", "/usr/local/bin/dashboard", "healthcheck"]
+  interval: 30s
+  timeout: 5s
+  start_period: 10s
+  retries: 3
+```
+
+In Kubernetes, use HTTP probes directly: liveness `GET /api/v1/health/live`
+and readiness `GET /api/v1/health/ready` on port 3000, or an `exec` probe
+with `["/usr/local/bin/dashboard", "healthcheck"]` for liveness.
