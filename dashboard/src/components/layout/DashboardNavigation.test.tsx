@@ -67,7 +67,8 @@ describe('DashboardNavigation on YADS SideNav and MobileNav', () => {
     await userEvent.keyboard('{Enter}');
     await expect.element(nav.getByRole('button', { name: /expand/i })).toBeVisible();
     await expect.element(nav.getByRole('link', { name: 'Alerts', exact: true })).toBeInTheDocument();
-    expect((nav.element() as HTMLElement).getBoundingClientRect().width).toBeLessThan(80);
+    // The rail animates its width; wait for it to settle at the 56px icon rail.
+    await expect.poll(() => (nav.element() as HTMLElement).getBoundingClientRect().width).toBeLessThan(80);
   });
 
   it('names the external and coming-soon links', async () => {
@@ -85,7 +86,7 @@ describe('DashboardNavigation on YADS SideNav and MobileNav', () => {
     const navs = screen.getByRole('navigation', { name: 'Main' }).elements();
 
     expect(navs).toHaveLength(1);
-    await expect.element(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('Alerts');
+    await expect.poll(() => screen.getByRole('navigation', { name: 'Main' }).element().textContent).toContain('Alerts');
     await page.viewport(1440, 900);
   });
 
