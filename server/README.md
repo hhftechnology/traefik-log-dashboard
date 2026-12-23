@@ -72,6 +72,14 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_AGENT_CONNECT_TIMEOUT` | none | `5s` | 100ms to 1m |
 | `DASHBOARD_STREAM_IDLE_TIMEOUT` | none | `30s` | 1s to 10m |
 | `DASHBOARD_STREAM_MAX_DURATION` | none | `30m` | 1s to 24h |
+| `DASHBOARD_STORE` | none | `sqlite` | `sqlite` or `postgres`; see "State store" |
+| `DASHBOARD_DATABASE_URL` | none | none | PostgreSQL URL or keyword string; only with `DASHBOARD_STORE=postgres` |
+| `DASHBOARD_DATABASE_URL_FILE` | none | none | absolute path to a file holding the URL; wins over `DASHBOARD_DATABASE_URL` |
+| `DASHBOARD_DATABASE_SCHEMA` | none | `public` | 1 to 63 lower-case letters, digits or `_`; not starting with a digit or `pg_` |
+| `DASHBOARD_DATABASE_MAX_CONNS` | none | `10` | 1 to 1000 |
+| `DASHBOARD_DATABASE_CONNECT_TIMEOUT` | none | `10s` | 1s to 5m, per connection attempt |
+| `DASHBOARD_DATABASE_STATEMENT_TIMEOUT` | none | `30s` | 1s to 1h |
+| `DASHBOARD_DATABASE_STARTUP_TIMEOUT` | none | `60s` | 1s to 1h; how long the start retries an unreachable database |
 
 Logs are JSON lines on stdout. Keys that look like credentials
 (authorization, cookie, token, password, secret, api key) are written as
@@ -105,8 +113,9 @@ it aside by hand once you have looked at it.
 
 ## State store
 
-Once the state directory is ready, the server opens its SQLite database,
-`dashboard.db`, in that directory. It holds agents, each user's selected
+Once the state directory is ready, the server opens its store: by default
+the SQLite database `dashboard.db` in that directory, or PostgreSQL when
+`DASHBOARD_STORE=postgres` (see "PostgreSQL" below). It holds agents, each user's selected
 agent, alert destinations, rules with their parameters, delivery history,
 threshold state, metric snapshots and server settings. The v3 database is
 never opened and nothing is imported from it.
@@ -126,6 +135,44 @@ never opened and nothing is imported from it.
 
 Keep the state directory on local storage. SQLite in WAL mode does not
 work safely on a network file system.
+
+### PostgreSQL
+
+Set `DASHBOARD_STORE=postgres` and give the database in
+`DASHBOARD_DATABASE_URL`, or in a file named by
+`DASHBOARD_DATABASE_URL_FILE` (a secrets mount; the file wins). Nothing
+else changes how the dashboard behaves: both engines pass the same store
+contract and are at the same schema version.
+
+- PostgreSQL is used only when chosen. A URL given while the store is
+  SQLite, or PostgreSQL chosen without a URL, stops the start with exit
+  status 2, and so does a URL file that can't be read or a URL that can't
+  be parsed. The dashboard never falls back to SQLite.
+- Transport security is `sslmode=verify-full` unless the URL or
+  `PGSSLMODE` names another mode. The start log names the mode, schema and
+  pool size, never the URL or password.
+- Every table lives in `DASHBOARD_DATABASE_SCHEMA` (default `public`), which
+  is created when missing. The database user needs to create tables there,
+  and the schema too if it does not exist yet. Schema changes are applied
+  forward only, one transaction each, under a PostgreSQL advisory lock for
+  that schema, so dashboards that start together take turns.
+- An unreachable database is retried with a growing pause for up to
+  `DASHBOARD_DATABASE_STARTUP_TIMEOUT`, then readiness fails with the
+  `store` check; a wrong password or a refused login is not retried. If the
+  database goes away later, calls fail as unavailable and readiness turns
+  false; the pool reconnects once it is back, without a restart.
+- The first start records the install ID in the schema and writes
+  `store.json` in the state directory. A later start refuses a schema that
+  belongs to another install or was changed by a newer release, and refuses
+  an empty schema once `store.json` records a database, so pointing the URL
+  at the wrong database never starts an empty dashboard.
+- A state directory belongs to one engine. Switching between SQLite and
+  PostgreSQL is refused, since v4 does not move data between engines.
+
+Tests: the PostgreSQL suite needs two disposable servers and is never
+skipped. `scripts/postgres-test.sh run` starts them in Docker, runs the
+server tests and removes them; `scripts/check.sh go` starts them on its own
+when `TLD_TEST_POSTGRES_DSN` is not set.
 
 ## Log stream
 

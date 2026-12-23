@@ -268,6 +268,18 @@ jobs:
           fi
           golangci-lint run --timeout=10m --build-tags=testauth "${since[@]}" ./...
 
+      # The server's store tests run against two disposable PostgreSQL
+      # servers; the reconnection test restarts the second. The password is
+      # generated for this run only and masked in the log.
+      - name: Start disposable PostgreSQL servers
+        if: matrix.module == 'server'
+        working-directory: .
+        run: |
+          PGPASS="$(openssl rand -hex 24)"
+          echo "::add-mask::$PGPASS"
+          export PGPASS
+          scripts/postgres-test.sh start "$GITHUB_ENV"
+
       - name: Run tests
         run: go test -race -shuffle=on -count=1 -covermode=atomic -coverprofile=coverage.out ./...
 
@@ -282,6 +294,11 @@ jobs:
           else
             echo "No testauth files in this module."
           fi
+
+      - name: Stop the PostgreSQL servers
+        if: always() && matrix.module == 'server'
+        working-directory: .
+        run: scripts/postgres-test.sh stop
 
       # Artifact names cannot hold a slash, and a module can be a nested path.
       - name: Name the coverage report
