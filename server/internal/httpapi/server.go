@@ -26,6 +26,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
 )
 
 // BaseURL is the prefix of every v1 operation, the contract's server URL.
@@ -129,6 +130,9 @@ type Options struct {
 	// AgentHealth serves each agent's last health check and the check-now
 	// operation; nil leaves them at 501.
 	AgentHealth AgentHealthSource
+	// TrustedProxies are the peers whose X-Forwarded-For names the client
+	// for rate limits and session records; the zero value trusts none.
+	TrustedProxies proxyheaders.Trusted
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -251,7 +255,7 @@ func NewHandler(o Options) http.Handler {
 	mux.Handle("/", web)
 	// Cross-origin writes are refused before any handler runs, so the
 	// session cookie can't be used by another site.
-	return chain(crossOrigin(mux), o.Logger, o.MaxBodyBytes)
+	return proxyheaders.Resolve(o.TrustedProxies, chain(crossOrigin(mux), o.Logger, o.MaxBodyBytes))
 }
 
 // withNoStore marks a response as not to be cached.

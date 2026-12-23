@@ -71,9 +71,52 @@ By default, system monitoring is disabled. To enable it, set the `TRAEFIK_LOG_DA
 
 ### Authentication
 
-When using the agent, it's recommended to set an authentication token. Set the private environment variable `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN` to the same value for both the agent (server) and the dashboard (client) deployment.
+The agent needs a credential: without one it does not start. Since v4 an
+empty `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN` no longer turns authentication off.
 
-The agent will verify that the auth token sent by the client matches the locally stored value before allowing access to the logs.
+- `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN`: one secret with every scope. Give the
+  dashboard the same value in `DASHBOARD_AGENT_TOKEN`.
+- `TRAEFIK_LOG_DASHBOARD_AUTH_TOKENS_FILE`: an absolute path to a file of
+  scoped credentials, one per line: an ID, a comma-separated scope list and
+  the SHA-256 of the secret, in hex. The file is read again when it changes
+  (checked every 2 seconds) and on `SIGHUP`; a removed or changed entry is
+  refused on its next request and its open streams end. A file that can't
+  be parsed leaves the previous entries in force and logs a warning.
+
+  ```text
+  # id        scopes              sha256 of the secret
+  dashboard   read,stream,system  <output of: printf %s "$SECRET" | sha256sum>
+  cli         read                <...>
+  ```
+
+  Scopes: `read` (access and error logs, single lines), `stream` (the log
+  streams, which the dashboard uses) and `system` (system logs and resources,
+  the notification relay). Give the CLI its own `read` credential so it can
+  be revoked alone.
+- `TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED=true` runs without authentication on
+  purpose, with a warning at every start. It can't be combined with a token.
+
+Callers send the secret in `Authorization: Bearer <secret>` or in
+`X-Agent-Token: <secret>`. The second leaves `Authorization` to a Basic Auth
+proxy in front of the agent; a Basic header is never taken as an agent
+credential. Two different secrets in the two headers are refused. Refusals
+are JSON: `{"error": "unauthorized" | "forbidden" | "token_conflict",
+"message": "..."}`. `/api/logs/status` needs no credential.
+
+### Behind a reverse proxy
+
+- `TRAEFIK_LOG_DASHBOARD_TRUSTED_PROXIES`: comma-separated CIDR ranges or
+  addresses. Only from these peers is `X-Forwarded-For` read (from the right,
+  past trusted hops) to find the client for `RATE_LIMIT_RPM`. Without it the
+  rate limit keys on the connection's address, so a client can't pick its
+  own bucket with a forged header.
+- `CORS_ALLOW_ORIGIN`: a comma-separated list of origins allowed to call the
+  agent from a browser. Unset, no CORS header is sent (v3 sent `*`); the v4
+  dashboard calls agents from its server and needs none. `*` must be set on
+  purpose.
+- The request log holds the method, the path without its query, the status
+  and the time: never a header, a cookie or a query, so no credential is
+  logged.
 
 ### State and upgrading from v3
 

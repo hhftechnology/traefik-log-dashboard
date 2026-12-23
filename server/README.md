@@ -107,7 +107,7 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_INTERNAL_NOISE_PATH_PREFIXES` | none | `/api/v1/` plus the v3 list | comma list |
 | `DASHBOARD_INTERNAL_NOISE_SERVICE_PATTERNS` | none | v3 list | comma list |
 | `DASHBOARD_AGENT_URL` | none (see below) | none | `http` or `https` URL with no user, query or fragment |
-| `DASHBOARD_AGENT_TOKEN` | none | none | the agent's `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN`; needs `DASHBOARD_AGENT_URL` |
+| `DASHBOARD_AGENT_TOKEN` | none | none | a credential the agent accepts (its `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN`, or a secret in its credential file with the `stream` scope); sent in `X-Agent-Token`; needs `DASHBOARD_AGENT_URL` |
 | `DASHBOARD_AGENT_ID` | none | `agent-1` | 1 to 64 letters, digits, `_` or `-` |
 | `DASHBOARD_AGENT_CONNECT_TIMEOUT` | none | `5s` | 100ms to 1m |
 | `DASHBOARD_STREAM_IDLE_TIMEOUT` | none | `30s` | 1s to 10m |
@@ -131,6 +131,8 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_SESSION_IDLE_TIMEOUT` | none | `12h` | 5m to 30 days, at most `DASHBOARD_SESSION_MAX_AGE`; a session not used this long ends |
 | `DASHBOARD_SESSION_MAX_AGE` | none | `720h` (30 days) | 1h to 8760h; a session ends this long after sign-in |
 | `DASHBOARD_COOKIE_SECURE` | none | `auto` | `auto` (Secure over HTTPS, seen on the connection or in `X-Forwarded-Proto`), `always`, `never` |
+| `DASHBOARD_TRUSTED_PROXIES` | none | none (no proxy trusted) | comma list of CIDR ranges or addresses; `X-Forwarded-For` from these peers names the client for sign-in limits and session records; see "Behind a reverse proxy" |
+| `DASHBOARD_FORWARDED_USER_HEADER` | none | unset (off) | a header such as `Remote-User` that a trusted proxy sets to the signed-in user's name; needs `DASHBOARD_TRUSTED_PROXIES`; see "Behind a reverse proxy" |
 | `DASHBOARD_OIDC_ISSUER` | none | unset (off) | the OpenID Connect provider's issuer URL; every other `DASHBOARD_OIDC_` setting needs it |
 | `DASHBOARD_OIDC_CLIENT_ID` | none | none | required with an issuer |
 | `DASHBOARD_OIDC_CLIENT_SECRET_FILE` | none | unset (public client, PKCE only) | absolute path to a file holding the client secret; never read from the environment |
@@ -144,6 +146,44 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 Logs are JSON lines on stdout. Keys that look like credentials
 (authorization, cookie, token, password, secret, api key) are written as
 `[redacted]`. Access logs leave out the query string.
+
+
+## Behind a reverse proxy
+
+The dashboard works behind Traefik's `basicAuth`, Pangolin, Authelia,
+Authentik and other proxies. What a proxy sends is believed only as far as
+these rules go:
+
+- **Proxy credentials are never an identity.** `Authorization: Basic ...`
+  belongs to the proxy. Pangolin's `P-Access-Token-Id` and `P-Access-Token`
+  headers and its `p_token` query parameter are not read. Behind a Basic Auth
+  proxy, API tokens go in `X-TLD-Token`; the browser keeps its session
+  cookie. None of these values is logged: the access log records the path
+  without its query, and no header.
+- **Forwarded headers count only from trusted proxies.** Set
+  `DASHBOARD_TRUSTED_PROXIES` to the proxy's address or network (in Docker,
+  the network Traefik shares with the dashboard, such as `172.18.0.0/16`).
+  The client is then read from `X-Forwarded-For`, from the right, past every
+  trusted hop; entries a client wrote itself are ignored. Without the
+  setting every caller counts as its connection's address, so all callers
+  behind one proxy share one sign-in limit.
+- **A forwarded user is optional.** With `DASHBOARD_FORWARDED_USER_HEADER`
+  (for example `Remote-User`, which Pangolin, Authelia and Authentik send),
+  a request from a trusted proxy that carries no API token and no session
+  is signed in as the enabled local user of that name. No account is
+  created; the user's own role and agent access apply. Such a request has
+  no session, so it can't manage API tokens, its password or its
+  authenticator. Make sure the proxy replaces any copy of the header a
+  client sends.
+- **The base path and scheme come from configuration.** `DASHBOARD_BASE_PATH`
+  sets the subpath; `X-Forwarded-Prefix` and `X-Forwarded-Host` are not
+  read. `X-Forwarded-Proto: https` can only add `Secure` to the session
+  cookie (see `DASHBOARD_COOKIE_SECURE`), never remove it.
+- **Nothing from the client reaches an agent.** Requests to agents are
+  built from an allowlist: `Accept`, `Last-Event-ID`, `User-Agent`,
+  `X-Request-Id` and the agent's own credential in `X-Agent-Token`. Cookies,
+  `Authorization`, Pangolin headers and `X-Forwarded-*` are never copied, so
+  a proxy in front of an agent can own `Authorization`.
 
 ## v4 state and v3 data
 

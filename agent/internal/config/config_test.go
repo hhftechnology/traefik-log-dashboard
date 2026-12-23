@@ -108,3 +108,32 @@ func TestHistoryTailSetting(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthAndProxySettings(t *testing.T) {
+	t.Setenv("TRAEFIK_LOG_DASHBOARD_AUTH_TOKENS_FILE", "/run/secrets/agent-tokens")
+	t.Setenv("TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED", "")
+	t.Setenv("TRAEFIK_LOG_DASHBOARD_TRUSTED_PROXIES", "10.0.0.0/8, 192.0.2.7, fd00::/8")
+	c := Load()
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if c.AuthTokensFile != "/run/secrets/agent-tokens" || c.AuthDisabled || len(c.TrustedProxies) != 3 || c.TrustedProxies[1].Bits() != 32 {
+		t.Fatalf("got %+v", c)
+	}
+	for k, v := range map[string]string{
+		"TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED":    "yes",
+		"TRAEFIK_LOG_DASHBOARD_TRUSTED_PROXIES":  "10.0.0.0/8,not-an-ip",
+		"TRAEFIK_LOG_DASHBOARD_AUTH_TOKENS_FILE": "relative/tokens",
+	} {
+		t.Run(k, func(t *testing.T) {
+			t.Setenv(k, v)
+			if err := Load().Validate(); err == nil || !strings.Contains(err.Error(), k) {
+				t.Fatalf("%s=%q: %v", k, v, err)
+			}
+		})
+	}
+	t.Setenv("TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED", "TRUE")
+	if !Load().AuthDisabled {
+		t.Fatal("TRUE not read as true")
+	}
+}

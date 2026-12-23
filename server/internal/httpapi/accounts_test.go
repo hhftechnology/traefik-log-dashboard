@@ -17,6 +17,7 @@ import (
 
 	_ "modernc.org/sqlite" // read raw rows
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agents"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/archive"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
@@ -25,10 +26,12 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/logging"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store/sqlite"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/stream"
 )
 
 // Synthetic credentials: test fixtures, not real secrets.
@@ -74,6 +77,13 @@ type siteOptions struct {
 	audit   httpapi.AuditFunc
 	// agentHealth, when set, serves the agent health operations.
 	agentHealth func(t *testing.T, s store.Store) httpapi.AgentHealthSource
+	// trusted lists the trusted proxies; forwardedUser names the
+	// forwarded user header (both T09.8).
+	trusted       string
+	forwardedUser string
+	// agent, when set, serves the log stream of agent-1 from it with the
+	// site's accounts.
+	agent *agentclient.Client
 }
 
 // site is a dashboard with a completed setup, served by the real API.
@@ -131,8 +141,10 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	if err != nil {
 		t.Fatal(err)
 	}
+	trusted := proxyheaders.MustParse(o.trusted)
 	svc, err := identity.NewService(identity.ServiceOptions{
 		Store: s, Session: so, Logger: log, ClientLimit: limit, AccountLimit: limit, Key: key,
+		ForwardedUser: proxyheaders.ForwardedUser{Header: o.forwardedUser, Trusted: trusted},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -158,12 +170,24 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	if o.agentHealth != nil {
 		health = o.agentHealth(t, s)
 	}
+	changes := policy.NewChanges()
+	var sh httpapi.StreamHandler
+	if o.agent != nil {
+		done := make(chan struct{})
+		h := stream.New(stream.Options{
+			Auth: svc, Policy: policy.StoreSource{Access: s.Access()}, Changes: changes,
+			Agent: &stream.Agent{ID: "agent-1", Client: o.agent}, Logger: log, PingInterval: time.Second,
+			MaxDuration: time.Minute, Hub: stream.HubOptions{Grace: 200 * time.Millisecond}, Done: done,
+		})
+		t.Cleanup(func() { close(done); h.Hubs().Wait() })
+		sh = h
+	}
 	api := httpapi.NewHandler(httpapi.Options{
 		Logger: log, MaxBodyBytes: 1 << 20, Setup: setup, UI: config.UISettings{BasePath: o.basePath},
 		Auth: svc, Accounts: func() *identity.Service { return svc },
-		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
+		Policy: policy.StoreSource{Access: s.Access()}, Changes: changes,
 		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health,
-		Archive: archiveProvider, Audit: o.audit,
+		Archive: archiveProvider, Audit: o.audit, Stream: sh, TrustedProxies: trusted,
 		Agents: func() *agents.Service {
 			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
 		},

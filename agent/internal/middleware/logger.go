@@ -45,7 +45,10 @@ func (rw *responseWriter) Push(target string, opts *http.PushOptions) error {
 	return http.ErrNotSupported
 }
 
-// Logger returns a middleware that logs HTTP requests
+// Logger returns a middleware that logs HTTP requests: method, path without
+// its query, status and duration. It never logs a header or the query, so
+// no credential (Authorization, X-Agent-Token, cookies, Pangolin access
+// tokens or a token in the URL) reaches the log.
 func Logger() Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

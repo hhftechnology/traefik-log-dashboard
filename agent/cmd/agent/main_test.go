@@ -60,7 +60,6 @@ func TestStatusEndpoint(t *testing.T) {
 	cfg := &config.Config{
 		AccessPath:       "/tmp/test-access.log",
 		ErrorPath:        "/tmp/test-error.log",
-		AuthToken:        "",
 		SystemMonitoring: true,
 		MonitorInterval:  2000,
 		ListenAddr:       ":5000",
@@ -119,10 +118,11 @@ func TestAuthenticationMiddleware(t *testing.T) {
 			expectedStatus: http.StatusUnauthorized,
 		},
 		{
+			// v3 let everything through with no token; v4 refuses.
 			name:           "No token configured",
 			token:          "",
 			authHeader:     "",
-			expectedStatus: http.StatusOK,
+			expectedStatus: http.StatusUnauthorized,
 		},
 	}
 
@@ -130,7 +130,7 @@ func TestAuthenticationMiddleware(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			authenticator := auth.NewAuthenticator(tt.token)
 
-			handler := authenticator.Middleware(func(w http.ResponseWriter, r *http.Request) {
+			handler := authenticator.Require(auth.ScopeRead, func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusOK)
 				w.Write([]byte("OK"))
 			})
@@ -150,11 +150,12 @@ func TestAuthenticationMiddleware(t *testing.T) {
 	}
 }
 
+// TestCORSHeaders: v3 sent Access-Control-Allow-Origin: * by default. v4
+// sends no CORS header unless CORS_ALLOW_ORIGIN names origins.
 func TestCORSHeaders(t *testing.T) {
 	cfg := &config.Config{
 		AccessPath:       "/tmp/test-access.log",
 		ErrorPath:        "/tmp/test-error.log",
-		AuthToken:        "",
 		SystemMonitoring: true,
 		MonitorInterval:  2000,
 		ListenAddr:       ":5000",
@@ -162,14 +163,21 @@ func TestCORSHeaders(t *testing.T) {
 
 	sm := state.NewStateManager(cfg)
 	handler := routes.NewHandler(cfg, sm)
-	req := httptest.NewRequest(http.MethodOptions, "/api/logs/status", nil)
-	w := httptest.NewRecorder()
+	call := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/logs/status", nil)
+		req.Header.Set("Origin", "https://dashboard.example")
+		w := httptest.NewRecorder()
+		middleware.CORS(middleware.DefaultCORSConfig())(http.HandlerFunc(handler.HandleStatus)).ServeHTTP(w, req)
+		return w
+	}
 
-	corsHandler := middleware.CORS(middleware.DefaultCORSConfig())(http.HandlerFunc(handler.HandleStatus))
-	corsHandler.ServeHTTP(w, req)
-
-	if w.Header().Get("Access-Control-Allow-Origin") != "*" {
-		t.Error("Expected CORS header not set")
+	t.Setenv("CORS_ALLOW_ORIGIN", "")
+	if got := call().Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Errorf("default: Access-Control-Allow-Origin %q, want none", got)
+	}
+	t.Setenv("CORS_ALLOW_ORIGIN", "https://dashboard.example")
+	if got := call().Header().Get("Access-Control-Allow-Origin"); got != "https://dashboard.example" {
+		t.Errorf("listed origin: Access-Control-Allow-Origin %q", got)
 	}
 }
 
@@ -177,7 +185,6 @@ func TestSystemResourcesEndpoint(t *testing.T) {
 	cfg := &config.Config{
 		AccessPath:       "/tmp/test-access.log",
 		ErrorPath:        "/tmp/test-error.log",
-		AuthToken:        "",
 		SystemMonitoring: true,
 		MonitorInterval:  2000,
 		ListenAddr:       ":5000",
@@ -217,7 +224,6 @@ func TestSystemResourcesDisabled(t *testing.T) {
 	cfg := &config.Config{
 		AccessPath:       "/tmp/test-access.log",
 		ErrorPath:        "/tmp/test-error.log",
-		AuthToken:        "",
 		SystemMonitoring: false,
 		MonitorInterval:  2000,
 		ListenAddr:       ":5000",
@@ -235,11 +241,15 @@ func TestSystemResourcesDisabled(t *testing.T) {
 	}
 }
 
+// TestLegacyRouteAliases checks every alias is registered with its scope.
+// v3 checked them with an OPTIONS request the default CORS wildcard
+// answered; with no CORS by default, a read-only credential now shows each
+// route exists (403, never 404) and is guarded by the stream or system
+// scope.
 func TestLegacyRouteAliases(t *testing.T) {
 	cfg := &config.Config{
 		AccessPath:       "/tmp/test-access.log",
 		ErrorPath:        "/tmp/test-error.log",
-		AuthToken:        "",
 		SystemMonitoring: true,
 		MonitorInterval:  2000,
 		ListenAddr:       ":5000",
@@ -247,7 +257,15 @@ func TestLegacyRouteAliases(t *testing.T) {
 
 	sm := state.NewStateManager(cfg)
 	handler := routes.NewHandler(cfg, sm)
-	authenticator := auth.NewAuthenticator(cfg.AuthToken)
+	dir := t.TempDir()
+	tokens := filepath.Join(dir, "tokens")
+	if err := os.WriteFile(tokens, []byte("cli read "+auth.HashSecret("synthetic-read-secret")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	authenticator, err := auth.New(auth.Options{TokensFile: tokens})
+	if err != nil {
+		t.Fatal(err)
+	}
 	chain := middleware.Chain(
 		middleware.Recovery(),
 		middleware.SecurityHeaders(),
@@ -268,19 +286,47 @@ func TestLegacyRouteAliases(t *testing.T) {
 		{name: "legacy resources path", path: "/resources"},
 		{name: "canonical stream path", path: "/api/logs/stream"},
 		{name: "canonical resources path", path: "/api/system/resources"},
+		{name: "v1 stream path", path: "/api/v1/logs/stream"},
+		{name: "system logs path", path: "/api/system/logs"},
+		{name: "notification relay", path: "/api/notify"},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodOptions, tc.path, nil)
+			req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+			req.Header.Set(auth.TokenHeader, "synthetic-read-secret")
 			w := httptest.NewRecorder()
 
 			mux.ServeHTTP(w, req)
 
-			if w.Code != http.StatusOK {
-				t.Fatalf("Expected status 200 for %s, got %d", tc.path, w.Code)
+			if w.Code != http.StatusForbidden {
+				t.Fatalf("Expected status 403 for %s with a read-only credential, got %d", tc.path, w.Code)
 			}
 		})
+	}
+}
+
+// TestAgentRefusesToStartWithoutCredential: run stops at once with no
+// credential, and starts with the explicit opt-out.
+func TestAgentRefusesToStartWithoutCredential(t *testing.T) {
+	cfg := shutdownConfig(t)
+	cfg.AuthToken = ""
+	if code := run(cfg, make(chan os.Signal), nil); code != 1 {
+		t.Fatalf("run without a credential returned %d, want 1", code)
+	}
+	cfg.AuthDisabled = true
+	quit := make(chan os.Signal, 2)
+	code := make(chan int, 1)
+	go func() {
+		code <- run(cfg, quit, func(*state.StateManager, net.Addr) { quit <- syscall.SIGTERM })
+	}()
+	select {
+	case c := <-code:
+		if c != 0 {
+			t.Fatalf("run with the opt-out returned %d, want 0", c)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("run with the opt-out did not stop")
 	}
 }
 
@@ -306,8 +352,12 @@ func shutdownConfig(t *testing.T) *config.Config {
 		StreamMaxBytesPerBatch:  64 * 1024,
 		RateLimitRPM:            0,
 		MonitorInterval:         2000,
+		AuthToken:               shutdownToken,
 	}
 }
+
+// shutdownToken is the synthetic credential of the shutdown tests' agent.
+const shutdownToken = "synthetic-shutdown-token"
 
 var testSource = state.Source{Path: "/tmp/test-access.log", Device: 1, Inode: 2, Generation: 1}
 
@@ -330,7 +380,12 @@ func TestFlushOnShutdown(t *testing.T) {
 	addr := <-ready
 
 	// An open stream must not hold the shutdown.
-	resp, err := http.Get(fmt.Sprintf("http://%s/api/logs/stream", addr)) //nolint:noctx // ended by the shutdown
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("http://%s/api/logs/stream", addr), nil) //nolint:noctx // ended by the shutdown
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set(auth.TokenHeader, shutdownToken)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

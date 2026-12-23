@@ -78,7 +78,7 @@ func (a *fakeAgent) setStatus(code int, errCode string) {
 func (a *fakeAgent) serve(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	a.requests = append(a.requests, agentRequest{path: r.URL.Path, resume: r.Header.Get("Last-Event-ID"),
-		tail: r.URL.Query().Get("tail"), auth: r.Header.Get("Authorization")})
+		tail: r.URL.Query().Get("tail"), auth: r.Header.Get("X-Agent-Token")})
 	status, code := a.status, a.code
 	if a.refuseCursor && r.Header.Get("Last-Event-ID") != "" {
 		status, code = http.StatusBadRequest, "cursor_invalid"
@@ -375,7 +375,7 @@ func TestStreamPassesLogsAndCheckpoints(t *testing.T) {
 		t.Fatalf("first checkpoint = %v", m)
 	}
 	up := agent.next(t)
-	if r := agent.lastRequest(); r.resume != "" || r.tail != "0" || r.auth != "Bearer agent-secret" {
+	if r := agent.lastRequest(); r.resume != "" || r.tail != "0" || r.auth != "agent-secret" {
 		t.Errorf("agent request = %+v", r)
 	}
 	up <- agentBatch(1, 3)
