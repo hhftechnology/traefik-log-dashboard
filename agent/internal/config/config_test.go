@@ -45,3 +45,46 @@ func TestCheckpointSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestFollowSettings(t *testing.T) {
+	for _, k := range []string{"POLL_INTERVAL", "DRAIN_TIMEOUT", "MAX_FOLLOWED_FILES", "READ_COMPRESSED", "ACCESS_PATH"} {
+		t.Setenv("TRAEFIK_LOG_DASHBOARD_"+k, "")
+	}
+	cfg := Load()
+	if cfg.FollowPollInterval != 500*time.Millisecond || cfg.FollowDrainTimeout != 5*time.Second || cfg.FollowMaxFiles != 32 || cfg.ReadCompressed {
+		t.Fatalf("defaults %v, %v, %d, %v", cfg.FollowPollInterval, cfg.FollowDrainTimeout, cfg.FollowMaxFiles, cfg.ReadCompressed)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("defaults do not validate: %v", err)
+	}
+	if got := cfg.AccessPaths(); len(got) != 1 || got[0] != "/var/log/traefik/access.log" {
+		t.Fatalf("AccessPaths() = %q", got)
+	}
+	t.Setenv("TRAEFIK_LOG_DASHBOARD_ACCESS_PATH", " /logs/a.log, ,/logs/b ")
+	t.Setenv("TRAEFIK_LOG_DASHBOARD_READ_COMPRESSED", "true")
+	cfg = Load()
+	if got := cfg.AccessPaths(); len(got) != 2 || got[0] != "/logs/a.log" || got[1] != "/logs/b" || !cfg.ReadCompressed {
+		t.Fatalf("AccessPaths() = %q, ReadCompressed %v", got, cfg.ReadCompressed)
+	}
+
+	cases := []struct{ key, value, wantErr string }{
+		{"POLL_INTERVAL", "100ms", ""},
+		{"POLL_INTERVAL", "5ms", "between 10ms and 1m"},
+		{"POLL_INTERVAL", "often", "must be a duration"},
+		{"DRAIN_TIMEOUT", "30s", ""},
+		{"DRAIN_TIMEOUT", "50ms", "between 100ms and 5m"},
+		{"DRAIN_TIMEOUT", "10m", "between 100ms and 5m"},
+		{"MAX_FOLLOWED_FILES", "4", ""},
+		{"MAX_FOLLOWED_FILES", "0", "between 1 and 1024"},
+		{"MAX_FOLLOWED_FILES", "5000", "between 1 and 1024"},
+		{"MAX_FOLLOWED_FILES", "many", "must be a whole number"},
+	}
+	for _, c := range cases {
+		t.Setenv("TRAEFIK_LOG_DASHBOARD_"+c.key, c.value)
+		err := Load().Validate()
+		if c.wantErr == "" && err != nil || c.wantErr != "" && (err == nil || !strings.Contains(err.Error(), c.wantErr)) {
+			t.Errorf("%s=%q: %v, want %q", c.key, c.value, err, c.wantErr)
+		}
+		t.Setenv("TRAEFIK_LOG_DASHBOARD_"+c.key, "")
+	}
+}

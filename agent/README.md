@@ -32,7 +32,18 @@ By default, when `TRAEFIK_LOG_DASHBOARD_ACCESS_PATH` is set to a directory, all 
 TRAEFIK_LOG_DASHBOARD_ACCESS_PATH=/path/to/traefik/access/logs
 # or...
 TRAEFIK_LOG_DASHBOARD_ACCESS_PATH=/path/to/traefik/access.log
+# or several files and directories, comma-separated
+TRAEFIK_LOG_DASHBOARD_ACCESS_PATH=/logs/edge/access.log,/logs/internal
 ```
+
+The agent follows each access log by its path through rotation: logrotate's rename (with `create`) or `copytruncate`, a file replaced by a new one, and a file that appears only after the agent starts. It only reads log files and never renames, changes or deletes them.
+
+| Setting | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| `TRAEFIK_LOG_DASHBOARD_POLL_INTERVAL` | `500ms` | `10ms` to `1m` | How often each followed path is checked. |
+| `TRAEFIK_LOG_DASHBOARD_DRAIN_TIMEOUT` | `5s` | `100ms` to `5m` | How long a rotated file is still read after its path moved on, unless Traefik writes to the new file sooner. |
+| `TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES` | `32` | `1` to `1024` | The most files followed; the rest are counted and left unread. |
+| `TRAEFIK_LOG_DASHBOARD_READ_COMPRESSED` | `false` | `true` or `false` | Read rotated `.gz` files present at start, once each. |
 
 ### Error Logs
 

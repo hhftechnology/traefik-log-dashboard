@@ -20,6 +20,9 @@ func GetLogs(path string, positions []Position, isErrorLog bool, includeCompress
 }
 
 func GetLogsWithLimit(path string, positions []Position, isErrorLog bool, includeCompressed bool, tailLines int) (LogResult, error) {
+	if paths := SplitPaths(path); len(paths) > 1 {
+		return getListLogsWithLimit(paths, positions, tailLines)
+	}
 	fileInfo, err := os.Stat(path)
 	if err != nil {
 		return LogResult{}, fmt.Errorf("path error: %w", err)
@@ -41,6 +44,35 @@ func GetLogsWithLimit(path string, positions []Position, isErrorLog bool, includ
 	}
 
 	return result, err
+}
+
+// getListLogsWithLimit reads each file of a comma-separated
+// TRAEFIK_LOG_DASHBOARD_ACCESS_PATH. Positions are keyed by the file's full
+// path; a file without one is read from its last tailLines lines.
+func getListLogsWithLimit(paths []string, positions []Position, tailLines int) (LogResult, error) {
+	posMap := make(map[string]int64, len(positions))
+	for _, pos := range positions {
+		if pos.Filename != "" {
+			posMap[pos.Filename] = pos.Position
+		}
+	}
+	result := LogResult{Logs: []*TraefikLog{}, Positions: make([]Position, 0, len(paths))}
+	for _, p := range paths {
+		position, ok := posMap[p]
+		if !ok {
+			position = -1
+		}
+		r, err := getLogWithLimit(p, position, tailLines)
+		if err != nil {
+			logger.Log.Printf("Error reading log file %s: %v", filepath.Base(p), err)
+			continue
+		}
+		result.Logs = append(result.Logs, r.Logs...)
+		if len(r.Positions) > 0 {
+			result.Positions = append(result.Positions, Position{Position: r.Positions[0].Position, Filename: p})
+		}
+	}
+	return result, nil
 }
 
 func GetLog(filePath string, position int64) (LogResult, error) {
@@ -152,12 +184,21 @@ func warnOversized(filePath string, skipped int, from, to int64) {
 
 // StreamFromPosition reads new lines from a file starting at position and emits in batches.
 // It stops on context cancellation or EOF without new data and returns the latest position.
+//
+// With a comma-separated list it reads the first file that exists; reading
+// every file and following rotation is the Follower's job. A file shorter
+// than position was truncated, so it is read again from its start instead
+// of jumping to its new end.
 func StreamFromPosition(ctx context.Context, filePath string, position int64, batchLines int, maxBytes int) (logs []*TraefikLog, nextPos int64, err error) {
+	filePath = firstFile(filePath)
 	fileInfo, err := os.Stat(filePath)
 	if err != nil {
 		return nil, position, err
 	}
 
+	if position > fileInfo.Size() {
+		position = 0
+	}
 	// No new data
 	if position >= fileInfo.Size() {
 		return []*TraefikLog{}, fileInfo.Size(), nil
@@ -467,6 +508,23 @@ func getDirectoryLogsWithLimit(dirPath string, positions []Position, isErrorLog 
 
 // GetLogSizes analyzes log files and returns their sizes
 func GetLogSizes(path string) (*LogSizesResult, error) {
+	if paths := SplitPaths(path); len(paths) > 1 {
+		total := &LogSizesResult{}
+		for _, p := range paths {
+			r, err := GetLogSizes(p)
+			if err != nil {
+				continue
+			}
+			total.Files = append(total.Files, r.Files...)
+			total.Summary.TotalSize += r.Summary.TotalSize
+			total.Summary.LogFilesSize += r.Summary.LogFilesSize
+			total.Summary.CompressedFilesSize += r.Summary.CompressedFilesSize
+			total.Summary.TotalFiles += r.Summary.TotalFiles
+			total.Summary.LogFilesCount += r.Summary.LogFilesCount
+			total.Summary.CompressedFilesCount += r.Summary.CompressedFilesCount
+		}
+		return total, nil
+	}
 	fileInfo, err := os.Stat(path)
 	if err != nil {
 		return nil, fmt.Errorf("path error: %w", err)
