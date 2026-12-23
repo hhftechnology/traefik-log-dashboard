@@ -39,10 +39,12 @@ func (x setup) Complete(ctx context.Context, in store.NewAdmin) (store.User, err
 		return store.User{}, err
 	}
 	now := x.s.now().Truncate(time.Microsecond)
-	u := store.User{ID: store.NewID("usr_"), Username: in.Username, Role: store.RoleAdmin, CreatedAt: now}
+	u := store.User{ID: store.NewID("usr_"), Username: in.Username, Role: store.RoleAdmin,
+		CreatedAt: now, UpdatedAt: now, PasswordChangedAt: now}
 	err := x.s.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO users (id, username, password_hash, role, disabled, created_at)
-			VALUES (?, ?, ?, ?, 0, ?)`, u.ID, u.Username, in.PasswordHash, u.Role, fmtTime(now)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO users (id, username, password_hash, role, disabled, created_at,
+			updated_at, password_changed_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)`,
+			u.ID, u.Username, in.PasswordHash, u.Role, fmtTime(now), fmtTime(now), fmtTime(now)); err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `UPDATE setup_state SET completed_at = ?, admin_user_id = ?

@@ -37,10 +37,12 @@ func (x setup) Complete(ctx context.Context, in store.NewAdmin) (store.User, err
 		return store.User{}, err
 	}
 	now := utc(x.s.now())
-	u := store.User{ID: store.NewID("usr_"), Username: in.Username, Role: store.RoleAdmin, CreatedAt: now}
+	u := store.User{ID: store.NewID("usr_"), Username: in.Username, Role: store.RoleAdmin,
+		CreatedAt: now, UpdatedAt: now, PasswordChangedAt: now}
 	err := x.s.write(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO users (id, username, password_hash, role, disabled, created_at)
-			VALUES ($1, $2, $3, $4, FALSE, $5)`, u.ID, u.Username, in.PasswordHash, u.Role, now); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO users (id, username, password_hash, role, disabled, created_at,
+			updated_at, password_changed_at) VALUES ($1, $2, $3, $4, FALSE, $5, $5, $5)`,
+			u.ID, u.Username, in.PasswordHash, u.Role, now); err != nil {
 			return err
 		}
 		tag, err := tx.Exec(ctx, `UPDATE setup_state SET completed_at = $1, admin_user_id = $2

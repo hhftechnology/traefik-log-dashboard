@@ -1,0 +1,267 @@
+package identity
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
+)
+
+// ErrSignInFailed is the one answer to an unknown user, a wrong password
+// and a disabled user, so a caller can't tell which it was.
+var ErrSignInFailed = errors.New("identity: wrong username or password")
+
+// ErrWrongPassword means the current password given to change it is wrong.
+var ErrWrongPassword = errors.New("identity: the current password is wrong")
+
+// Default sign-in limits: 10 attempts a minute per client network and 5 a
+// minute per username, each with a burst of the same size.
+var (
+	DefaultSignInClientLimit  = Limit{Burst: 10, Every: 6 * time.Second}
+	DefaultSignInAccountLimit = Limit{Burst: 5, Every: 12 * time.Second}
+)
+
+// Progressive delay: from the third failure in a row for one username,
+// each failed answer waits 250 ms, doubling up to 4 s. A success, or 15
+// minutes without a failure, starts the count again.
+const (
+	delayAfter    = 3
+	delayBase     = 250 * time.Millisecond
+	delayMax      = 4 * time.Second
+	failureMemory = 15 * time.Minute
+)
+
+// LoginOptions are what NewLogin needs.
+type LoginOptions struct {
+	Users    store.Users
+	Sessions *session.Manager
+	// Hasher checks passwords; nil means NewArgon2id. When it is also a
+	// Rehasher, a password stored with other settings is rehashed at
+	// sign-in.
+	Hasher       PasswordHasher
+	Logger       *slog.Logger
+	ClientLimit  Limit // zero means DefaultSignInClientLimit
+	AccountLimit Limit // zero means DefaultSignInAccountLimit
+	Now          func() time.Time
+	// Sleep waits out the progressive delay; nil means a timer that ends
+	// early when ctx does.
+	Sleep func(ctx context.Context, d time.Duration)
+}
+
+// Login signs users in with a local username and password and changes
+// a signed-in user's own password.
+type Login struct {
+	o        LoginOptions
+	dummy    string // a hash checked for unknown users, so they take as long
+	client   *limiter
+	account  *limiter
+	failures *failures
+}
+
+// NewLogin prepares sign-in. It hashes one random password, so the check
+// for an unknown user costs what the check for a known one does.
+func NewLogin(o LoginOptions) (*Login, error) {
+	if o.Users == nil || o.Sessions == nil {
+		return nil, errors.New("identity: sign-in needs the users and the session manager")
+	}
+	if o.Hasher == nil {
+		o.Hasher = NewArgon2id()
+	}
+	if o.Logger == nil {
+		o.Logger = slog.New(slog.DiscardHandler)
+	}
+	if o.ClientLimit.Burst <= 0 || o.ClientLimit.Every <= 0 {
+		o.ClientLimit = DefaultSignInClientLimit
+	}
+	if o.AccountLimit.Burst <= 0 || o.AccountLimit.Every <= 0 {
+		o.AccountLimit = DefaultSignInAccountLimit
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Sleep == nil {
+		o.Sleep = sleep
+	}
+	dummy, err := o.Hasher.Hash(randomPassword())
+	if err != nil {
+		return nil, fmt.Errorf("identity: prepare sign-in: %w", err)
+	}
+	return &Login{o: o, dummy: dummy, client: newLimiter(o.ClientLimit), account: newLimiter(o.AccountLimit),
+		failures: &failures{seen: map[string]failure{}}}, nil
+}
+
+func sleep(ctx context.Context, d time.Duration) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+	case <-t.C:
+	}
+}
+
+// randomPassword returns 24 random bytes as 32 base64url characters.
+func randomPassword() string {
+	var b [24]byte
+	_, _ = rand.Read(b[:]) // crypto/rand.Read never fails
+	return base64.RawURLEncoding.EncodeToString(b[:])
+}
+
+// SignInAttempt is one request to sign in.
+type SignInAttempt struct {
+	// Client is the caller's network, such as 192.0.2.0/24, for rate
+	// limiting and the session record.
+	Client    string
+	Username  string
+	Password  string
+	UserAgent string
+}
+
+// SignedIn is a successful sign-in. Secret goes in the cookie only.
+type SignedIn struct {
+	User    store.User
+	Session store.Session
+	Secret  string
+}
+
+// SignIn checks the credentials and starts a session. It returns a
+// *RateLimitError, ErrSignInFailed or a store error. Rate limits are
+// checked before any password is hashed.
+func (l *Login) SignIn(ctx context.Context, a SignInAttempt) (SignedIn, error) {
+	now := l.o.Now()
+	if wait := l.client.take(a.Client, now); wait > 0 {
+		return SignedIn{}, &RateLimitError{RetryAfter: wait}
+	}
+	if wait := l.account.take(a.Username, now); wait > 0 {
+		return SignedIn{}, &RateLimitError{RetryAfter: wait}
+	}
+	cred, err := l.o.Users.Credential(ctx, a.Username)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		_, _ = l.o.Hasher.Verify(l.dummy, a.Password)
+		return SignedIn{}, l.fail(ctx, a)
+	case err != nil:
+		return SignedIn{}, err
+	}
+	ok, err := l.o.Hasher.Verify(cred.PasswordHash, a.Password)
+	if err != nil || !ok || cred.User.Disabled {
+		return SignedIn{}, l.fail(ctx, a)
+	}
+	l.failures.reset(a.Username)
+	rehash := ""
+	if r, isRe := l.o.Hasher.(Rehasher); isRe && r.NeedsRehash(cred.PasswordHash) {
+		if rehash, err = l.o.Hasher.Hash(a.Password); err != nil {
+			rehash = "" // keep the old hash; sign-in still succeeds
+		}
+	}
+	if err := l.o.Users.RecordSignIn(ctx, cred.User.ID, now, rehash); err != nil {
+		return SignedIn{}, err
+	}
+	secret, s, err := l.o.Sessions.Issue(ctx, cred.User.ID, session.Meta{IPPrefix: a.Client, UserAgent: a.UserAgent})
+	if err != nil {
+		return SignedIn{}, err
+	}
+	u := cred.User
+	at := now.UTC().Truncate(time.Microsecond)
+	u.LastSignInAt = &at
+	l.o.Logger.InfoContext(ctx, "signed in", "user_id", u.ID, "session_id", s.ID, "client", a.Client)
+	return SignedIn{User: u, Session: s, Secret: secret}, nil
+}
+
+// fail counts a failure, waits the progressive delay and returns the one
+// failure answer. The log names the client only: a username next to a
+// failure would tell whoever reads the log which usernames exist.
+func (l *Login) fail(ctx context.Context, a SignInAttempt) error {
+	if d := l.failures.add(a.Username, l.o.Now()); d > 0 {
+		l.o.Sleep(ctx, d)
+	}
+	l.o.Logger.InfoContext(ctx, "sign-in refused", "client", a.Client)
+	return ErrSignInFailed
+}
+
+// ChangePassword sets a signed-in user's new password after checking the
+// current one, and ends the user's other sessions; sessionID, the one
+// the request came with, stays. Wrong current passwords count against the
+// same limits as sign-in. It returns a *RateLimitError, ErrWrongPassword,
+// an error wrapping ErrInvalidInput or a store error.
+func (l *Login) ChangePassword(ctx context.Context, userID, sessionID, client, current, next string) error {
+	now := l.o.Now()
+	if wait := l.client.take(client, now); wait > 0 {
+		return &RateLimitError{RetryAfter: wait}
+	}
+	if wait := l.account.take("\x00id:"+userID, now); wait > 0 {
+		return &RateLimitError{RetryAfter: wait}
+	}
+	cred, err := l.o.Users.CredentialByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if ok, err := l.o.Hasher.Verify(cred.PasswordHash, current); err != nil || !ok {
+		return ErrWrongPassword
+	}
+	if err := CheckPassword(next, false); err != nil {
+		return err
+	}
+	hash, err := l.o.Hasher.Hash(next)
+	if err != nil {
+		return fmt.Errorf("identity: hash password: %w", err)
+	}
+	if _, err := l.o.Users.Update(ctx, userID, store.UserPatch{PasswordHash: &hash, KeepSessionID: sessionID}); err != nil {
+		return err
+	}
+	l.o.Logger.InfoContext(ctx, "password changed; other sessions ended", "user_id", userID)
+	return nil
+}
+
+// failures counts consecutive failed sign-ins per username. It holds at
+// most maxLimiterKeys names; past that, new names go uncounted and only
+// the rate limits apply to them.
+type failures struct {
+	mu   sync.Mutex
+	seen map[string]failure
+}
+
+type failure struct {
+	n    int
+	last time.Time
+}
+
+// add counts one failure and returns the delay it earns.
+func (f *failures) add(key string, now time.Time) time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c, ok := f.seen[key]
+	if !ok && len(f.seen) >= maxLimiterKeys {
+		for k, v := range f.seen {
+			if now.Sub(v.last) > failureMemory {
+				delete(f.seen, k)
+			}
+		}
+		if len(f.seen) >= maxLimiterKeys {
+			return 0
+		}
+	}
+	if now.Sub(c.last) > failureMemory {
+		c.n = 0
+	}
+	c.n++
+	c.last = now
+	f.seen[key] = c
+	if c.n < delayAfter {
+		return 0
+	}
+	d := delayBase << min(c.n-delayAfter, 5)
+	return min(d, delayMax)
+}
+
+func (f *failures) reset(key string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.seen, key)
+}

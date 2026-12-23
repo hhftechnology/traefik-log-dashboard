@@ -1,9 +1,10 @@
-// Package auth is how request handlers learn who is calling. The real sign-in
-// methods (accounts and sessions, API tokens) come with the access packets;
-// until then the release build refuses every caller with DenyAll.
+// Package auth is how request handlers learn who is calling. The session
+// package authenticates signed-in users; API tokens come with a later
+// packet. A build with no sign-in method refuses every caller with DenyAll.
 package auth
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -12,7 +13,28 @@ import (
 // Principal is an authenticated caller.
 type Principal struct {
 	// ID names the caller in logs and audit records. It is never a secret.
+	// For a signed-in user it is the user's ID.
 	ID string
+	// Username and Role are the signed-in user's; empty for other callers.
+	Username string
+	Role     string
+	// SessionID is the public ID of the session the request came with;
+	// empty when it came with another credential.
+	SessionID string
+}
+
+type principalKey struct{}
+
+// NewContext returns ctx carrying p.
+func NewContext(ctx context.Context, p Principal) context.Context {
+	return context.WithValue(ctx, principalKey{}, p)
+}
+
+// FromContext returns the principal the authentication middleware put in
+// ctx, and false when there is none.
+func FromContext(ctx context.Context) (Principal, bool) {
+	p, ok := ctx.Value(principalKey{}).(Principal)
+	return p, ok
 }
 
 // Authenticator decides who sent a request. It returns ErrUnauthenticated,

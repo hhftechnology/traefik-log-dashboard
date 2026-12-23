@@ -20,6 +20,15 @@ var responseTypes = map[string]map[int]responseType{
 		429: {json: true, new: func() any { return new(BulkAgents429JSONResponse) }},
 		500: {json: true, new: func() any { return new(BulkAgents500JSONResponse) }},
 	},
+	"changeOwnPassword": {
+		204: {json: false, new: func() any { return new(ChangeOwnPassword204Response) }},
+		400: {json: true, new: func() any { return new(ChangeOwnPassword400JSONResponse) }},
+		401: {json: true, new: func() any { return new(ChangeOwnPassword401JSONResponse) }},
+		403: {json: true, new: func() any { return new(ChangeOwnPassword403JSONResponse) }},
+		422: {json: true, new: func() any { return new(ChangeOwnPassword422JSONResponse) }},
+		429: {json: true, new: func() any { return new(ChangeOwnPassword429JSONResponse) }},
+		500: {json: true, new: func() any { return new(ChangeOwnPassword500JSONResponse) }},
+	},
 	"checkAgentHealth": {
 		200: {json: true, new: func() any { return new(CheckAgentHealth200JSONResponse) }},
 		401: {json: true, new: func() any { return new(CheckAgentHealth401JSONResponse) }},
