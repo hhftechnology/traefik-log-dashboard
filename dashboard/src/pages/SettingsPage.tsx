@@ -6,7 +6,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { DashboardShell } from '@/components/layout/DashboardShell';
-import { Card, CardContent } from '@/components/ui/Card';
+import { Card, CardContent } from '@/components/layout/SectionCard';
 
 const settingsItems = [
   {

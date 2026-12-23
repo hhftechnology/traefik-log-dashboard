@@ -2,7 +2,7 @@
 
 import { memo, useMemo } from 'react';
 import { Activity, Clock, Server, TrendingUp } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { DashboardMetrics } from '@/utils/types';
 import { formatNumber } from '@/utils/utils';
 import TimeSeriesChart from '@/components/charts/TimeSeriesChart';

@@ -4,8 +4,8 @@ import { memo, useMemo } from 'react';
 import { Users, Globe, Network, Monitor } from 'lucide-react';
 import { Bar, BarChart, XAxis, YAxis } from 'recharts';
 import { PieChart, Pie, Cell, Label } from 'recharts';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Tabs } from '@/yads/components/Tabs';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import type { ChartConfig } from '@/components/ui/chart';
 import { DashboardMetrics } from '@/utils/types';
@@ -81,22 +81,22 @@ function ClientsSection({ metrics }: ClientsSectionProps) {
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="ips" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="ips" className="gap-2">
+            <Tabs.List className="grid w-full grid-cols-3">
+              <Tabs.Tab value="ips" aria-label="Client IPs" className="gap-2">
                 <Users className="h-4 w-4" />
                 <span className="hidden sm:inline">Client IPs</span>
-              </TabsTrigger>
-              <TabsTrigger value="hosts" className="gap-2">
+              </Tabs.Tab>
+              <Tabs.Tab value="hosts" aria-label="Hosts" className="gap-2">
                 <Globe className="h-4 w-4" />
                 <span className="hidden sm:inline">Hosts</span>
-              </TabsTrigger>
-              <TabsTrigger value="addresses" className="gap-2">
+              </Tabs.Tab>
+              <Tabs.Tab value="addresses" aria-label="Addresses" className="gap-2">
                 <Network className="h-4 w-4" />
                 <span className="hidden sm:inline">Addresses</span>
-              </TabsTrigger>
-            </TabsList>
+              </Tabs.Tab>
+            </Tabs.List>
 
-            <TabsContent value="ips" className="mt-4">
+            <Tabs.Panel value="ips" className="mt-4">
               {ipData.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">No client IP data available</p>
               ) : (
@@ -109,9 +109,9 @@ function ClientsSection({ metrics }: ClientsSectionProps) {
                   </BarChart>
                 </ChartContainer>
               )}
-            </TabsContent>
+            </Tabs.Panel>
 
-            <TabsContent value="hosts" className="mt-4">
+            <Tabs.Panel value="hosts" className="mt-4">
               {hostData.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">No host data available</p>
               ) : (
@@ -124,9 +124,9 @@ function ClientsSection({ metrics }: ClientsSectionProps) {
                   </BarChart>
                 </ChartContainer>
               )}
-            </TabsContent>
+            </Tabs.Panel>
 
-            <TabsContent value="addresses" className="mt-4">
+            <Tabs.Panel value="addresses" className="mt-4">
               {addressData.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">No address data available</p>
               ) : (
@@ -139,7 +139,7 @@ function ClientsSection({ metrics }: ClientsSectionProps) {
                   </BarChart>
                 </ChartContainer>
               )}
-            </TabsContent>
+            </Tabs.Panel>
           </Tabs>
         </CardContent>
       </Card>

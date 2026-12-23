@@ -11,6 +11,8 @@ export default tseslint.config(
       // Vendored YADS source: pinned and hash-checked by scripts/yads-verify.mjs,
       // never edited here, so the app's lint rules do not apply to it.
       'src/yads/components', 'src/yads/lib', 'src/yads/styles',
+      // Must-fail input for scripts/legacy-import-guard.sh; never built or linted.
+      'scripts/fixtures',
     ],
   },
   {
@@ -50,6 +52,47 @@ export default tseslint.config(
             "CallExpression[callee.object.name='React'][callee.property.name='useEffect']",
           message:
             'Direct use of React.useEffect is banned. Use derived state, event handlers, or useMountEffect() instead.',
+        },
+      ],
+    },
+  },
+  {
+    // Legacy UI guard (v4 T16.4), the ESLint half; scripts/legacy-import-guard.sh
+    // is the grep half and also covers CSS. An entry is added here once its
+    // last importer is gone, so the rule only ever tightens.
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@radix-ui/react-avatar',
+                '@radix-ui/react-collapsible',
+                '@radix-ui/react-progress',
+                '@radix-ui/react-scroll-area',
+                '@radix-ui/react-tabs',
+              ],
+              message: 'Use YADS primitives from src/yads.',
+            },
+            { group: ['@nivo/*'], message: 'Charts use the YADS chart components (T18).' },
+            {
+              group: [
+                '@/components/ui/Card',
+                '@/components/ui/avatar',
+                '@/components/ui/collapsible',
+                '@/components/ui/icons',
+                '@/components/ui/progress',
+                '@/components/ui/scroll-area',
+                '@/components/ui/sidebar',
+                '@/components/ui/skeleton',
+                '@/components/ui/table',
+                '@/components/ui/tabs',
+              ],
+              message: 'Legacy shadcn/ui file removed; use YADS (src/yads) or its app wrapper.',
+            },
+          ],
         },
       ],
     },

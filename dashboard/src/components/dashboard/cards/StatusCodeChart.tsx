@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { PieChart, Pie, Cell, Label } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import type { ChartConfig } from '@/components/ui/chart';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { formatNumber } from '@/utils/utils';
 
 interface StatusCodeChartProps {

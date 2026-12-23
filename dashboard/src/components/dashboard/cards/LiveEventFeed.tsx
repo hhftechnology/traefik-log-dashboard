@@ -2,16 +2,10 @@
 
 import { memo } from 'react';
 import { Radio } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Badge } from '@/yads/components/Badge';
+import { httpMethodHue, httpStatusHue } from '@/utils/status-badge';
+import { Table } from '@/yads/components/Table';
 import type { TraefikLog } from '@/utils/types';
 
 interface LiveEventFeedProps {
@@ -19,24 +13,7 @@ interface LiveEventFeedProps {
   maxItems?: number;
 }
 
-function getMethodColor(method: string): string {
-  switch (method?.toUpperCase()) {
-    case 'GET': return 'bg-info-muted text-info';
-    case 'POST': return 'bg-success-muted text-success';
-    case 'PUT': return 'bg-warning-muted text-warning';
-    case 'DELETE': return 'bg-destructive-muted text-destructive';
-    case 'PATCH': return 'bg-accent text-accent-foreground';
-    default: return 'bg-muted text-muted-foreground';
-  }
-}
 
-function getStatusVariant(status: number): 'success' | 'info' | 'warning' | 'destructive' | 'secondary' {
-  if (status >= 200 && status < 300) return 'success';
-  if (status >= 300 && status < 400) return 'info';
-  if (status >= 400 && status < 500) return 'warning';
-  if (status >= 500) return 'destructive';
-  return 'secondary';
-}
 
 function formatTime(dateStr: string): string {
   try {
@@ -84,46 +61,46 @@ function LiveEventFeed({ logs, maxItems = 10 }: LiveEventFeedProps) {
             Waiting for events...
           </div>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-24">Time</TableHead>
-                <TableHead className="w-16">Method</TableHead>
-                <TableHead>Path</TableHead>
-                <TableHead className="w-16">Status</TableHead>
-                <TableHead className="w-20 text-right">Duration</TableHead>
-                <TableHead className="w-28">Service</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+          <table className="w-full border-separate border-spacing-0 font-sans text-sm">
+            <Table.Header>
+              <Table.Row>
+                <Table.Head className="w-24">Time</Table.Head>
+                <Table.Head className="w-16">Method</Table.Head>
+                <Table.Head>Path</Table.Head>
+                <Table.Head className="w-16">Status</Table.Head>
+                <Table.Head align="right" className="w-20">Duration</Table.Head>
+                <Table.Head className="w-28">Service</Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
               {recentLogs.map((log, idx) => (
-                <TableRow key={`${log.StartLocal || log.StartUTC}-${idx}`} className="text-xs">
-                  <TableCell className="text-muted-foreground tabular-nums py-2">
+                <Table.Row key={`${log.StartLocal || log.StartUTC}-${idx}`} className="text-xs">
+                  <Table.Cell className="text-muted-foreground tabular-nums py-2">
                     {formatTime(log.StartLocal || log.StartUTC)}
-                  </TableCell>
-                  <TableCell className="py-2">
-                    <Badge className={`text-[10px] px-1.5 py-0 ${getMethodColor(log.RequestMethod)}`}>
+                  </Table.Cell>
+                  <Table.Cell className="py-2">
+                    <Badge color={httpMethodHue(log.RequestMethod)} className="text-[10px] px-1.5 py-0">
                       {log.RequestMethod}
                     </Badge>
-                  </TableCell>
-                  <TableCell className="font-mono truncate max-w-[300px] py-2" title={log.RequestPath}>
+                  </Table.Cell>
+                  <Table.Cell className="font-mono truncate max-w-[300px] py-2" title={log.RequestPath}>
                     {log.RequestPath}
-                  </TableCell>
-                  <TableCell className="py-2">
-                    <Badge variant={getStatusVariant(log.DownstreamStatus)} className="text-[10px] px-1.5 py-0">
+                  </Table.Cell>
+                  <Table.Cell className="py-2">
+                    <Badge color={httpStatusHue(log.DownstreamStatus)} className="text-[10px] px-1.5 py-0">
                       {log.DownstreamStatus}
                     </Badge>
-                  </TableCell>
-                  <TableCell className="text-right text-muted-foreground tabular-nums py-2">
+                  </Table.Cell>
+                  <Table.Cell align="right" className="text-content-subtle tabular-nums py-2">
                     {formatDuration(log.Duration)}
-                  </TableCell>
-                  <TableCell className="truncate max-w-[120px] text-muted-foreground py-2" title={log.ServiceName}>
+                  </Table.Cell>
+                  <Table.Cell className="truncate max-w-[120px] text-muted-foreground py-2" title={log.ServiceName}>
                     {log.ServiceName || '-'}
-                  </TableCell>
-                </TableRow>
+                  </Table.Cell>
+                </Table.Row>
               ))}
-            </TableBody>
-          </Table>
+            </Table.Body>
+          </table>
         )}
       </CardContent>
     </Card>

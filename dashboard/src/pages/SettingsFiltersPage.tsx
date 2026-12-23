@@ -3,9 +3,9 @@ import { useState, ChangeEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useFilters } from '@/utils/contexts/FilterContext';
 import { FilterCondition } from '@/utils/types/filter';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
 import {
   ChevronLeft,
   Filter,
@@ -246,7 +246,7 @@ export default function FilterSettingsPage() {
             </div>
             <div className="flex items-center gap-3">
               {saved && (
-                <Badge variant="secondary" className="bg-success-muted text-success border-success/30">
+                <Badge color="green">
                   <Save className="w-3 h-3 mr-1" />
                   Saved
                 </Badge>
@@ -865,24 +865,10 @@ export default function FilterSettingsPage() {
                             <h4 className="text-sm font-semibold text-foreground">
                               {condition.name}
                             </h4>
-                            <Badge
-                              variant={condition.enabled ? 'default' : 'secondary'}
-                              className={
-                                condition.enabled
-                                  ? 'bg-success-muted text-success border-success/30'
-                                  : ''
-                              }
-                            >
+                            <Badge color={condition.enabled ? 'green' : 'neutral'}>
                               {condition.enabled ? 'Active' : 'Disabled'}
                             </Badge>
-                            <Badge
-                              variant="outline"
-                              className={
-                                condition.mode === 'include'
-                                  ? 'bg-info-muted text-info border-info/30'
-                                  : 'bg-destructive-muted text-destructive border-destructive/30'
-                              }
-                            >
+                            <Badge color={condition.mode === 'include' ? 'blue' : 'red'}>
                               {condition.mode === 'include' ? 'INCLUDE' : 'EXCLUDE'}
                             </Badge>
                           </div>

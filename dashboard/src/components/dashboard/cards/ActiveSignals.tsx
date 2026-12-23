@@ -2,9 +2,9 @@
 
 import { memo, useMemo } from 'react';
 import { AlertCircle, AlertTriangle, Zap, Clock } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Badge } from '@/yads/components/Badge';
+import { ScrollRegion } from '@/components/layout/ScrollRegion';
 import type { ErrorLog, BackendMetrics } from '@/utils/types';
 
 interface ActiveSignalsProps {
@@ -89,7 +89,7 @@ function ActiveSignals({ errors, backends }: ActiveSignalsProps) {
           <CardTitle className="text-sm font-semibold uppercase tracking-wide">
             Active Signals
           </CardTitle>
-          <Badge variant="outline" className="text-xs tabular-nums">
+          <Badge color="neutral" className="text-xs tabular-nums">
             {signals.length}
           </Badge>
         </div>
@@ -103,7 +103,7 @@ function ActiveSignals({ errors, backends }: ActiveSignalsProps) {
             <p className="text-sm">All systems normal</p>
           </div>
         ) : (
-          <ScrollArea className="h-[220px]">
+          <ScrollRegion label="Active signals" className="h-[220px]">
             <div className="space-y-3">
               {signals.map((signal) => {
                 const config = severityConfig[signal.severity];
@@ -124,7 +124,7 @@ function ActiveSignals({ errors, backends }: ActiveSignalsProps) {
                 );
               })}
             </div>
-          </ScrollArea>
+          </ScrollRegion>
         )}
       </CardContent>
     </Card>

@@ -1,8 +1,8 @@
 'use client';
 
 import React, { lazy, Suspense, useMemo, useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs } from '@/yads/components/Tabs';
+import { Skeleton } from '@/yads/components/Skeleton';
 import { TraefikLog } from '@/utils/types';
 import { useGeoLocation } from '@/hooks/useGeoLocation';
 import { useSystemStats } from '@/hooks/useSystemStats';
@@ -124,38 +124,39 @@ export default function TabbedDashboard({
   return (
     <div className="space-y-4">
       <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="w-full justify-start overflow-x-auto flex-nowrap">
+        <Tabs.List className="w-full justify-start overflow-x-auto flex-nowrap">
           {tabs.map((tab) => (
-            <TabsTrigger
+            <Tabs.Tab
               key={tab.id}
               value={tab.id}
+              aria-label={tab.label}
               className="gap-2 min-w-fit"
             >
               <tab.icon className="h-4 w-4" />
               <span className="hidden sm:inline">{tab.label}</span>
-            </TabsTrigger>
+            </Tabs.Tab>
           ))}
-        </TabsList>
+        </Tabs.List>
 
-        <TabsContent value="overview" className="mt-6">
+        <Tabs.Panel value="overview" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
             <OverviewSection metrics={metrics} />
           </Suspense>
-        </TabsContent>
+        </Tabs.Panel>
 
-        <TabsContent value="traffic" className="mt-6">
+        <Tabs.Panel value="traffic" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
             <TrafficSection metrics={metrics} />
           </Suspense>
-        </TabsContent>
+        </Tabs.Panel>
 
-        <TabsContent value="clients" className="mt-6">
+        <Tabs.Panel value="clients" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
             <ClientsSection metrics={metrics} />
           </Suspense>
-        </TabsContent>
+        </Tabs.Panel>
 
-        <TabsContent value="geography" className="mt-6">
+        <Tabs.Panel value="geography" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
             <GeographySection
               locations={metrics.geoLocations}
@@ -165,9 +166,9 @@ export default function TabbedDashboard({
               onShowInternalTraffic={onShowInternalTraffic}
             />
           </Suspense>
-        </TabsContent>
+        </Tabs.Panel>
 
-        <TabsContent value="system" className="mt-6">
+        <Tabs.Panel value="system" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
             <SystemSection
               systemStats={systemStats}
@@ -178,13 +179,13 @@ export default function TabbedDashboard({
               parserTrend={parserTrend}
             />
           </Suspense>
-        </TabsContent>
+        </Tabs.Panel>
 
-        <TabsContent value="logs" className="mt-6">
+        <Tabs.Panel value="logs" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
             <LogsSection logs={metrics.logs} errors={metrics.errors} />
           </Suspense>
-        </TabsContent>
+        </Tabs.Panel>
       </Tabs>
 
       {showGeoLoading && (

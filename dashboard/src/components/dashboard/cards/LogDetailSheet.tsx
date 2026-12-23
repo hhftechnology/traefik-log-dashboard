@@ -8,7 +8,8 @@ import {
   SheetTitle,
   SheetDescription,
 } from '@/components/ui/sheet';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
+import { httpMethodHue, httpStatusHue } from '@/utils/status-badge';
 import type { TraefikLog } from '@/utils/types';
 
 interface LogDetailSheetProps {
@@ -17,24 +18,7 @@ interface LogDetailSheetProps {
   onOpenChange: (open: boolean) => void;
 }
 
-function getStatusVariant(status: number): 'success' | 'info' | 'warning' | 'destructive' | 'secondary' {
-  if (status >= 200 && status < 300) return 'success';
-  if (status >= 300 && status < 400) return 'info';
-  if (status >= 400 && status < 500) return 'warning';
-  if (status >= 500) return 'destructive';
-  return 'secondary';
-}
 
-function getMethodColor(method: string): string {
-  switch (method?.toUpperCase()) {
-    case 'GET': return 'bg-info-muted text-info';
-    case 'POST': return 'bg-success-muted text-success';
-    case 'PUT': return 'bg-warning-muted text-warning';
-    case 'DELETE': return 'bg-destructive-muted text-destructive';
-    case 'PATCH': return 'bg-accent text-accent-foreground';
-    default: return 'bg-muted text-muted-foreground';
-  }
-}
 
 function formatDuration(ns: number): string {
   if (!ns || ns === 0) return '-';
@@ -73,8 +57,8 @@ function LogDetailSheet({ log, open, onOpenChange }: LogDetailSheetProps) {
       <SheetContent className="w-[400px] sm:w-[480px] overflow-y-auto">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            <Badge className={`${getMethodColor(log.RequestMethod)}`}>{log.RequestMethod}</Badge>
-            <Badge variant={getStatusVariant(log.DownstreamStatus)}>{log.DownstreamStatus}</Badge>
+            <Badge color={httpMethodHue(log.RequestMethod)}>{log.RequestMethod}</Badge>
+            <Badge color={httpStatusHue(log.DownstreamStatus)}>{log.DownstreamStatus}</Badge>
           </SheetTitle>
           <SheetDescription className="font-mono text-xs break-all">
             {log.RequestPath}
