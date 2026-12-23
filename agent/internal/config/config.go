@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logger"
+	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logs"
 	"github.com/joho/godotenv"
 )
 
@@ -56,6 +57,20 @@ type Config struct {
 	// default 10s).
 	ShutdownTimeout time.Duration
 
+	// Following access logs through rotation. AccessPath may hold several
+	// comma-separated files or directories (AccessPaths).
+	// FollowPollInterval is how often each file is checked
+	// (TRAEFIK_LOG_DASHBOARD_POLL_INTERVAL, default 500ms). FollowDrainTimeout
+	// bounds how long a rotated file is read after its path moved on
+	// (TRAEFIK_LOG_DASHBOARD_DRAIN_TIMEOUT, default 5s). FollowMaxFiles caps
+	// the files followed (TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES, default
+	// 32). ReadCompressed reads rotated .gz files once each
+	// (TRAEFIK_LOG_DASHBOARD_READ_COMPRESSED, default false).
+	FollowPollInterval time.Duration
+	FollowDrainTimeout time.Duration
+	FollowMaxFiles     int
+	ReadCompressed     bool
+
 	// invalid lists settings whose value could not be read.
 	invalid []string
 
@@ -81,6 +96,9 @@ func Load() *Config {
 	var invalid []string
 	flush := getEnvDuration("TRAEFIK_LOG_DASHBOARD_CHECKPOINT_FLUSH_INTERVAL", time.Second, &invalid)
 	shutdown := getEnvDuration("TRAEFIK_LOG_DASHBOARD_SHUTDOWN_TIMEOUT", 10*time.Second, &invalid)
+	poll := getEnvDuration("TRAEFIK_LOG_DASHBOARD_POLL_INTERVAL", 500*time.Millisecond, &invalid)
+	drain := getEnvDuration("TRAEFIK_LOG_DASHBOARD_DRAIN_TIMEOUT", 5*time.Second, &invalid)
+	maxFiles := getEnvIntChecked("TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES", 32, &invalid)
 
 	return &Config{
 		Port:                    getEnv("PORT", "5000"),
@@ -100,6 +118,10 @@ func Load() *Config {
 		LegacyPositionFile:      legacyPositionFile,
 		CheckpointFlushInterval: flush,
 		ShutdownTimeout:         shutdown,
+		FollowPollInterval:      poll,
+		FollowDrainTimeout:      drain,
+		FollowMaxFiles:          maxFiles,
+		ReadCompressed:          getEnvBool("TRAEFIK_LOG_DASHBOARD_READ_COMPRESSED", false),
 		RateLimitRPM:            getEnvInt("RATE_LIMIT_RPM", 300),
 		invalid:                 invalid,
 	}
@@ -135,6 +157,25 @@ func getEnvInt(key string, defaultValue int) int {
 	}
 	return result
 }
+
+// getEnvIntChecked reads an integer. A value that does not parse is
+// recorded so Validate can reject it.
+func getEnvIntChecked(key string, defaultValue int, invalid *[]string) int {
+	value := os.Getenv(key)
+	if value == "" {
+		return defaultValue
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil {
+		*invalid = append(*invalid, key)
+		return defaultValue
+	}
+	return n
+}
+
+// AccessPaths returns the access log files and directories of AccessPath, a
+// comma-separated list.
+func (c *Config) AccessPaths() []string { return logs.SplitPaths(c.AccessPath) }
 
 // getEnvDuration reads a Go duration such as "1s" or "250ms". A value that
 // does not parse is recorded so Validate can reject it.
@@ -172,7 +213,19 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_STATE_DIR must be an absolute path, got %q", v)
 	}
 	if len(c.invalid) > 0 {
+		if c.invalid[0] == "TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES" {
+			return fmt.Errorf("%s must be a whole number", c.invalid[0])
+		}
 		return fmt.Errorf("%s must be a duration such as 1s or 500ms", c.invalid[0])
+	}
+	if c.FollowPollInterval < 10*time.Millisecond || c.FollowPollInterval > time.Minute {
+		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_POLL_INTERVAL must be between 10ms and 1m, got %s", c.FollowPollInterval)
+	}
+	if c.FollowDrainTimeout < 100*time.Millisecond || c.FollowDrainTimeout > 5*time.Minute {
+		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_DRAIN_TIMEOUT must be between 100ms and 5m, got %s", c.FollowDrainTimeout)
+	}
+	if c.FollowMaxFiles < 1 || c.FollowMaxFiles > 1024 {
+		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES must be between 1 and 1024, got %d", c.FollowMaxFiles)
 	}
 	if c.CheckpointFlushInterval < 10*time.Millisecond || c.CheckpointFlushInterval > time.Minute {
 		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_CHECKPOINT_FLUSH_INTERVAL must be between 10ms and 1m, got %s", c.CheckpointFlushInterval)
