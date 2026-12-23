@@ -166,6 +166,9 @@ func (g agents) Delete(ctx context.Context, id string) error {
 		if source == store.SourceEnv {
 			return fmt.Errorf("%w: agent %s comes from the environment", store.ErrImmutable, id)
 		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM agent_grants WHERE agent_id = ?`, id); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM agents WHERE id = ?`, id)
 		return err
 	})
