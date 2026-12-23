@@ -32,7 +32,7 @@ func TestTokenAgentLimitNarrowsAccess(t *testing.T) {
 }
 
 func TestSourcesCarryTokenLimits(t *testing.T) {
-	p := auth.Principal{ID: "usr_1", Role: Viewer, TokenID: "0123456789abcdef", Scopes: []string{LogsRead}, AgentIDs: []string{"agt_a"}}
+	p := auth.Principal{ID: "usr_1", Role: Viewer, TokenID: "t1", Scopes: []string{LogsRead}, AgentIDs: []string{"agt_a"}}
 	for name, src := range map[string]Source{"role only": RoleOnly{}, "store without access": StoreSource{}} {
 		sub, err := src.Subject(context.Background(), p)
 		if err != nil {
