@@ -1,0 +1,34 @@
+{
+  "description": "Create an API token: a successful call; the full token is shown this once.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/tokens",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "name": "synthetic-backup-script",
+      "scopes": [
+        "logs:read",
+        "metrics:read"
+      ],
+      "expiresInDays": 90
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "0123456789abcdef",
+      "name": "synthetic-backup-script",
+      "scopes": [
+        "logs:read",
+        "metrics:read"
+      ],
+      "agentIds": null,
+      "createdAt": "2026-01-02T03:04:05.678Z",
+      "expiresAt": "2026-04-02T03:04:05.678Z",
+      "lastUsedAt": null,
+      "value": "tld_0123456789abcdef_syntheticNotARealSecret00000000000000000000"
+    }
+  }
+}

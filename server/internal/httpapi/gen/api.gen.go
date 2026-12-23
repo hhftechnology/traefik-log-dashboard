@@ -1597,8 +1597,8 @@ type ApiTokenCreated struct {
 	// Scopes Permissions the token may use while its owner holds them.
 	Scopes []Permission `json:"scopes"`
 
-	// Token The full token. Store it now; the server keeps only its hash.
-	Token string `json:"token"`
+	// Value The full token, shown this once. Store it now; the server keeps only the SHA-256 of its secret.
+	Value string `json:"value"`
 }
 
 // ApiTokenList defines model for ApiTokenList.

@@ -83,7 +83,7 @@ func ValidateNewAPIToken(in NewAPIToken) error {
 		return invalid("token name must be 1 to %d characters", MaxTokenNameLen)
 	case len(in.Scopes) == 0 || len(in.Scopes) > MaxTokenScopes:
 		return invalid("token must have 1 to %d scopes", MaxTokenScopes)
-	case in.AgentIDs != nil && len(in.AgentIDs) > MaxTokenAgentIDs:
+	case len(in.AgentIDs) > MaxTokenAgentIDs:
 		return invalid("token may name at most %d agents", MaxTokenAgentIDs)
 	case !in.CreatedAt.Before(in.ExpiresAt):
 		return invalid("token expiry must follow its creation")

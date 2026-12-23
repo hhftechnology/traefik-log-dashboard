@@ -200,7 +200,7 @@ func (h accountHandlers) createToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusCreated, gen.ApiTokenCreated{
 		Id: base.Id, Name: base.Name, Scopes: base.Scopes, AgentIds: base.AgentIds,
-		CreatedAt: base.CreatedAt, ExpiresAt: base.ExpiresAt, LastUsedAt: base.LastUsedAt, Token: text,
+		CreatedAt: base.CreatedAt, ExpiresAt: base.ExpiresAt, LastUsedAt: base.LastUsedAt, Value: text,
 	})
 }
 

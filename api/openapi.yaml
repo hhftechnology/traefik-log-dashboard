@@ -3574,12 +3574,13 @@ components:
       - $ref: '#/components/schemas/ApiToken'
       - type: object
         required:
-        - token
+        - value
         properties:
-          token:
+          value:
             type: string
             pattern: ^tld_[0-9a-f]{16}_[A-Za-z0-9_-]{43}$
-            description: The full token. Store it now; the server keeps only its hash.
+            description: The full token, shown this once. Store it now; the server keeps only the
+              SHA-256 of its secret.
     User:
       type: object
       required:

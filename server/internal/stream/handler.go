@@ -165,6 +165,10 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 		httpapi.WriteError(w, r, http.StatusNotFound, codeNotFound, "No agent has this ID.", nil)
 		return
 	}
+	if principal.Scopes != nil && !slices.Contains(principal.Scopes, permLogsRead) {
+		httpapi.WriteError(w, r, http.StatusForbidden, codeForbidden, "This token's scopes do not allow reading logs.", nil)
+		return
+	}
 	if !principal.AllowsAgent(agent.ID) {
 		httpapi.WriteError(w, r, http.StatusForbidden, codeForbidden, "This token may not read this agent.", nil)
 		return

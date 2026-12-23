@@ -1,0 +1,13 @@
+{
+  "description": "Revoke an API token: a successful call.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/me/tokens/0123456789abcdef",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

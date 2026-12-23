@@ -8,7 +8,6 @@ import (
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
-	"github.com/hhftechnology/traefik-log-dashboard/server/internal/token"
 )
 
 // pruneEvery is how often ended sessions are deleted from the store.
@@ -29,10 +28,7 @@ func (s *accountsSlot) Authenticate(r *http.Request) (auth.Principal, error) {
 	if svc == nil {
 		return auth.Principal{}, auth.ErrUnauthenticated
 	}
-	if token.Present(r) {
-		return svc.Tokens.Authenticate(r)
-	}
-	return svc.Sessions.Authenticate(r)
+	return svc.Authenticate(r)
 }
 
 // Watch implements the stream's revocation watcher over the account

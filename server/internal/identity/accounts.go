@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/token"
@@ -168,6 +170,17 @@ type Service struct {
 	Tokens   *token.Service
 	// Bus carries every revocation the service makes to open streams.
 	Bus *session.Bus
+}
+
+// Authenticate implements auth.Authenticator: an API token when the
+// request carries one, otherwise the session cookie. A request with a
+// token is decided by the token alone, so a bad token is never rescued by
+// a cookie.
+func (s *Service) Authenticate(r *http.Request) (auth.Principal, error) {
+	if token.Present(r) {
+		return s.Tokens.Authenticate(r)
+	}
+	return s.Sessions.Authenticate(r)
 }
 
 // ServiceOptions are what NewService needs.
