@@ -65,6 +65,8 @@ type Store interface {
 	OIDC() OIDC
 	Ingest() Ingest
 	Summaries() Summaries
+	// Archive is the opt-in raw archive (T12.4).
+	Archive() Archive
 	// Engine names the engine, such as "sqlite".
 	Engine() string
 	// Ping reports whether the store can serve requests.

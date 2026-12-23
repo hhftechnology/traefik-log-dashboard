@@ -1,0 +1,33 @@
+{
+  "description": "Export archived requests as NDJSON; each line is one record.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/archive/records/export",
+    "query": {
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "format": "ndjson"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "18342",
+      "time": "2026-01-02T03:04:05.678Z",
+      "clientIp": "203.0.113.0",
+      "method": "GET",
+      "host": "app.example.test",
+      "path": "/orders/42",
+      "queryString": null,
+      "status": 200,
+      "durationMs": 125,
+      "sizeBytes": 5120,
+      "service": "orders@docker",
+      "router": "orders@docker",
+      "entryPoint": "websecure"
+    }
+  }
+}

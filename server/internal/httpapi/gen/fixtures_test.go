@@ -21,6 +21,7 @@ const fixturesDir = "../../../../api/fixtures"
 // checked by api/tools/validate.
 var nonJSONBodies = map[string]bool{
 	"exportAccessLogs 200": true,
+	"exportArchive 200":    true,
 	"streamAgentLogs 200":  true,
 }
 

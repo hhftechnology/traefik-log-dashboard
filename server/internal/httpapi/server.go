@@ -117,6 +117,12 @@ type Options struct {
 	// Retention serves the summary retention settings; nil leaves them at
 	// 501.
 	Retention RetentionProvider
+	// Archive serves archive search, export and settings; nil leaves them
+	// at 501.
+	Archive ArchiveProvider
+	// Audit records settings changes, purges and exports; nil writes them
+	// to Logger.
+	Audit AuditFunc
 	// AgentHealth serves each agent's last health check and the check-now
 	// operation; nil leaves them at 501.
 	AgentHealth AgentHealthSource
@@ -198,6 +204,15 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.Retention != nil {
 		for route, h := range (retentionHandlers{svc: o.Retention, log: o.Logger}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.Archive != nil {
+		audit := o.Audit
+		if audit == nil {
+			audit = logAudit(o.Logger)
+		}
+		for route, h := range (archiveHandlers{svc: o.Archive, log: o.Logger, audit: audit}).routes() {
 			direct[route] = h
 		}
 	}

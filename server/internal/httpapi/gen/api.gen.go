@@ -140,16 +140,16 @@ func (e AgentImportRequestFormat) Valid() bool {
 
 // Defines values for AgentSystemMonitoring.
 const (
-	Disabled AgentSystemMonitoring = "disabled"
-	Enabled  AgentSystemMonitoring = "enabled"
+	AgentSystemMonitoringDisabled AgentSystemMonitoring = "disabled"
+	AgentSystemMonitoringEnabled  AgentSystemMonitoring = "enabled"
 )
 
 // Valid indicates whether the value is a known member of the AgentSystemMonitoring enum.
 func (e AgentSystemMonitoring) Valid() bool {
 	switch e {
-	case Disabled:
+	case AgentSystemMonitoringDisabled:
 		return true
-	case Enabled:
+	case AgentSystemMonitoringEnabled:
 		return true
 	default:
 		return false
@@ -303,6 +303,96 @@ func (e AlertRunStatus) Valid() bool {
 	case AlertRunStatusRunning:
 		return true
 	case AlertRunStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArchiveSettingsClientAddress.
+const (
+	ArchiveSettingsClientAddressFull      ArchiveSettingsClientAddress = "full"
+	ArchiveSettingsClientAddressNone      ArchiveSettingsClientAddress = "none"
+	ArchiveSettingsClientAddressTruncated ArchiveSettingsClientAddress = "truncated"
+)
+
+// Valid indicates whether the value is a known member of the ArchiveSettingsClientAddress enum.
+func (e ArchiveSettingsClientAddress) Valid() bool {
+	switch e {
+	case ArchiveSettingsClientAddressFull:
+		return true
+	case ArchiveSettingsClientAddressNone:
+		return true
+	case ArchiveSettingsClientAddressTruncated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArchiveSettingsFixed.
+const (
+	ArchiveSettingsFixedEnabled  ArchiveSettingsFixed = "enabled"
+	ArchiveSettingsFixedMaxAgeMs ArchiveSettingsFixed = "maxAgeMs"
+	ArchiveSettingsFixedMaxBytes ArchiveSettingsFixed = "maxBytes"
+)
+
+// Valid indicates whether the value is a known member of the ArchiveSettingsFixed enum.
+func (e ArchiveSettingsFixed) Valid() bool {
+	switch e {
+	case ArchiveSettingsFixedEnabled:
+		return true
+	case ArchiveSettingsFixedMaxAgeMs:
+		return true
+	case ArchiveSettingsFixedMaxBytes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArchiveSettingsUpdateClientAddress.
+const (
+	ArchiveSettingsUpdateClientAddressFull      ArchiveSettingsUpdateClientAddress = "full"
+	ArchiveSettingsUpdateClientAddressNone      ArchiveSettingsUpdateClientAddress = "none"
+	ArchiveSettingsUpdateClientAddressTruncated ArchiveSettingsUpdateClientAddress = "truncated"
+)
+
+// Valid indicates whether the value is a known member of the ArchiveSettingsUpdateClientAddress enum.
+func (e ArchiveSettingsUpdateClientAddress) Valid() bool {
+	switch e {
+	case ArchiveSettingsUpdateClientAddressFull:
+		return true
+	case ArchiveSettingsUpdateClientAddressNone:
+		return true
+	case ArchiveSettingsUpdateClientAddressTruncated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArchiveStatus.
+const (
+	ArchiveStatusFailing   ArchiveStatus = "failing"
+	ArchiveStatusFull      ArchiveStatus = "full"
+	ArchiveStatusLowDisk   ArchiveStatus = "low_disk"
+	ArchiveStatusOff       ArchiveStatus = "off"
+	ArchiveStatusRecording ArchiveStatus = "recording"
+)
+
+// Valid indicates whether the value is a known member of the ArchiveStatus enum.
+func (e ArchiveStatus) Valid() bool {
+	switch e {
+	case ArchiveStatusFailing:
+		return true
+	case ArchiveStatusFull:
+		return true
+	case ArchiveStatusLowDisk:
+		return true
+	case ArchiveStatusOff:
+		return true
+	case ArchiveStatusRecording:
 		return true
 	default:
 		return false
@@ -801,6 +891,102 @@ func (e MethodQuery) Valid() bool {
 	}
 }
 
+// Defines values for SearchArchiveParamsMethod.
+const (
+	SearchArchiveParamsMethodCONNECT SearchArchiveParamsMethod = "CONNECT"
+	SearchArchiveParamsMethodDELETE  SearchArchiveParamsMethod = "DELETE"
+	SearchArchiveParamsMethodGET     SearchArchiveParamsMethod = "GET"
+	SearchArchiveParamsMethodHEAD    SearchArchiveParamsMethod = "HEAD"
+	SearchArchiveParamsMethodOPTIONS SearchArchiveParamsMethod = "OPTIONS"
+	SearchArchiveParamsMethodPATCH   SearchArchiveParamsMethod = "PATCH"
+	SearchArchiveParamsMethodPOST    SearchArchiveParamsMethod = "POST"
+	SearchArchiveParamsMethodPUT     SearchArchiveParamsMethod = "PUT"
+	SearchArchiveParamsMethodTRACE   SearchArchiveParamsMethod = "TRACE"
+)
+
+// Valid indicates whether the value is a known member of the SearchArchiveParamsMethod enum.
+func (e SearchArchiveParamsMethod) Valid() bool {
+	switch e {
+	case SearchArchiveParamsMethodCONNECT:
+		return true
+	case SearchArchiveParamsMethodDELETE:
+		return true
+	case SearchArchiveParamsMethodGET:
+		return true
+	case SearchArchiveParamsMethodHEAD:
+		return true
+	case SearchArchiveParamsMethodOPTIONS:
+		return true
+	case SearchArchiveParamsMethodPATCH:
+		return true
+	case SearchArchiveParamsMethodPOST:
+		return true
+	case SearchArchiveParamsMethodPUT:
+		return true
+	case SearchArchiveParamsMethodTRACE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportArchiveParamsMethod.
+const (
+	ExportArchiveParamsMethodCONNECT ExportArchiveParamsMethod = "CONNECT"
+	ExportArchiveParamsMethodDELETE  ExportArchiveParamsMethod = "DELETE"
+	ExportArchiveParamsMethodGET     ExportArchiveParamsMethod = "GET"
+	ExportArchiveParamsMethodHEAD    ExportArchiveParamsMethod = "HEAD"
+	ExportArchiveParamsMethodOPTIONS ExportArchiveParamsMethod = "OPTIONS"
+	ExportArchiveParamsMethodPATCH   ExportArchiveParamsMethod = "PATCH"
+	ExportArchiveParamsMethodPOST    ExportArchiveParamsMethod = "POST"
+	ExportArchiveParamsMethodPUT     ExportArchiveParamsMethod = "PUT"
+	ExportArchiveParamsMethodTRACE   ExportArchiveParamsMethod = "TRACE"
+)
+
+// Valid indicates whether the value is a known member of the ExportArchiveParamsMethod enum.
+func (e ExportArchiveParamsMethod) Valid() bool {
+	switch e {
+	case ExportArchiveParamsMethodCONNECT:
+		return true
+	case ExportArchiveParamsMethodDELETE:
+		return true
+	case ExportArchiveParamsMethodGET:
+		return true
+	case ExportArchiveParamsMethodHEAD:
+		return true
+	case ExportArchiveParamsMethodOPTIONS:
+		return true
+	case ExportArchiveParamsMethodPATCH:
+		return true
+	case ExportArchiveParamsMethodPOST:
+		return true
+	case ExportArchiveParamsMethodPUT:
+		return true
+	case ExportArchiveParamsMethodTRACE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportArchiveParamsFormat.
+const (
+	ExportArchiveParamsFormatCsv    ExportArchiveParamsFormat = "csv"
+	ExportArchiveParamsFormatNdjson ExportArchiveParamsFormat = "ndjson"
+)
+
+// Valid indicates whether the value is a known member of the ExportArchiveParamsFormat enum.
+func (e ExportArchiveParamsFormat) Valid() bool {
+	switch e {
+	case ExportArchiveParamsFormatCsv:
+		return true
+	case ExportArchiveParamsFormatNdjson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAccessLogsParamsMethod.
 const (
 	ListAccessLogsParamsMethodCONNECT ListAccessLogsParamsMethod = "CONNECT"
@@ -1005,6 +1191,21 @@ func (e ListNotificationDeliveriesParamsStatus) Valid() bool {
 	case ListNotificationDeliveriesParamsStatusFailed:
 		return true
 	case ListNotificationDeliveriesParamsStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurgeArchiveParamsConfirm.
+const (
+	Purge PurgeArchiveParamsConfirm = "purge"
+)
+
+// Valid indicates whether the value is a known member of the PurgeArchiveParamsConfirm enum.
+func (e PurgeArchiveParamsConfirm) Valid() bool {
+	switch e {
+	case Purge:
 		return true
 	default:
 		return false
@@ -1717,6 +1918,140 @@ type ApiTokenCreated struct {
 type ApiTokenList struct {
 	Items []ApiToken `json:"items"`
 }
+
+// ArchivePage A page of archived requests, newest first, with what the archive can search for this agent.
+type ArchivePage struct {
+	Items []ArchiveRecord `json:"items"`
+
+	// NextCursor Cursor of the next page; null on the last page.
+	NextCursor nullable.Nullable[NextCursor] `json:"nextCursor"`
+
+	// Range The time range the archive can search, from its oldest to its newest record; both null when it holds none.
+	Range ArchiveRange `json:"range"`
+
+	// Status What the archive is doing: off (not recording), recording, full (at its byte budget until cleanup frees room; new records are dropped), low_disk (free space is at the reserve kept for the dashboard's own state; new records are dropped) or failing (records could not be written; analytics go on).
+	Status ArchiveStatus `json:"status"`
+}
+
+// ArchiveRange The time range the archive can search, from its oldest to its newest record; both null when it holds none.
+type ArchiveRange struct {
+	Newest nullable.Nullable[Timestamp] `json:"newest"`
+	Oldest nullable.Nullable[Timestamp] `json:"oldest"`
+}
+
+// ArchiveRecord One archived request, with only the fields the archive stores. A missing field is null, never 0 or an empty string.
+type ArchiveRecord struct {
+	// ClientIp Client address, truncated to its /24 (IPv4) or /48 (IPv6) network when the archive truncates addresses; null when the archive stores none or the record had none.
+	ClientIp nullable.Nullable[IpAddress] `json:"clientIp"`
+
+	// DurationMs Total duration; null when the record has none.
+	DurationMs nullable.Nullable[DurationMs] `json:"durationMs"`
+
+	// EntryPoint Traefik entry point; null when the record has none.
+	EntryPoint nullable.Nullable[string] `json:"entryPoint"`
+
+	// Host Requested host; null when the record has none.
+	Host nullable.Nullable[string] `json:"host"`
+
+	// Id Opaque page or resume position. Clients store and send it back unchanged and never parse it. The server binds it to one agent and one resource and authenticates it.
+	Id Cursor `json:"id"`
+
+	// Method Request method; null when the record has none.
+	Method nullable.Nullable[string] `json:"method"`
+
+	// Path Request path without the query string; null when the record has none.
+	Path nullable.Nullable[string] `json:"path"`
+
+	// QueryString Query string without the leading ?, with every value replaced by [redacted]; null when the archive stores none or there was none.
+	QueryString nullable.Nullable[string] `json:"queryString"`
+
+	// Router Traefik router; null when the record has none.
+	Router nullable.Nullable[string] `json:"router"`
+
+	// Service Traefik service; null when the record has none.
+	Service nullable.Nullable[string] `json:"service"`
+
+	// SizeBytes Response size; null when the record has none.
+	SizeBytes nullable.Nullable[SizeBytes] `json:"sizeBytes"`
+
+	// Status HTTP status; null when the record has none.
+	Status nullable.Nullable[int] `json:"status"`
+
+	// Time RFC 3339 time in UTC with millisecond precision.
+	//
+	// Examples: 2026-01-02T03:04:05.678Z
+	Time Timestamp `json:"time"`
+}
+
+// ArchiveSettings The opt-in raw archive (off by default) and its state.
+type ArchiveSettings struct {
+	// ClientAddress Whether client addresses are stored; none by default.
+	ClientAddress ArchiveSettingsClientAddress `json:"clientAddress"`
+
+	// Enabled Whether new requests are archived.
+	Enabled bool                   `json:"enabled"`
+	Fixed   []ArchiveSettingsFixed `json:"fixed"`
+
+	// MaxAgeMs How long records are kept; 3 days by default, 7 at most.
+	MaxAgeMs int64 `json:"maxAgeMs"`
+
+	// MaxBytes Most bytes of records kept, as the server counts them; 1 GiB by default. The oldest records go first when it is reached.
+	MaxBytes int64 `json:"maxBytes"`
+
+	// State What the archive holds and does now.
+	State ArchiveState `json:"state"`
+
+	// StoreQueryString Whether query strings are stored, with their values redacted; false by default.
+	StoreQueryString bool `json:"storeQueryString"`
+}
+
+// ArchiveSettingsClientAddress Whether client addresses are stored; none by default.
+type ArchiveSettingsClientAddress string
+
+// ArchiveSettingsFixed A value fixed by an environment variable.
+type ArchiveSettingsFixed string
+
+// ArchiveSettingsUpdate defines model for ArchiveSettingsUpdate.
+type ArchiveSettingsUpdate struct {
+	ClientAddress    *ArchiveSettingsUpdateClientAddress `json:"clientAddress,omitempty"`
+	Enabled          *bool                               `json:"enabled,omitempty"`
+	MaxAgeMs         *int64                              `json:"maxAgeMs,omitempty"`
+	MaxBytes         *int64                              `json:"maxBytes,omitempty"`
+	StoreQueryString *bool                               `json:"storeQueryString,omitempty"`
+}
+
+// ArchiveSettingsUpdateClientAddress defines model for ArchiveSettingsUpdate.ClientAddress.
+type ArchiveSettingsUpdateClientAddress string
+
+// ArchiveState What the archive holds and does now.
+type ArchiveState struct {
+	// DroppedRecords Records not archived since the server started because the archive was full, low on disk or failing.
+	DroppedRecords int64 `json:"droppedRecords"`
+
+	// FreeBytes Free space on the SQLite volume; null on PostgreSQL.
+	FreeBytes nullable.Nullable[SizeBytes] `json:"freeBytes"`
+
+	// Purging Whether a purge is still deleting records.
+	Purging bool `json:"purging"`
+
+	// Range The time range the archive can search, from its oldest to its newest record; both null when it holds none.
+	Range ArchiveRange `json:"range"`
+
+	// Records Records held, over every agent.
+	Records int64 `json:"records"`
+
+	// ReserveBytes Free space kept for the dashboard's own state on the SQLite volume; null on PostgreSQL, whose disk the server cannot see.
+	ReserveBytes nullable.Nullable[SizeBytes] `json:"reserveBytes"`
+
+	// Status What the archive is doing: off (not recording), recording, full (at its byte budget until cleanup frees room; new records are dropped), low_disk (free space is at the reserve kept for the dashboard's own state; new records are dropped) or failing (records could not be written; analytics go on).
+	Status ArchiveStatus `json:"status"`
+
+	// StoredBytes A size in bytes. Fields of this type end in `Bytes`.
+	StoredBytes SizeBytes `json:"storedBytes"`
+}
+
+// ArchiveStatus What the archive is doing: off (not recording), recording, full (at its byte budget until cleanup frees room; new records are dropped), low_disk (free space is at the reserve kept for the dashboard's own state; new records are dropped) or failing (records could not be written; analytics go on).
+type ArchiveStatus string
 
 // AuthMethods defines model for AuthMethods.
 type AuthMethods struct {
@@ -2858,8 +3193,23 @@ type AgentIdPath = Id
 // AgentIdsQuery defines model for AgentIdsQuery.
 type AgentIdsQuery = []Id
 
+// ArchiveFromQuery RFC 3339 time in UTC with millisecond precision.
+//
+// Examples: 2026-01-02T03:04:05.678Z
+type ArchiveFromQuery = Timestamp
+
+// ArchiveToQuery RFC 3339 time in UTC with millisecond precision.
+//
+// Examples: 2026-01-02T03:04:05.678Z
+type ArchiveToQuery = Timestamp
+
 // BucketQuery defines model for BucketQuery.
 type BucketQuery int
+
+// ClientIpQuery An IPv4 or IPv6 address. IPv6 addresses are never shortened beyond RFC 5952 (#237).
+//
+// Examples: 2001:db8::1
+type ClientIpQuery = IpAddress
 
 // CursorQuery Opaque page or resume position. Clients store and send it back unchanged and never parse it. The server binds it to one agent and one resource and authenticates it.
 type CursorQuery = Cursor
@@ -3075,6 +3425,90 @@ type UpdateAgentParams struct {
 	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
+
+// SearchArchiveParams defines parameters for SearchArchive.
+type SearchArchiveParams struct {
+	// Cursor `nextCursor` from the previous page. Omit it for the first page. A cursor from another agent or resource is rejected with cursor_invalid; an expired one with cursor_expired.
+	Cursor *CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Items per page. Defaults to 100; values above 1000 are rejected with validation_failed.
+	Limit *LimitQuery `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// From Start of the interval, inclusive. Defaults to the oldest archived record.
+	From *ArchiveFromQuery `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End of the interval, exclusive. Defaults to now.
+	To *ArchiveToQuery `form:"to,omitempty" json:"to,omitempty"`
+
+	// Status Status code, such as 404, or class, such as 5xx.
+	Status *StatusQuery `form:"status,omitempty" json:"status,omitempty"`
+
+	// Method Request method.
+	Method *SearchArchiveParamsMethod `form:"method,omitempty" json:"method,omitempty"`
+
+	// Host Exact host.
+	Host *HostQuery `form:"host,omitempty" json:"host,omitempty"`
+
+	// Service Exact Traefik service.
+	Service *ServiceQuery `form:"service,omitempty" json:"service,omitempty"`
+
+	// Router Exact Traefik router.
+	Router *RouterQuery `form:"router,omitempty" json:"router,omitempty"`
+
+	// PathPrefix Request paths that start with this.
+	PathPrefix *PathPrefixQuery `form:"pathPrefix,omitempty" json:"pathPrefix,omitempty"`
+
+	// ClientIp Exact client address as the archive stores it (truncated when the archive truncates addresses).
+	ClientIp *ClientIpQuery `form:"clientIp,omitempty" json:"clientIp,omitempty"`
+
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// SearchArchiveParamsMethod defines parameters for SearchArchive.
+type SearchArchiveParamsMethod string
+
+// ExportArchiveParams defines parameters for ExportArchive.
+type ExportArchiveParams struct {
+	// From Start of the interval, inclusive. Defaults to the oldest archived record.
+	From *ArchiveFromQuery `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End of the interval, exclusive. Defaults to now.
+	To *ArchiveToQuery `form:"to,omitempty" json:"to,omitempty"`
+
+	// Status Status code, such as 404, or class, such as 5xx.
+	Status *StatusQuery `form:"status,omitempty" json:"status,omitempty"`
+
+	// Method Request method.
+	Method *ExportArchiveParamsMethod `form:"method,omitempty" json:"method,omitempty"`
+
+	// Host Exact host.
+	Host *HostQuery `form:"host,omitempty" json:"host,omitempty"`
+
+	// Service Exact Traefik service.
+	Service *ServiceQuery `form:"service,omitempty" json:"service,omitempty"`
+
+	// Router Exact Traefik router.
+	Router *RouterQuery `form:"router,omitempty" json:"router,omitempty"`
+
+	// PathPrefix Request paths that start with this.
+	PathPrefix *PathPrefixQuery `form:"pathPrefix,omitempty" json:"pathPrefix,omitempty"`
+
+	// ClientIp Exact client address as the archive stores it (truncated when the archive truncates addresses).
+	ClientIp *ClientIpQuery `form:"clientIp,omitempty" json:"clientIp,omitempty"`
+
+	// Format Export format.
+	Format *ExportArchiveParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// ExportArchiveParamsMethod defines parameters for ExportArchive.
+type ExportArchiveParamsMethod string
+
+// ExportArchiveParamsFormat defines parameters for ExportArchive.
+type ExportArchiveParamsFormat string
 
 // GetAgentHealthParams defines parameters for GetAgentHealth.
 type GetAgentHealthParams struct {
@@ -3682,6 +4116,30 @@ type UpdateSettingsParams struct {
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
 
+// GetArchiveSettingsParams defines parameters for GetArchiveSettings.
+type GetArchiveSettingsParams struct {
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// UpdateArchiveSettingsParams defines parameters for UpdateArchiveSettings.
+type UpdateArchiveSettingsParams struct {
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// PurgeArchiveParams defines parameters for PurgeArchive.
+type PurgeArchiveParams struct {
+	// Confirm Must be purge, so a stray request deletes nothing.
+	Confirm PurgeArchiveParamsConfirm `form:"confirm" json:"confirm"`
+
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// PurgeArchiveParamsConfirm defines parameters for PurgeArchive.
+type PurgeArchiveParamsConfirm string
+
 // GetClientSettingsParams defines parameters for GetClientSettings.
 type GetClientSettingsParams struct {
 	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
@@ -3844,6 +4302,9 @@ type CompleteSignInJSONRequestBody = SecondFactorRequest
 // UpdateSettingsJSONRequestBody defines body for UpdateSettings for application/json ContentType.
 type UpdateSettingsJSONRequestBody = SettingsUpdate
 
+// UpdateArchiveSettingsJSONRequestBody defines body for UpdateArchiveSettings for application/json ContentType.
+type UpdateArchiveSettingsJSONRequestBody = ArchiveSettingsUpdate
+
 // UpdateRetentionSettingsJSONRequestBody defines body for UpdateRetentionSettings for application/json ContentType.
 type UpdateRetentionSettingsJSONRequestBody = RetentionSettingsUpdate
 
@@ -3882,6 +4343,12 @@ type ServerInterface interface {
 	// UpdateAgent Change an agent
 	// (PATCH /agents/{agentId})
 	UpdateAgent(w http.ResponseWriter, r *http.Request, agentId AgentIdPath, params UpdateAgentParams)
+	// SearchArchive Search archived requests
+	// (GET /agents/{agentId}/archive/records)
+	SearchArchive(w http.ResponseWriter, r *http.Request, agentId AgentIdPath, params SearchArchiveParams)
+	// ExportArchive Export archived requests
+	// (GET /agents/{agentId}/archive/records/export)
+	ExportArchive(w http.ResponseWriter, r *http.Request, agentId AgentIdPath, params ExportArchiveParams)
 	// GetAgentHealth Agent health
 	// (GET /agents/{agentId}/health)
 	GetAgentHealth(w http.ResponseWriter, r *http.Request, agentId AgentIdPath, params GetAgentHealthParams)
@@ -4071,6 +4538,15 @@ type ServerInterface interface {
 	// UpdateSettings Change runtime settings
 	// (PATCH /settings)
 	UpdateSettings(w http.ResponseWriter, r *http.Request, params UpdateSettingsParams)
+	// GetArchiveSettings Raw archive settings and state
+	// (GET /settings/archive)
+	GetArchiveSettings(w http.ResponseWriter, r *http.Request, params GetArchiveSettingsParams)
+	// UpdateArchiveSettings Change the raw archive
+	// (PATCH /settings/archive)
+	UpdateArchiveSettings(w http.ResponseWriter, r *http.Request, params UpdateArchiveSettingsParams)
+	// PurgeArchive Purge the raw archive
+	// (DELETE /settings/archive/records)
+	PurgeArchive(w http.ResponseWriter, r *http.Request, params PurgeArchiveParams)
 	// GetClientSettings Web client settings
 	// (GET /settings/client)
 	GetClientSettings(w http.ResponseWriter, r *http.Request, params GetClientSettingsParams)
@@ -4499,6 +4975,379 @@ func (siw *ServerInterfaceWrapper) UpdateAgent(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAgent(w, r, agentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchArchive operation middleware
+func (siw *ServerInterfaceWrapper) SearchArchive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentIdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchArchiveParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "method" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "method", r.URL.Query(), &params.Method, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "method"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "method", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "host" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "host", r.URL.Query(), &params.Host, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "host"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "service" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "service", r.URL.Query(), &params.Service, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "service"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "router" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "router", r.URL.Query(), &params.Router, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "router"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "router", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pathPrefix" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pathPrefix", r.URL.Query(), &params.PathPrefix, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pathPrefix"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pathPrefix", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "clientIp" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "clientIp", r.URL.Query(), &params.ClientIp, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "clientIp"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clientIp", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchArchive(w, r, agentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportArchive operation middleware
+func (siw *ServerInterfaceWrapper) ExportArchive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId AgentIdPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportArchiveParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "method" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "method", r.URL.Query(), &params.Method, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "method"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "method", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "host" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "host", r.URL.Query(), &params.Host, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "host"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "service" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "service", r.URL.Query(), &params.Service, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "service"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "router" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "router", r.URL.Query(), &params.Router, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "router"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "router", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pathPrefix" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pathPrefix", r.URL.Query(), &params.PathPrefix, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pathPrefix"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pathPrefix", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "clientIp" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "clientIp", r.URL.Query(), &params.ClientIp, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "clientIp"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clientIp", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportArchive(w, r, agentId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8240,6 +9089,142 @@ func (siw *ServerInterfaceWrapper) UpdateSettings(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetArchiveSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetArchiveSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetArchiveSettingsParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetArchiveSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateArchiveSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateArchiveSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateArchiveSettingsParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateArchiveSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PurgeArchive operation middleware
+func (siw *ServerInterfaceWrapper) PurgeArchive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PurgeArchiveParams
+
+	// ------------- Required query parameter "confirm" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "confirm", r.URL.Query(), &params.Confirm, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirm"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirm", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PurgeArchive(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetClientSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetClientSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -9116,6 +10101,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/logs/access", wrapper.ListAccessLogs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/logs/access/export", wrapper.ExportAccessLogs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/logs/access/{recordId}", wrapper.GetAccessLog)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/archive/records", wrapper.SearchArchive)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/archive/records/export", wrapper.ExportArchive)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/logs/error", wrapper.ListErrorLogs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/logs/stream", wrapper.StreamAgentLogs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agents/{agentId}/log-files", wrapper.ListAgentLogFiles)
@@ -9150,6 +10137,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/settings", wrapper.UpdateSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings/retention", wrapper.GetRetentionSettings)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/settings/retention", wrapper.UpdateRetentionSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings/archive", wrapper.GetArchiveSettings)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/settings/archive", wrapper.UpdateArchiveSettings)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/settings/archive/records", wrapper.PurgeArchive)
 
 	return m
 }
@@ -10640,6 +11630,495 @@ func (response UpdateAgent500JSONResponse) VisitUpdateAgentResponse(w http.Respo
 		w.Header().Set("X-Request-Id", v)
 	}
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchArchiveRequestObject struct {
+	AgentId AgentIdPath `json:"agentId"`
+	Params  SearchArchiveParams
+}
+
+type SearchArchiveResponseObject interface {
+	VisitSearchArchiveResponse(w http.ResponseWriter) error
+}
+
+type SearchArchive200ResponseHeaders struct {
+	CacheControl string
+	XRequestId   RequestId
+}
+
+type SearchArchive200JSONResponse struct {
+	Body    ArchivePage
+	Headers SearchArchive200ResponseHeaders
+}
+
+func (response SearchArchive200JSONResponse) VisitSearchArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Cache-Control: %w", err)
+		}
+		w.Header().Set("Cache-Control", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchArchive400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SearchArchive400JSONResponse) VisitSearchArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchArchive401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SearchArchive401JSONResponse) VisitSearchArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchArchive403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SearchArchive403JSONResponse) VisitSearchArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchArchive429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response SearchArchive429JSONResponse) VisitSearchArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchArchive500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response SearchArchive500JSONResponse) VisitSearchArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchArchive503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response SearchArchive503JSONResponse) VisitSearchArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchArchive504JSONResponse struct{ GatewayTimeoutJSONResponse }
+
+func (response SearchArchive504JSONResponse) VisitSearchArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(504)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportArchiveRequestObject struct {
+	AgentId AgentIdPath `json:"agentId"`
+	Params  ExportArchiveParams
+}
+
+type ExportArchiveResponseObject interface {
+	VisitExportArchiveResponse(w http.ResponseWriter) error
+}
+
+type ExportArchive200ResponseHeaders struct {
+	ContentDisposition string
+	XExportTruncated   string
+	XRequestId         RequestId
+}
+
+type ExportArchive200ApplicationxNdjsonResponse struct {
+	Body          io.Reader
+	Headers       ExportArchive200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportArchive200ApplicationxNdjsonResponse) VisitExportArchiveResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Export-Truncated", response.Headers.XExportTruncated, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Export-Truncated: %w", err)
+		}
+		w.Header().Set("X-Export-Truncated", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		// If w doesn't support flushing, fall back to io.Copy.
+		_, err := io.Copy(w, response.Body)
+		return err
+	}
+	// text/event-stream messages are typically small; use a
+	// modest buffer and flush after each chunk so clients see
+	// events immediately instead of waiting on OS buffering.
+	buf := make([]byte, 4096)
+	for {
+		n, err := response.Body.Read(buf)
+		if n > 0 {
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return writeErr
+			}
+			flusher.Flush()
+		}
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
+	}
+}
+
+type ExportArchive200TextcsvResponse struct {
+	Body          io.Reader
+	Headers       ExportArchive200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportArchive200TextcsvResponse) VisitExportArchiveResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Export-Truncated", response.Headers.XExportTruncated, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Export-Truncated: %w", err)
+		}
+		w.Header().Set("X-Export-Truncated", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportArchive400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ExportArchive400JSONResponse) VisitExportArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportArchive401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ExportArchive401JSONResponse) VisitExportArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportArchive403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ExportArchive403JSONResponse) VisitExportArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportArchive429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ExportArchive429JSONResponse) VisitExportArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportArchive500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ExportArchive500JSONResponse) VisitExportArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportArchive503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response ExportArchive503JSONResponse) VisitExportArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportArchive504JSONResponse struct{ GatewayTimeoutJSONResponse }
+
+func (response ExportArchive504JSONResponse) VisitExportArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(504)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -20953,6 +22432,535 @@ func (response UpdateSettings500JSONResponse) VisitUpdateSettingsResponse(w http
 	return err
 }
 
+type GetArchiveSettingsRequestObject struct {
+	Params GetArchiveSettingsParams
+}
+
+type GetArchiveSettingsResponseObject interface {
+	VisitGetArchiveSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetArchiveSettings200ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type GetArchiveSettings200JSONResponse struct {
+	Body    ArchiveSettings
+	Headers GetArchiveSettings200ResponseHeaders
+}
+
+func (response GetArchiveSettings200JSONResponse) VisitGetArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetArchiveSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetArchiveSettings401JSONResponse) VisitGetArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetArchiveSettings403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetArchiveSettings403JSONResponse) VisitGetArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetArchiveSettings429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetArchiveSettings429JSONResponse) VisitGetArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetArchiveSettings500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetArchiveSettings500JSONResponse) VisitGetArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetArchiveSettings503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetArchiveSettings503JSONResponse) VisitGetArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateArchiveSettingsRequestObject struct {
+	Params UpdateArchiveSettingsParams
+	Body   *UpdateArchiveSettingsJSONRequestBody
+}
+
+type UpdateArchiveSettingsResponseObject interface {
+	VisitUpdateArchiveSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateArchiveSettings200ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type UpdateArchiveSettings200JSONResponse struct {
+	Body    ArchiveSettings
+	Headers UpdateArchiveSettings200ResponseHeaders
+}
+
+func (response UpdateArchiveSettings200JSONResponse) VisitUpdateArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateArchiveSettings400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UpdateArchiveSettings400JSONResponse) VisitUpdateArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateArchiveSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UpdateArchiveSettings401JSONResponse) VisitUpdateArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateArchiveSettings403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response UpdateArchiveSettings403JSONResponse) VisitUpdateArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateArchiveSettings409JSONResponse struct{ ConflictJSONResponse }
+
+func (response UpdateArchiveSettings409JSONResponse) VisitUpdateArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateArchiveSettings429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response UpdateArchiveSettings429JSONResponse) VisitUpdateArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateArchiveSettings500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response UpdateArchiveSettings500JSONResponse) VisitUpdateArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateArchiveSettings503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response UpdateArchiveSettings503JSONResponse) VisitUpdateArchiveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeArchiveRequestObject struct {
+	Params PurgeArchiveParams
+}
+
+type PurgeArchiveResponseObject interface {
+	VisitPurgeArchiveResponse(w http.ResponseWriter) error
+}
+
+type PurgeArchive202ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type PurgeArchive202JSONResponse struct {
+	Body    ArchiveSettings
+	Headers PurgeArchive202ResponseHeaders
+}
+
+func (response PurgeArchive202JSONResponse) VisitPurgeArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeArchive400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PurgeArchive400JSONResponse) VisitPurgeArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeArchive401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PurgeArchive401JSONResponse) VisitPurgeArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeArchive403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response PurgeArchive403JSONResponse) VisitPurgeArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeArchive429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response PurgeArchive429JSONResponse) VisitPurgeArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeArchive500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response PurgeArchive500JSONResponse) VisitPurgeArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeArchive503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response PurgeArchive503JSONResponse) VisitPurgeArchiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetClientSettingsRequestObject struct {
 	Params GetClientSettingsParams
 }
@@ -23262,6 +25270,12 @@ type StrictServerInterface interface {
 	// UpdateAgent Change an agent
 	// (PATCH /agents/{agentId})
 	UpdateAgent(ctx context.Context, request UpdateAgentRequestObject) (UpdateAgentResponseObject, error)
+	// SearchArchive Search archived requests
+	// (GET /agents/{agentId}/archive/records)
+	SearchArchive(ctx context.Context, request SearchArchiveRequestObject) (SearchArchiveResponseObject, error)
+	// ExportArchive Export archived requests
+	// (GET /agents/{agentId}/archive/records/export)
+	ExportArchive(ctx context.Context, request ExportArchiveRequestObject) (ExportArchiveResponseObject, error)
 	// GetAgentHealth Agent health
 	// (GET /agents/{agentId}/health)
 	GetAgentHealth(ctx context.Context, request GetAgentHealthRequestObject) (GetAgentHealthResponseObject, error)
@@ -23451,6 +25465,15 @@ type StrictServerInterface interface {
 	// UpdateSettings Change runtime settings
 	// (PATCH /settings)
 	UpdateSettings(ctx context.Context, request UpdateSettingsRequestObject) (UpdateSettingsResponseObject, error)
+	// GetArchiveSettings Raw archive settings and state
+	// (GET /settings/archive)
+	GetArchiveSettings(ctx context.Context, request GetArchiveSettingsRequestObject) (GetArchiveSettingsResponseObject, error)
+	// UpdateArchiveSettings Change the raw archive
+	// (PATCH /settings/archive)
+	UpdateArchiveSettings(ctx context.Context, request UpdateArchiveSettingsRequestObject) (UpdateArchiveSettingsResponseObject, error)
+	// PurgeArchive Purge the raw archive
+	// (DELETE /settings/archive/records)
+	PurgeArchive(ctx context.Context, request PurgeArchiveRequestObject) (PurgeArchiveResponseObject, error)
 	// GetClientSettings Web client settings
 	// (GET /settings/client)
 	GetClientSettings(ctx context.Context, request GetClientSettingsRequestObject) (GetClientSettingsResponseObject, error)
@@ -23772,6 +25795,60 @@ func (sh *strictHandler) UpdateAgent(w http.ResponseWriter, r *http.Request, age
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAgentResponseObject); ok {
 		if err := validResponse.VisitUpdateAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchArchive operation middleware
+func (sh *strictHandler) SearchArchive(w http.ResponseWriter, r *http.Request, agentId AgentIdPath, params SearchArchiveParams) {
+	var request SearchArchiveRequestObject
+
+	request.AgentId = agentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchArchive(ctx, request.(SearchArchiveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchArchive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchArchiveResponseObject); ok {
+		if err := validResponse.VisitSearchArchiveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportArchive operation middleware
+func (sh *strictHandler) ExportArchive(w http.ResponseWriter, r *http.Request, agentId AgentIdPath, params ExportArchiveParams) {
+	var request ExportArchiveRequestObject
+
+	request.AgentId = agentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportArchive(ctx, request.(ExportArchiveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportArchive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportArchiveResponseObject); ok {
+		if err := validResponse.VisitExportArchiveResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -25562,6 +27639,91 @@ func (sh *strictHandler) UpdateSettings(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetArchiveSettings operation middleware
+func (sh *strictHandler) GetArchiveSettings(w http.ResponseWriter, r *http.Request, params GetArchiveSettingsParams) {
+	var request GetArchiveSettingsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetArchiveSettings(ctx, request.(GetArchiveSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetArchiveSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetArchiveSettingsResponseObject); ok {
+		if err := validResponse.VisitGetArchiveSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateArchiveSettings operation middleware
+func (sh *strictHandler) UpdateArchiveSettings(w http.ResponseWriter, r *http.Request, params UpdateArchiveSettingsParams) {
+	var request UpdateArchiveSettingsRequestObject
+
+	request.Params = params
+
+	var body UpdateArchiveSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateArchiveSettings(ctx, request.(UpdateArchiveSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateArchiveSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateArchiveSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateArchiveSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PurgeArchive operation middleware
+func (sh *strictHandler) PurgeArchive(w http.ResponseWriter, r *http.Request, params PurgeArchiveParams) {
+	var request PurgeArchiveRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PurgeArchive(ctx, request.(PurgeArchiveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PurgeArchive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PurgeArchiveResponseObject); ok {
+		if err := validResponse.VisitPurgeArchiveResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
