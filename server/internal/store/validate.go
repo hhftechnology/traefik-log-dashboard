@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // The checks below are shared so every engine accepts and refuses the same
@@ -98,6 +99,17 @@ func ValidateSetting(key string, value []byte) error {
 	}
 	if !json.Valid(value) {
 		return invalid("setting %q is not valid JSON", key)
+	}
+	return nil
+}
+
+// ValidateNewAdmin checks the first administrator before it is stored.
+func ValidateNewAdmin(in NewAdmin) error {
+	switch {
+	case strings.TrimSpace(in.Username) == "" || utf8.RuneCountInString(in.Username) > 128:
+		return invalid("username must be 1 to 128 characters")
+	case in.PasswordHash == "":
+		return invalid("password hash is empty")
 	}
 	return nil
 }

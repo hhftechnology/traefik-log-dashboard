@@ -156,9 +156,9 @@ came with. Operations list their error answers as references to
 | `bad_request`, `cursor_invalid` | 400 |
 | `validation_failed` | 400 or 422 |
 | `unauthorized` | 401 |
-| `forbidden` | 403 |
+| `forbidden`, `setup_required` | 403 |
 | `not_found` | 404 |
-| `conflict`, `cursor_expired` | 409 |
+| `conflict`, `cursor_expired`, `setup_completed` | 409 |
 | `rate_limited` | 429, with `Retry-After` |
 | `internal` | 500 |
 | `agent_unreachable`, `agent_incompatible` | 502 |
@@ -194,6 +194,14 @@ measured zero.
   directly.
 
 A public operation sets `security: []` and `x-permission: public`.
+
+**Setup.** A new installation has no accounts. Until the first administrator
+is created with `POST /setup` and the single-use setup token, every operation
+except `GET /health/live`, `GET /health/ready`, `GET /version`,
+`GET /settings/client` and `/setup` answers 403 `setup_required`, sign-in
+included. When the server cannot read its setup state those operations
+answer 503 `unavailable` instead. `GET /setup` tells a client whether setup
+is still required.
 
 **Permissions.** `x-permission` names what an operation needs, as
 `resource:action` (for example `system:read`). Every permission is declared in

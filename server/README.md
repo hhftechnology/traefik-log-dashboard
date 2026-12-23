@@ -24,9 +24,10 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | `GET /api/v1/health/live` | `200 {"status":"ok"}` while the process runs |
 | `GET /api/v1/health/ready` | `200` when every required check passes, else `503`, with each check's result |
 | `GET /api/v1/settings/client` | `200` with the web client settings, `no-store` |
-
+| `GET /api/v1/setup` | `200 {"required":true}` until the first administrator exists |
+| `POST /api/v1/setup` | creates the first administrator with the setup token; see "First administrator" |
 | `GET /api/v1/agents/{agentId}/logs/stream` | the agent's access log as server-sent events; see below |
-| Other v1 operations | `501 not_implemented`, `details.operation` names the route |
+| Other v1 operations | `403 setup_required` until setup completes, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
 
@@ -72,6 +73,7 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_AGENT_CONNECT_TIMEOUT` | none | `5s` | 100ms to 1m |
 | `DASHBOARD_STREAM_IDLE_TIMEOUT` | none | `30s` | 1s to 10m |
 | `DASHBOARD_STREAM_MAX_DURATION` | none | `30m` | 1s to 24h |
+| `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
 
 Logs are JSON lines on stdout. Keys that look like credentials
 (authorization, cookie, token, password, secret, api key) are written as
@@ -126,6 +128,41 @@ never opened and nothing is imported from it.
 
 Keep the state directory on local storage. SQLite in WAL mode does not
 work safely on a network file system.
+
+## First administrator
+
+A new installation has no accounts, and no visitor ever becomes an
+administrator by arriving first. Until the first administrator exists, every
+v1 operation except `GET /api/v1/health/live`, `GET /api/v1/health/ready`,
+`GET /api/v1/version`, `GET /api/v1/settings/client` and `/api/v1/setup`
+answers `403 setup_required`, sign-in and the log stream included. If the
+store is not open, those operations answer `503 unavailable` instead.
+
+Whoever controls the installation reads the single-use setup token and
+sends it once:
+
+1. On a start with setup not done, the server writes 32 random bytes,
+   base64url-encoded, to `setup-token` in the state directory with mode
+   `0600`, and logs only the file's path. A restart reuses the file, and
+   writes a new token only when the file is gone.
+2. For orchestrated installs, `DASHBOARD_SETUP_TOKEN_FILE` names a file
+   holding a token of your own (for example a mounted secret). No token is
+   generated then, and the server never changes or removes that file. A
+   missing or too short file stops the start with exit status 2.
+3. `POST /api/v1/setup` with `{"setupToken", "username", "password"}`
+   (password 12 to 1024 characters) creates the administrator. The token is
+   compared in constant time and is never read from the query string or
+   written to the log. Attempts are limited to 5 a minute per client address
+   and 20 a minute in all. The password is stored as an argon2id hash
+   (19 MiB, 2 iterations, 1 thread).
+4. The administrator and the completion are written in one store
+   transaction, so of many requests at once exactly one succeeds and the
+   others get `409 setup_completed`. The generated `setup-token` file is
+   then deleted; if deleting fails, the stored completion still refuses the
+   token. After setup no token is generated, and a leftover `setup-token`
+   is removed at start.
+
+Sign-in for the new administrator comes with local accounts and sessions.
 
 ## Log stream
 

@@ -57,6 +57,7 @@ func newApp(t *testing.T, cfg config.Config, opts ...Option) *App {
 	if err != nil {
 		t.Fatal(err)
 	}
+	a.UseSetup(setupDone{})
 	return a
 }
 
