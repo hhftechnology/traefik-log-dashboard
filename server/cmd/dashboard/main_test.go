@@ -139,3 +139,79 @@ func TestFreshInstallLogsCreated(t *testing.T) {
 		t.Fatalf("log %v", lines)
 	}
 }
+
+// checks collects registered readiness checks by name.
+type checks map[string]httpapi.CheckFunc
+
+func (c checks) register(n string, f httpapi.CheckFunc) { c[n] = f }
+
+// TestStoreOpensInStateDirBesideV3 starts next to a v3 dashboard.db: the
+// store opens in the v4 state directory, readiness passes and the v3 file
+// is left byte for byte as it was.
+func TestStoreOpensInStateDirBesideV3(t *testing.T) {
+	data := t.TempDir()
+	v3 := filepath.Join(data, "dashboard.db")
+	if err := os.WriteFile(v3, []byte("synthetic v3 database"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	c := checks{}
+	log, _ := newLog()
+	st, err := openState(ctx, options(data), c.register, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := openStore(ctx, st, c.register, log)
+	if s == nil {
+		t.Fatal("store not opened")
+	}
+	defer func() { _ = s.Close() }()
+	if err := c["store"](ctx); err != nil {
+		t.Fatalf("store check: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(data, "v4", "dashboard", "dashboard.db")); err != nil {
+		t.Fatalf("v4 database: %v", err)
+	}
+	if got, err := os.ReadFile(v3); err != nil || string(got) != "synthetic v3 database" {
+		t.Fatalf("v3 file changed: %q, %v", got, err)
+	}
+}
+
+// TestStoreIdentityMismatchFailsReadiness opens a store, then changes the
+// install ID in the marker: the next start keeps the database as it is and
+// reports the mismatch in readiness without a path.
+func TestStoreIdentityMismatchFailsReadiness(t *testing.T) {
+	data := t.TempDir()
+	ctx := context.Background()
+	log, _ := newLog()
+	st, err := openState(ctx, options(data), func(string, httpapi.CheckFunc) {}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := openStore(ctx, st, func(string, httpapi.CheckFunc) {}, log); s == nil {
+		t.Fatal("first open failed")
+	} else {
+		_ = s.Close()
+	}
+	st.Marker.InstallID = "ffffffffffffffffffffffffffffffff"
+	c := checks{}
+	if s := openStore(ctx, st, c.register, log); s != nil {
+		_ = s.Close()
+		t.Fatal("store opened for another install")
+	}
+	err = c["store"](ctx)
+	if err == nil || !strings.Contains(err.Error(), "identity") || strings.Contains(err.Error(), data) {
+		t.Fatalf("store check = %v", err)
+	}
+}
+
+func TestStoreWaitsForState(t *testing.T) {
+	c := checks{}
+	log, _ := newLog()
+	if s := openStore(context.Background(), nil, c.register, log); s != nil {
+		t.Fatal("store opened without a state directory")
+	}
+	if err := c["store"](context.Background()); err == nil {
+		t.Fatal("store check passed without a state directory")
+	}
+}

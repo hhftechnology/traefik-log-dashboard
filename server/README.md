@@ -95,6 +95,30 @@ wrong owner) or `state.json` is unreadable, the server keeps running but
 the problem. A damaged `state.json` is never replaced automatically: move
 it aside by hand once you have looked at it.
 
+## State store
+
+Once the state directory is ready, the server opens its SQLite database,
+`dashboard.db`, in that directory. It holds agents, each user's selected
+agent, alert destinations, rules with their parameters, delivery history,
+threshold state, metric snapshots and server settings. The v3 database is
+never opened and nothing is imported from it.
+
+- The database runs in WAL mode with foreign keys on, a 5 second busy
+  timeout and full sync. One connection writes; up to four read.
+- Schema changes are embedded in the binary and applied forward only, one
+  transaction each, at start. Two starts on the same directory take turns.
+- The first start records the install ID from `state.json` in the database
+  and writes `store.json` beside it. A later start refuses the database,
+  and leaves it as it is, when its install ID differs, when a newer release
+  has changed its schema, or when `store.json` says a database existed and
+  `dashboard.db` is gone. It never creates an empty database in its place.
+- When the store can't be opened, the server keeps running and
+  `GET /api/v1/health/ready` answers `503` with a `store` check that names
+  the problem without a path.
+
+Keep the state directory on local storage. SQLite in WAL mode does not
+work safely on a network file system.
+
 ## What happened to each v3 server setting
 
 | v3 setting or behaviour | v4 |
