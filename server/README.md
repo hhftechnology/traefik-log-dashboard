@@ -26,8 +26,12 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | `GET /api/v1/settings/client` | `200` with the web client settings, `no-store` |
 | `GET /api/v1/setup` | `200 {"required":true}` until the first administrator exists |
 | `POST /api/v1/setup` | creates the first administrator with the setup token; see "First administrator" |
+| `POST /api/v1/sessions` | signs in; see "Accounts and sign-in" |
+| `GET /api/v1/sessions`, `GET` and `DELETE /api/v1/sessions/current`, `DELETE /api/v1/sessions/{sessionId}` | the caller's sessions, sign-out and revocation |
+| `POST /api/v1/me/password` | changes the caller's password |
+| `GET` and `POST /api/v1/users`, `GET`, `PATCH` and `DELETE /api/v1/users/{userId}` | user administration, administrators only |
 | `GET /api/v1/agents/{agentId}/logs/stream` | the agent's access log as server-sent events; see below |
-| Other v1 operations | `403 setup_required` until setup completes, then `501 not_implemented` with `details.operation` naming the route |
+| Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
 
@@ -82,6 +86,9 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_DATABASE_STATEMENT_TIMEOUT` | none | `30s` | 1s to 1h |
 | `DASHBOARD_DATABASE_STARTUP_TIMEOUT` | none | `60s` | 1s to 1h; how long the start retries an unreachable database |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
+| `DASHBOARD_SESSION_IDLE_TIMEOUT` | none | `12h` | 5m to 30 days, at most `DASHBOARD_SESSION_MAX_AGE`; a session not used this long ends |
+| `DASHBOARD_SESSION_MAX_AGE` | none | `720h` (30 days) | 1h to 8760h; a session ends this long after sign-in |
+| `DASHBOARD_COOKIE_SECURE` | none | `auto` | `auto` (Secure over HTTPS, seen on the connection or in `X-Forwarded-Proto`), `always`, `never` |
 
 Logs are JSON lines on stdout. Keys that look like credentials
 (authorization, cookie, token, password, secret, api key) are written as
@@ -197,7 +204,8 @@ sends it once:
    generated then, and the server never changes or removes that file. A
    missing or too short file stops the start with exit status 2.
 3. `POST /api/v1/setup` with `{"setupToken", "username", "password"}`
-   (password 12 to 1024 characters) creates the administrator. The token is
+   (password at least 15 characters and at most 1024 bytes) creates the
+   administrator. The token is
    compared in constant time and is never read from the query string or
    written to the log. Attempts are limited to 5 a minute per client address
    and 20 a minute in all. The password is stored as an argon2id hash
@@ -209,7 +217,56 @@ sends it once:
    token. After setup no token is generated, and a leftover `setup-token`
    is removed at start.
 
-Sign-in for the new administrator comes with local accounts and sessions.
+The administrator then signs in as "Accounts and sign-in" describes.
+
+## Accounts and sign-in
+
+Once setup is done, every operation except the probes, the version, client
+settings, setup and sign-in needs a signed-in session and answers
+`401 unauthorized` without one. Authenticated answers carry
+`Cache-Control: no-store`.
+
+- **Sign-in**: `POST /api/v1/sessions` with `{"username", "password"}`. An
+  unknown user, a wrong password and a disabled account all get the same
+  `401`, and an unknown user costs the same password check. Attempts are
+  limited to 10 a minute per client network (the /24 of an IPv4 address,
+  the /48 of an IPv6 one) and 5 a minute per username; from the third
+  failure in a row for one username each failed answer waits 250 ms,
+  doubling up to 4 s. Behind a reverse proxy every caller shares the
+  proxy's network until trusted proxies are configurable. The log names
+  the client network of a refused sign-in, never the username.
+- **Sessions**: sign-in sets a cookie holding a 256-bit random secret. The
+  store keeps only its SHA-256, with the user, the client network and the
+  user agent. A session ends after `DASHBOARD_SESSION_IDLE_TIMEOUT` unused
+  (use is recorded at most once a minute) or `DASHBOARD_SESSION_MAX_AGE`
+  after sign-in. A new sign-in ends the session the browser came with.
+  Ended sessions are deleted a day later.
+- **Cookie**: `tld_session`, `HttpOnly`, `SameSite=Lax`, `Path` set to the
+  base path, kept by the browser until the session's maximum age. Over
+  HTTPS it is `Secure`, and at the root it is named `__Host-tld_session`,
+  which browsers only accept from the site itself over HTTPS.
+- **Cross-site requests**: a request that changes state and comes from a
+  browser on another origin (by `Sec-Fetch-Site` or `Origin`) answers
+  `403 forbidden`. Tools that send neither header are not affected.
+- **Passwords**: at least 15 characters (8 once authenticator codes exist
+  for the account) and at most 1024 bytes, with no rules on character
+  kinds. They are stored as argon2id hashes (19 MiB, 2 iterations, 1
+  thread), at most 2 to 4 computed at once; a hash stored with other
+  settings is redone at the next sign-in. `POST /api/v1/me/password` with
+  `{"currentPassword", "newPassword"}` changes the caller's password and
+  ends the caller's other sessions.
+- **Users**: administrators list, create, change, disable and delete users
+  under `/api/v1/users`. A new user is a `viewer` unless a role is given.
+  Agent access and extra grants come with roles and permissions; until
+  then administrators see every agent and other users none, and a request
+  that sets either answers `422`. Changing a user's password or role, or
+  disabling it, ends all of its sessions. The last enabled administrator
+  can't be demoted, disabled or deleted (`409 conflict`).
+- **Recovery**: with access to the installation, run
+  `dashboard admin reset-password --user NAME` with the server's
+  environment (for example `docker exec` into the container). It prints a
+  new random password once and ends all of that user's sessions. It is
+  never served over HTTP.
 
 ## Log stream
 
@@ -218,10 +275,10 @@ one agent set with `DASHBOARD_AGENT_URL`. The agent registry will replace
 these single-agent settings with any number of agents, and will read the v3
 names (`AGENT_API_URL` and the rest) then.
 
-- **Sign-in**: the caller must be signed in. A release build has no sign-in
-  method yet, so it answers every stream request with `401 unauthorized`.
-  The tests sign in with a disposable identity from `internal/testauth`,
-  which is compiled only with `-tags testauth`; `TestReleaseBuildHasNoTestAuth`
+- **Sign-in**: the caller must be signed in with a session; without one the
+  stream answers `401 unauthorized`. The stream tests sign in with a
+  disposable identity from `internal/testauth`, which is compiled only
+  with `-tags testauth`; `TestReleaseBuildHasNoTestAuth`
   checks that a release binary does not contain it.
 - **Events**: `log`, `checkpoint`, `end` and `error` as `api/events/`
   defines them. Each stream opens one request to the agent and translates

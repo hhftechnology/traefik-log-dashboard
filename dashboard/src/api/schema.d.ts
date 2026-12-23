@@ -272,6 +272,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the caller's password
+         * @description Checks the current password, sets the new one and ends the caller's other sessions; the session of this request stays. A wrong current password answers 422 with details.field currentPassword; a new password outside the server's policy (at least 15 characters while the account has no authenticator) answers 422 with details.field newPassword. Rate limited per client and per account.
+         */
+        post: operations["changeOwnPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents": {
         parameters: {
             query?: never;
@@ -1351,6 +1371,11 @@ export interface components {
             password: string;
             /** @description Authenticator code; required when the account has one. */
             totpCode?: string;
+        };
+        PasswordChange: {
+            currentPassword: string;
+            /** @description New password. The server's policy can ask for more than the schema's floor: at least 15 characters while the account has no authenticator, and at most 1024 bytes. */
+            newPassword: string;
         };
         SessionUser: {
             id: components["schemas"]["Id"];
@@ -3204,6 +3229,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AgentSelection"];
                 };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    changeOwnPassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description The password is changed and the caller's other sessions are ended. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
