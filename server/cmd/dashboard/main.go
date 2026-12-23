@@ -8,7 +8,9 @@
 // DASHBOARD_SHUTDOWN_TIMEOUT.
 //
 // "dashboard backup" and "dashboard restore" back up and restore the v4
-// state instead of serving (see backup.go).
+// state instead of serving (see backup.go); "dashboard healthcheck" and
+// "dashboard version" probe the running server and print the build (see
+// subcommands.go).
 package main
 
 import (
@@ -33,6 +35,9 @@ import (
 func main() {
 	if code, ok := runCommand(os.Args[1:], os.LookupEnv, os.Stdout, os.Stderr); ok {
 		os.Exit(code)
+	}
+	if len(os.Args) > 1 {
+		os.Exit(subcommand(os.Args[1:], os.Stdout, os.Stderr))
 	}
 	os.Exit(run())
 }
