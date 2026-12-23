@@ -1,0 +1,24 @@
+{
+  "description": "Exchange the app's sign-in code: the verifier is malformed.",
+  "requestValid": false,
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/mobile/exchange",
+    "body": {
+      "appCode": "c3ludGhldGljLWFwcC1jb2RlLTAwMDEtc3ludGhldGk",
+      "appVerifier": "short",
+      "deviceName": "Example phone"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "validation_failed",
+      "message": "The body is not valid.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "field": "appVerifier"
+      }
+    }
+  }
+}

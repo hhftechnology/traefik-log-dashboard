@@ -14,7 +14,8 @@
 #        x-permission or x-timeout-class, or a malformed value in one of them;
 #      - a public operation (x-permission: public) names a security scheme, or
 #        a protected one has an empty security list;
-#      - an operation does not answer 500, or a protected one does not answer
+#      - an operation has no 2xx or 3xx answer (redocly's 2xx rule is off for
+#        the redirect-only operations), does not answer 500, or a protected one does not answer
 #        401 and 403;
 #      - an error response (4XX or 5XX) is not a $ref into
 #        #/components/responses;
@@ -195,6 +196,8 @@ for path, item in (doc.get("paths") or {}).items():
         responses = op.get("responses", {})
         if "500" not in responses:
             problems.append(f"{where}: does not answer 500")
+        if not any(str(code)[0] in "23" for code in responses):
+            problems.append(f"{where}: has no success (2xx) or redirect (3xx) answer")
         if not public:
             for status in ("401", "403"):
                 if status not in responses:

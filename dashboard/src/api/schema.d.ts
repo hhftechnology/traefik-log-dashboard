@@ -176,6 +176,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign-in methods
+         * @description Which sign-in methods the server offers, for the sign-in screen. Local accounts always work, also while the OpenID Connect provider can't be reached. oidc.enabled is true when an issuer is configured; oidc.available is false until the provider's discovery document has been read, and the server keeps retrying in the background. Public.
+         */
+        get: operations["getAuthMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start OpenID Connect sign-in
+         * @description Opened in the browser, never fetched: redirects to the configured OpenID Connect provider with a fresh state, nonce and PKCE (S256) challenge, which the server keeps for 10 minutes, and sets a short-lived cookie that ties the sign-in to this browser. client=web (the default) returns to returnTo, a path under the dashboard's base path. client=mobile runs the same flow in the system browser for the mobile app: appChallenge is the app's own S256 PKCE challenge and redirect one of the app redirects the server allows; the app gets a single-use code to exchange with exchangeMobileCode. intent=link binds the provider account to the signed-in user instead of signing in, and needs a session. 404 when OpenID Connect is not configured, 503 while the provider can't be reached.
+         */
+        get: operations["startOidcSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * OpenID Connect callback
+         * @description The redirect URI registered at the provider, which sends the browser here. The sign-in state is used once and must come with the cookie startOidcSignIn set. The ID token must name the configured issuer and client, be unexpired, carry the nonce and a valid signature; the account is found by issuer and subject, never by email. A web sign-in sets the session cookie and redirects to returnTo; a mobile one redirects to the app with app_code (single use, 60 seconds) and appState. A refusal redirects there too, with oidc_error (web) or error (app) set to access_denied, not_linked, link_conflict or sign_in_failed. An unknown or used state answers 400.
+         */
+        get: operations["finishOidcSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out, also at the provider
+         * @description Ends the current session and clears the cookie, like deleteCurrentSession, and returns where to send the browser to end the provider's session too: the provider's end-session endpoint with client_id and the dashboard's post-logout redirect, or null when the user has no provider account or the provider has no end-session endpoint.
+         */
+        post: operations["signOutOidc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/mobile/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange the app's sign-in code
+         * @description The mobile app sends the app_code it received, the PKCE verifier of the appChallenge it started with and a device name, and gets a device session. The code works once, within 60 seconds, and only with the matching verifier; anything else answers the same 401. The token is shown only here. Rate limited per client.
+         */
+        post: operations["exchangeMobileCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -1402,6 +1502,36 @@ export interface components {
         };
         SessionList: {
             items: components["schemas"]["Session"][];
+        };
+        AuthMethods: {
+            /** @description Local username and password sign-in; always true. */
+            local: boolean;
+            oidc: {
+                /** @description An OpenID Connect provider is configured. */
+                enabled: boolean;
+                /** @description The provider's discovery document has been read, so sign-in can start. */
+                available: boolean;
+            };
+        };
+        SignOutResult: {
+            /**
+             * Format: uri
+             * @description Where to send the browser to end the provider's session; null when there is nothing to end there.
+             */
+            redirectUrl: string | null;
+        };
+        MobileExchange: {
+            /** @description The code the callback gave the app. */
+            appCode: string;
+            /** @description The PKCE verifier whose S256 challenge started the sign-in. */
+            appVerifier: string;
+            /** @description Name of the device, shown in the user's session list. */
+            deviceName: string;
+        };
+        MobileSession: {
+            /** @description The device session's secret, shown once. Only its SHA-256 is stored. */
+            readonly token: string;
+            session: components["schemas"]["Session"];
         };
         User: {
             id: components["schemas"]["Id"];
@@ -2656,6 +2786,8 @@ export interface components {
         SetSessionCookie: string;
         /** @description Expires the session cookie. */
         ClearSessionCookie: string;
+        /** @description Where the browser goes next. */
+        Location: string;
         /** @description attachment, with a file name built from the agent and the interval. */
         ContentDisposition: string;
     };
@@ -2971,6 +3103,168 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAuthMethods: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sign-in methods. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMethods"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startOidcSignIn: {
+        parameters: {
+            query?: {
+                client?: "web" | "mobile";
+                intent?: "sign-in" | "link";
+                /** @description Path under the base path to open after a web sign-in; the base path itself by default. */
+                returnTo?: string;
+                /** @description The app's PKCE challenge, the base64url SHA-256 of its verifier. Required for client=mobile. */
+                appChallenge?: string;
+                /** @description The app redirect to return to, exactly as configured. Required for client=mobile. */
+                redirect?: string;
+                /** @description An opaque value the app gets back with its code. */
+                appState?: string;
+            };
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the provider's authorization endpoint. */
+            302: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    finishOidcSignIn: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                error?: string;
+                error_description?: string;
+                iss?: string;
+            };
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to returnTo, or to the app redirect. */
+            302: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    signOutOidc: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    "Set-Cookie": components["headers"]["ClearSessionCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignOutResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    exchangeMobileCode: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MobileExchange"];
+            };
+        };
+        responses: {
+            /** @description A device session for the app. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobileSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];

@@ -1,0 +1,17 @@
+{
+  "description": "OpenID Connect callback: signed in, back to the dashboard.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/auth/oidc/callback",
+    "query": {
+      "state": "synthetic-state-0001",
+      "code": "synthetic-code-0001"
+    },
+    "headers": {
+      "Cookie": "tld_oidc=synthetic-binding-0001"
+    }
+  },
+  "response": {
+    "status": 302
+  }
+}
