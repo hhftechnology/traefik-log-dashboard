@@ -136,7 +136,7 @@ types when they are rebuilt, and each file is deleted once nothing imports it.
 
 | Export | Replacement | Notes |
 | --- | --- | --- |
-| `HistoricalConfig` | retire | Retention is server configuration and is not edited through the web API in v4. |
+| `HistoricalConfig` | type `RetentionSettings` | Read with `getRetentionSettings` and changed with `updateRetentionSettings`: how long minute, hour and day summaries are kept (#212). |
 | `HistoricalDataEntry` | type `TrafficMetrics` | Stored history is read through the metric operations with `from`, `to` and `bucketMs`. |
 | `HistoricalDataQuery` | operation `getTrafficMetrics` | Query parameters `agentId`, `from`, `to`, `bucketMs` and `top`. |
 | `HistoricalMetrics` | type `TrafficMetrics` | |

@@ -1,0 +1,19 @@
+{
+  "description": "Change summary retention: no session or API token.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/settings/retention",
+    "body": {
+      "minuteRetentionMs": 172800000,
+      "hourRetentionMs": 2592000000
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

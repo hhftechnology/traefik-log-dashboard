@@ -1,0 +1,26 @@
+{
+  "description": "Summary retention: no summaries are stored yet, so every oldest time is null.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/settings/retention",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "minuteRetentionMs": 604800000,
+      "hourRetentionMs": 7776000000,
+      "dayRetentionMs": 31536000000,
+      "fixed": [
+        "dayRetentionMs"
+      ],
+      "oldest": {
+        "minute": null,
+        "hour": null,
+        "day": null
+      }
+    }
+  }
+}

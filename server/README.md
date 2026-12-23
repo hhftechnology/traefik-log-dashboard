@@ -33,6 +33,7 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | `GET /api/v1/auth/methods`, `GET /api/v1/auth/oidc/start`, `GET /api/v1/auth/oidc/callback`, `POST /api/v1/auth/oidc/sign-out`, `POST /api/v1/auth/mobile/exchange` | OpenID Connect sign-in; see "OpenID Connect sign-in" |
 | `GET /api/v1/agents/{agentId}/logs/stream` | the agent's access log as server-sent events; see below |
 | `GET /api/v1/overview`, `GET /api/v1/metrics/traffic`, `GET /api/v1/metrics/clients` | totals, series and top lists from stored summaries; see "Summaries" |
+| `GET` and `PATCH /api/v1/settings/retention` | how long summaries are kept, administrators only; see "Summaries" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
@@ -87,6 +88,9 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_DATABASE_CONNECT_TIMEOUT` | none | `10s` | 1s to 5m, per connection attempt |
 | `DASHBOARD_DATABASE_STATEMENT_TIMEOUT` | none | `30s` | 1s to 1h |
 | `DASHBOARD_DATABASE_STARTUP_TIMEOUT` | none | `60s` | 1s to 1h; how long the start retries an unreachable database |
+| `DASHBOARD_RETENTION_MINUTE` | none | unset (`7d`) | `1h` to `90d`, as whole days (`7d`) or a Go duration (`36h`); fixes how long minute summaries are kept |
+| `DASHBOARD_RETENTION_HOUR` | none | unset (`90d`) | `1d` to `730d`; hour summaries |
+| `DASHBOARD_RETENTION_DAY` | none | unset (`365d`) | `1d` to `3650d`; day summaries |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
 | `DASHBOARD_SESSION_IDLE_TIMEOUT` | none | `12h` | 5m to 30 days, at most `DASHBOARD_SESSION_MAX_AGE`; a session not used this long ends |
 | `DASHBOARD_SESSION_MAX_AGE` | none | `720h` (30 days) | 1h to 8760h; a session ends this long after sign-in |
@@ -390,7 +394,27 @@ curl or Googlebot.
   request counted as other, because summaries keep no addresses.
 - **Size**: a minute row of a busy agent is about 28 to 31 KB, most of it
   the paths list (measured at 100, 1,000 and 10,000 requests per second with
-  20,000 distinct paths). Retention of old rows comes with a later release.
+  20,000 distinct paths); PostgreSQL compresses it to about 11 to 13 KB.
+- **Retention** (#212): minute rows are kept 7 days, hour rows 90 and day
+  rows 365 by default. An administrator changes this with
+  `PATCH /api/v1/settings/retention`; a `DASHBOARD_RETENTION_` variable
+  fixes its value instead (the API then answers 409 for it). Minute rows
+  can't be kept longer than hour rows, nor hour rows longer than day rows.
+  Every 10 minutes, starting a minute after start, old rows are deleted in
+  batches of 500 with a 50 ms pause between them: minute rows before the
+  whole hour of the cutoff, hour and day rows before its UTC day, and
+  coverage as long as day rows. A minute or hour row goes only while the
+  wider row holding its counts exists, so hour and day totals never change.
+  A stopped cycle resumes at the agent it was on. A change takes effect at
+  the next cycle. `GET /api/v1/settings/retention` reports from when each
+  level holds data, and a read whose interval starts before a level's
+  cutoff reads the next wider level, with buckets at least that wide; the
+  answer's `interval.granularity` names the level read.
+- **Disk use**: measured over two agents with the defaults, the minute rows
+  dominate: about 84 MB a day on SQLite and 32 to 38 MB on PostgreSQL at
+  100 and 1,000 requests per second with 20,000 distinct paths, so about
+  750 MB on SQLite and 400 to 450 MB on PostgreSQL in steady state. Fewer
+  distinct paths make rows much smaller. Plan the volume for backups too.
 
 ## Log stream
 

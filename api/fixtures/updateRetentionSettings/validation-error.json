@@ -1,0 +1,25 @@
+{
+  "description": "Change summary retention: minute rows kept longer than hour rows are refused.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/settings/retention",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "minuteRetentionMs": 2678400000,
+      "hourRetentionMs": 2592000000
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "error": "validation_failed",
+      "message": "Minute rows can't be kept longer than hour rows, nor hour rows longer than day rows.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "field": "minuteRetentionMs"
+      }
+    }
+  }
+}
