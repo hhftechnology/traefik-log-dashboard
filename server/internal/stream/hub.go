@@ -184,9 +184,15 @@ type SubscribeOptions struct {
 	from *cursor
 	// issued is false for a cursor this process did not sign.
 	issued bool
-	// Durable marks the ingest subscriber (T12.1): it keeps the hub open
-	// and survives agent errors that end the others.
+	// Durable marks the ingest subscriber: it keeps the hub open and
+	// survives agent errors that end the others.
 	Durable bool
+	// AgentCursor is the agent cursor a durable subscriber resumes after.
+	// A hub this subscription starts opens the agent's stream there; on a
+	// hub already running the subscriber starts after the held event with
+	// that cursor, or at the oldest held event with its position reported
+	// as expired when none has it.
+	AgentCursor string
 }
 
 // Subscribe joins the agent's hub, starting it when needed. It waits for
@@ -206,10 +212,12 @@ func (hs *Hubs) Subscribe(ctx context.Context, a *Agent, so SubscribeOptions) (*
 	if h != nil && h.agent != a {
 		replaced = h
 	}
+	started := false
 	if h == nil || replaced != nil || h.isClosed() {
-		h = hs.start(a)
+		h = hs.start(a, so.AgentCursor)
+		started = true
 	}
-	s := h.add(so)
+	s := h.add(so, started)
 	hs.mu.Unlock()
 	if replaced != nil {
 		replaced.stop(ErrAgentRemoved)
@@ -231,8 +239,9 @@ func (hs *Hubs) Subscribe(ctx context.Context, a *Agent, so SubscribeOptions) (*
 	return s, nil
 }
 
-// start creates and runs a hub. hs.mu is held.
-func (hs *Hubs) start(a *Agent) *hub {
+// start creates and runs a hub that opens the agent's stream after resume
+// ("" for its live end). hs.mu is held.
+func (hs *Hubs) start(a *Agent, resume string) *hub {
 	var e [8]byte
 	_, _ = rand.Read(e[:])
 	ctx, cancel := context.WithCancel(context.Background())
@@ -259,7 +268,7 @@ func (hs *Hubs) start(a *Agent) *hub {
 	}()
 	go func() {
 		defer hs.wg.Done()
-		h.run(ctx)
+		h.run(ctx, resume)
 	}()
 	return h
 }
@@ -285,8 +294,14 @@ type event struct {
 	reason string     // gap reason
 	source *logSource // log source, for gap reports
 	at     string     // record time of a log event, "" when unknown
-	size   int
-	cum    uint64 // bytes of every event up to this one
+	// cursor is the agent cursor after a log or checkpoint event, "" when
+	// the agent sent none; offset and recordAt locate a log event's offset
+	// and record for durable readers.
+	cursor   string
+	offset   int64
+	recordAt int
+	size     int
+	cum      uint64 // bytes of every event up to this one
 }
 
 type logSource struct {
@@ -325,8 +340,9 @@ type hub struct {
 	reconnects uint64
 }
 
-// add registers a subscriber and sets where it starts. hs.mu is held.
-func (h *hub) add(so SubscribeOptions) *Subscriber {
+// add registers a subscriber and sets where it starts; started says this
+// subscription started the hub. hs.mu is held.
+func (h *hub) add(so SubscribeOptions, started bool) *Subscriber {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.grace != nil {
@@ -334,6 +350,20 @@ func (h *hub) add(so SubscribeOptions) *Subscriber {
 		h.grace = nil
 	}
 	s := &Subscriber{h: h, durable: so.Durable, wake: make(chan struct{}, 1), done: make(chan struct{}), next: h.last + 1}
+	switch c := so.AgentCursor; {
+	case started:
+	case c == "" && so.Durable:
+		// A durable reader with no position yet takes everything held.
+		s.next = h.first
+	case c != "":
+		s.next, s.expired = h.first, true
+		for seq := h.last; seq >= h.first && seq > 0; seq-- {
+			if h.at(seq).cursor == c {
+				s.next, s.expired = seq+1, false
+				break
+			}
+		}
+	}
 	if c := so.from; c != nil {
 		switch {
 		case so.issued && c.epoch == h.epoch && c.seq+1 >= h.first && c.seq <= h.last:
@@ -481,12 +511,11 @@ type errAgentEnded struct{ retry time.Duration }
 
 func (e errAgentEnded) Error() string { return "the agent ended the stream" }
 
-// run keeps one agent connection open until the hub stops, reconnecting
-// from the last agent cursor with backoff.
-func (h *hub) run(ctx context.Context) {
+// run keeps one agent connection open until the hub stops, opening it after
+// resume and reconnecting from the last agent cursor with backoff.
+func (h *hub) run(ctx context.Context, resume string) {
 	o := h.hs.o
 	bo := agentclient.Backoff{Min: o.MinBackoff, Max: o.MaxBackoff, Rand: o.Rand}
-	var resume string
 	defer func() {
 		h.setState(false, ErrShutdown)
 		h.mu.Lock()
@@ -612,9 +641,10 @@ func (h *hub) read(src frameSource, resume string) (string, bool, error) {
 			if err != nil {
 				return resume, got, err
 			}
+			ev.cursor = f.ID
 			h.append(ev)
 		case "checkpoint":
-			h.append(event{kind: kindCheckpoint})
+			h.append(event{kind: kindCheckpoint, cursor: f.ID})
 		case "gap":
 			ev, err := upstreamGap(f.Data)
 			if err != nil {
@@ -672,11 +702,12 @@ func (h *hub) logEvent(data string) (event, error) {
 	b.WriteString(`,"offset":`)
 	b.WriteString(strconv.FormatInt(*l.Offset, 10))
 	b.WriteString(`,"record":`)
+	recordAt := b.Len()
 	if err := json.Compact(&b, l.Record); err != nil {
 		return event{}, errBadEvent
 	}
 	b.WriteByte('}')
-	ev := event{kind: kindLog, body: b.Bytes(), source: l.Source}
+	ev := event{kind: kindLog, body: b.Bytes(), source: l.Source, offset: *l.Offset, recordAt: recordAt}
 	if ts.Timestamp != nil {
 		ev.at = *ts.Timestamp
 	}

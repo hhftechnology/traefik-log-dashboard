@@ -57,13 +57,14 @@ type Store interface {
 	Snapshots() Snapshots
 	Settings() Settings
 	Setup() Setup
+	Ingest() Ingest
 	// Engine names the engine, such as "sqlite".
 	Engine() string
 	// Ping reports whether the store can serve requests.
 	Ping(ctx context.Context) error
 	Close() error
 	// contract extension point: the rest of accounts, permissions,
-	// credentials and sessions (T09), ingest progress and summaries (T12) and the delivery
+	// credentials and sessions (T09), summaries (T12) and the delivery
 	// outbox (T13) add their own interfaces here.
 }
 

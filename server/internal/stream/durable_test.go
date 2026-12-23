@@ -1,0 +1,144 @@
+package stream
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
+)
+
+// readAll reads a subscriber's items until want records arrived.
+func readAll(t *testing.T, s *Subscriber, want int) []Item {
+	t.Helper()
+	var out []Item
+	buf := make([]Item, 64)
+	deadline := time.After(5 * time.Second)
+	records := 0
+	for records < want {
+		for _, it := range s.ReadItems(buf) {
+			if it.Kind == ItemRecord {
+				records++
+			}
+			out = append(out, it)
+		}
+		if records >= want {
+			break
+		}
+		select {
+		case <-s.Wake():
+		case <-deadline:
+			t.Fatalf("read %d of %d records: %+v", records, want, out)
+		}
+	}
+	return out
+}
+
+func records(items []Item) []Item {
+	var out []Item
+	for _, it := range items {
+		if it.Kind == ItemRecord {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// A durable reader that starts the hub opens the agent's stream after its
+// agent cursor; on a running hub it starts after the held event with that
+// cursor, or at the oldest held event with a cursor_expired gap.
+func TestDurableResumeFromAgentCursor(t *testing.T) {
+	frames := make(chan agentclient.Frame, 16)
+	var mu sync.Mutex
+	var resumes []string
+	open := func(ctx context.Context, resume string, _ int) (frameSource, error) {
+		mu.Lock()
+		resumes = append(resumes, resume)
+		mu.Unlock()
+		return &chanSource{ctx: ctx, frames: frames}, nil
+	}
+	hs, a := newTestHubs(t, HubOptions{}, open)
+	d, err := hs.Subscribe(t.Context(), a, SubscribeOptions{Durable: true, AgentCursor: "ac-7"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for n := 8; n <= 10; n++ {
+		send(t, frames, logFrame(n))
+	}
+	got := records(readAll(t, d, 3))
+	if got[0].AgentCursor != "ac-8" || got[0].Source.ID == "" || got[0].Offset < 0 || len(got[0].Record) == 0 || got[0].Record[0] != '{' {
+		t.Fatalf("first record = %+v", got[0])
+	}
+	mu.Lock()
+	if len(resumes) != 1 || resumes[0] != "ac-7" {
+		t.Fatalf("hub opened the agent stream after %q, want ac-7", resumes)
+	}
+	mu.Unlock()
+
+	// The hub runs; a second durable reader finds ac-8 among held events.
+	d2, err := hs.Subscribe(t.Context(), a, SubscribeOptions{Durable: true, AgentCursor: "ac-8"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d2.Close()
+	if got := records(readAll(t, d2, 2)); got[0].AgentCursor != "ac-9" || got[1].AgentCursor != "ac-10" {
+		t.Fatalf("resumed records = %+v", got)
+	}
+	// A cursor the hub no longer holds: gap first, then everything held.
+	d3, err := hs.Subscribe(t.Context(), a, SubscribeOptions{Durable: true, AgentCursor: "ac-2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d3.Close()
+	items := readAll(t, d3, 3)
+	if items[0].Kind != ItemGap || items[0].GapReason != "cursor_expired" {
+		t.Fatalf("first item = %+v, want a cursor_expired gap", items[0])
+	}
+	if got := records(items); got[0].AgentCursor != "ac-8" {
+		t.Fatalf("records after the gap start at %q, want ac-8", got[0].AgentCursor)
+	}
+	// A durable reader with no position takes everything held.
+	d4, err := hs.Subscribe(t.Context(), a, SubscribeOptions{Durable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d4.Close()
+	if got := records(readAll(t, d4, 3)); got[0].AgentCursor != "ac-8" {
+		t.Fatalf("records start at %q, want ac-8", got[0].AgentCursor)
+	}
+}
+
+// A durable reader that falls behind gets a buffer_overflow gap and is
+// never ended for being slow.
+func TestDurableOverflowIsAGap(t *testing.T) {
+	frames := make(chan agentclient.Frame, 64)
+	hs, a := newTestHubs(t, HubOptions{ReplayEvents: 8, BufferEvents: 4}, feed(frames))
+	d, err := hs.Subscribe(t.Context(), a, SubscribeOptions{Durable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	buf := make([]Item, 16)
+	for round := range 3 {
+		for n := 1; n <= 6; n++ {
+			send(t, frames, logFrame(round*10+n))
+		}
+		ok := false
+		for i := 0; i < 200 && !ok; i++ {
+			for _, it := range d.ReadItems(buf) {
+				ok = ok || it.Kind == ItemGap && it.GapReason == "buffer_overflow"
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		if !ok {
+			t.Fatalf("round %d: no buffer_overflow gap", round)
+		}
+		select {
+		case <-d.Done():
+			t.Fatalf("round %d: durable reader ended: %v", round, d.Err())
+		default:
+		}
+	}
+}
