@@ -31,6 +31,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/ingest"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/logging"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -135,8 +136,17 @@ func run() int {
 		}
 		// Every registered agent is ingested from start to shutdown, with
 		// or without a browser open.
-		// Summaries are written in each batch's transaction.
-		a.StartIngest(s.Ingest(), app.SummarySink(s))
+		// Summaries are written in each batch's transaction, and so is the
+		// opt-in raw archive, after them.
+		sinks := []ingest.Sink{app.SummarySink(s)}
+		if archived, err := a.StartArchive(ctx, s, st.Dir); err != nil {
+			// Without the archive, analytics and live viewing go on; its
+			// operations answer 503.
+			log.Error("raw archive is not ready", "err", err)
+		} else {
+			sinks = append(sinks, archived)
+		}
+		a.StartIngest(s.Ingest(), sinks...)
 		a.UseSummaries(s)
 		// Summaries older than the retention are pruned in short batches.
 		a.StartPruning(s)

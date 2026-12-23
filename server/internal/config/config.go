@@ -175,6 +175,7 @@ type Config struct {
 	agent               AgentSettings
 	store               StoreSettings
 	retention           RetentionSettings
+	archive             ArchiveSettings
 	ui                  UISettings
 	warnings            []string
 }
@@ -205,6 +206,28 @@ var RetentionBounds = [3][2]time.Duration{
 
 // Retention is the summary retention the environment fixes.
 func (c Config) Retention() RetentionSettings { return c.retention }
+
+// ArchiveSettings are the raw archive values the environment sets
+// (DASHBOARD_ARCHIVE_ENABLED, _MAX_AGE and _MAX_BYTES). Unset means not
+// fixed: the value then comes from the settings an administrator saved, or
+// the default (off, 3 days, 1 GiB). A value set here cannot be changed
+// through the API.
+type ArchiveSettings struct {
+	Enabled  *bool
+	MaxAge   time.Duration
+	MaxBytes int64
+}
+
+// Bounds of the archive variables; they match the archive package's.
+const (
+	ArchiveMinAge   = time.Hour
+	ArchiveMaxAge   = 7 * 24 * time.Hour
+	ArchiveMinBytes = 16 << 20
+	ArchiveMaxBytes = 1 << 40
+)
+
+// Archive is the raw archive configuration the environment fixes.
+func (c Config) Archive() ArchiveSettings { return c.archive }
 
 // ListenAddr is the host:port the server binds, ":3000" by default.
 func (c Config) ListenAddr() string { return c.listenAddr }
@@ -441,6 +464,58 @@ func (l *loader) retention() RetentionSettings {
 		l.fail(names[1], eff[1].String(), "want at most the day retention (%s)", eff[2])
 	}
 	return r
+}
+
+// archive reads the raw archive variables.
+func (l *loader) archive() ArchiveSettings {
+	var a ArchiveSettings
+	if v, from, ok := l.lookup("DASHBOARD_ARCHIVE_ENABLED"); ok {
+		switch strings.ToLower(v) {
+		case "1", "true", "yes", "on":
+			on := true
+			a.Enabled = &on
+		case "0", "false", "no", "off":
+			off := false
+			a.Enabled = &off
+		default:
+			l.fail(from, v, "want one of 1, true, yes, on, 0, false, no, off")
+		}
+	}
+	if d, ok := l.retentionValue("DASHBOARD_ARCHIVE_MAX_AGE", [2]time.Duration{ArchiveMinAge, ArchiveMaxAge}); ok {
+		a.MaxAge = d
+	}
+	if v, from, ok := l.lookup("DASHBOARD_ARCHIVE_MAX_BYTES"); ok {
+		n, err := parseBytes(v)
+		switch {
+		case err != nil:
+			l.fail(from, v, "want a size such as 1GiB, 512MiB or a number of bytes")
+		case n < ArchiveMinBytes || n > ArchiveMaxBytes:
+			l.fail(from, v, "want a size from 16MiB to 1TiB")
+		default:
+			a.MaxBytes = n
+		}
+	}
+	return a
+}
+
+// parseBytes reads a byte count: a whole number, optionally followed by
+// KiB, MiB, GiB or TiB.
+func parseBytes(v string) (int64, error) {
+	mult := int64(1)
+	for _, u := range []struct {
+		suffix string
+		mult   int64
+	}{{"KiB", 1 << 10}, {"MiB", 1 << 20}, {"GiB", 1 << 30}, {"TiB", 1 << 40}} {
+		if n, ok := strings.CutSuffix(v, u.suffix); ok {
+			v, mult = strings.TrimSpace(n), u.mult
+			break
+		}
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 0 || n > (1<<62)/mult {
+		return 0, errors.New("not a size")
+	}
+	return n * mult, nil
 }
 
 func (l *loader) list(def []string, names ...string) []string {
@@ -829,6 +904,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		agent:               l.agent(),
 		store:               l.storeSettings(),
 		retention:           l.retention(),
+		archive:             l.archive(),
 		ui: UISettings{
 			BasePath:                     base,
 			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),
