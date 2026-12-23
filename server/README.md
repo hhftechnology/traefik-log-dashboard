@@ -17,12 +17,39 @@ The process stops on SIGINT or SIGTERM. It stops taking connections, lets
 in-flight requests finish within `DASHBOARD_SHUTDOWN_TIMEOUT`, then closes
 what is left and exits 1. A bad setting exits 2 with one line naming it.
 
+## Agent health
+
+The dashboard checks every registered agent in the background: at most 8
+checks at once, each bounded by 5 s, every 30 s (jittered by a fifth either
+way) for an agent that answers, and with the wait doubling up to 5 minutes
+for one that does not. A registry change is checked at once. Each check
+calls the agent's `GET /api/v1/health/live`, which needs no token and is
+outside the agent's rate limiter, then confirms the token on the agent's
+authenticated status route once the agent has one. The result is stored as
+the agent's status (`online`, `offline`, `unauthorized`) and last-seen time.
+
+A failed check names its reason as an error code: `agent_unresolvable` (the
+host name does not resolve, such as a renamed Compose service; the message
+names the host), `agent_unreachable`, `agent_timeout`, `agent_unauthorized`
+and `agent_incompatible` (an agent without the v4 health route).
+
+Agents never make the dashboard unready. The readiness report's `agents`
+block counts configured, reachable and unreachable agents; `configured: 0`
+means none are configured, and the other two are `null` until every agent
+has been checked once.
+
+Each service has its own listen setting, so one environment file can hold
+both: `DASHBOARD_LISTEN_ADDR` (default `:3000`) and the agent's
+`TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR` (default `:5000`). The generic `PORT`
+still works for either when its own setting is unset, with a deprecation
+warning.
+
 ## Routes so far
 
 | Route | Answer |
 | --- | --- |
 | `GET /api/v1/health/live` | `200 {"status":"ok"}` while the process runs |
-| `GET /api/v1/health/ready` | `200` when every required check passes, else `503`, with each check's result |
+| `GET /api/v1/health/ready` | `200` when every required check passes, else `503`, with each check's result and the agents block; see "Agent health" |
 | `GET /api/v1/settings/client` | `200` with the web client settings, `no-store` |
 | `GET /api/v1/setup` | `200 {"required":true}` until the first administrator exists |
 | `POST /api/v1/setup` | creates the first administrator with the setup token; see "First administrator" |
@@ -33,6 +60,7 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | `GET` and `POST /api/v1/users`, `GET`, `PATCH` and `DELETE /api/v1/users/{userId}` | user administration, administrators only |
 | `GET /api/v1/auth/methods`, `GET /api/v1/auth/oidc/start`, `GET /api/v1/auth/oidc/callback`, `POST /api/v1/auth/oidc/sign-out`, `POST /api/v1/auth/mobile/exchange` | OpenID Connect sign-in; see "OpenID Connect sign-in" |
 | `GET /api/v1/agents/{agentId}/logs/stream` | the agent's access log as server-sent events; see below |
+| `GET /api/v1/agents/{agentId}/health`, `POST /api/v1/agents/{agentId}/health/check` | the agent's last health check, and a check run at once (once per agent every 10 s, else `429` with `Retry-After`); see "Agent health" |
 | `GET /api/v1/overview`, `GET /api/v1/metrics/traffic`, `GET /api/v1/metrics/clients` | totals, series and top lists from stored summaries; see "Summaries" |
 | `GET` and `PATCH /api/v1/settings/retention` | how long summaries are kept, administrators only; see "Summaries" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
@@ -55,7 +83,7 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 
 | v4 name | Older names | Default | Allowed |
 | --- | --- | --- | --- |
-| `DASHBOARD_LISTEN_ADDR` | `PORT` (port only) | `:3000` | `host:port` |
+| `DASHBOARD_LISTEN_ADDR` | `PORT` (port only, deprecated: logs a warning) | `:3000` | `host:port` |
 | `DASHBOARD_DATA_DIR` | `DATA_DIR` | `/data` | the data volume; v4 only looks here for v3 files |
 | `DASHBOARD_STATE_DIR` | none | `<data dir>/v4/dashboard` | absolute path; see "v4 state and v3 data" |
 | `DASHBOARD_LOG_LEVEL` | none | `info` | `debug`, `info`, `warn`, `error` |
@@ -571,7 +599,7 @@ started at the end of the log, the cursor resumes after the whole batch.
 
 | v3 setting or behaviour | v4 |
 | --- | --- |
-| `PORT` | fallback for `DASHBOARD_LISTEN_ADDR` |
+| `PORT` | fallback for `DASHBOARD_LISTEN_ADDR`, deprecated: the agent reads `PORT` too, so one environment file with it gives both services one port |
 | `DATA_DIR` and creating it | still read as the data volume; v4 writes only in `DASHBOARD_STATE_DIR` |
 | Base path, base domain, demo page, intro, refresh, display limits, top items, trend window, agents-env-only, internal traffic filters | ported, table above |
 | `DASHBOARD_DENSITY`, `UI_DENSITY` | retired; a set value logs a warning |

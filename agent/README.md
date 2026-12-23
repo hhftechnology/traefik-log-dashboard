@@ -57,7 +57,9 @@ TRAEFIK_LOG_DASHBOARD_ERROR_PATH=/path/to/traefik/traefik.log
 
 ### Port
 
-The default port is 5000. If this is already in use, specify an alternative with the `PORT` environment variable, or with the `--port` command line argument.
+The agent listens on `:5000` by default. Set `TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR` (`host:port` or `:port`) to change it. The generic `PORT` is still read when that is unset, with a deprecation warning: the dashboard reads `PORT` too, so one environment file holding it gives both services the same port.
+
+`GET /api/v1/health/live` answers `{"status":"ok"}` while the agent serves. It needs no token, is outside the rate limiter and shows no paths or settings, so container and Kubernetes probes can use it freely.
 
 ### Locations
 
