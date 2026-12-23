@@ -1,9 +1,9 @@
 # Dashboard server (v4)
 
-The Go API server that replaces the Node dashboard server in v4. This
-skeleton has configuration, JSON logging, request IDs, health routes and a
-graceful shutdown. Every other v1 operation answers `501 not_implemented`
-with the standard error body until its packet lands.
+The Go API server that replaces the Node dashboard server in v4. It has
+configuration, JSON logging, request IDs, health routes, a graceful shutdown
+and the agent log stream. Every other v1 operation answers
+`501 not_implemented` with the standard error body until its packet lands.
 
 ## Run
 
@@ -24,6 +24,8 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | `GET /api/v1/health/live` | `200 {"status":"ok"}` while the process runs |
 | `GET /api/v1/health/ready` | `200` when every required check passes, else `503`, with each check's result |
 | `GET /api/v1/settings/client` | `200` with the web client settings, `no-store` |
+
+| `GET /api/v1/agents/{agentId}/logs/stream` | the agent's access log as server-sent events; see below |
 | Other v1 operations | `501 not_implemented`, `details.operation` names the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
@@ -64,6 +66,12 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_HIDE_INTERNAL_TRAFFIC_DEFAULT` | none | `true` | boolean |
 | `DASHBOARD_INTERNAL_NOISE_PATH_PREFIXES` | none | `/api/v1/` plus the v3 list | comma list |
 | `DASHBOARD_INTERNAL_NOISE_SERVICE_PATTERNS` | none | v3 list | comma list |
+| `DASHBOARD_AGENT_URL` | none (see below) | none | `http` or `https` URL with no user, query or fragment |
+| `DASHBOARD_AGENT_TOKEN` | none | none | the agent's `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN`; needs `DASHBOARD_AGENT_URL` |
+| `DASHBOARD_AGENT_ID` | none | `agent-1` | 1 to 64 letters, digits, `_` or `-` |
+| `DASHBOARD_AGENT_CONNECT_TIMEOUT` | none | `5s` | 100ms to 1m |
+| `DASHBOARD_STREAM_IDLE_TIMEOUT` | none | `30s` | 1s to 10m |
+| `DASHBOARD_STREAM_MAX_DURATION` | none | `30m` | 1s to 24h |
 
 Logs are JSON lines on stdout. Keys that look like credentials
 (authorization, cookie, token, password, secret, api key) are written as
@@ -94,6 +102,42 @@ wrong owner) or `state.json` is unreadable, the server keeps running but
 `GET /api/v1/health/ready` answers `503` with a `state` check that names
 the problem. A damaged `state.json` is never replaced automatically: move
 it aside by hand once you have looked at it.
+
+## Log stream
+
+`GET /api/v1/agents/{agentId}/logs/stream` follows the access log of the
+one agent set with `DASHBOARD_AGENT_URL`. The agent registry will replace
+these single-agent settings with any number of agents, and will read the v3
+names (`AGENT_API_URL` and the rest) then.
+
+- **Sign-in**: the caller must be signed in. A release build has no sign-in
+  method yet, so it answers every stream request with `401 unauthorized`.
+  The tests sign in with a disposable identity from `internal/testauth`,
+  which is compiled only with `-tags testauth`; `TestReleaseBuildHasNoTestAuth`
+  checks that a release binary does not contain it.
+- **Events**: `log`, `checkpoint`, `end` and `error` as `api/events/`
+  defines them. Each stream opens one request to the agent and translates
+  the agent's v3 events; it closes that request within a second of the
+  reader leaving.
+- **Resume**: log and checkpoint frames carry a cursor as their `id`. Send
+  the last one back as `Last-Event-ID` (or `?cursor=`) to resume after it;
+  without one the stream starts at the end of the log. A cursor of another
+  agent, or one the server did not issue, gets `400 cursor_invalid`.
+- **Ends**: `end` with reason `timeout` when the agent's or the dashboard's
+  time limit is reached, `server_shutdown` when the server stops; `error`
+  then a closed connection when the agent cannot be reached, stops sending
+  for `DASHBOARD_STREAM_IDLE_TIMEOUT` or sends something unreadable. A `: ping`
+  comment goes out every 15 seconds while nothing else does.
+- **Before the stream opens**: an agent that refuses the dashboard's token
+  or cannot be reached gives `502 agent_unreachable`, one with no stream route
+  `502 agent_incompatible`, one with too many streams `503 unavailable`.
+
+The v3 agent stream gives no source path, file generation or per-record
+byte offset. Until the agent sends them, every record names the source
+`access` (`access.log`, generation 1), its `offset` is an upper bound that
+goes up through the stream, and its cursor resumes exactly by skipping
+records after the batch it came from. In the first batch of a stream that
+started at the end of the log, the cursor resumes after the whole batch.
 
 ## What happened to each v3 server setting
 

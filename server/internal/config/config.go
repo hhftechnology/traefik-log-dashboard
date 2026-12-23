@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -47,6 +48,24 @@ func (u UISettings) clone() UISettings {
 	return u
 }
 
+// AgentSettings name the one agent the dashboard streams from until the
+// agent registry (T11.1) replaces them with any number of agents.
+type AgentSettings struct {
+	// URL is the agent's base URL; empty means no agent is configured.
+	URL string
+	// Token is the agent's bearer token. It is a credential: never log it.
+	Token string
+	// ID is the agent's ID in API paths.
+	ID string
+	// ConnectTimeout bounds connecting and waiting for the agent's answer.
+	ConnectTimeout time.Duration
+	// StreamIdleTimeout ends a stream the agent stops sending on.
+	StreamIdleTimeout time.Duration
+}
+
+// Configured reports whether an agent URL was set.
+func (a AgentSettings) Configured() bool { return a.URL != "" }
+
 // Config is the validated configuration. The zero value is not useful; get
 // one from Load.
 type Config struct {
@@ -57,6 +76,8 @@ type Config struct {
 	shutdownTimeout     time.Duration
 	maxRequestBodyBytes int64
 	webDir              string
+	streamMaxDuration   time.Duration
+	agent               AgentSettings
 	ui                  UISettings
 	warnings            []string
 }
@@ -87,6 +108,13 @@ func (c Config) MaxRequestBodyBytes() int64 { return c.maxRequestBodyBytes }
 // (dashboard/dist), served under the base path. "" serves the API alone.
 func (c Config) WebDir() string { return c.webDir }
 
+// StreamMaxDuration is the longest a log stream stays open before it ends
+// with reason timeout and the client reconnects.
+func (c Config) StreamMaxDuration() time.Duration { return c.streamMaxDuration }
+
+// Agent returns the configured agent.
+func (c Config) Agent() AgentSettings { return c.agent }
+
 // UI returns a copy of the web app settings.
 func (c Config) UI() UISettings { return c.ui.clone() }
 
@@ -112,6 +140,10 @@ const (
 	defaultShutdownTimeout = 15 * time.Second
 	defaultMaxBodyBytes    = 1 << 20
 	maxMaxBodyBytes        = 64 << 20
+	defaultAgentID         = "agent-1"
+	defaultConnectTimeout  = 5 * time.Second
+	defaultIdleTimeout     = 30 * time.Second
+	defaultStreamDuration  = 30 * time.Minute
 )
 
 // v3 listed the routes the dashboard polls; v4 serves everything under
@@ -335,6 +367,63 @@ func (l *loader) webDir() string {
 	return v
 }
 
+// agent reads the single agent's settings. v3 names (AGENT_API_URL and the
+// rest) are left to the agent registry packet, which turns them into
+// registry entries.
+func (l *loader) agent() AgentSettings {
+	a := AgentSettings{
+		URL:               l.agentURL(),
+		Token:             l.str("", "DASHBOARD_AGENT_TOKEN"),
+		ID:                l.str(defaultAgentID, "DASHBOARD_AGENT_ID"),
+		ConnectTimeout:    l.duration(defaultConnectTimeout, time.Second/10, time.Minute, "DASHBOARD_AGENT_CONNECT_TIMEOUT"),
+		StreamIdleTimeout: l.duration(defaultIdleTimeout, time.Second, 10*time.Minute, "DASHBOARD_STREAM_IDLE_TIMEOUT"),
+	}
+	if !validID(a.ID) {
+		l.fail("DASHBOARD_AGENT_ID", a.ID, "want 1 to 64 letters, digits, underscores or dashes, starting with a letter or digit")
+	}
+	if a.Token != "" && a.URL == "" {
+		l.fail("DASHBOARD_AGENT_TOKEN", "[redacted]", "set DASHBOARD_AGENT_URL too")
+	}
+	return a
+}
+
+// agentURL accepts an http or https URL with a host and no user
+// information, query or fragment, so a credential can only travel in the
+// token setting.
+func (l *loader) agentURL() string {
+	v, from, ok := l.lookup("DASHBOARD_AGENT_URL")
+	if !ok {
+		return ""
+	}
+	u, err := url.Parse(v)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		shown := v
+		if err == nil && (u.User != nil || u.RawQuery != "" || u.Fragment != "") {
+			// These parts can hold a credential, so the value is not shown.
+			shown = "[redacted]"
+		}
+		l.fail(from, shown, "want an http or https URL with a host and no user, query or fragment, such as http://agent:5000")
+		return ""
+	}
+	return v
+}
+
+// validID applies the contract's Id pattern, ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$.
+func validID(id string) bool {
+	if id == "" || len(id) > 64 {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		alnum := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+		if !alnum && (i == 0 || (c != '_' && c != '-')) {
+			return false
+		}
+	}
+	return true
+}
+
 // Load reads and checks every setting. On error the returned Config is the
 // zero value and the error joins one FieldError per bad variable.
 func Load(env func(string) (string, bool)) (Config, error) {
@@ -348,6 +437,8 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		shutdownTimeout:     l.duration(defaultShutdownTimeout, time.Second/10, 10*time.Minute, "DASHBOARD_SHUTDOWN_TIMEOUT"),
 		maxRequestBodyBytes: l.integer(defaultMaxBodyBytes, 1024, maxMaxBodyBytes, "DASHBOARD_MAX_REQUEST_BODY_BYTES"),
 		webDir:              l.webDir(),
+		streamMaxDuration:   l.duration(defaultStreamDuration, time.Second, 24*time.Hour, "DASHBOARD_STREAM_MAX_DURATION"),
+		agent:               l.agent(),
 		ui: UISettings{
 			BasePath:                     l.basePath(),
 			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),
