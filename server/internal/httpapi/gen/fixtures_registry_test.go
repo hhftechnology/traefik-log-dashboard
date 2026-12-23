@@ -151,6 +151,14 @@ var responseTypes = map[string]map[int]responseType{
 		429: {json: true, new: func() any { return new(DeleteUser429JSONResponse) }},
 		500: {json: true, new: func() any { return new(DeleteUser500JSONResponse) }},
 	},
+	"exchangeMobileCode": {
+		201: {json: true, new: func() any { return new(ExchangeMobileCode201JSONResponse) }},
+		400: {json: true, new: func() any { return new(ExchangeMobileCode400JSONResponse) }},
+		401: {json: true, new: func() any { return new(ExchangeMobileCode401JSONResponse) }},
+		404: {json: true, new: func() any { return new(ExchangeMobileCode404JSONResponse) }},
+		429: {json: true, new: func() any { return new(ExchangeMobileCode429JSONResponse) }},
+		500: {json: true, new: func() any { return new(ExchangeMobileCode500JSONResponse) }},
+	},
 	"exportAccessLogs": {
 		200: {json: false, new: func() any { return new(ExportAccessLogs200ApplicationxNdjsonResponse) }},
 		400: {json: true, new: func() any { return new(ExportAccessLogs400JSONResponse) }},
@@ -168,6 +176,14 @@ var responseTypes = map[string]map[int]responseType{
 		403: {json: true, new: func() any { return new(ExportAgents403JSONResponse) }},
 		429: {json: true, new: func() any { return new(ExportAgents429JSONResponse) }},
 		500: {json: true, new: func() any { return new(ExportAgents500JSONResponse) }},
+	},
+	"finishOidcSignIn": {
+		302: {json: false, new: func() any { return new(FinishOidcSignIn302Response) }},
+		400: {json: true, new: func() any { return new(FinishOidcSignIn400JSONResponse) }},
+		404: {json: true, new: func() any { return new(FinishOidcSignIn404JSONResponse) }},
+		429: {json: true, new: func() any { return new(FinishOidcSignIn429JSONResponse) }},
+		500: {json: true, new: func() any { return new(FinishOidcSignIn500JSONResponse) }},
+		503: {json: true, new: func() any { return new(FinishOidcSignIn503JSONResponse) }},
 	},
 	"getAccessLog": {
 		200: {json: true, new: func() any { return new(GetAccessLog200JSONResponse) }},
@@ -247,6 +263,11 @@ var responseTypes = map[string]map[int]responseType{
 		404: {json: true, new: func() any { return new(GetAlertRun404JSONResponse) }},
 		429: {json: true, new: func() any { return new(GetAlertRun429JSONResponse) }},
 		500: {json: true, new: func() any { return new(GetAlertRun500JSONResponse) }},
+	},
+	"getAuthMethods": {
+		200: {json: true, new: func() any { return new(GetAuthMethods200JSONResponse) }},
+		429: {json: true, new: func() any { return new(GetAuthMethods429JSONResponse) }},
+		500: {json: true, new: func() any { return new(GetAuthMethods500JSONResponse) }},
 	},
 	"getClientMetrics": {
 		200: {json: true, new: func() any { return new(GetClientMetrics200JSONResponse) }},
@@ -486,6 +507,22 @@ var responseTypes = map[string]map[int]responseType{
 		422: {json: true, new: func() any { return new(PutAgentSelection422JSONResponse) }},
 		429: {json: true, new: func() any { return new(PutAgentSelection429JSONResponse) }},
 		500: {json: true, new: func() any { return new(PutAgentSelection500JSONResponse) }},
+	},
+	"signOutOidc": {
+		200: {json: true, new: func() any { return new(SignOutOidc200JSONResponse) }},
+		401: {json: true, new: func() any { return new(SignOutOidc401JSONResponse) }},
+		403: {json: true, new: func() any { return new(SignOutOidc403JSONResponse) }},
+		429: {json: true, new: func() any { return new(SignOutOidc429JSONResponse) }},
+		500: {json: true, new: func() any { return new(SignOutOidc500JSONResponse) }},
+	},
+	"startOidcSignIn": {
+		302: {json: false, new: func() any { return new(StartOidcSignIn302Response) }},
+		400: {json: true, new: func() any { return new(StartOidcSignIn400JSONResponse) }},
+		401: {json: true, new: func() any { return new(StartOidcSignIn401JSONResponse) }},
+		404: {json: true, new: func() any { return new(StartOidcSignIn404JSONResponse) }},
+		429: {json: true, new: func() any { return new(StartOidcSignIn429JSONResponse) }},
+		500: {json: true, new: func() any { return new(StartOidcSignIn500JSONResponse) }},
+		503: {json: true, new: func() any { return new(StartOidcSignIn503JSONResponse) }},
 	},
 	"streamAgentLogs": {
 		200: {json: false, new: func() any { return new(StreamAgentLogs200TexteventStreamResponse) }},

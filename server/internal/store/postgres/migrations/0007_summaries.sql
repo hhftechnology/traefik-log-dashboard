@@ -1,4 +1,4 @@
--- Mirrors sqlite/migrations/0006_summaries.sql.
+-- Mirrors sqlite/migrations/0007_summaries.sql.
 
 CREATE TABLE summary_minute (
   agent_id TEXT COLLATE "C" NOT NULL,

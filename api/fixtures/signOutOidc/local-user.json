@@ -1,0 +1,16 @@
+{
+  "description": "Sign out: a user with no provider account has nothing to end there.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/oidc/sign-out",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "redirectUrl": null
+    }
+  }
+}

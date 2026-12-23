@@ -13,6 +13,9 @@ rules:
   # Health probes have no client errors. lint.sh decides which error
   # responses each operation needs.
   operation-4xx-response: off
+  # The OpenID Connect start and callback are browser redirects: they answer
+  # 302, never 2xx. lint.sh requires a 2xx or 3xx answer instead.
+  operation-2xx-response: off
   operation-operationId: error
   operation-operationId-unique: error
   operation-summary: error

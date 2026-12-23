@@ -127,6 +127,15 @@ func run() int {
 			// answer 401 and sign-in answers 503.
 			log.Error("sign-in is not ready", "err", err)
 		} else {
+			o, err := newOIDC(cfg, s, accounts, log)
+			if err != nil {
+				log.Error("OpenID Connect settings can't be used", "err", err)
+				return 2
+			}
+			if o != nil {
+				accounts.OIDC = o
+				a.Go(o.Run)
+			}
 			a.UseAccounts(accounts)
 		}
 	}

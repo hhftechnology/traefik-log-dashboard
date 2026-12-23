@@ -60,6 +60,7 @@ type Store interface {
 	Users() Users
 	Sessions() Sessions
 	Access() Access
+	OIDC() OIDC
 	Ingest() Ingest
 	Summaries() Summaries
 	// Engine names the engine, such as "sqlite".

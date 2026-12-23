@@ -51,7 +51,7 @@ const (
 // signedOut reports whether an operation is served without a session once
 // setup is complete: the ones open before setup, and sign-in itself.
 func signedOut(pattern string) bool {
-	return openBeforeSetup[pattern] || pattern == signInRoute
+	return openBeforeSetup[pattern] || pattern == signInRoute || signedOutAuth[pattern]
 }
 
 // AccountsProvider returns the account service, or nil while it is not
