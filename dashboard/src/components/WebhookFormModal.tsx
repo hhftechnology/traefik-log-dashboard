@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import { Badge } from '@/yads/components/Badge';
 import { X } from 'lucide-react';
 import { Webhook, WebhookType } from '@/utils/types/alerting';
@@ -268,7 +268,7 @@ export default function WebhookFormModal({
           <div className="flex gap-3 pt-4 border-t border-border">
             <Button
               type="button"
-              variant="outline"
+              appearance="secondary"
               onClick={onClose}
               disabled={saving}
               className="flex-1 border-2 border-border hover:border-primary"

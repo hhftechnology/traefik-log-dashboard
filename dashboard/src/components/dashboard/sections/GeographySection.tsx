@@ -3,7 +3,7 @@ import { Card, CardContent } from '@/components/layout/SectionCard';
 import { Skeleton } from '@/yads/components/Skeleton';
 import { GeoLocation } from '@/utils/types';
 import { GeoDiagnostic } from '@/hooks/useGeoLocation';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import { AlertTriangle, FilterX } from 'lucide-react';
 
 const InteractiveGeoMap = lazy(() => import('../cards/InteractiveGeoMap'));
@@ -37,8 +37,8 @@ function GeographySection({
                 )}
                 {diagnostic.reason === 'all_filtered_by_internal_rules' && hideInternalTraffic && onShowInternalTraffic && (
                   <Button
-                    variant="outline"
-                    size="sm"
+                    appearance="secondary"
+                    size="small"
                     className="h-8 border-warning/40 text-warning hover:bg-warning/10"
                     onClick={onShowInternalTraffic}
                   >

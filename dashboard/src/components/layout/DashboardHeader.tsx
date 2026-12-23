@@ -3,7 +3,7 @@
 import { Moon, Sun, Wifi, WifiOff, Pause, Play, RefreshCw, FilterX, RotateCcw } from 'lucide-react';
 import { useTheme } from '@/utils/stores/theme-store';
 import { SidebarTrigger } from '@/components/ui/ui-sidebar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import { Separator } from '@/components/ui/separator';
 import {
   Breadcrumb,
@@ -12,7 +12,7 @@ import {
   BreadcrumbPage,
 } from '@/components/ui/breadcrumb';
 import { Badge } from '@/yads/components/Badge';
-import AgentSelector from '@/components/ui/AgentSelector';
+import AgentSelector from '@/components/agents/AgentSelector';
 
 interface DashboardHeaderProps {
   title?: string;
@@ -111,8 +111,8 @@ export function DashboardHeader({
             {/* Load Recent Button */}
             {onLoadRecent && (
               <Button
-                variant="ghost"
-                size="sm"
+                appearance="ghost"
+                size="small"
                 onClick={onLoadRecent}
                 className="h-8 gap-1.5"
                 title="Load recent logs (reset position and fetch tail)"
@@ -125,29 +125,23 @@ export function DashboardHeader({
             {/* Pause/Resume Button */}
             {onTogglePause && (
               <Button
-                variant="ghost"
-                size="icon"
+                appearance="ghost"
+                startIcon={isPaused ? Play : Pause}
                 onClick={onTogglePause}
-                className="h-8 w-8"
+                aria-label={isPaused ? 'Resume updates' : 'Pause updates'}
                 title={isPaused ? 'Resume updates' : 'Pause updates'}
-              >
-                {isPaused ? (
-                  <Play className="h-4 w-4 text-success" />
-                ) : (
-                  <Pause className="h-4 w-4" />
-                )}
-              </Button>
+              />
             )}
 
             {onToggleHideInternalTraffic && (
               <Button
-                variant={hideInternalTraffic ? 'default' : 'outline'}
-                size="sm"
+                appearance={hideInternalTraffic ? 'primary' : 'secondary'}
+                startIcon={FilterX}
                 onClick={onToggleHideInternalTraffic}
-                className="h-8 gap-1.5"
+                aria-pressed={hideInternalTraffic}
+                aria-label={hideInternalTraffic ? 'Internal Hidden' : 'Hide Internal'}
                 title={hideInternalTraffic ? 'Showing only non-internal traffic' : 'Hide dashboard and agent internal traffic'}
               >
-                <FilterX className="h-3.5 w-3.5" />
                 <span className="hidden lg:inline">
                   {hideInternalTraffic ? 'Internal Hidden' : 'Hide Internal'}
                 </span>
@@ -163,15 +157,11 @@ export function DashboardHeader({
 
         {/* Theme Toggle */}
         <Button
-          variant="ghost"
-          size="icon"
+          appearance="ghost"
+          startIcon={theme === 'dark' ? Sun : Moon}
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="h-8 w-8"
-        >
-          <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-          <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-          <span className="sr-only">Toggle theme</span>
-        </Button>
+          aria-label="Toggle theme"
+        />
       </div>
     </header>
   );

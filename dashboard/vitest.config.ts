@@ -36,6 +36,37 @@ export default defineConfig({
         extends: false,
         plugins: [react(), tailwindcss()],
         resolve: { alias },
+        // Pre-bundle everything the browser tests can reach before the first
+        // test runs. A package Vite finds only mid-run makes it re-optimize and
+        // reload the test page, and that file then fails with "Vitest failed to
+        // find the runner". The scan covers every source file; the YADS Base UI
+        // entry points are listed too, since they are imported by subpath.
+        optimizeDeps: {
+          entries: ['src/**/*.{ts,tsx}', '!src/**/*.d.ts'],
+          include: [
+            '@base-ui/react/alert-dialog',
+            '@base-ui/react/avatar',
+            '@base-ui/react/checkbox',
+            '@base-ui/react/checkbox-group',
+            '@base-ui/react/collapsible',
+            '@base-ui/react/combobox',
+            '@base-ui/react/dialog',
+            '@base-ui/react/drawer',
+            '@base-ui/react/field',
+            '@base-ui/react/input',
+            '@base-ui/react/menu',
+            '@base-ui/react/popover',
+            '@base-ui/react/progress',
+            '@base-ui/react/radio',
+            '@base-ui/react/radio-group',
+            '@base-ui/react/select',
+            '@base-ui/react/separator',
+            '@base-ui/react/tabs',
+            '@base-ui/react/toast',
+            '@base-ui/react/tooltip',
+            '@base-ui/react/use-render',
+          ],
+        },
         test: {
           name: 'components',
           globals: true,

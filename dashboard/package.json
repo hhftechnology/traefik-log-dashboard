@@ -34,7 +34,6 @@
     "@fontsource/inter": "5.3.2",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-dropdown-menu": "^2.1.16",
-    "@radix-ui/react-select": "^2.1.4",
     "@radix-ui/react-separator": "^1.1.8",
     "@radix-ui/react-slot": "^1.2.4",
     "@radix-ui/react-tooltip": "^1.2.8",
@@ -58,7 +57,6 @@
     "react-leaflet": "^5.0.0",
     "react-leaflet-markercluster": "^5.0.0-rc.0",
     "recharts": "^2.15.4",
-    "sonner": "^2.0.7",
     "tailwind-merge": "3.7.3",
     "tailwind-variants": "3.3.1",
     "tailwindcss-animate": "^1.0.7"

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Activity, BarChart3, Terminal, Server, Gauge, Shield, GitFork as Github } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 import { useMountEffect } from '@/hooks/useMountEffect';
 
@@ -52,13 +52,9 @@ export default function HomePage() {
               </a>
 
               {showDemoPage && (
-                <Button asChild variant="outline">
-                  <Link to="/dashboard/demo">Demo</Link>
-                </Button>
+                <Button render={<Link to="/dashboard/demo" />} appearance="secondary">Demo</Button>
               )}
-              <Button asChild>
-                <Link to="/dashboard">Launch Dashboard</Link>
-              </Button>
+              <Button render={<Link to="/dashboard" />}>Launch Dashboard</Button>
             </div>
           </div>
         </div>
@@ -74,13 +70,9 @@ export default function HomePage() {
             real-time metrics, interactive charts, and comprehensive insights.
           </p>
           <div className="flex items-center justify-center gap-4">
-            <Button asChild size="lg" className="text-lg px-8">
-              <Link to="/dashboard">View Dashboard</Link>
-            </Button>
+            <Button render={<Link to="/dashboard" />} size="large" className="text-lg px-8">View Dashboard</Button>
             {showDemoPage && (
-              <Button asChild size="lg" variant="outline" className="text-lg px-8">
-                <Link to="/dashboard/demo">Try Demo</Link>
-              </Button>
+              <Button render={<Link to="/dashboard/demo" />} size="large" appearance="secondary" className="text-lg px-8">Try Demo</Button>
             )}
           </div>
         </div>

@@ -14,14 +14,9 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search, ChevronDown, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { Table } from '@/yads/components/Table';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuCheckboxItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { InputGroup } from '@/yads/components/Input';
+import { Menu } from '@/yads/components/Menu';
+import { Button } from '@/yads/components/Button';
 
 interface DataTableProps<TData> {
   columns: ColumnDef<TData, unknown>[];
@@ -80,29 +75,31 @@ export function DataTable<TData>({
       {/* Toolbar */}
       <div className="flex items-center gap-2">
         {searchKey !== undefined && (
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
+          <InputGroup className="flex-1 max-w-sm">
+            <InputGroup.Addon align="inline-start" icon={Search} />
+            <InputGroup.Input
+              type="search"
+              aria-label={searchPlaceholder}
               placeholder={searchPlaceholder}
               value={globalFilter}
               onChange={(e) => setGlobalFilter(e.target.value)}
-              className="pl-8 h-9"
             />
-          </div>
+          </InputGroup>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="ml-auto gap-2 h-9">
-              Columns
-              <ChevronDown className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
+        <Menu>
+          <Menu.Trigger
+            render={
+              <Button appearance="secondary" endIcon={ChevronDown} className="ml-auto">
+                Columns
+              </Button>
+            }
+          />
+          <Menu.Popup align="end" className="w-48">
             {table
               .getAllColumns()
               .filter((column) => column.getCanHide())
               .map((column) => (
-                <DropdownMenuCheckboxItem
+                <Menu.CheckboxItem
                   key={column.id}
                   checked={column.getIsVisible()}
                   onCheckedChange={(value) => column.toggleVisibility(!!value)}
@@ -110,10 +107,10 @@ export function DataTable<TData>({
                   {typeof column.columnDef.header === 'string'
                     ? column.columnDef.header
                     : column.id}
-                </DropdownMenuCheckboxItem>
+                </Menu.CheckboxItem>
               ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+          </Menu.Popup>
+        </Menu>
       </div>
 
       {/* Table */}

@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useAgents } from '@/utils/contexts/AgentContext';
 import { Agent } from '@/utils/types/agent';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import { Badge } from '@/yads/components/Badge';
 import {
   Plus,
@@ -30,7 +30,7 @@ import {
 import AgentFormModal from '@/components/AgentFormModal';
 import AgentBulkOperations from '@/components/AgentBulkOperations';
 import AgentHealthDashboard from '@/components/AgentHealthDashboard';
-import { toast } from 'sonner';
+import { toast } from '@/utils/toast';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 
 type TabType = 'agents' | 'health' | 'bulk';
@@ -229,7 +229,7 @@ export default function AgentSettingsPage() {
                 </Button>
                 <Button
                   onClick={handleCheckAllStatus}
-                  variant="outline"
+                  appearance="secondary"
                 >
                   <RefreshCw className="w-4 h-4 mr-2" />
                   Check All Status
@@ -330,8 +330,8 @@ export default function AgentSettingsPage() {
                       <div className="flex gap-2">
                         <Button
                           onClick={() => handleCheckStatus(agent.id)}
-                          variant="outline"
-                          size="sm"
+                          appearance="secondary"
+                          size="small"
                           disabled={checkingStatus[agent.id]}
                         >
                           <RefreshCw
@@ -344,8 +344,8 @@ export default function AgentSettingsPage() {
                             setEditingAgent(agent);
                             setShowAddModal(true);
                           }}
-                          variant="outline"
-                          size="sm"
+                          appearance="secondary"
+                          size="small"
                           disabled={envOnlyMode}
                         >
                           <Edit className="w-4 h-4" />
@@ -354,8 +354,8 @@ export default function AgentSettingsPage() {
                         {/* FIXED: Disabled delete button for environment agents with visual indicator */}
                         <Button
                           onClick={() => handleDelete(agent)}
-                          variant="outline"
-                          size="sm"
+                          appearance="secondary"
+                          size="small"
                           disabled={isEnvAgent || envOnlyMode}
                           className={isEnvAgent || envOnlyMode ? 'cursor-not-allowed opacity-50' : ''}
                           title={

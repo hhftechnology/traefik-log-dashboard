@@ -9,8 +9,8 @@
 # Usage: legacy-import-guard.sh [dir ...]   (default: src)
 #
 # Imports that may stay for now are listed in scripts/legacy-import-allowlist.txt,
-# one per line: `<file> <import text> <owner packet> [reason]`. A hit passes only
-# when its file matches and its line contains the import text, so an allowed
+# one per line: `<file> <module> <owner packet> [reason]`. A hit passes only
+# when its file matches and its line imports exactly that quoted module, so an allowed
 # file still cannot pick up a new legacy import. Files that still live under
 # src/components/ui/ must be listed the same way, with `-` as the import text.
 # The list only ever shrinks. The fixture under scripts/fixtures/ proves the guard
@@ -36,13 +36,20 @@ if [ -f "$allowlist" ]; then
   done <"$allowlist"
 fi
 
-# is_allowed FILE LINE: the hit is covered by an allowlist entry.
+used=()
+
+# is_allowed FILE LINE: the hit is covered by an allowlist entry, which is
+# then marked as used.
 is_allowed() {
   local file=$1 line=$2 i
   for i in "${!allowed_files[@]}"; do
     [ "$file" = "${allowed_files[$i]}" ] || continue
-    [ "${allowed_texts[$i]}" = "-" ] && [ -z "$line" ] && return 0
-    [ "${allowed_texts[$i]}" != "-" ] && [[ "$line" == *"${allowed_texts[$i]}"* ]] && return 0
+    if { [ "${allowed_texts[$i]}" = "-" ] && [ -z "$line" ]; } ||
+      { [ "${allowed_texts[$i]}" != "-" ] &&
+        [[ "$line" == *"'${allowed_texts[$i]}'"* || "$line" == *"\"${allowed_texts[$i]}\""* ]]; }; then
+      used[i]=1
+      return 0
+    fi
   done
   return 1
 }
@@ -73,13 +80,16 @@ done < <(for dir in "$@"; do
   find "$dir" -path '*/components/ui/*' -type f 2>/dev/null
 done | sort)
 
-# Allowlisted files that no longer exist are stale entries: drop them.
-for entry in "${allowed_files[@]}"; do
-  if [ ! -e "$entry" ]; then
-    echo "stale allowlist entry (file is gone): $entry"
-    failed=1
-  fi
-done
+# An entry nothing needs any more is stale: drop it, so the list only shrinks.
+# Only checked on a full run over src, where every listed file is scanned.
+if [ "$*" = "src" ]; then
+  for i in "${!allowed_files[@]}"; do
+    if [ -z "${used[$i]:-}" ]; then
+      echo "stale allowlist entry (nothing needs it): ${allowed_files[$i]} ${allowed_texts[$i]}"
+      failed=1
+    fi
+  done
+fi
 
 if [ "$failed" -ne 0 ]; then
   echo "legacy-import-guard: FAIL. Use YADS primitives from src/yads instead." >&2

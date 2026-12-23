@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useFilters } from '@/utils/contexts/FilterContext';
 import { FilterCondition } from '@/utils/types/filter';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/layout/SectionCard';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import { Badge } from '@/yads/components/Badge';
 import {
   ChevronLeft,
@@ -229,11 +229,7 @@ export default function FilterSettingsPage() {
         <div className="container mx-auto px-4 py-6">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button asChild variant="ghost" size="icon">
-                <Link to="/settings">
-                  <ChevronLeft className="w-5 h-5" />
-                </Link>
-              </Button>
+              <Button render={<Link to="/settings" />} appearance="ghost" startIcon={ChevronLeft} aria-label="Back to settings" />
               <div>
                 <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
                   <Filter className="w-6 h-6 text-primary" />
@@ -253,8 +249,8 @@ export default function FilterSettingsPage() {
               )}
               <Button
                 onClick={handleReset}
-                variant="outline"
-                size="sm"
+                appearance="secondary"
+                size="small"
               >
                 <RefreshCw className="w-4 h-4 mr-2" />
                 Reset All
@@ -340,7 +336,7 @@ export default function FilterSettingsPage() {
                     placeholder="Enter IP address (e.g., 192.168.1.1)"
                     className="flex-1 px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
                   />
-                  <Button onClick={handleAddIP} size="sm">
+                  <Button onClick={handleAddIP} size="small">
                     <Plus className="w-4 h-4" />
                   </Button>
                 </div>
@@ -358,8 +354,8 @@ export default function FilterSettingsPage() {
                         <span className="text-sm font-mono text-foreground">{ip}</span>
                         <Button
                           onClick={() => handleRemoveIP(ip)}
-                          variant="ghost"
-                          size="sm"
+                          appearance="ghost"
+                          size="small"
                           className="h-6 w-6 p-0"
                         >
                           <X className="w-4 h-4 text-destructive" />
@@ -387,7 +383,7 @@ export default function FilterSettingsPage() {
                     placeholder="IP or CIDR (e.g., 10.0.0.0/8)"
                     className="flex-1 px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
                   />
-                  <Button onClick={handleAddInternalIPRange} size="sm">
+                  <Button onClick={handleAddInternalIPRange} size="small">
                     <Plus className="w-4 h-4" />
                   </Button>
                 </div>
@@ -405,8 +401,8 @@ export default function FilterSettingsPage() {
                         <span className="text-sm font-mono text-foreground">{range}</span>
                         <Button
                           onClick={() => handleRemoveInternalIPRange(range)}
-                          variant="ghost"
-                          size="sm"
+                          appearance="ghost"
+                          size="small"
                           className="h-6 w-6 p-0"
                         >
                           <X className="w-4 h-4 text-destructive" />
@@ -539,7 +535,7 @@ export default function FilterSettingsPage() {
                     placeholder="Header name (e.g., X-Custom-IP)"
                     className="flex-1 px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
                   />
-                  <Button onClick={handleAddCustomHeader} size="sm">
+                  <Button onClick={handleAddCustomHeader} size="small">
                     <Plus className="w-4 h-4" />
                   </Button>
                 </div>
@@ -552,8 +548,8 @@ export default function FilterSettingsPage() {
                       <span className="text-sm font-mono text-foreground">{header}</span>
                       <Button
                         onClick={() => handleRemoveCustomHeader(header)}
-                        variant="ghost"
-                        size="sm"
+                        appearance="ghost"
+                        size="small"
                         className="h-6 w-6 p-0"
                       >
                         <X className="w-4 h-4 text-destructive" />
@@ -588,7 +584,7 @@ export default function FilterSettingsPage() {
                   max="599"
                   className="flex-1 px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
                 />
-                <Button onClick={handleAddStatusCode} size="sm">
+                <Button onClick={handleAddStatusCode} size="small">
                   <Plus className="w-4 h-4" />
                 </Button>
               </div>
@@ -606,8 +602,8 @@ export default function FilterSettingsPage() {
                       <span className="text-sm font-mono text-foreground">{code}</span>
                       <Button
                         onClick={() => handleRemoveStatusCode(code)}
-                        variant="ghost"
-                        size="sm"
+                        appearance="ghost"
+                        size="small"
                         className="h-6 w-6 p-0"
                       >
                         <X className="w-4 h-4 text-destructive" />
@@ -664,7 +660,7 @@ export default function FilterSettingsPage() {
                     placeholder="Path to exclude (e.g., /health)"
                     className="flex-1 px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
                   />
-                  <Button onClick={handleAddPath} size="sm">
+                  <Button onClick={handleAddPath} size="small">
                     <Plus className="w-4 h-4" />
                   </Button>
                 </div>
@@ -682,8 +678,8 @@ export default function FilterSettingsPage() {
                         <span className="text-sm font-mono text-foreground">{path}</span>
                         <Button
                           onClick={() => handleRemovePath(path)}
-                          variant="ghost"
-                          size="sm"
+                          appearance="ghost"
+                          size="small"
                           className="h-6 w-6 p-0"
                         >
                           <X className="w-4 h-4 text-destructive" />
@@ -724,7 +720,7 @@ export default function FilterSettingsPage() {
                     });
                     setShowCustomConditionForm(!showCustomConditionForm);
                   }}
-                  size="sm"
+                  size="small"
                 >
                   <Plus className="w-4 h-4 mr-2" />
                   Add Condition
@@ -833,13 +829,13 @@ export default function FilterSettingsPage() {
                     </div>
                   </div>
                   <div className="flex gap-2 mt-4">
-                    <Button onClick={handleAddCustomCondition} size="sm">
+                    <Button onClick={handleAddCustomCondition} size="small">
                       {editingId ? 'Save Changes' : 'Add Condition'}
                     </Button>
                     <Button
                       onClick={handleCancelEdit}
-                      variant="outline"
-                      size="sm"
+                      appearance="secondary"
+                      size="small"
                     >
                       Cancel
                     </Button>
@@ -884,8 +880,8 @@ export default function FilterSettingsPage() {
                         <div className="flex items-center gap-2">
                           <Button
                             onClick={() => handleEditCondition(condition)}
-                            variant="ghost"
-                            size="sm"
+                            appearance="ghost"
+                            size="small"
                             className="h-8 w-8 p-0"
                           >
                             <Edit2 className="w-4 h-4 text-muted-foreground" />
@@ -908,8 +904,8 @@ export default function FilterSettingsPage() {
                               removeCustomCondition(condition.id);
                               showSavedIndicator();
                             }}
-                            variant="ghost"
-                            size="sm"
+                            appearance="ghost"
+                            size="small"
                             className="h-8 w-8 p-0"
                           >
                             <Trash2 className="w-4 h-4 text-destructive" />

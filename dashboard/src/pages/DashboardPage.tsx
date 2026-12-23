@@ -1,6 +1,6 @@
 import { ServerOff, Loader2, History, Database } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import { useLogContext } from '@/utils/contexts/LogContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { DashboardShell } from '@/components/layout/DashboardShell';

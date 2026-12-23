@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { useAgents } from '@/utils/contexts/AgentContext';
 import { useAgentHealth } from '@/hooks/useAgentHealth';
 import { Badge } from '@/yads/components/Badge';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import {
   Server,
   Clock,
@@ -149,8 +149,8 @@ export default function AgentHealthDashboard() {
           </label>
           <Button
             onClick={() => checkAllAgents()}
-            variant="outline"
-            size="sm"
+            appearance="secondary"
+            size="small"
             disabled={isMonitoring}
             className="gap-2"
           >

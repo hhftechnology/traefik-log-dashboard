@@ -10,7 +10,7 @@ import TabbedDashboard from './TabbedDashboard';
 import { Badge } from '@/yads/components/Badge';
 import { Filter } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 
 interface DashboardWithFiltersProps {
   logs: TraefikLog[];
@@ -68,16 +68,11 @@ export default function DashboardWithFilters({ logs, demoMode = false, agentId }
                   </>
                 )}
               </span>
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
+              <Button render={<Link to="/settings/filters" />}
+                appearance="secondary"
+                size="small"
                 className="border-info/30 text-info hover:bg-info/10"
-              >
-                <Link to="/settings/filters">
-                  Manage Filters
-                </Link>
-              </Button>
+              >Manage Filters</Button>
             </div>
           </div>
         </div>

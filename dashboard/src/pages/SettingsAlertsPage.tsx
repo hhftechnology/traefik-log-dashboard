@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'; // eslint-disable-line no-restricted-syntax
-import { Button } from '@/components/ui/button';
+import { Button } from '@/yads/components/Button';
 import { Badge } from '@/yads/components/Badge';
 import { variantHue } from '@/utils/status-badge';
 import {
@@ -14,7 +14,7 @@ import {
   TestTube,
   ChevronLeft,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/utils/toast';
 import { Link } from '@tanstack/react-router';
 import { Webhook, AlertRule } from '@/utils/types/alerting';
 import WebhookFormModal from '@/components/WebhookFormModal';
@@ -312,8 +312,8 @@ export default function AlertsSettingsPage() {
                     </div>
                     <div className="flex gap-2">
                       <Button
-                        size="sm"
-                        variant="outline"
+                        size="small"
+                        appearance="secondary"
                         onClick={() => handleTestWebhook(webhook.id)}
                         disabled={testingWebhook === webhook.id}
                         title="Test webhook"
@@ -321,22 +321,22 @@ export default function AlertsSettingsPage() {
                         <TestTube className="w-4 h-4" />
                       </Button>
                       <Button
-                        size="sm"
-                        variant="outline"
+                        size="small"
+                        appearance="secondary"
                         onClick={() => handleToggleWebhook(webhook)}
                       >
                         {webhook.enabled ? 'Disable' : 'Enable'}
                       </Button>
                       <Button
-                        size="sm"
-                        variant="outline"
+                        size="small"
+                        appearance="secondary"
                         onClick={() => handleEditWebhook(webhook)}
                       >
                         <Edit className="w-4 h-4" />
                       </Button>
                       <Button
-                        size="sm"
-                        variant="destructive"
+                        size="small"
+                        appearance="destructive"
                         onClick={() => handleDeleteWebhook(webhook)}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -409,8 +409,8 @@ export default function AlertsSettingsPage() {
                     </div>
                     <div className="flex gap-2">
                       <Button
-                        size="sm"
-                        variant="outline"
+                        size="small"
+                        appearance="secondary"
                         onClick={() => handleTestAlert(alert)}
                         disabled={testingAlert === alert.id || !alert.enabled}
                         title={!alert.enabled ? 'Enable alert to test' : 'Test alert'}
@@ -418,22 +418,22 @@ export default function AlertsSettingsPage() {
                         <TestTube className="w-4 h-4" />
                       </Button>
                       <Button
-                        size="sm"
-                        variant="outline"
+                        size="small"
+                        appearance="secondary"
                         onClick={() => handleToggleAlert(alert)}
                       >
                         {alert.enabled ? 'Disable' : 'Enable'}
                       </Button>
                       <Button
-                        size="sm"
-                        variant="outline"
+                        size="small"
+                        appearance="secondary"
                         onClick={() => handleEditAlert(alert)}
                       >
                         <Edit className="w-4 h-4" />
                       </Button>
                       <Button
-                        size="sm"
-                        variant="destructive"
+                        size="small"
+                        appearance="destructive"
                         onClick={() => handleDeleteAlert(alert)}
                       >
                         <Trash2 className="w-4 h-4" />
