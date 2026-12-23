@@ -256,12 +256,26 @@ settings, setup and sign-in needs a signed-in session and answers
   `{"currentPassword", "newPassword"}` changes the caller's password and
   ends the caller's other sessions.
 - **Users**: administrators list, create, change, disable and delete users
-  under `/api/v1/users`. A new user is a `viewer` unless a role is given.
-  Agent access and extra grants come with roles and permissions; until
-  then administrators see every agent and other users none, and a request
-  that sets either answers `422`. Changing a user's password or role, or
+  under `/api/v1/users`. A new user is a `viewer` unless a role is given,
+  with no agents and no grants. Changing a user's password or role, or
   disabling it, ends all of its sessions. The last enabled administrator
   can't be demoted, disabled or deleted (`409 conflict`).
+- **Roles, permissions and agents**: every operation needs the permission
+  its `x-permission` names in `api/openapi.yaml`, and the roles hold the
+  permissions `x-permissions` lists for them (`GET /api/v1/roles` shows
+  them): a `viewer` reads its agents' logs without sensitive details,
+  summaries, locations and alerts; an `operator` also manages alert rules
+  and reads notification destinations; an `admin` also manages users,
+  agents, log files, notifications and settings. `logs:read-sensitive`
+  and `logs:export` belong to no role: an administrator grants them, to
+  any user including itself, with `grants`. Administrators see every
+  agent; other users see the agents in their `agentAccess`, either a list
+  or `all`. An agent the caller may not see answers `403 forbidden`
+  whether or not it exists, and a missing permission answers `403` with
+  the permission's name. A change of agents or grants applies from the
+  user's next request. The server generates its route table from the
+  contract (`go generate ./internal/policy`) and refuses to start when an
+  operation it serves has no permission.
 - **Recovery**: with access to the installation, run
   `dashboard admin reset-password --user NAME` with the server's
   environment (for example `docker exec` into the container). It prints a
@@ -275,8 +289,12 @@ one agent set with `DASHBOARD_AGENT_URL`. The agent registry will replace
 these single-agent settings with any number of agents, and will read the v3
 names (`AGENT_API_URL` and the rest) then.
 
-- **Sign-in**: the caller must be signed in with a session; without one the
-  stream answers `401 unauthorized`. The stream tests sign in with a
+- **Sign-in and access**: the caller must be signed in with a session;
+  without one the stream answers `401 unauthorized`, and without
+  `logs:read` on the agent `403 forbidden`. An open stream checks again
+  every 30 seconds and at once when the caller's role, agents, grants,
+  account or sessions change; a caller that lost access gets `end` with
+  reason `revoked` and no retry. The stream tests sign in with a
   disposable identity from `internal/testauth`, which is compiled only
   with `-tags testauth`; `TestReleaseBuildHasNoTestAuth`
   checks that a release binary does not contain it.
