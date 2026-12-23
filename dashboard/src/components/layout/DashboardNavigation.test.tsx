@@ -12,11 +12,11 @@ import { setTheme } from '@/test/theme';
 import { textContrast } from '@/test/contrast';
 import { DashboardNavigation } from './DashboardSidebar';
 
-async function renderAt(pathname: string, showDemoPage = false) {
+async function renderAt(pathname: string, showDemoPage = false, can?: (permission: string) => boolean) {
   const rootRoute = createRootRoute({
     component: () => (
       <AppShell>
-        <DashboardNavigation pathname={pathname} showDemoPage={showDemoPage} />
+        <DashboardNavigation pathname={pathname} showDemoPage={showDemoPage} can={can} />
         <AppShell.Page>
           <AppShell.Content>Synthetic page</AppShell.Content>
         </AppShell.Page>
@@ -39,7 +39,7 @@ describe('DashboardNavigation on YADS SideNav and MobileNav', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' });
 
     await expect.element(nav).toBeVisible();
-    for (const name of ['Dashboard', 'General', 'Agents', 'Alerts', 'Filters']) {
+    for (const name of ['Dashboard', 'General', 'Agents', 'Alerts', 'Filters', 'Account']) {
       await expect.element(nav.getByRole('link', { name, exact: true })).toBeVisible();
     }
     await expect.element(nav.getByRole('link', { name: 'Agents', exact: true })).toHaveAttribute('aria-current', 'page');
@@ -71,13 +71,23 @@ describe('DashboardNavigation on YADS SideNav and MobileNav', () => {
     await expect.poll(() => (nav.element() as HTMLElement).getBoundingClientRect().width).toBeLessThan(80);
   });
 
-  it('names the external and coming-soon links', async () => {
+  it('names the external links and lists no coming-soon entry (issue 213)', async () => {
     await page.viewport(1440, 900);
     const screen = await renderAt('/dashboard');
     const nav = screen.getByRole('navigation', { name: 'Main' });
 
     await expect.element(nav.getByRole('link', { name: 'Discord' })).toHaveAttribute('rel', 'noopener noreferrer');
-    await expect.element(nav.getByRole('button', { name: 'App Store coming soon' })).toHaveAttribute('aria-disabled', 'true');
+    expect(nav.getByText(/coming soon/i).elements()).toHaveLength(0);
+  });
+
+  it('hides the pages the session lacks permission for', async () => {
+    await page.viewport(1440, 900);
+    const screen = await renderAt('/settings', false, (permission) => permission === 'alerts:read');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+
+    await expect.element(nav.getByRole('link', { name: 'Alerts', exact: true })).toBeVisible();
+    await expect.element(nav.getByRole('link', { name: 'Account', exact: true })).toBeVisible();
+    expect(nav.getByRole('link', { name: 'Agents', exact: true }).elements()).toHaveLength(0);
   });
 
   it('switches to the phone bar below 768px', async () => {

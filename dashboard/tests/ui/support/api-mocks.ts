@@ -12,7 +12,7 @@
 // machine. Tests can add or replace answers with `overrides`.
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Page, Route } from '@playwright/test';
+import type { Page, Request, Route } from '@playwright/test';
 import type { components } from '../../../src/api/schema';
 
 type ApiError = components['schemas']['Error'];
@@ -22,10 +22,12 @@ export interface MockAnswer {
   body?: unknown;
 }
 
-export interface MockOverride extends MockAnswer {
+export interface MockOverride extends Partial<MockAnswer> {
   method: string;
   /** Path without the base path or query, for example /api/v1/agents. */
   path: string;
+  /** Answers each call afresh, for state that changes during a test. */
+  respond?: (request: Request) => MockAnswer;
 }
 
 export interface ApiMock {
@@ -81,9 +83,14 @@ function apiPath(pathname: string): string | null {
   return at === -1 ? null : pathname.slice(at);
 }
 
-export async function mockApi(page: Page, overrides: MockOverride[] = []): Promise<ApiMock> {
-  const answers = new Map(fixtures);
-  for (const o of overrides) answers.set(key(o.method, o.path), { status: o.status, body: o.body });
+/** A page, or a browser context to answer every tab of it alike. */
+export type MockTarget = Pick<Page, 'route'>;
+
+export async function mockApi(page: MockTarget, overrides: MockOverride[] = []): Promise<ApiMock> {
+  const answers = new Map<string, MockAnswer | ((request: Request) => MockAnswer)>(fixtures);
+  for (const o of overrides) {
+    answers.set(key(o.method, o.path), o.respond ?? { status: o.status ?? 200, body: o.body });
+  }
   const mock: ApiMock = { calls: [], unmatched: [] };
 
   await page.route('**/*', async (route: Route) => {
@@ -101,7 +108,8 @@ export async function mockApi(page: Page, overrides: MockOverride[] = []): Promi
     }
     const k = key(request.method(), pathname);
     mock.calls.push(k);
-    const answer = answers.get(k);
+    const stored = answers.get(k);
+    const answer = typeof stored === 'function' ? stored(request) : stored;
     if (answer) {
       await route.fulfill({
         status: answer.status,

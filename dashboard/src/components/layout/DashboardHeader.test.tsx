@@ -6,15 +6,15 @@ import { textContrast } from '@/test/contrast';
 import { themeStore } from '@/utils/stores/theme-store';
 
 vi.mock('@/components/agents/AgentSelector', () => ({ default: () => <span>Synthetic agent picker</span> }));
+vi.mock('./AccountMenu', () => ({ AccountMenu: () => <span>Synthetic account menu</span> }));
 
 const { DashboardHeader } = await import('./DashboardHeader');
 
 describe('DashboardHeader on YADS', () => {
-  it('shows the page as the current breadcrumb', async () => {
+  it('names the page with its one top-level heading', async () => {
     const screen = await render(<DashboardHeader title="Synthetic page" />);
-    const breadcrumbs = screen.getByRole('navigation', { name: /breadcrumb/i });
-    await expect.element(breadcrumbs).toBeVisible();
-    await expect.element(breadcrumbs.getByText('Synthetic page')).toHaveAttribute('aria-current', 'page');
+    await expect.element(screen.getByRole('heading', { level: 1, name: 'Synthetic page' })).toBeVisible();
+    await expect.element(screen.getByText('Synthetic account menu')).toBeVisible();
   });
 
   it('switches the theme with the YADS theme control', async () => {
