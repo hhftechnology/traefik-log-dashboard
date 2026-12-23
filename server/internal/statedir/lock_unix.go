@@ -51,3 +51,58 @@ func syncDir(dir string) error {
 	}
 	return d.Close()
 }
+
+// holdShared takes a shared flock on path, polling until ctx ends, and
+// keeps it until release. Running dashboards share it; restore asks for it
+// exclusively and so cannot run beside one.
+func holdShared(ctx context.Context, path string) (func(), error) {
+	return flockPoll(ctx, path, syscall.LOCK_SH)
+}
+
+// tryExclusive takes an exclusive flock on path without waiting. It
+// returns ErrInUse while any process holds the lock.
+func tryExclusive(path string) (func(), error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	fd := int(f.Fd()) //nolint:gosec // a file descriptor always fits in int
+	if err := syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		_ = f.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, ErrInUse
+		}
+		return nil, err
+	}
+	return func() {
+		_ = syscall.Flock(fd, syscall.LOCK_UN)
+		_ = f.Close()
+	}, nil
+}
+
+func flockPoll(ctx context.Context, path string, how int) (func(), error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	fd := int(f.Fd()) //nolint:gosec // a file descriptor always fits in int
+	for {
+		err := syscall.Flock(fd, how|syscall.LOCK_NB)
+		if err == nil {
+			return func() {
+				_ = syscall.Flock(fd, syscall.LOCK_UN)
+				_ = f.Close()
+			}, nil
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EINTR) {
+			_ = f.Close()
+			return nil, err
+		}
+		select {
+		case <-ctx.Done():
+			_ = f.Close()
+			return nil, ErrLockTimeout
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+}

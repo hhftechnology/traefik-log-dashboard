@@ -35,3 +35,24 @@ func lock(ctx context.Context, path string) (func(), error) {
 
 // syncDir is a no-op where directories cannot be synced.
 func syncDir(string) error { return nil }
+
+// holdShared creates path exclusively, so only one dashboard runs on the
+// directory, and removes it on release. A crash can leave it behind; it
+// must then be removed by hand.
+func holdShared(ctx context.Context, path string) (func(), error) { return lock(ctx, path) }
+
+// tryExclusive creates path exclusively without waiting, and returns
+// ErrInUse when it exists.
+func tryExclusive(path string) (func(), error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return nil, ErrInUse
+	}
+	if err != nil {
+		return nil, err
+	}
+	return func() {
+		_ = f.Close()
+		_ = os.Remove(path)
+	}, nil
+}

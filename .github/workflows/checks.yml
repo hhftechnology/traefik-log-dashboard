@@ -190,7 +190,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [agent, cli, server, api/tools/validate]
+        module: [agent, cli, server, api/tools/validate, tests/load]
     defaults:
       run:
         working-directory: ${{ matrix.module }}
@@ -583,6 +583,49 @@ jobs:
         with:
           name: scan-${{ matrix.component }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/scan/${{ matrix.component }}-${{ matrix.arch }}.json
+          if-no-files-found: error
+          retention-days: 30
+
+      # The v4 target of the dashboard Dockerfile: the Go server and the web
+      # app with no Node runtime. Built, checked and scanned here only; the
+      # publishing workflow still builds the default (Node) target.
+      - name: Build the v4 dashboard image
+        if: matrix.component == 'dashboard' && matrix.arch == 'amd64'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./dashboard
+          build-contexts: server=./server
+          target: v4
+          platforms: linux/amd64
+          push: false
+          tags: tld-dashboard-v4:check
+          outputs: type=docker,dest=${{ runner.temp }}/dashboard-v4-amd64.tar
+          build-args: |
+            VERSION=0.0.0-ci
+            REVISION=${{ inputs.revision }}
+          cache-from: type=gha,scope=dashboard-v4-amd64
+          cache-to: type=gha,mode=max,scope=dashboard-v4-amd64
+
+      - name: Check that the v4 dashboard image runs with no Node runtime
+        if: matrix.component == 'dashboard' && matrix.arch == 'amd64'
+        run: |
+          docker load --input "$RUNNER_TEMP/dashboard-v4-amd64.tar"
+          bash scripts/tests/image-node-free.test.sh tld-dashboard-v4:check
+
+      - name: Scan the v4 dashboard image for vulnerabilities
+        id: scan-v4
+        if: matrix.component == 'dashboard' && matrix.arch == 'amd64'
+        run: >-
+          scripts/ci/scan-image.sh
+          "$RUNNER_TEMP/dashboard-v4-amd64.tar"
+          "$RUNNER_TEMP/scan/dashboard-v4-amd64.json"
+
+      - name: Upload the v4 dashboard scan report
+        if: ${{ !cancelled() && steps.scan-v4.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-dashboard-v4-amd64
+          path: ${{ runner.temp }}/scan/dashboard-v4-amd64.json
           if-no-files-found: error
           retention-days: 30
 
@@ -1003,7 +1046,7 @@ jobs:
         if: ${{ !inputs.publish }}
         run: |
           missing=()
-          for report in agent-amd64 agent-arm64 agent-armv7 dashboard-amd64 dashboard-arm64; do
+          for report in agent-amd64 agent-arm64 agent-armv7 dashboard-amd64 dashboard-arm64 dashboard-v4-amd64; do
             file="$RUNNER_TEMP/scan/$report.json"
             if ! jq -e --arg tar "/$report.tar" \
                 '.SchemaVersion == 2 and (.ArtifactName | endswith($tar)) and (.Results | type == "array" or . == null)' \
