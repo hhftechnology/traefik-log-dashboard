@@ -59,6 +59,7 @@ type Store interface {
 	Setup() Setup
 	Users() Users
 	Sessions() Sessions
+	APITokens() APITokens
 	SecondFactors() SecondFactors
 	Access() Access
 	OIDC() OIDC
@@ -69,8 +70,7 @@ type Store interface {
 	// Ping reports whether the store can serve requests.
 	Ping(ctx context.Context) error
 	Close() error
-	// contract extension point: second factors, API tokens, permissions
-	// and audit (T09), retention (T12) and the delivery
+	// contract extension point: audit (T09) and the delivery
 	// outbox (T13) add their own interfaces here.
 }
 

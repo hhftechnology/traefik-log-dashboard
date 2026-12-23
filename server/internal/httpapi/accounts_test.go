@@ -130,7 +130,7 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	}
 	api := httpapi.NewHandler(httpapi.Options{
 		Logger: log, MaxBodyBytes: 1 << 20, Setup: setup, UI: config.UISettings{BasePath: o.basePath},
-		Auth: svc.Sessions, Accounts: func() *identity.Service { return svc },
+		Auth: svc, Accounts: func() *identity.Service { return svc },
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
 		Metrics: metrics, Retention: retentionFor(s, o.clock),
 	})

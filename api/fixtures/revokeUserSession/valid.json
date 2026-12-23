@@ -1,0 +1,13 @@
+{
+  "description": "Revoke a user's device session: a successful call by an administrator.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/users/usr_01/sessions/ses_01",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

@@ -22,14 +22,14 @@ type accountsSlot struct {
 
 func (s *accountsSlot) get() *identity.Service { return s.svc.Load() }
 
-// Authenticate accepts a live session cookie once the account service is
-// in place.
+// Authenticate accepts an API token or, when the request carries none, a
+// live session cookie, once the account service is in place.
 func (s *accountsSlot) Authenticate(r *http.Request) (auth.Principal, error) {
 	svc := s.get()
 	if svc == nil {
 		return auth.Principal{}, auth.ErrUnauthenticated
 	}
-	return svc.Sessions.Authenticate(r)
+	return svc.Authenticate(r)
 }
 
 // Subject implements policy.Source with each user's stored agents and

@@ -24,6 +24,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/token"
 )
 
 // Error codes of accounts and sessions.
@@ -67,6 +68,10 @@ func requireAuth(authn auth.Authenticator, log *slog.Logger, next http.Handler) 
 		w.Header().Set("Cache-Control", "no-store")
 		p, err := authn.Authenticate(r)
 		switch {
+		case errors.Is(err, auth.ErrCredentialConflict):
+			writeError(w, r, http.StatusUnauthorized, codeTokenConflict,
+				"The request carries two different API tokens.", nil)
+			return
 		case errors.Is(err, auth.ErrUnauthenticated):
 			writeError(w, r, http.StatusUnauthorized, codeUnauthorized, "Sign in first.", nil)
 			return
@@ -80,13 +85,22 @@ func requireAuth(authn auth.Authenticator, log *slog.Logger, next http.Handler) 
 
 // crossOrigin refuses state-changing requests a browser sent from another
 // origin, so another site can't act with the session cookie. Requests
-// from tools that send no browser headers pass.
+// from tools that send no browser headers pass, and so do API token
+// requests without a session cookie: a token is never sent by a browser
+// on its own, so another site cannot ride on it.
 func crossOrigin(next http.Handler) http.Handler {
 	cop := http.NewCrossOriginProtection()
 	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusForbidden, codeForbidden, "Cross-origin requests that change state are refused.", nil)
 	}))
-	return cop.Handler(next)
+	checked := cop.Handler(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if token.Present(r) && !hasSessionCookie(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		checked.ServeHTTP(w, r)
+	})
 }
 
 // accountHandlers serves sign-in, sessions, the caller's password and
@@ -112,6 +126,13 @@ func (h accountHandlers) routes() map[string]http.HandlerFunc {
 		updateUserRoute:     h.updateUser,
 		deleteUserRoute:     h.deleteUser,
 		listRolesRoute:      listRoles,
+
+		listTokensRoute:          h.listTokens,
+		createTokenRoute:         h.createToken,
+		revokeTokenRoute:         h.revokeToken,
+		revokeOtherSessionsRoute: h.revokeOtherSessions,
+		listUserSessionsRoute:    h.listUserSessions,
+		revokeUserSessionRoute:   h.revokeUserSession,
 	})
 	return m
 }
@@ -129,6 +150,11 @@ func (h accountHandlers) service(w http.ResponseWriter, r *http.Request) *identi
 // operations need a session, not just any credential.
 func sessionCaller(w http.ResponseWriter, r *http.Request) (auth.Principal, bool) {
 	p, ok := auth.FromContext(r.Context())
+	if ok && p.TokenID != "" {
+		writeError(w, r, http.StatusForbidden, codeForbidden,
+			"This operation needs a signed-in session, not an API token.", nil)
+		return auth.Principal{}, false
+	}
 	if !ok || p.SessionID == "" {
 		writeError(w, r, http.StatusUnauthorized, codeUnauthorized, "Sign in first.", nil)
 		return auth.Principal{}, false
@@ -614,6 +640,16 @@ func sessionJSON(s store.Session, current string) gen.Session {
 	}
 	if s.UserAgent != "" {
 		out.UserAgent = nullable.NewNullableWithValue(s.UserAgent)
+	}
+	kind := gen.SessionKind(s.Kind)
+	out.Kind = &kind
+	out.DeviceLabel = nullable.NewNullNullable[string]()
+	if s.DeviceLabel != "" {
+		out.DeviceLabel = nullable.NewNullableWithValue(s.DeviceLabel)
+	}
+	out.IpPrefix = nullable.NewNullNullable[string]()
+	if s.IPPrefix != "" {
+		out.IpPrefix = nullable.NewNullableWithValue(s.IPPrefix)
 	}
 	return out
 }
