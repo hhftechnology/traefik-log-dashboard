@@ -212,7 +212,7 @@ export function DataTable<TData>({
                             : undefined
                         }
                         sortLabel={`Sort by ${typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : header.id}`}
-                        onSort={() => header.column.getToggleSortingHandler()?.(undefined)}
+                        onSort={() => header.column.toggleSorting()}
                       >
                         {name}
                       </Table.Head>
