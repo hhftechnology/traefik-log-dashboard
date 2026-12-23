@@ -1,0 +1,13 @@
+{
+  "description": "Setup completed: the first administrator exists.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/setup"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "required": false
+    }
+  }
+}

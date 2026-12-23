@@ -33,6 +33,7 @@ type App struct {
 	workers  sync.WaitGroup
 
 	agent *agentclient.Client
+	setup *setupSlot
 }
 
 // Option changes how New builds the process.
@@ -76,6 +77,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		readiness: readiness,
 		workCtx:   workCtx,
 		stopWork:  stopWork,
+		setup:     &setupSlot{},
 	}
 	var agent *stream.Agent
 	if s := cfg.Agent(); s.Configured() {
@@ -96,6 +98,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Readiness:    readiness,
 		UI:           cfg.UI(),
 		Web:          webApp,
+		Setup:        a.setup,
 		Stream: stream.New(stream.Options{
 			Auth:        o.auth,
 			Agent:       agent,

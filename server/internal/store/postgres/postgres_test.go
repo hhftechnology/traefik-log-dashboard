@@ -340,3 +340,8 @@ func entries(t *testing.T, dir string) string {
 	}
 	return strings.Join(names, ",")
 }
+
+func TestSetupSurvivesRestartPostgres(t *testing.T) {
+	o := options(t, t.TempDir(), pgtest.Schema(t))
+	storetest.RunSetupRestart(t, func(t *testing.T) store.Store { return mustOpen(t, o) })
+}

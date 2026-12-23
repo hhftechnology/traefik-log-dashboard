@@ -1,7 +1,9 @@
 // Command dashboard runs the Traefik Log Dashboard API server.
 //
 // It reads its settings from the environment (see server/README.md),
-// prepares its own v4 state directory beside any v3 data, serves until it
+// prepares its own v4 state directory beside any v3 data, keeps every
+// protected operation closed until the first administrator is created with
+// the setup token (see internal/identity), serves until it
 // gets SIGINT or SIGTERM, then drains in-flight requests within
 // DASHBOARD_SHUTDOWN_TIMEOUT.
 package main
@@ -18,6 +20,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/app"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/logging"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -65,6 +68,22 @@ func run() int {
 				log.Error("closing the store failed", "err", err)
 			}
 		}()
+		svc, err := identity.NewSetup(ctx, identity.SetupOptions{
+			StateDir:  st.Dir,
+			TokenFile: cfg.SetupTokenFile(),
+			Store:     s.Setup(),
+			Logger:    log,
+		})
+		switch {
+		case errors.Is(err, identity.ErrTokenFile):
+			log.Error("setup token file cannot be used", "err", err)
+			return 2
+		case err != nil:
+			// Without setup nothing protected is served; the API answers 503.
+			log.Error("first-administrator setup is not ready", "err", err)
+		default:
+			a.UseSetup(svc)
+		}
 	}
 	if err := a.Run(ctx); err != nil {
 		log.Error("dashboard stopped with an error", "err", err)

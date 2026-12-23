@@ -37,3 +37,14 @@ func TestRestartPreservesV4(t *testing.T) {
 		return s
 	})
 }
+
+func TestSetupSurvivesRestartSQLite(t *testing.T) {
+	dir := t.TempDir()
+	storetest.RunSetupRestart(t, func(t *testing.T) store.Store {
+		s, err := open(t, dir, installID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	})
+}

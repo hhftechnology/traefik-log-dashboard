@@ -1,0 +1,20 @@
+{
+  "description": "Setup already completed: the token cannot be used again.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/setup",
+    "body": {
+      "setupToken": "synthetic-setup-token-000000000000000000000",
+      "username": "example-admin",
+      "password": "synthetic-password-01"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": "setup_completed",
+      "message": "Setup is already complete; sign in instead.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

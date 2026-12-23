@@ -21,6 +21,11 @@ servers:
 tags:
   - name: system
     description: Health and version of the dashboard server.
+  - name: setup
+    description: >-
+      One-time enrollment of the first administrator. Until it completes,
+      every operation except health, version, client settings and setup
+      answers 403 setup_required.
   - name: sessions
     description: Sign-in, sign-out and the caller's device sessions.
   - name: users
@@ -197,6 +202,72 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /setup:
+    get:
+      operationId: getSetupStatus
+      tags: [setup]
+      summary: Whether setup is required
+      description: >-
+        Says whether the first administrator still has to be created. The
+        web client reads it to show the setup screen. Public; it says
+        nothing about the setup token.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The setup status.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SetupStatus'}}}
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: completeSetup
+      tags: [setup]
+      summary: Create the first administrator
+      description: >-
+        Creates the first administrator with the single-use setup token. The
+        server writes the token to the setup-token file in its state
+        directory, or reads it from the file named by
+        DASHBOARD_SETUP_TOKEN_FILE, so only someone who controls the
+        installation can read it. The first call that succeeds completes
+        setup; every later call answers 409 setup_completed. A missing or
+        wrong token answers 401. Rate limited per client and in total. No
+        session is created; the administrator signs in afterwards.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SetupRequest'}}}
+      responses:
+        '201':
+          description: The first administrator exists and setup is complete.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SetupResult'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /sessions:
     get:
       operationId: listSessions
@@ -254,6 +325,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -2641,7 +2714,9 @@ components:
 
         gateway_timeout (504), cursor_invalid (400), cursor_expired (409, or
 
-        an error event on a stream), agent_incompatible (502).
+        an error event on a stream), agent_incompatible (502),
+
+        setup_required (403), setup_completed (409).
 
         '
       examples:
@@ -2827,6 +2902,52 @@ components:
           description: Version of this contract, such as 1.0.0.
           examples:
           - 1.0.0
+    SetupStatus:
+      type: object
+      required:
+      - required
+      properties:
+        required:
+          type: boolean
+          description: True until the first administrator exists.
+      additionalProperties: false
+    SetupRequest:
+      type: object
+      required:
+      - setupToken
+      - username
+      - password
+      properties:
+        setupToken:
+          type: string
+          minLength: 1
+          maxLength: 512
+          writeOnly: true
+          description: The single-use setup token from the server's setup-token file.
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Username of the first administrator.
+        password:
+          type: string
+          minLength: 12
+          maxLength: 1024
+          writeOnly: true
+      additionalProperties: false
+    SetupResult:
+      type: object
+      required:
+      - userId
+      - username
+      - role
+      properties:
+        userId:
+          $ref: '#/components/schemas/Id'
+        username:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
     Id:
       type: string
       pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$

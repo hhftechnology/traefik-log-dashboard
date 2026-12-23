@@ -6,7 +6,9 @@ package storetest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,12 +34,40 @@ func Run(t *testing.T, f Factory) {
 		{"ThresholdState", testThreshold},
 		{"Snapshots", testSnapshots},
 		{"Settings", testSettings},
+		{"SetupOnce", testSetupOnce},
+		{"SetupConcurrentOneWins", testSetupConcurrent},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			c.fn(t, f(t))
 		})
 	}
+}
+
+// RunSetupRestart completes setup, closes the store, and checks that the
+// completion and the administrator survive a reopening and still block a
+// second setup. open must return a store on the same location every time;
+// RunSetupRestart closes each one.
+func RunSetupRestart(t *testing.T, open func(t *testing.T) store.Store) {
+	ctx := context.Background()
+	s := open(t)
+	if st := must(s.Setup().State(ctx))(t); st.Completed() {
+		t.Fatalf("new store reports setup completed: %+v", st)
+	}
+	ok(t, s.Close())
+	s = open(t)
+	if st := must(s.Setup().State(ctx))(t); st.Completed() {
+		t.Fatalf("reopened store reports setup completed before it was: %+v", st)
+	}
+	u := must(s.Setup().Complete(ctx, store.NewAdmin{Username: "admin", PasswordHash: "hash"}))(t)
+	ok(t, s.Close())
+	s = open(t)
+	st := must(s.Setup().State(ctx))(t)
+	if !st.Completed() || st.AdminUserID != u.ID {
+		t.Fatalf("after reopen state = %+v, want completed by %s", st, u.ID)
+	}
+	isErr(t, store.ErrConflict)(s.Setup().Complete(ctx, store.NewAdmin{Username: "other", PasswordHash: "hash"}))
+	ok(t, s.Close())
 }
 
 // RunRestart creates a rule and a selection, closes the store, and checks
@@ -318,6 +348,65 @@ func testSettings(t *testing.T, s store.Store) {
 	isErr(t, store.ErrNotFound)(st.Get(ctx, "ui"))
 	if err := s.Ping(ctx); err != nil {
 		t.Fatalf("ping = %v", err)
+	}
+}
+
+func testSetupOnce(t *testing.T, s store.Store) {
+	ctx := context.Background()
+	su := s.Setup()
+	st := must(su.State(ctx))(t)
+	if st.Completed() || st.AdminUserID != "" {
+		t.Fatalf("empty store state = %+v, want not completed", st)
+	}
+	isErr(t, store.ErrInvalid)(su.Complete(ctx, store.NewAdmin{Username: " ", PasswordHash: "hash"}))
+	isErr(t, store.ErrInvalid)(su.Complete(ctx, store.NewAdmin{Username: "admin"}))
+	if must(su.State(ctx))(t).Completed() {
+		t.Fatal("refused input completed setup")
+	}
+	before := time.Now().UTC().Add(-time.Second)
+	u := must(su.Complete(ctx, store.NewAdmin{Username: "admin", PasswordHash: "hash"}))(t)
+	if u.ID == "" || u.Username != "admin" || u.Role != store.RoleAdmin || u.Disabled || u.CreatedAt.Before(before) {
+		t.Fatalf("admin = %+v", u)
+	}
+	st = must(su.State(ctx))(t)
+	if !st.Completed() || st.AdminUserID != u.ID || !st.CompletedAt.Equal(u.CreatedAt) {
+		t.Fatalf("state after setup = %+v, want completed by %s at %v", st, u.ID, u.CreatedAt)
+	}
+	isErr(t, store.ErrConflict)(su.Complete(ctx, store.NewAdmin{Username: "second", PasswordHash: "hash"}))
+	isErr(t, store.ErrConflict)(su.Complete(ctx, store.NewAdmin{Username: "admin", PasswordHash: "hash"}))
+	if got := must(su.State(ctx))(t); got != st {
+		t.Fatalf("state changed after a refused setup: %+v, want %+v", got, st)
+	}
+}
+
+func testSetupConcurrent(t *testing.T, s store.Store) {
+	ctx := context.Background()
+	const n = 20
+	var wg sync.WaitGroup
+	errs := make([]error, n)
+	users := make([]store.User, n)
+	for i := range n {
+		wg.Go(func() {
+			users[i], errs[i] = s.Setup().Complete(ctx, store.NewAdmin{Username: fmt.Sprintf("admin%d", i), PasswordHash: "hash"})
+		})
+	}
+	wg.Wait()
+	won := -1
+	for i, err := range errs {
+		switch {
+		case err == nil && won >= 0:
+			t.Fatalf("callers %d and %d both completed setup", won, i)
+		case err == nil:
+			won = i
+		case !errors.Is(err, store.ErrConflict):
+			t.Fatalf("caller %d: %v, want ErrConflict", i, err)
+		}
+	}
+	if won < 0 {
+		t.Fatal("no caller completed setup")
+	}
+	if st := must(s.Setup().State(ctx))(t); st.AdminUserID != users[won].ID {
+		t.Fatalf("admin = %q, want %q", st.AdminUserID, users[won].ID)
 	}
 }
 

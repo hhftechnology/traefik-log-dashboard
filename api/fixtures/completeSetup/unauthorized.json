@@ -1,0 +1,20 @@
+{
+  "description": "A wrong setup token: nothing is created.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/setup",
+    "body": {
+      "setupToken": "wrong-synthetic-setup-token",
+      "username": "example-admin",
+      "password": "synthetic-password-01"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "The setup token is wrong.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}
