@@ -237,7 +237,9 @@ func TestStreamFromPositionKeepsPartialLine(t *testing.T) {
 	if _, err := f.WriteString(` "-" "-" 2 "r@file" "http://192.0.2.20:80" 1ms` + "\n"); err != nil {
 		t.Fatal(err)
 	}
-	f.Close()
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
 	logs, pos2, err := StreamFromPosition(t.Context(), path, pos, 10, 0)
 	if err != nil || len(logs) != 1 || logs[0].RequestPath != "/b" {
 		t.Fatalf("completed line: %d logs, err %v", len(logs), err)

@@ -3,7 +3,9 @@ package utils
 import (
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logger"
 )
@@ -20,11 +22,58 @@ func RespondJSON(w http.ResponseWriter, statusCode int, data any) {
 	}
 }
 
-// RespondError sends a JSON error response
-func RespondError(w http.ResponseWriter, statusCode int, message string) {
-	RespondJSON(w, statusCode, map[string]string{
-		"error": message,
+// ErrorBody is the JSON error shape of the API contract: a stable code in
+// "error" and a human-readable "message".
+type ErrorBody struct {
+	Error   string `json:"error"`
+	Message string `json:"message"`
+}
+
+// errorCodes maps HTTP statuses to the contract's error codes.
+var errorCodes = map[int]string{
+	http.StatusBadRequest:          "bad_request",
+	http.StatusUnauthorized:        "unauthorized",
+	http.StatusForbidden:           "forbidden",
+	http.StatusNotFound:            "not_found",
+	http.StatusConflict:            "conflict",
+	http.StatusTooManyRequests:     "rate_limited",
+	http.StatusInternalServerError: "internal_error",
+	http.StatusServiceUnavailable:  "unavailable",
+}
+
+// ErrorCode returns the contract error code for an HTTP status.
+func ErrorCode(statusCode int) string {
+	if code, ok := errorCodes[statusCode]; ok {
+		return code
+	}
+	if statusCode >= 500 {
+		return "internal_error"
+	}
+	return "error"
+}
+
+// absolutePath matches Unix and Windows absolute paths inside a message.
+var absolutePath = regexp.MustCompile(`(?:[A-Za-z]:\\|/)[^\s"'(),;]*[/\\][^\s"'(),;:]*`)
+
+// SanitizeMessage replaces absolute file paths with their last element, so
+// error responses do not reveal the agent's directory layout.
+func SanitizeMessage(message string) string {
+	return absolutePath.ReplaceAllStringFunc(message, func(p string) string {
+		p = strings.TrimRight(p, "/\\")
+		if i := strings.LastIndexAny(p, "/\\"); i >= 0 {
+			p = p[i+1:]
+		}
+		if p == "" {
+			return "<path>"
+		}
+		return p
 	})
+}
+
+// RespondError sends a contract error body: {"error": code, "message": text},
+// with absolute paths removed from the text.
+func RespondError(w http.ResponseWriter, statusCode int, message string) {
+	RespondJSON(w, statusCode, ErrorBody{Error: ErrorCode(statusCode), Message: SanitizeMessage(message)})
 }
 
 // GetQueryParam retrieves a query parameter from the request
@@ -49,6 +98,20 @@ func GetQueryParamInt(r *http.Request, key string, defaultValue int) int {
 	}
 
 	return intValue
+}
+
+// GetQueryParamIntBounded reads an integer query parameter and keeps it in
+// [minValue, maxValue]. A missing or unreadable value gives defaultValue,
+// which is clamped the same way.
+func GetQueryParamIntBounded(r *http.Request, key string, defaultValue, minValue, maxValue int) int {
+	v := GetQueryParamInt(r, key, defaultValue)
+	if v < minValue {
+		return minValue
+	}
+	if v > maxValue {
+		return maxValue
+	}
+	return v
 }
 
 // GetQueryParamInt64 retrieves an int64 query parameter from the request

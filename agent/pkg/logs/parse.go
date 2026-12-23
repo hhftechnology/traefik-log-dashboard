@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -597,7 +596,8 @@ func consoleTokens(s string) []consoleToken {
 func validKey(k string) bool {
 	for i := 0; i < len(k); i++ {
 		c := k[i]
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '-') {
+		ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '-'
+		if !ok {
 			return false
 		}
 	}
@@ -866,14 +866,4 @@ func ParseTraefikLogsBatched(logLines []string, batchSize int) []*TraefikLog {
 		merged = append(merged, batch...)
 	}
 	return merged
-}
-
-// sortedKeys is used by tests and evidence to print maps in a stable order.
-func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

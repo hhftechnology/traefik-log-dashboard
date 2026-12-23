@@ -365,30 +365,6 @@ func GetRecentDirectoryLogs(dirPath string, since time.Time) (LogResult, error) 
 	}, nil
 }
 
-func readErrorLogDirectly(filePath string, position int64) (LogResult, error) {
-	file, err := os.Open(filePath)
-	if err != nil {
-		return LogResult{}, err
-	}
-	defer file.Close()
-
-	if position < 0 {
-		position = 0
-	}
-	if _, err := file.Seek(position, io.SeekStart); err != nil {
-		return LogResult{}, err
-	}
-	parsedLogs, next, skipped, err := readLines(file, position, nil)
-	if err != nil {
-		return LogResult{}, err
-	}
-	warnOversized(filePath, skipped, position, next)
-	return LogResult{
-		Logs:      parsedLogs,
-		Positions: []Position{{Position: next}},
-	}, nil
-}
-
 func readCompressedLogFile(filePath string) (LogResult, error) {
 	file, err := os.Open(filePath)
 	if err != nil {
