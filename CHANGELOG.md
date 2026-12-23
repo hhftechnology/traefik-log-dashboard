@@ -68,7 +68,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Golden parser results**: `agent/pkg/logs/testdata/traefik/v3.8.2/golden/` records the full parser result for every fixture line, and each contract record is checked against `api/events/log.schema.json`. Rewrite them after a reviewed change with `go test -run 'TestFixture|TestParseFixturesGolden' ./pkg/logs/ -args -update`.
 - **Bounded query values**: `utils.GetQueryParamIntBounded` reads an integer query value and keeps it inside a range.
 
-
 ### Changed
 
 - **Test scripts and pipefail**: `scripts/tests/frozen-builds.test.sh` and `scripts/tests/pnpm-migration.test.sh` pass text to `grep -q` and `grep -m` directly instead of through a pipe. Under `set -o pipefail` a pipe into a `grep` that stops early could make a match read as a miss. Their results are otherwise unchanged.
