@@ -3,6 +3,7 @@
 import { AppShell } from '@/yads/components/AppShell';
 import { DashboardSidebar } from './DashboardSidebar';
 import { DashboardHeader } from './DashboardHeader';
+import { MigrationNotice } from './MigrationNotice';
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -58,7 +59,12 @@ export function DashboardShell({
           onLoadRecent={onLoadRecent}
           dedupeDebug={dedupeDebug}
         />
-        <AppShell.Content className="md:px-6">{children}</AppShell.Content>
+        <AppShell.Content className="md:px-6">
+          <div className="mb-4 empty:hidden">
+            <MigrationNotice />
+          </div>
+          {children}
+        </AppShell.Content>
       </AppShell.Page>
     </AppShell>
   );

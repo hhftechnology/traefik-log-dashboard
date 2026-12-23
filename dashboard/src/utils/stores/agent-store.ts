@@ -218,6 +218,17 @@ export const agentStore = {
     return agentStore.getAgents().find((agent) => agent.id === id) ?? null;
   },
 
+  /**
+   * Sign-out and account change: forget the agent list and the selection, so
+   * the next user starts from what the server lets them see.
+   */
+  reset(): void {
+    cachedAgents = null;
+    cachedSelectedId = null;
+    initPromise = null;
+    setSessionSelectedID(null);
+  },
+
   async refresh(): Promise<Agent[]> {
     cachedAgents = await fetchAgents();
     cachedSelectedId = resolveSelectedID({

@@ -4,7 +4,9 @@ import {
   Bell,
   Filter,
   ChevronRight,
+  UserCog,
 } from 'lucide-react';
+import { useSession } from '@/hooks/useSession';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { Card, CardContent } from '@/components/layout/SectionCard';
 
@@ -27,21 +29,37 @@ const settingsItems = [
     icon: Filter,
     href: '/settings/filters',
   },
+  {
+    title: 'Account',
+    description: 'Password, two-step sign-in, devices and API tokens',
+    icon: UserCog,
+    href: '/settings/account',
+  },
 ];
 
+// What each card needs to be useful; the server still enforces every call.
+const needs: Record<string, string | undefined> = {
+  '/settings/agents': 'agents:read',
+  '/settings/alerts': 'alerts:read',
+};
+
 export default function SettingsPage() {
+  const { can } = useSession();
+  const visible = settingsItems.filter((item) => {
+    const permission = needs[item.href];
+    return permission === undefined || can(permission);
+  });
   return (
     <DashboardShell title="Settings">
       <div className="max-w-4xl mx-auto">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold">Settings</h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-muted-foreground">
             Configure your Traefik Log Dashboard
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {settingsItems.map((item) => {
+          {visible.map((item) => {
             const Icon = item.icon;
             return (
               <Link key={item.href} to={item.href}>
