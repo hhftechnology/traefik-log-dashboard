@@ -77,3 +77,15 @@ func TestMarshalRejectsYearsOutsideRFC3339(t *testing.T) {
 		t.Error("year 10000 was written")
 	}
 }
+
+// TestBindQueryParameter: a date-time query parameter binds through the
+// generated bindings' Binder.
+func TestBindQueryParameter(t *testing.T) {
+	var got Time
+	if err := got.Bind("2026-01-02T10:00:00.000Z"); err != nil || !got.Equal(time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)) {
+		t.Fatalf("Bind = %v, %v", got, err)
+	}
+	if err := got.Bind("2026-01-02"); err == nil {
+		t.Fatal("a date without a time was accepted")
+	}
+}

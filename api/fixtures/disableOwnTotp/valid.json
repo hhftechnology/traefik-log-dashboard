@@ -1,0 +1,17 @@
+{
+  "description": "Remove the caller's authenticator with the password and a current code.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/totp/disable",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "password": "synthetic-password-0001",
+      "totpCode": "123456"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

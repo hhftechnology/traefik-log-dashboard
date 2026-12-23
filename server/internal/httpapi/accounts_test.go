@@ -25,6 +25,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store/sqlite"
 )
 
@@ -59,6 +60,9 @@ type siteOptions struct {
 	basePath string
 	limit    identity.Limit // zero means no practical limit
 	clock    *clock
+	// metrics, when set, serves the metrics operations from the site's
+	// store.
+	metrics func(t *testing.T, s store.Store) httpapi.MetricsSource
 }
 
 // site is a dashboard with a completed setup, served by the real API.
@@ -109,16 +113,26 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	if o.clock != nil {
 		so.Now = o.clock.now
 	}
+	key, err := identity.LoadSecretKey(identity.SecretKeySource{StateDir: st.Dir, MayGenerate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
 	svc, err := identity.NewService(identity.ServiceOptions{
-		Store: s, Session: so, Logger: log, ClientLimit: limit, AccountLimit: limit,
+		Store: s, Session: so, Logger: log, ClientLimit: limit, AccountLimit: limit, Key: key,
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	var metrics httpapi.MetricsProvider
+	if o.metrics != nil {
+		src := o.metrics(t, s)
+		metrics = func() httpapi.MetricsSource { return src }
 	}
 	api := httpapi.NewHandler(httpapi.Options{
 		Logger: log, MaxBodyBytes: 1 << 20, Setup: setup, UI: config.UISettings{BasePath: o.basePath},
 		Auth: svc.Sessions, Accounts: func() *identity.Service { return svc },
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
+		Metrics: metrics,
 	})
 	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token))}
 	w := x.do(t, http.MethodPost, "/api/v1/setup", map[string]string{

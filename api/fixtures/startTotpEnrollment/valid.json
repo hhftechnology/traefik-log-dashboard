@@ -1,0 +1,21 @@
+{
+  "description": "Start enrolling an authenticator: the new secret, shown once.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/totp",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "password": "synthetic-password-01"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "secret": "SYNTHETICSECRETAAAAAAAAAAAAAAAAA",
+      "otpauthUri": "otpauth://totp/Traefik%20Log%20Dashboard:example-operator?algorithm=SHA1&digits=6&issuer=Traefik+Log+Dashboard&period=30&secret=SYNTHETICSECRETAAAAAAAAAAAAAAAAA",
+      "expiresAt": "2026-01-02T03:04:05.678Z"
+    }
+  }
+}

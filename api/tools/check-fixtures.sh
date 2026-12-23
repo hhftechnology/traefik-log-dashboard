@@ -92,7 +92,7 @@ methods = ["get", "put", "post", "delete", "patch"]
 base = "/api/v1"
 codes_by_status = {
     400: {"bad_request", "validation_failed", "cursor_invalid"},
-    401: {"unauthorized"},
+    401: {"unauthorized", "second_factor_invalid", "sign_in_expired"},
     403: {"forbidden", "setup_required"},
     404: {"not_found"},
     409: {"conflict", "cursor_expired", "setup_completed"},

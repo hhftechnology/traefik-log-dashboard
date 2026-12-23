@@ -38,12 +38,15 @@ func Run(t *testing.T, f Factory) {
 		{"SetupConcurrentOneWins", testSetupConcurrent},
 		{"UsersCRUD", testUsersCRUD},
 		{"SessionsLifecycle", testSessionsLifecycle},
+		{"SecondFactorsTOTP", testSecondFactorsTOTP},
+		{"RecoveryCodes", testRecoveryCodes},
 		{"AgentGrants", testAccess},
 		{"OIDCIdentities", testOIDCIdentities},
 		{"OIDCPendingOnce", testOIDCPendingOnce},
 		{"OIDCAppCodes", testOIDCAppCodes},
 		{"IngestProgress", testIngestProgress},
 		{"IngestRollback", testIngestRollback},
+		{"Summaries", testSummaries},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

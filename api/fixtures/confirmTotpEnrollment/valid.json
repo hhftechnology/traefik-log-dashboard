@@ -1,0 +1,30 @@
+{
+  "description": "Confirm a new authenticator: it is in use; the recovery codes, shown once.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/totp/confirm",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "totpCode": "123456"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "codes": [
+        "abcd-efgh-2345-6723",
+        "bcde-fghi-3456-7234",
+        "cdef-ghij-4567-2345",
+        "defg-hijk-5672-3456",
+        "efgh-ijkl-6723-4567",
+        "fghi-jklm-7234-5672",
+        "ghij-klmn-2345-6723",
+        "hijk-lmno-3456-7234",
+        "ijkl-mnop-4567-2345",
+        "jklm-nopq-5672-3456"
+      ]
+    }
+  }
+}

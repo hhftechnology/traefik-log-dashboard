@@ -29,9 +29,11 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | `POST /api/v1/sessions` | signs in; see "Accounts and sign-in" |
 | `GET /api/v1/sessions`, `GET` and `DELETE /api/v1/sessions/current`, `DELETE /api/v1/sessions/{sessionId}` | the caller's sessions, sign-out and revocation |
 | `POST /api/v1/me/password` | changes the caller's password |
+| `POST /api/v1/sessions/second-factor`, `GET` and `POST /api/v1/me/totp`, `POST /api/v1/me/totp/confirm`, `POST /api/v1/me/totp/disable`, `POST /api/v1/me/recovery-codes`, `DELETE /api/v1/users/{userId}/totp` | authenticator codes and recovery codes; see "Authenticator codes" |
 | `GET` and `POST /api/v1/users`, `GET`, `PATCH` and `DELETE /api/v1/users/{userId}` | user administration, administrators only |
 | `GET /api/v1/auth/methods`, `GET /api/v1/auth/oidc/start`, `GET /api/v1/auth/oidc/callback`, `POST /api/v1/auth/oidc/sign-out`, `POST /api/v1/auth/mobile/exchange` | OpenID Connect sign-in; see "OpenID Connect sign-in" |
 | `GET /api/v1/agents/{agentId}/logs/stream` | the agent's access log as server-sent events; see below |
+| `GET /api/v1/overview`, `GET /api/v1/metrics/traffic`, `GET /api/v1/metrics/clients` | totals, series and top lists from stored summaries; see "Summaries" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
@@ -87,6 +89,7 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_DATABASE_STATEMENT_TIMEOUT` | none | `30s` | 1s to 1h |
 | `DASHBOARD_DATABASE_STARTUP_TIMEOUT` | none | `60s` | 1s to 1h; how long the start retries an unreachable database |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
+| `DASHBOARD_SECRET_KEY_FILE` | none | `secret.key` in the state directory, generated | absolute path of a file holding the key that encrypts authenticator secrets: base64 of 32 random bytes; see "Authenticator codes" |
 | `DASHBOARD_SESSION_IDLE_TIMEOUT` | none | `12h` | 5m to 30 days, at most `DASHBOARD_SESSION_MAX_AGE`; a session not used this long ends |
 | `DASHBOARD_SESSION_MAX_AGE` | none | `720h` (30 days) | 1h to 8760h; a session ends this long after sign-in |
 | `DASHBOARD_COOKIE_SECURE` | none | `auto` | `auto` (Secure over HTTPS, seen on the connection or in `X-Forwarded-Proto`), `always`, `never` |
@@ -258,8 +261,8 @@ and answers `401 unauthorized` without one. Authenticated answers carry
 - **Cross-site requests**: a request that changes state and comes from a
   browser on another origin (by `Sec-Fetch-Site` or `Origin`) answers
   `403 forbidden`. Tools that send neither header are not affected.
-- **Passwords**: at least 15 characters (8 once authenticator codes exist
-  for the account) and at most 1024 bytes, with no rules on character
+- **Passwords**: at least 15 characters (8 once the account has an
+  authenticator) and at most 1024 bytes, with no rules on character
   kinds. They are stored as argon2id hashes (19 MiB, 2 iterations, 1
   thread), at most 2 to 4 computed at once; a hash stored with other
   settings is redone at the next sign-in. `POST /api/v1/me/password` with
@@ -291,6 +294,46 @@ and answers `401 unauthorized` without one. Authenticated answers carry
   environment (for example `docker exec` into the container). It prints a
   new random password once and ends all of that user's sessions. It is
   never served over HTTP.
+
+## Authenticator codes
+
+Any user can protect sign-in with an authenticator app (RFC 6238 codes: 30
+seconds, 6 digits, SHA-1, which every common app reads) and ten recovery
+codes. SMS and email codes are not offered.
+
+- **Enroll**: `POST /api/v1/me/totp` with `{"password"}` returns the secret
+  once, as base32 text and as an `otpauth://` URI for a QR code. Within 30
+  minutes, `POST /api/v1/me/totp/confirm` with `{"totpCode"}` from the app
+  turns it on and returns ten recovery codes, once; the caller's other
+  sessions end. An authenticator already in use stays in use until a new
+  one is confirmed.
+- **Sign in**: for an account with an authenticator, a right password
+  answers `202` with a short-lived challenge cookie, and
+  `POST /api/v1/sessions/second-factor` with `{"totpCode"}` or
+  `{"recoveryCode"}` finishes within five minutes, from the same client
+  network. Sending the code with the password finishes in one request. A
+  code is accepted once: a later code for the same or an earlier 30-second
+  step is refused. Five wrong codes end the challenge; codes are also rate
+  limited per client network (10 a minute) and per account (5, then one
+  every 30 seconds).
+- **Recovery codes**: 16 letters and digits each (80 bits), stored only as
+  SHA-256 hashes, each usable once. `GET /api/v1/me/totp` shows how many
+  are left and when one was last used. `POST /api/v1/me/recovery-codes`
+  with a current `{"totpCode"}` replaces them all.
+- **Remove**: `POST /api/v1/me/totp/disable` with the password and a
+  current code. The password must then be at least 15 characters. An
+  administrator can remove another user's authenticator with
+  `DELETE /api/v1/users/{userId}/totp`, which also ends that user's
+  sessions.
+- **Secret key**: secrets are stored encrypted with AES-256-GCM. The key is
+  never in the database: it is `secret.key` (mode 0600) in the state
+  directory, generated at the first start, or the file
+  `DASHBOARD_SECRET_KEY_FILE` names (create one with
+  `openssl rand -base64 32`). Keep the key with your backups: a database
+  restored without it can't check authenticator codes, and
+  `/api/v1/health/ready` fails its `secret_key` check while any stored
+  secret can't be read. Codes are never skipped for a missing key; recovery
+  codes still work, and an administrator can reset the authenticator.
 
 ## OpenID Connect sign-in
 
@@ -346,6 +389,50 @@ docker compose -f test/oidc/compose.yml up -d --wait
 OIDC_TEST_ISSUER=http://127.0.0.1:5556/dex go test -race -count=1 -tags integration -run TestOIDCRealRedirects ./internal/identity/
 docker compose -f test/oidc/compose.yml down -v
 ```
+
+## Summaries
+
+Every ingested record is added to its agent's summary of the minute it
+happened in (by its timestamp; a record without one counts in the minute it
+arrived), and in the same transaction to the hour and the UTC day that
+minute belongs to. A summary holds the request count, answers per status
+group (1xx to 5xx and other), bytes received and sent, latency
+distributions of the total time and the backend time, counts per log format
+and of records without a timestamp, and top lists of status codes, routers,
+services, hosts, entry points, paths, client families and countries. It
+holds no client address, query string or header value: paths are cut at
+`?` and `#`, and the `User-Agent` header becomes a family such as Firefox,
+curl or Googlebot.
+
+- **Exact merges**: counts add up, and latencies are histograms with
+  logarithmic bins 2 percent wide, so p50, p95 and p99 of any number of
+  merged minutes, hours, days and agents are within 1 percent of the exact
+  nearest-rank value. Percentiles are never averaged. A record that arrives
+  late still lands in its own minute, hour and day, and a replayed batch is
+  refused with its progress, so nothing counts twice.
+- **Bounded top lists**: each list keeps at most 1,000 values per row and
+  counts the rest as other; a record without the value (a common log line
+  has no router) counts as `not_available`. Lists in the API add `top`
+  entries and `otherRequests`, which always add up to the total. Countries
+  are `unknown` until the location packets fill them in.
+- **Missing is not zero**: while an agent's ingestion is connected it
+  records coverage every 30 seconds, and each committed batch does too. A
+  bucket no selected agent was ingesting during has `null` values; a quiet
+  bucket during ingestion has `0`. A bucket that overlaps a recorded ingest
+  gap, was only partly covered or ended less than 10 seconds before the
+  last coverage is `complete: false`, and so is the interval.
+- **Reads**: `agentId` (repeated, up to 100) selects agents; without it
+  the read covers every agent the caller may see. A named agent the caller
+  may not see refuses the whole request with 403, and so does a caller who
+  sees no agent. `from` defaults to an hour before `to`, which defaults to
+  now; the interval is widened to whole buckets. `bucketMs` is one of 1, 5
+  and 15 minutes, 1 hour and 1 day, by default the narrowest giving at most
+  500 buckets; minute rows serve buckets up to 15 minutes, hour rows 1
+  hour and day rows 1 day. The client address list is empty, with every
+  request counted as other, because summaries keep no addresses.
+- **Size**: a minute row of a busy agent is about 28 to 31 KB, most of it
+  the paths list (measured at 100, 1,000 and 10,000 requests per second with
+  20,000 distinct paths). Retention of old rows comes with a later release.
 
 ## Log stream
 
