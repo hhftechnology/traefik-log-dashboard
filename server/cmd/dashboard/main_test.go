@@ -11,8 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
 
 type logLines []map[string]any
@@ -145,6 +147,17 @@ type checks map[string]httpapi.CheckFunc
 
 func (c checks) register(n string, f httpapi.CheckFunc) { c[n] = f }
 
+// openSQLiteStore opens the default engine; no SQLite setting can stop the
+// start, so an error fails the test.
+func openSQLiteStore(t *testing.T, ctx context.Context, st *statedir.State, register func(string, httpapi.CheckFunc), log *slog.Logger) store.Store {
+	t.Helper()
+	s, err := openStore(ctx, config.StoreSettings{Engine: config.StoreSQLite}, st, register, log)
+	if err != nil {
+		t.Fatalf("openStore: %v", err)
+	}
+	return s
+}
+
 // TestStoreOpensInStateDirBesideV3 starts next to a v3 dashboard.db: the
 // store opens in the v4 state directory, readiness passes and the v3 file
 // is left byte for byte as it was.
@@ -161,7 +174,7 @@ func TestStoreOpensInStateDirBesideV3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := openStore(ctx, st, c.register, log)
+	s := openSQLiteStore(t, ctx, st, c.register, log)
 	if s == nil {
 		t.Fatal("store not opened")
 	}
@@ -188,14 +201,14 @@ func TestStoreIdentityMismatchFailsReadiness(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := openStore(ctx, st, func(string, httpapi.CheckFunc) {}, log); s == nil {
+	if s := openSQLiteStore(t, ctx, st, func(string, httpapi.CheckFunc) {}, log); s == nil {
 		t.Fatal("first open failed")
 	} else {
 		_ = s.Close()
 	}
 	st.Marker.InstallID = "ffffffffffffffffffffffffffffffff"
 	c := checks{}
-	if s := openStore(ctx, st, c.register, log); s != nil {
+	if s := openSQLiteStore(t, ctx, st, c.register, log); s != nil {
 		_ = s.Close()
 		t.Fatal("store opened for another install")
 	}
@@ -208,10 +221,35 @@ func TestStoreIdentityMismatchFailsReadiness(t *testing.T) {
 func TestStoreWaitsForState(t *testing.T) {
 	c := checks{}
 	log, _ := newLog()
-	if s := openStore(context.Background(), nil, c.register, log); s != nil {
+	if s := openSQLiteStore(t, context.Background(), nil, c.register, log); s != nil {
 		t.Fatal("store opened without a state directory")
 	}
 	if err := c["store"](context.Background()); err == nil {
 		t.Fatal("store check passed without a state directory")
+	}
+}
+
+// TestStoreURLFileMissingStopsStart: a PostgreSQL URL file that can't be
+// read is a setting problem, so the start stops instead of waiting, and
+// nothing is opened in the state directory.
+func TestStoreURLFileMissingStopsStart(t *testing.T) {
+	data := t.TempDir()
+	ctx := context.Background()
+	log, _ := newLog()
+	st, err := openState(ctx, options(data), func(string, httpapi.CheckFunc) {}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.StoreSettings{Engine: config.StorePostgres, DatabaseURLFile: filepath.Join(data, "missing.url")}
+	c := checks{}
+	s, err := openStore(ctx, cfg, st, c.register, log)
+	if err == nil || s != nil {
+		t.Fatalf("openStore = %v, %v; want a settings error", s, err)
+	}
+	if _, ok := c["store"]; ok {
+		t.Fatal("readiness check registered for a settings error")
+	}
+	if _, err := os.Stat(filepath.Join(st.Dir, "dashboard.db")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("SQLite database appeared: %v", err)
 	}
 }
