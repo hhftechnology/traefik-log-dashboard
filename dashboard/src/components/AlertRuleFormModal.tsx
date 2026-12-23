@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
+import { variantHue } from '@/utils/status-badge';
 import { X, ChevronDown, ChevronRight } from 'lucide-react';
 import {
   AlertRule,
@@ -428,7 +429,7 @@ export default function AlertRuleFormModal({
                         onChange={e => handleInputChange('trigger_type', e.target.value as AlertTriggerType)}
                         className="mr-2"
                       />
-                      <Badge variant="default">Interval</Badge>
+                      <Badge color="blue">Interval</Badge>
                       <span className="ml-2 text-sm text-muted-foreground">Fixed schedule</span>
                     </label>
                     <label className="flex items-center cursor-pointer">
@@ -439,7 +440,7 @@ export default function AlertRuleFormModal({
                         onChange={e => handleInputChange('trigger_type', e.target.value as AlertTriggerType)}
                         className="mr-2"
                       />
-                      <Badge variant="secondary">Threshold</Badge>
+                      <Badge color="neutral">Threshold</Badge>
                       <span className="ml-2 text-sm text-muted-foreground">When metric exceeds value</span>
                     </label>
                     <label className="flex items-center cursor-pointer">
@@ -450,7 +451,7 @@ export default function AlertRuleFormModal({
                         onChange={e => handleInputChange('trigger_type', e.target.value as AlertTriggerType)}
                         className="mr-2"
                       />
-                      <Badge variant="outline">Daily Summary</Badge>
+                      <Badge color="neutral">Daily Summary</Badge>
                       <span className="ml-2 text-sm text-muted-foreground">Once per day report</span>
                     </label>
                   </div>
@@ -524,7 +525,7 @@ export default function AlertRuleFormModal({
                           onChange={e => handleInputChange('condition_operator', e.target.value as 'any' | 'all')}
                           className="mr-2"
                         />
-                        <Badge variant="default">Any</Badge>
+                        <Badge color="blue">Any</Badge>
                         <span className="ml-2 text-sm text-muted-foreground">Trigger when any threshold is exceeded</span>
                       </label>
                       <label className="flex items-center cursor-pointer">
@@ -535,7 +536,7 @@ export default function AlertRuleFormModal({
                           onChange={e => handleInputChange('condition_operator', e.target.value as 'any' | 'all')}
                           className="mr-2"
                         />
-                        <Badge variant="secondary">All</Badge>
+                        <Badge color="neutral">All</Badge>
                         <span className="ml-2 text-sm text-muted-foreground">Trigger only when all thresholds are exceeded</span>
                       </label>
                     </div>
@@ -587,7 +588,7 @@ export default function AlertRuleFormModal({
             >
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-semibold">Webhooks</h3>
-                <Badge variant="outline">{formData.webhook_ids.length} selected</Badge>
+                <Badge color="neutral">{formData.webhook_ids.length} selected</Badge>
               </div>
               {expandedSection === 'webhooks' ? (
                 <ChevronDown className="w-5 h-5" />
@@ -618,7 +619,7 @@ export default function AlertRuleFormModal({
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">{webhook.name}</span>
-                            <Badge variant={webhook.type === 'discord' ? 'default' : 'secondary'}>
+                            <Badge color={variantHue(webhook.type === 'discord' ? 'default' : 'secondary')}>
                               {webhook.type}
                             </Badge>
                           </div>
@@ -646,7 +647,7 @@ export default function AlertRuleFormModal({
             >
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-semibold">Alert Parameters</h3>
-                <Badge variant="outline">{enabledParamsCount} enabled</Badge>
+                <Badge color="neutral">{enabledParamsCount} enabled</Badge>
               </div>
               {expandedSection === 'parameters' ? (
                 <ChevronDown className="w-5 h-5" />

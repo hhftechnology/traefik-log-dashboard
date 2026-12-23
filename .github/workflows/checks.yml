@@ -266,10 +266,22 @@ jobs:
             git fetch --no-tags origin "$BASE_REF"
             since=(--new-from-merge-base="origin/$BASE_REF")
           fi
-          golangci-lint run --timeout=10m "${since[@]}" ./...
+          golangci-lint run --timeout=10m --build-tags=testauth "${since[@]}" ./...
 
       - name: Run tests
         run: go test -race -shuffle=on -count=1 -covermode=atomic -coverprofile=coverage.out ./...
+
+      # Tests that need a test-only package carry the testauth tag: the
+      # server's stream round trip signs in with a disposable identity that a
+      # release build never contains (TestReleaseBuildHasNoTestAuth).
+      - name: Run tests with the testauth tag
+        run: |
+          if grep -rqlx --include='*.go' '//go:build testauth' .; then
+            go vet -tags testauth ./...
+            go test -race -shuffle=on -count=1 -tags testauth ./...
+          else
+            echo "No testauth files in this module."
+          fi
 
       # Artifact names cannot hold a slash, and a module can be a nested path.
       - name: Name the coverage report

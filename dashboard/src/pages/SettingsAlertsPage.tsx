@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'; // eslint-disable-line no-restricted-syntax
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
+import { variantHue } from '@/utils/status-badge';
 import {
   Plus,
   Trash2,
@@ -293,7 +294,7 @@ export default function AlertsSettingsPage() {
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <h3 className="font-semibold text-lg">{webhook.name}</h3>
-                        <Badge variant={webhook.type === 'discord' ? 'default' : 'secondary'}>
+                        <Badge color={variantHue(webhook.type === 'discord' ? 'default' : 'secondary')}>
                           {webhook.type}
                         </Badge>
                         {webhook.enabled ? (
@@ -384,7 +385,7 @@ export default function AlertsSettingsPage() {
                       <div className="flex items-center gap-2 mb-2">
                         <h3 className="font-semibold text-lg">{alert.name}</h3>
                         <Badge>{alert.trigger_type}</Badge>
-                        {alert.interval && <Badge variant="outline">{alert.interval}</Badge>}
+                        {alert.interval && <Badge color="neutral">{alert.interval}</Badge>}
                         {alert.enabled ? (
                           <CheckCircle2 className="w-4 h-4 text-success" />
                         ) : (

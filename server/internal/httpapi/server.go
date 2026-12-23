@@ -3,8 +3,9 @@
 // (package gen).
 //
 // Every operation of the contract is routed. The ones a packet has built
-// are listed in implemented; every other one answers 501 with the
-// contract's Error body until its packet lands. Unknown paths under /api/
+// are listed in implemented, or served directly (the log stream); every
+// other one answers 501 with the contract's Error body until its packet
+// lands. Unknown paths under /api/
 // answer a typed 404, or 405 with an Allow header when the path exists for
 // another method.
 //
@@ -52,6 +53,28 @@ type apiServer struct {
 	ui        config.UISettings
 }
 
+// StreamHandler serves the log stream. The strict bindings can only copy a
+// body reader, so the stream gets the generated parameter parsing and writes
+// its events itself.
+type StreamHandler interface {
+	StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentID gen.AgentIdPath, params gen.StreamAgentLogsParams)
+}
+
+// streamRoute is the log stream as the generated server registers it.
+const streamRoute = http.MethodGet + " " + BaseURL + "/agents/{agentId}/logs/stream"
+
+// streamServer exposes a StreamHandler as the one operation of a generated
+// ServerInterfaceWrapper. The embedded interface is nil: only
+// StreamAgentLogs is ever routed to it.
+type streamServer struct {
+	gen.ServerInterface
+	h StreamHandler
+}
+
+func (s streamServer) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentID gen.AgentIdPath, params gen.StreamAgentLogsParams) {
+	s.h.StreamAgentLogs(w, r, agentID, params)
+}
+
 // Options are what NewHandler needs.
 type Options struct {
 	Logger       *slog.Logger
@@ -62,13 +85,23 @@ type Options struct {
 	UI config.UISettings
 	// Web serves every path outside /api/; nil answers them with 404.
 	Web http.Handler
+	// Stream serves the log stream; nil leaves it at 501.
+	Stream StreamHandler
 }
 
 // routeMux sends the generated routes of implemented operations to the
-// generated handlers, and every other route to the 501 answer.
-type routeMux struct{ *http.ServeMux }
+// generated handlers, routes in direct to their own handlers, and every
+// other route to the 501 answer.
+type routeMux struct {
+	*http.ServeMux
+	direct map[string]http.HandlerFunc
+}
 
 func (m routeMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	if d, ok := m.direct[pattern]; ok {
+		m.ServeMux.HandleFunc(pattern, d)
+		return
+	}
 	if implemented[pattern] {
 		if noStore[pattern] {
 			m.Handle(pattern, withNoStore(http.HandlerFunc(h)))
@@ -90,9 +123,14 @@ func NewHandler(o Options) http.Handler {
 		RequestErrorHandlerFunc:  writeRequestError,
 		ResponseErrorHandlerFunc: responseErrorHandler(o.Logger),
 	})
+	direct := map[string]http.HandlerFunc{}
+	if o.Stream != nil {
+		wrapper := &gen.ServerInterfaceWrapper{Handler: streamServer{h: o.Stream}, ErrorHandlerFunc: writeRequestError}
+		direct[streamRoute] = wrapper.StreamAgentLogs
+	}
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
 		BaseURL:          BaseURL,
-		BaseRouter:       routeMux{mux},
+		BaseRouter:       routeMux{ServeMux: mux, direct: direct},
 		ErrorHandlerFunc: writeRequestError,
 	})
 	mux.Handle(apiPrefix, unknownAPI(mux))

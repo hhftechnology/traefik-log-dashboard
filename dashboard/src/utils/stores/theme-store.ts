@@ -101,7 +101,7 @@ export function themeStore(): ThemeStore {
   return browserStore;
 }
 
-// Same shape as next-themes' useTheme for the callers that still use it
+// Same shape as the old theme library's useTheme for the callers that still use it
 // (DashboardHeader, the legacy map) until T16.4 and T18.3 move them to
 // YADS ThemeControl.
 export function useTheme() {

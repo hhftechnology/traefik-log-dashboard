@@ -3,8 +3,9 @@
 import { memo } from 'react';
 import { TrendingUp, TrendingDown } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/layout/SectionCard';
+import { Badge } from '@/yads/components/Badge';
+import { variantHue } from '@/utils/status-badge';
 import SparklineChart from '@/components/charts/SparklineChart';
 
 interface KpiCardProps {
@@ -49,7 +50,7 @@ function KpiCard({
           <span className={`text-2xl font-bold tracking-tight ${styles.text}`}>{value}</span>
           {trend !== undefined && trend !== 0 && (
             <Badge
-              variant={trend > 0 ? 'success' : 'destructive'}
+              color={variantHue(trend > 0 ? 'success' : 'destructive')}
               className="text-[10px] px-1.5 py-0 h-5 gap-0.5"
             >
               {trend > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}

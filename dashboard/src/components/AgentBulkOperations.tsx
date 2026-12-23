@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useAgents } from '@/utils/contexts/AgentContext';
 import { AgentImportExport } from '@/utils/agent-import-export';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
 import {
   Download,
   Upload,
@@ -386,7 +386,7 @@ export default function AgentBulkOperations({ onClose }: BulkOperationsProps) {
         </ul>
         <p className="text-xs text-info/70 mt-3 flex items-center gap-2">
           Currently using:
-          <Badge variant="secondary" className="text-xs">
+          <Badge color="neutral" className="text-xs">
             Merge Mode
           </Badge>
         </p>

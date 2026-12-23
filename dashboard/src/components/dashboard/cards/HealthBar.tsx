@@ -1,8 +1,9 @@
 'use client';
 
 import { memo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Badge } from '@/yads/components/Badge';
+import { variantHue } from '@/utils/status-badge';
 
 interface Segment {
   label: string;
@@ -58,7 +59,7 @@ function HealthBar({ label, segments }: HealthBarProps) {
         {/* Segment badges */}
         <div className="flex items-center gap-3 mt-3">
           {segments.map((segment) => (
-            <Badge key={segment.label} variant={segment.variant} className="gap-1.5 text-xs">
+            <Badge key={segment.label} color={variantHue(segment.variant)} className="gap-1.5 text-xs">
               {segment.count} {segment.label}
             </Badge>
           ))}

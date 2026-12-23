@@ -12,8 +12,11 @@ import (
 	"os"
 	"sync"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/stream"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/web"
 )
 
@@ -28,13 +31,33 @@ type App struct {
 	workCtx  context.Context
 	stopWork context.CancelFunc
 	workers  sync.WaitGroup
+
+	agent *agentclient.Client
+}
+
+// Option changes how New builds the process.
+type Option func(*options)
+
+type options struct {
+	auth auth.Authenticator
+}
+
+// WithAuthenticator sets how callers sign in. Without it every caller is
+// refused (auth.DenyAll) until the account packets add sign-in methods.
+func WithAuthenticator(a auth.Authenticator) Option {
+	return func(o *options) { o.auth = a }
 }
 
 // New builds the process from loaded configuration. It reads the web
-// app's index.html and opens nothing else; later packets add the store,
-// agent clients and schedulers. A web build that cannot be served under the
-// base path is an error; a missing one only leaves the API on its own.
-func New(cfg config.Config, log *slog.Logger) (*App, error) {
+// app's index.html and opens nothing else: the agent client connects per
+// stream, and later packets add the store and schedulers. A web build that
+// cannot be served under the base path is an error; a missing one only
+// leaves the API on its own.
+func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
+	o := options{auth: auth.DenyAll{}}
+	for _, opt := range opts {
+		opt(&o)
+	}
 	webApp, err := newWeb(cfg)
 	if err != nil {
 		return nil, err
@@ -47,20 +70,41 @@ func New(cfg config.Config, log *slog.Logger) (*App, error) {
 	}
 	readiness := httpapi.NewReadiness()
 	workCtx, stopWork := context.WithCancel(context.Background())
-	return &App{
+	a := &App{
 		cfg:       cfg,
 		log:       log,
 		readiness: readiness,
-		handler: httpapi.NewHandler(httpapi.Options{
-			Logger:       log,
-			MaxBodyBytes: cfg.MaxRequestBodyBytes(),
-			Readiness:    readiness,
-			UI:           cfg.UI(),
-			Web:          webApp,
+		workCtx:   workCtx,
+		stopWork:  stopWork,
+	}
+	var agent *stream.Agent
+	if s := cfg.Agent(); s.Configured() {
+		client, err := agentclient.New(s.URL, s.Token, agentclient.Options{
+			ConnectTimeout: s.ConnectTimeout,
+			IdleTimeout:    s.StreamIdleTimeout,
+		})
+		if err != nil {
+			stopWork()
+			return nil, fmt.Errorf("agent %s: %w", s.ID, err)
+		}
+		a.agent = client
+		agent = &stream.Agent{ID: s.ID, Client: client}
+	}
+	a.handler = httpapi.NewHandler(httpapi.Options{
+		Logger:       log,
+		MaxBodyBytes: cfg.MaxRequestBodyBytes(),
+		Readiness:    readiness,
+		UI:           cfg.UI(),
+		Web:          webApp,
+		Stream: stream.New(stream.Options{
+			Auth:        o.auth,
+			Agent:       agent,
+			Logger:      log,
+			Done:        workCtx.Done(),
+			MaxDuration: cfg.StreamMaxDuration(),
 		}),
-		workCtx:  workCtx,
-		stopWork: stopWork,
-	}, nil
+	})
+	return a, nil
 }
 
 // newWeb prepares the web app handler and its runtime-config.js.
@@ -139,6 +183,9 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 		err = fmt.Errorf("serve: %w", serr)
 	}
 	a.workers.Wait()
+	if a.agent != nil {
+		a.agent.CloseIdleConnections()
+	}
 	if err != nil {
 		a.log.Error("shutdown cut short", "err", err)
 		return err

@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { MapPin, Globe } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { GeoLocation } from '@/utils/types';
 import { formatNumber } from '@/utils/utils';
 import {

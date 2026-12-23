@@ -3,8 +3,9 @@
 import { memo } from 'react';
 import { Cpu, HardDrive, MemoryStick, Server } from 'lucide-react';
 import { RadialBarChart, RadialBar, PolarAngleAxis } from 'recharts';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Badge } from '@/yads/components/Badge';
+import { variantHue } from '@/utils/status-badge';
 import { ChartContainer } from '@/components/ui/chart';
 import type { ChartConfig } from '@/components/ui/chart';
 import { ParserMetrics, SystemMonitoringDisabled, SystemStats, SystemStatsResponse } from '@/utils/types';
@@ -67,7 +68,7 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
             <Icon className={`h-4 w-4 ${textColor}`} />
             <span className="text-sm font-semibold uppercase tracking-wide">{label}</span>
           </div>
-          <Badge variant={percentage < 50 ? 'success' : percentage < 75 ? 'warning' : 'destructive'} className="text-[10px] px-1.5 py-0">
+          <Badge color={variantHue(percentage < 50 ? 'success' : percentage < 75 ? 'warning' : 'destructive')} className="text-[10px] px-1.5 py-0">
             {getStatusLabel(percentage)}
           </Badge>
         </div>
@@ -149,7 +150,7 @@ function ParserMetricsPanel({
     <Card className="hover:shadow-md transition-shadow">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-semibold uppercase tracking-wide">Parser Health</CardTitle>
-        <Badge variant={health.variant} className="text-[10px] px-1.5 py-0">{health.label}</Badge>
+        <Badge color={variantHue(health.variant)} className="text-[10px] px-1.5 py-0">{health.label}</Badge>
       </CardHeader>
       <CardContent>
         {statusError ? (

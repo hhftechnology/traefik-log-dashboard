@@ -5,7 +5,7 @@ import { DashboardShell } from '@/components/layout/DashboardShell';
 import { generateTimeSeriesLogs } from '@/utils/demo';
 import { TraefikLog } from '@/utils/types';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 
 export default function DemoDashboardClient() {
@@ -55,7 +55,7 @@ export default function DemoDashboardClient() {
       agentName="Demo Agent"
     >
       <div className="mb-4">
-        <Badge variant="secondary" className="gap-2">
+        <Badge color="neutral" className="gap-2">
           <span className="w-2 h-2 bg-warning rounded-full animate-pulse" />
           Demo Mode - Using simulated data
         </Badge>

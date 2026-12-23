@@ -11,7 +11,7 @@ import {
   Play,
   GitFork as Github,
 } from 'lucide-react';
-import { DiscordIcon, PlayStoreIcon, AppStoreIcon } from '@/components/ui/icons';
+import { DiscordIcon, PlayStoreIcon, AppStoreIcon } from '@/components/icons/BrandIcons';
 import {
   Sidebar,
   SidebarContent,

@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Legacy UI import guard (v4 T16.4).
+#
+# Fails when app code reaches for the retired shadcn/ui layer or the libraries
+# behind it: Radix, class-variance-authority, cmdk, sonner, next-themes,
+# tailwindcss-animate, or anything under components/ui/. YADS (src/yads) is the
+# only primitive layer.
+#
+# Usage: legacy-import-guard.sh [dir ...]   (default: src)
+#
+# Imports that may stay for now are listed in scripts/legacy-import-allowlist.txt,
+# one per line: `<file> <import text> <owner packet> [reason]`. A hit passes only
+# when its file matches and its line contains the import text, so an allowed
+# file still cannot pick up a new legacy import. Files that still live under
+# src/components/ui/ must be listed the same way, with `-` as the import text.
+# The list only ever shrinks. The fixture under scripts/fixtures/ proves the guard
+# fails: `legacy-import-guard.sh scripts/fixtures` must exit non-zero.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+allowlist=scripts/legacy-import-allowlist.txt
+pattern='@radix-ui/|class-variance-authority|(^|[^a-z-])cmdk([^a-z-]|$)|(^|[^a-z-])sonner([^a-z-]|$)|next-themes|tailwindcss-animate|components/ui/|["'"'"']\.\.?/([^"'"'"']*/)?ui/'
+
+if [ "$#" -eq 0 ]; then
+  set -- src
+fi
+
+allowed_files=()
+allowed_texts=()
+if [ -f "$allowlist" ]; then
+  while read -r path text _; do
+    case "$path" in '' | '#'*) continue ;; esac
+    allowed_files+=("$path")
+    allowed_texts+=("$text")
+  done <"$allowlist"
+fi
+
+# is_allowed FILE LINE: the hit is covered by an allowlist entry.
+is_allowed() {
+  local file=$1 line=$2 i
+  for i in "${!allowed_files[@]}"; do
+    [ "$file" = "${allowed_files[$i]}" ] || continue
+    [ "${allowed_texts[$i]}" = "-" ] && [ -z "$line" ] && return 0
+    [ "${allowed_texts[$i]}" != "-" ] && [[ "$line" == *"${allowed_texts[$i]}"* ]] && return 0
+  done
+  return 1
+}
+
+hits=$(grep -rnE --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' \
+  --include='*.css' "$pattern" "$@" --exclude-dir=yads || true)
+
+failed=0
+while IFS= read -r hit; do
+  [ -z "$hit" ] && continue
+  file=${hit%%:*}
+  rest=${hit#*:}
+  text=${rest#*:}
+  if ! is_allowed "$file" "$text"; then
+    echo "legacy import: $hit"
+    failed=1
+  fi
+done <<<"$hits"
+
+# Every file still living in the legacy folder must be listed.
+while IFS= read -r file; do
+  [ -z "$file" ] && continue
+  if ! is_allowed "$file" ""; then
+    echo "legacy file: $file"
+    failed=1
+  fi
+done < <(for dir in "$@"; do
+  find "$dir" -path '*/components/ui/*' -type f 2>/dev/null
+done | sort)
+
+# Allowlisted files that no longer exist are stale entries: drop them.
+for entry in "${allowed_files[@]}"; do
+  if [ ! -e "$entry" ]; then
+    echo "stale allowlist entry (file is gone): $entry"
+    failed=1
+  fi
+done
+
+if [ "$failed" -ne 0 ]; then
+  echo "legacy-import-guard: FAIL. Use YADS primitives from src/yads instead." >&2
+  exit 1
+fi
+echo "legacy-import-guard: ok"

@@ -21,6 +21,12 @@ const (
 	codeNotImplemented   = "not_implemented"
 )
 
+// WriteError writes the contract's Error body with the request's ID, for
+// handlers that live outside this package, such as the log stream.
+func WriteError(w http.ResponseWriter, r *http.Request, status int, code, message string, details map[string]any) {
+	writeError(w, r, status, code, message, details)
+}
+
 // writeError writes the contract's Error body with the request's ID.
 func writeError(w http.ResponseWriter, r *http.Request, status int, code, message string, details map[string]any) {
 	body := gen.Error{Error: code, Message: message, RequestId: RequestIDFrom(r.Context())}

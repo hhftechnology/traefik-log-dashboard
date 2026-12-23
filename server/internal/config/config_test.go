@@ -291,3 +291,66 @@ func TestWebDir(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigAgentAndStream(t *testing.T) {
+	t.Run("defaults", func(t *testing.T) {
+		c, err := Load(env(nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := c.Agent()
+		if a.Configured() || a.ID != "agent-1" || a.ConnectTimeout != 5*time.Second || a.StreamIdleTimeout != 30*time.Second {
+			t.Errorf("Agent = %+v", a)
+		}
+		if c.StreamMaxDuration() != 30*time.Minute {
+			t.Errorf("StreamMaxDuration = %v", c.StreamMaxDuration())
+		}
+	})
+	t.Run("set", func(t *testing.T) {
+		c, err := Load(env(map[string]string{
+			"DASHBOARD_AGENT_URL":             "https://agent.example.test:5000",
+			"DASHBOARD_AGENT_TOKEN":           " secret ",
+			"DASHBOARD_AGENT_ID":              "edge_1",
+			"DASHBOARD_AGENT_CONNECT_TIMEOUT": "2s",
+			"DASHBOARD_STREAM_IDLE_TIMEOUT":   "45s",
+			"DASHBOARD_STREAM_MAX_DURATION":   "1h",
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := AgentSettings{URL: "https://agent.example.test:5000", Token: "secret", ID: "edge_1",
+			ConnectTimeout: 2 * time.Second, StreamIdleTimeout: 45 * time.Second}
+		if c.Agent() != want || !c.Agent().Configured() || c.StreamMaxDuration() != time.Hour {
+			t.Errorf("Agent = %+v, StreamMaxDuration = %v", c.Agent(), c.StreamMaxDuration())
+		}
+	})
+	t.Run("invalid", func(t *testing.T) {
+		for name, vars := range map[string]map[string]string{
+			"DASHBOARD_AGENT_URL":             {"DASHBOARD_AGENT_URL": "agent:5000"},
+			"DASHBOARD_AGENT_ID":              {"DASHBOARD_AGENT_ID": "-x"},
+			"DASHBOARD_AGENT_TOKEN":           {"DASHBOARD_AGENT_TOKEN": "orphan-token"},
+			"DASHBOARD_AGENT_CONNECT_TIMEOUT": {"DASHBOARD_AGENT_CONNECT_TIMEOUT": "2m"},
+			"DASHBOARD_STREAM_IDLE_TIMEOUT":   {"DASHBOARD_STREAM_IDLE_TIMEOUT": "10ms"},
+			"DASHBOARD_STREAM_MAX_DURATION":   {"DASHBOARD_STREAM_MAX_DURATION": "48h"},
+		} {
+			_, err := Load(env(vars))
+			if err == nil || !strings.Contains(err.Error(), name) {
+				t.Errorf("%v: err = %v, want one naming %s", vars, err, name)
+			}
+			if err != nil && strings.Contains(err.Error(), "orphan-token") {
+				t.Errorf("the error shows the token: %v", err)
+			}
+		}
+	})
+	t.Run("credentials in the URL are refused and not echoed", func(t *testing.T) {
+		for _, u := range []string{"http://user:hunter2@agent:5000", "http://agent:5000/?token=hunter2", "http://agent/#hunter2"} {
+			_, err := Load(env(map[string]string{"DASHBOARD_AGENT_URL": u}))
+			if err == nil {
+				t.Fatalf("%s accepted", u)
+			}
+			if strings.Contains(err.Error(), "hunter2") {
+				t.Errorf("the error shows the password: %v", err)
+			}
+		}
+	})
+}

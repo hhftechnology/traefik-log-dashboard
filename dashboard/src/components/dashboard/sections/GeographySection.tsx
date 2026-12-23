@@ -1,6 +1,6 @@
 import { memo, Suspense, lazy } from 'react';
-import { Card, CardContent } from '@/components/ui/Card';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Card, CardContent } from '@/components/layout/SectionCard';
+import { Skeleton } from '@/yads/components/Skeleton';
 import { GeoLocation } from '@/utils/types';
 import { GeoDiagnostic } from '@/hooks/useGeoLocation';
 import { Button } from '@/components/ui/button';
