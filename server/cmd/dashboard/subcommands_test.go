@@ -107,4 +107,10 @@ func TestSubcommandUsage(t *testing.T) {
 			t.Errorf("%v: exit %d, stderr %q", args, code, errOut.String())
 		}
 	}
+	for _, args := range [][]string{{"healthcheck", "--help"}, {"version", "-h"}} {
+		out.Reset()
+		if code := subcommand(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), "usage:") {
+			t.Errorf("%v: exit %d, stdout %q", args, code, out.String())
+		}
+	}
 }

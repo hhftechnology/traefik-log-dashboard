@@ -501,13 +501,17 @@ jobs:
         run: kubectl kustomize k8s > /dev/null
 
   # Every platform is built without a registry login and written to a local
-  # OCI archive; nothing leaves the runner. The amd64 image is also loaded
-  # and started. When the caller publishes, it builds the images itself.
-  # One job per image and platform. Each builds the image once, scans that
-  # build for vulnerabilities and keeps the report; the amd64 build is also
-  # started and must answer. scripts/ci/scan-image.sh fails on any HIGH,
-  # CRITICAL or UNKNOWN finding, and the gate checks that every report is
-  # there.
+  # archive; nothing leaves the runner. When the caller publishes, it builds
+  # the images itself. One job per image and platform. Each builds the image
+  # once, scans that build for vulnerabilities and keeps the report.
+  # scripts/ci/scan-image.sh fails on any HIGH, CRITICAL or UNKNOWN finding,
+  # and the gate checks that every report is there. The agent and the v4
+  # dashboard (the Go server and the web app, target v4 of
+  # dashboard/Dockerfile with the Go sources as the named build context
+  # "server") are also held to tests/deploy/image-contract.sh: non-root,
+  # no shell, built-in health check, labels, and a binary for the image's
+  # own platform. The Go images cross-compile, so their platforms build
+  # without emulation; the amd64 image is also started.
   images:
     name: images (${{ matrix.component }} ${{ matrix.arch }})
     if: ${{ !inputs.publish }}
@@ -520,19 +524,49 @@ jobs:
           - component: agent
             platform: linux/amd64
             arch: amd64
+            context: agent
+            contract: agent
           - component: agent
             platform: linux/arm64
             arch: arm64
+            context: agent
+            contract: agent
           - component: agent
             platform: linux/arm/v7
             arch: armv7
-          # Node 24 publishes no linux/arm/v7 image.
+            context: agent
+            contract: agent
+          # The default (Node) target. Node 24 publishes no linux/arm/v7
+          # image.
           - component: dashboard
             platform: linux/amd64
             arch: amd64
+            context: dashboard
           - component: dashboard
             platform: linux/arm64
             arch: arm64
+            context: dashboard
+          - component: dashboard-v4
+            platform: linux/amd64
+            arch: amd64
+            context: dashboard
+            target: v4
+            build-contexts: server=./server
+            contract: dashboard
+          - component: dashboard-v4
+            platform: linux/arm64
+            arch: arm64
+            context: dashboard
+            target: v4
+            build-contexts: server=./server
+            contract: dashboard
+          - component: dashboard-v4
+            platform: linux/arm/v7
+            arch: armv7
+            context: dashboard
+            target: v4
+            build-contexts: server=./server
+            contract: dashboard
 
     steps:
       - name: Checkout code
@@ -541,8 +575,9 @@ jobs:
           ref: ${{ inputs.revision }}
           persist-credentials: false
 
+      # Only the Node image runs commands for its target platform.
       - name: Set up QEMU
-        if: matrix.arch != 'amd64'
+        if: matrix.component == 'dashboard' && matrix.arch != 'amd64'
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
@@ -551,7 +586,9 @@ jobs:
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ./${{ matrix.component }}
+          context: ./${{ matrix.context }}
+          build-contexts: ${{ matrix.build-contexts }}
+          target: ${{ matrix.target }}
           platforms: ${{ matrix.platform }}
           push: false
           tags: tld-${{ matrix.component }}:check
@@ -563,11 +600,20 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.component }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}-${{ matrix.arch }}
 
+      - name: Load the image
+        run: docker load --input "$RUNNER_TEMP/${{ matrix.component }}-${{ matrix.arch }}.tar"
+
       - name: Start the image and check that it answers
-        if: matrix.arch == 'amd64'
-        run: |
-          docker load --input "$RUNNER_TEMP/${{ matrix.component }}-${{ matrix.arch }}.tar"
-          .github/scripts/check-image.sh ${{ matrix.component }} tld-${{ matrix.component }}:check 0.0.0-ci
+        if: matrix.arch == 'amd64' && matrix.component != 'dashboard-v4'
+        run: .github/scripts/check-image.sh ${{ matrix.component }} tld-${{ matrix.component }}:check 0.0.0-ci
+
+      - name: Check that the v4 dashboard image runs with no Node runtime
+        if: matrix.component == 'dashboard-v4' && matrix.arch == 'amd64'
+        run: bash scripts/tests/image-node-free.test.sh tld-dashboard-v4:check
+
+      - name: Check the image contract
+        if: matrix.contract != ''
+        run: bash tests/deploy/image-contract.sh tld-${{ matrix.component }}:check ${{ matrix.contract }} 0.0.0-ci
 
       - name: Scan the image for vulnerabilities
         id: scan
@@ -583,49 +629,6 @@ jobs:
         with:
           name: scan-${{ matrix.component }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/scan/${{ matrix.component }}-${{ matrix.arch }}.json
-          if-no-files-found: error
-          retention-days: 30
-
-      # The v4 target of the dashboard Dockerfile: the Go server and the web
-      # app with no Node runtime. Built, checked and scanned here only; the
-      # publishing workflow still builds the default (Node) target.
-      - name: Build the v4 dashboard image
-        if: matrix.component == 'dashboard' && matrix.arch == 'amd64'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./dashboard
-          build-contexts: server=./server
-          target: v4
-          platforms: linux/amd64
-          push: false
-          tags: tld-dashboard-v4:check
-          outputs: type=docker,dest=${{ runner.temp }}/dashboard-v4-amd64.tar
-          build-args: |
-            VERSION=0.0.0-ci
-            REVISION=${{ inputs.revision }}
-          cache-from: type=gha,scope=dashboard-v4-amd64
-          cache-to: type=gha,mode=max,scope=dashboard-v4-amd64
-
-      - name: Check that the v4 dashboard image runs with no Node runtime
-        if: matrix.component == 'dashboard' && matrix.arch == 'amd64'
-        run: |
-          docker load --input "$RUNNER_TEMP/dashboard-v4-amd64.tar"
-          bash scripts/tests/image-node-free.test.sh tld-dashboard-v4:check
-
-      - name: Scan the v4 dashboard image for vulnerabilities
-        id: scan-v4
-        if: matrix.component == 'dashboard' && matrix.arch == 'amd64'
-        run: >-
-          scripts/ci/scan-image.sh
-          "$RUNNER_TEMP/dashboard-v4-amd64.tar"
-          "$RUNNER_TEMP/scan/dashboard-v4-amd64.json"
-
-      - name: Upload the v4 dashboard scan report
-        if: ${{ !cancelled() && steps.scan-v4.outcome != 'skipped' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: scan-dashboard-v4-amd64
-          path: ${{ runner.temp }}/scan/dashboard-v4-amd64.json
           if-no-files-found: error
           retention-days: 30
 
@@ -1046,7 +1049,8 @@ jobs:
         if: ${{ !inputs.publish }}
         run: |
           missing=()
-          for report in agent-amd64 agent-arm64 agent-armv7 dashboard-amd64 dashboard-arm64 dashboard-v4-amd64; do
+          for report in agent-amd64 agent-arm64 agent-armv7 dashboard-amd64 dashboard-arm64 \
+              dashboard-v4-amd64 dashboard-v4-arm64 dashboard-v4-armv7; do
             file="$RUNNER_TEMP/scan/$report.json"
             if ! jq -e --arg tar "/$report.tar" \
                 '.SchemaVersion == 2 and (.ArtifactName | endswith($tar)) and (.Results | type == "array" or . == null)' \

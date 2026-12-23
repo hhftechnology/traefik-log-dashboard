@@ -12,6 +12,7 @@
 # (Docker 25 or later) for ADD --checksum.
 
 ARG TARGETARCH
+ARG BUILDARCH
 
 # pnpm 12.29.0 for musl (Alpine), one stage per architecture. ADD checks the
 # download against the checksum, and the build cache keeps it for offline
@@ -82,8 +83,17 @@ RUN pnpm install --frozen-lockfile --prod \
 # server is retired; building it needs no server context.
 
 # The web app alone (vite build), with the relative base, so the Go server
-# can serve one build at any DASHBOARD_BASE_PATH.
-FROM node-pnpm AS web-build
+# can serve one build at any DASHBOARD_BASE_PATH. The files do not depend on
+# the target platform, so this stage runs on the build platform with the
+# pnpm binary for that platform. That is also why the v4 image builds for
+# linux/arm/v7, which has no Node 24 image.
+FROM pnpm-${BUILDARCH} AS pnpm-build
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS web-build
+COPY --from=pnpm-build /pnpm.tgz /tmp/pnpm.tgz
+RUN tar -xzf /tmp/pnpm.tgz -C /tmp package/pnpm \
+  && install -m 0755 /tmp/package/pnpm /usr/local/bin/pnpm \
+  && rm -rf /tmp/pnpm.tgz /tmp/package \
+  && test "$(pnpm --version)" = 12.29.0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
@@ -100,23 +110,36 @@ RUN go mod download && go mod verify
 COPY --from=server . .
 ARG TARGETOS
 ARG TARGETARCH
+ARG TARGETVARIANT
 ARG VERSION=dev
 ARG REVISION=unknown
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETVARIANT#v} go build \
     -trimpath -mod=readonly \
     -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
     -o /out/dashboard ./cmd/dashboard \
-  && mkdir -p /out/data
+  && mkdir -p /out/data/v4/dashboard
 
 # distroless static (Debian 13), nonroot tag, pinned by its multi-platform
 # index digest: CA certificates, time zone data and a non-root user
 # (65532), no shell and no package manager. The health probe is the
 # binary's own healthcheck subcommand.
+# The final stage runs no command; it is the same for every platform
+# (linux/amd64, linux/arm64, linux/arm/v7). No GOMEMLIMIT is set here: the
+# Compose file and the chart set it from the container's memory limit.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS v4
-COPY --from=go-build /out/dashboard /usr/local/bin/dashboard
+ARG VERSION=dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="traefik-log-dashboard" \
+      org.opencontainers.image.source="https://github.com/hhftechnology/traefik-log-dashboard" \
+      org.opencontainers.image.licenses="AGPL-3.0" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
+COPY --from=go-build --chown=65532:65532 /out/dashboard /usr/local/bin/dashboard
 COPY --from=web-build /app/dist /app/web
-# An empty /data owned by the non-root user, so a new volume mounted there
-# starts writable. A v3 volume created by the Node image is owned by root.
+# An empty /data with the v4 state directory (/data/v4/dashboard), owned by
+# the non-root user, so a new volume mounted there starts writable. A v3
+# volume created by the Node image is owned by root and needs its owner
+# changed once.
 COPY --from=go-build --chown=65532:65532 /out/data /data
 USER 65532:65532
 EXPOSE 3000

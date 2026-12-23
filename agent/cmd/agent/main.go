@@ -72,6 +72,11 @@ func openState(ctx context.Context, cfg *config.Config) (*statedir.State, error)
 }
 
 func main() {
+	// healthcheck, version and help run instead of the agent.
+	if len(os.Args) > 1 {
+		os.Exit(subcommand(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
+	}
+
 	// Load configuration
 	cfg := config.Load()
 	if err := cfg.Validate(); err != nil {
