@@ -23,8 +23,10 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | --- | --- |
 | `GET /api/v1/health/live` | `200 {"status":"ok"}` while the process runs |
 | `GET /api/v1/health/ready` | `200` when every required check passes, else `503`, with each check's result |
+| `GET /api/v1/settings/client` | `200` with the web client settings, `no-store` |
 | Other v1 operations | `501 not_implemented`, `details.operation` names the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
+| Everything else | the web app, see "Web app" below |
 
 Every response carries `X-Request-Id`. A valid incoming ID
 (`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`) is echoed back, and anything else
@@ -36,16 +38,20 @@ is replaced with a new 26-character ID. Every error body is
 `DASHBOARD_*` names come first. The older names still work as fallbacks so
 v3 compose files keep running. An empty value counts as unset. A value that
 is out of range or can't be read stops the start with an error, so nothing
-is silently clamped. Booleans take `1/true/yes/on` and `0/false/no/off`.
+is silently clamped. Where the table allows more than the API contract's
+`ClientSettings` does, the web client gets the nearest value the contract
+allows and the server logs a warning at start. Booleans take `1/true/yes/on` and `0/false/no/off`.
 
 | v4 name | Older names | Default | Allowed |
 | --- | --- | --- | --- |
 | `DASHBOARD_LISTEN_ADDR` | `PORT` (port only) | `:3000` | `host:port` |
-| `DASHBOARD_DATA_DIR` | `DATA_DIR` | `/data` | any path, not opened yet |
+| `DASHBOARD_DATA_DIR` | `DATA_DIR` | `/data` | the data volume; v4 only looks here for v3 files |
+| `DASHBOARD_STATE_DIR` | none | `<data dir>/v4/dashboard` | absolute path; see "v4 state and v3 data" |
 | `DASHBOARD_LOG_LEVEL` | none | `info` | `debug`, `info`, `warn`, `error` |
 | `DASHBOARD_SHUTDOWN_TIMEOUT` | none | `15s` | 100ms to 10m |
 | `DASHBOARD_MAX_REQUEST_BODY_BYTES` | none | `1048576` | 1024 to 64 MiB; larger bodies get `413` |
-| `DASHBOARD_BASE_PATH` | `BASE_PATH`, `VITE_BASE_PATH` | none | starts with `/` |
+| `DASHBOARD_BASE_PATH` | `BASE_PATH`, `VITE_BASE_PATH` | none (root) | `/` then segments of letters, digits and `. _ ~ -`; not `/api` or under it |
+| `DASHBOARD_WEB_DIR` | none | `/app/web` | directory of the web build; `off` serves the API alone |
 | `DASHBOARD_BASE_DOMAIN` | `BASE_DOMAIN`, `VITE_BASE_DOMAIN` | none | text |
 | `DASHBOARD_SHOW_DEMO_PAGE` | `SHOW_DEMO_PAGE` | `true` | boolean |
 | `DASHBOARD_SKIP_INTRO` | none | `false` | boolean |
@@ -63,17 +69,77 @@ Logs are JSON lines on stdout. Keys that look like credentials
 (authorization, cookie, token, password, secret, api key) are written as
 `[redacted]`. Access logs leave out the query string.
 
+## v4 state and v3 data
+
+v4 keeps its own state in `DASHBOARD_STATE_DIR` and never shares files with
+v3. At start, before anything else is opened, the server:
+
+1. Resolves the state directory (absolute path, symbolic links, device and
+   inode) and refuses to start, with exit status 2 and a message naming
+   `DASHBOARD_STATE_DIR`, when it is the data directory itself, holds it,
+   reaches a v3 file (`dashboard.db` and its `-wal`, `-shm` and `-journal`
+   files), or overlaps the agent's `<data dir>/v4/agent`.
+2. Looks for those v3 files by name only. It never opens, reads, renames or
+   changes them.
+3. Creates the state directory with mode `0700` if needed and, the first
+   time only, writes `state.json` (format version, service, install ID,
+   creation time and whether v3 data was found). Starts that run at the
+   same time take turns through `state.lock`, so only one writes it. Later
+   starts reuse the file as it is.
+4. When v3 data is present, logs one warning with the migration notice on
+   the first start, and an info line on later starts.
+
+If the directory can't be created or written (read-only mount, full disk,
+wrong owner) or `state.json` is unreadable, the server keeps running but
+`GET /api/v1/health/ready` answers `503` with a `state` check that names
+the problem. A damaged `state.json` is never replaced automatically: move
+it aside by hand once you have looked at it.
+
 ## What happened to each v3 server setting
 
 | v3 setting or behaviour | v4 |
 | --- | --- |
 | `PORT` | fallback for `DASHBOARD_LISTEN_ADDR` |
-| `DATA_DIR` and creating it | parsed here; creating it and opening the store move to the store packet |
+| `DATA_DIR` and creating it | still read as the data volume; v4 writes only in `DASHBOARD_STATE_DIR` |
 | Base path, base domain, demo page, intro, refresh, display limits, top items, trend window, agents-env-only, internal traffic filters | ported, table above |
 | `DASHBOARD_DENSITY`, `UI_DENSITY` | retired; a set value logs a warning |
 | `chartPalette`, `themeTokens` | retired; the web app owns its theme |
 | `AGENT_API_URL`, `AGENT_URL`, `AGENT_API_TOKEN`, `AGENT_TOKEN`, `DASHBOARD_DEFAULT_AGENT_URL`, `defaultAgentConfigured` | move to the agent registry packet |
 | Database setup and syncing agents from the environment | move to the store and agent registry packets |
 | Alerting schema and scheduler | move to the alerting packet |
-| `runtime-config.js` and static files | move to the web serving packet |
+| `runtime-config.js` and static files | served by the Go server, see "Web app" below |
 | API routes | added operation by operation against `api/openapi.yaml` |
+
+## Web app
+
+The server serves the production build of `dashboard/` (`pnpm run
+build:client`, output in `dashboard/dist`) from `DASHBOARD_WEB_DIR`, at the
+root or under `DASHBOARD_BASE_PATH`. One build serves any base path without
+rebuilding: Vite builds with a relative base, and the server adds
+`<base href="/your/path/">` to `index.html` once, at start.
+
+| Path under the base | Answer | `Cache-Control` |
+| --- | --- | --- |
+| `/`, `/index.html` and any route of the app, such as `/settings/alerts` | `index.html` | `no-cache`, with an `ETag` |
+| `/assets/...` | the hashed build file | `public, max-age=31536000, immutable` |
+| other files, such as `/favicon.ico` | the file | `public, max-age=300` |
+| `/runtime-config.js` | `window.__DASHBOARD_CONFIG__`, made from the settings above | `no-store` |
+| a missing file (`/assets/...` or a name with an extension) | plain `404`, never the app | `no-cache` |
+| `/api/...` | the API; an unknown path gets the typed JSON `404` | `no-store` on errors |
+
+With a base path such as `/logs`, the base itself redirects to `/logs/`,
+paths outside it answer `404`, and the API answers under both `/api/` and
+`/logs/api/`, so a reverse proxy can pass the prefix through or strip it for
+API calls. Pages must reach the server with the prefix. `GET
+/api/v1/settings/client` returns the same settings as `runtime-config.js`
+in the contract's form; the script also carries the v3 names the current web
+app reads. A missing build only logs a warning and leaves the API running;
+an `index.html` with no `<head>`, or one that already has a `<base>`, stops
+the start.
+
+Run it from a checkout:
+
+```bash
+(cd dashboard && pnpm install --frozen-lockfile && pnpm run build:client)
+cd server && DASHBOARD_WEB_DIR=../dashboard/dist DASHBOARD_BASE_PATH=/logs go run ./cmd/dashboard
+```

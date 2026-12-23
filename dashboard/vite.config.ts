@@ -9,7 +9,12 @@ import path from 'node:path';
 const DEFAULT_DEV_API_TARGET = 'http://127.0.0.1:3000';
 
 export default defineConfig(({ mode }) => {
-  const basePath = process.env.VITE_BASE_PATH || '/';
+  // The default relative base lets one build serve any base path: the Go
+  // dashboard adds <base href> for DASHBOARD_BASE_PATH to index.html when it
+  // starts (server/internal/web), and modules, dynamic imports, workers and
+  // stylesheets resolve against their own URLs. VITE_BASE_PATH still fixes
+  // an absolute base for the Node server's image.
+  const basePath = process.env.VITE_BASE_PATH || './';
   const devApiTarget = process.env.VITE_DEV_API_TARGET || DEFAULT_DEV_API_TARGET;
 
   return {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/middleware"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/routes"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/state"
+	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/statedir"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logger"
 )
 
@@ -42,6 +44,26 @@ func registerRoutes(mux *http.ServeMux, chain middleware.Middleware, handler *ro
 	mux.HandleFunc("/api/notify", middleware.Apply(chain, authenticator.Middleware(handler.HandleNotify)))
 }
 
+// openState prepares the agent's v4 state directory and logs the result.
+// The v3 agent has no readiness endpoint, so a failure stops the start.
+func openState(ctx context.Context, cfg *config.Config) (*statedir.State, error) {
+	o := statedir.ForConfig(cfg)
+	st, err := statedir.Open(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	logger.Log.Printf("State directory: %s (install %s)", st.Dir, st.Marker.InstallID)
+	switch {
+	case st.Created && st.LegacyDetected():
+		logger.Log.Printf("Warning: %s v3 files: %v", statedir.NoticeText, st.LegacyFound)
+	case st.Created:
+		logger.Log.Printf("v4 state created")
+	default:
+		logger.Log.Printf("v4 state reused (v3 position file present: %v)", st.LegacyDetected())
+	}
+	return st, nil
+}
+
 func main() {
 	// Load configuration
 	cfg := config.Load()
@@ -63,11 +85,19 @@ func main() {
 		logger.Log.Printf("Authentication: Disabled (no token configured)")
 	}
 
+	// Prepare the v4 state directory before any state is read. v3's
+	// position file is only checked for, never read or written.
+	st, err := openState(context.Background(), cfg)
+	if err != nil {
+		logger.Log.Fatalf("Cannot start: %v", err)
+	}
+
 	// Initialize state manager
 	stateManager := state.NewStateManager(cfg)
 
 	// Initialize route handler
 	handler := routes.NewHandler(cfg, stateManager)
+	handler.SetMigration(routes.Migration{LegacyDetected: st.LegacyDetected(), Notice: statedir.NoticeText})
 
 	// Create middleware chain
 	chain := middleware.Chain(
