@@ -119,8 +119,9 @@ func run() int {
 		// Summaries are written in each batch's transaction.
 		a.StartIngest(s.Ingest(), app.SummarySink(s))
 		a.UseSummaries(s)
+		key := loadSecretKey(ctx, cfg.SecretKeyFile(), st.Dir, s, a.RegisterReadiness, log)
 		accounts, err := identity.NewService(identity.ServiceOptions{
-			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log,
+			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log, Key: key,
 		})
 		if err != nil {
 			// Without accounts nobody can sign in; protected operations
@@ -144,6 +145,26 @@ func run() int {
 		return 1
 	}
 	return 0
+}
+
+// loadSecretKey loads the key that encrypts authenticator secrets and
+// registers the "secret_key" readiness check. With no key file configured
+// the key is generated in the state directory, but only while no secret
+// is stored: a new key would leave stored secrets unreadable. A key that
+// can't be loaded leaves second factors failing closed, never skipped,
+// and readiness says so. The log never holds the key or its path's
+// contents.
+func loadSecretKey(ctx context.Context, file, stateDir string, s store.Store, register func(string, httpapi.CheckFunc), log *slog.Logger) *identity.SecretKey {
+	stored, err := s.SecondFactors().SecretsNotUnder(ctx, "")
+	key, kerr := identity.LoadSecretKey(identity.SecretKeySource{
+		File: file, StateDir: stateDir, MayGenerate: err == nil && stored == 0,
+	})
+	if kerr != nil {
+		log.Error("secret key for authenticator codes is not loaded", "err", kerr, "configured_file", file != "")
+		key = nil
+	}
+	register("secret_key", identity.SecretKeyReadiness(s.SecondFactors(), key, file != ""))
+	return key
 }
 
 // openState prepares the v4 state directory and registers the "state"

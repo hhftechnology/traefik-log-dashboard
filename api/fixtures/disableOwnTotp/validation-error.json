@@ -1,0 +1,26 @@
+{
+  "description": "Remove the caller's authenticator: the password is too short for an account without one.",
+  "requestValid": false,
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/totp/disable",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "password": "synth-8c",
+      "totpCode": "123456"
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "error": "validation_failed",
+      "message": "Change the password to one of at least 15 characters before removing the authenticator.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "field": "password"
+      }
+    }
+  }
+}

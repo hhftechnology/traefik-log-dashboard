@@ -113,8 +113,12 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	if o.clock != nil {
 		so.Now = o.clock.now
 	}
+	key, err := identity.LoadSecretKey(identity.SecretKeySource{StateDir: st.Dir, MayGenerate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
 	svc, err := identity.NewService(identity.ServiceOptions{
-		Store: s, Session: so, Logger: log, ClientLimit: limit, AccountLimit: limit,
+		Store: s, Session: so, Logger: log, ClientLimit: limit, AccountLimit: limit, Key: key,
 	})
 	if err != nil {
 		t.Fatal(err)

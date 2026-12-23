@@ -1,0 +1,20 @@
+{
+  "description": "Sign in: the password is right but the authenticator code sent with it is wrong.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sessions",
+    "body": {
+      "username": "example-operator",
+      "password": "synthetic-password-01",
+      "totpCode": "000000"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "second_factor_invalid",
+      "message": "The authenticator or recovery code is wrong.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

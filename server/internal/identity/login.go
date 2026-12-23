@@ -53,16 +53,29 @@ type LoginOptions struct {
 	// Sleep waits out the progressive delay; nil means a timer that ends
 	// early when ctx does.
 	Sleep func(ctx context.Context, d time.Duration)
+	// Factors keeps authenticators and recovery codes; nil leaves second
+	// factors out (tests of password sign-in only).
+	Factors store.SecondFactors
+	// Key encrypts authenticator secrets; nil means none can be stored or
+	// checked, and sign-in for an account that has one fails closed.
+	Key *SecretKey
+	// Limits for authenticator and recovery codes; zero values mean
+	// DefaultCodeClientLimit and DefaultCodeAccountLimit.
+	CodeClientLimit  Limit
+	CodeAccountLimit Limit
 }
 
 // Login signs users in with a local username and password and changes
 // a signed-in user's own password.
 type Login struct {
-	o        LoginOptions
-	dummy    string // a hash checked for unknown users, so they take as long
-	client   *limiter
-	account  *limiter
-	failures *failures
+	o           LoginOptions
+	dummy       string // a hash checked for unknown users, so they take as long
+	client      *limiter
+	account     *limiter
+	failures    *failures
+	codeClient  *limiter
+	codeAccount *limiter
+	challenges  *challenges
 }
 
 // NewLogin prepares sign-in. It hashes one random password, so the check
@@ -89,12 +102,19 @@ func NewLogin(o LoginOptions) (*Login, error) {
 	if o.Sleep == nil {
 		o.Sleep = sleep
 	}
+	if o.CodeClientLimit.Burst <= 0 || o.CodeClientLimit.Every <= 0 {
+		o.CodeClientLimit = DefaultCodeClientLimit
+	}
+	if o.CodeAccountLimit.Burst <= 0 || o.CodeAccountLimit.Every <= 0 {
+		o.CodeAccountLimit = DefaultCodeAccountLimit
+	}
 	dummy, err := o.Hasher.Hash(randomPassword())
 	if err != nil {
 		return nil, fmt.Errorf("identity: prepare sign-in: %w", err)
 	}
 	return &Login{o: o, dummy: dummy, client: newLimiter(o.ClientLimit), account: newLimiter(o.AccountLimit),
-		failures: &failures{seen: map[string]failure{}}}, nil
+		failures: &failures{seen: map[string]failure{}}, codeClient: newLimiter(o.CodeClientLimit),
+		codeAccount: newLimiter(o.CodeAccountLimit), challenges: newChallenges()}, nil
 }
 
 func sleep(ctx context.Context, d time.Duration) {
@@ -121,17 +141,27 @@ type SignInAttempt struct {
 	Username  string
 	Password  string
 	UserAgent string
+	// TOTPCode or RecoveryCode, when given, completes sign-in in one step
+	// for an account with an authenticator.
+	TOTPCode     string
+	RecoveryCode string
 }
 
 // SignedIn is a successful sign-in. Secret goes in the cookie only.
+// When Pending is set, the password was right but the account needs its
+// second step: no session exists yet, and Session and Secret are empty.
 type SignedIn struct {
 	User    store.User
 	Session store.Session
 	Secret  string
+	Pending *Pending
 }
 
-// SignIn checks the credentials and starts a session. It returns a
-// *RateLimitError, ErrSignInFailed or a store error. Rate limits are
+// SignIn checks the credentials and starts a session. For an account
+// with an authenticator, a right password without a code returns a
+// Pending sign-in for CompleteSignIn, and a code given with the password
+// is checked at once. It returns a *RateLimitError, ErrSignInFailed,
+// ErrSecondFactorFailed, ErrNoSecretKey or a store error. Rate limits are
 // checked before any password is hashed.
 func (l *Login) SignIn(ctx context.Context, a SignInAttempt) (SignedIn, error) {
 	now := l.o.Now()
@@ -160,17 +190,40 @@ func (l *Login) SignIn(ctx context.Context, a SignInAttempt) (SignedIn, error) {
 			rehash = "" // keep the old hash; sign-in still succeeds
 		}
 	}
-	if err := l.o.Users.RecordSignIn(ctx, cred.User.ID, now, rehash); err != nil {
+	if cred.User.SecondFactor && l.secondFactorReady() {
+		if a.TOTPCode == "" && a.RecoveryCode == "" {
+			expires := now.Add(challengeTTL)
+			secret, err := l.challenges.add(challenge{userID: cred.User.ID, client: a.Client, rehash: rehash, expires: expires}, now)
+			if err != nil {
+				return SignedIn{}, err
+			}
+			l.o.Logger.InfoContext(ctx, "password accepted; second step pending", "user_id", cred.User.ID, "client", a.Client)
+			return SignedIn{User: cred.User, Pending: &Pending{Secret: secret, ExpiresAt: expires.UTC().Truncate(time.Millisecond)}}, nil
+		}
+		if err := l.checkSecondFactor(ctx, cred.User, a.Client, a.TOTPCode, a.RecoveryCode); err != nil {
+			if errors.Is(err, ErrSecondFactorFailed) {
+				l.o.Logger.InfoContext(ctx, "second sign-in step refused", "client", a.Client)
+			}
+			return SignedIn{}, err
+		}
+	}
+	return l.start(ctx, cred.User, a.Client, a.UserAgent, rehash)
+}
+
+// start records the sign-in and issues the session, once every factor
+// the account needs has been checked.
+func (l *Login) start(ctx context.Context, u store.User, client, userAgent, rehash string) (SignedIn, error) {
+	now := l.o.Now()
+	if err := l.o.Users.RecordSignIn(ctx, u.ID, now, rehash); err != nil {
 		return SignedIn{}, err
 	}
-	secret, s, err := l.o.Sessions.Issue(ctx, cred.User.ID, session.Meta{IPPrefix: a.Client, UserAgent: a.UserAgent})
+	secret, s, err := l.o.Sessions.Issue(ctx, u.ID, session.Meta{IPPrefix: client, UserAgent: userAgent})
 	if err != nil {
 		return SignedIn{}, err
 	}
-	u := cred.User
 	at := now.UTC().Truncate(time.Microsecond)
 	u.LastSignInAt = &at
-	l.o.Logger.InfoContext(ctx, "signed in", "user_id", u.ID, "session_id", s.ID, "client", a.Client)
+	l.o.Logger.InfoContext(ctx, "signed in", "user_id", u.ID, "session_id", s.ID, "client", client)
 	return SignedIn{User: u, Session: s, Secret: secret}, nil
 }
 
@@ -205,7 +258,7 @@ func (l *Login) ChangePassword(ctx context.Context, userID, sessionID, client, c
 	if ok, err := l.o.Hasher.Verify(cred.PasswordHash, current); err != nil || !ok {
 		return ErrWrongPassword
 	}
-	if err := CheckPassword(next, false); err != nil {
+	if err := CheckPassword(next, cred.User.SecondFactor); err != nil {
 		return err
 	}
 	hash, err := l.o.Hasher.Hash(next)

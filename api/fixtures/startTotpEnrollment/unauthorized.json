@@ -1,0 +1,18 @@
+{
+  "description": "Start enrolling an authenticator: no session.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/totp",
+    "body": {
+      "password": "synthetic-password-01"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

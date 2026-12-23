@@ -38,6 +38,8 @@ func Run(t *testing.T, f Factory) {
 		{"SetupConcurrentOneWins", testSetupConcurrent},
 		{"UsersCRUD", testUsersCRUD},
 		{"SessionsLifecycle", testSessionsLifecycle},
+		{"SecondFactorsTOTP", testSecondFactorsTOTP},
+		{"RecoveryCodes", testRecoveryCodes},
 		{"AgentGrants", testAccess},
 		{"OIDCIdentities", testOIDCIdentities},
 		{"OIDCPendingOnce", testOIDCPendingOnce},
