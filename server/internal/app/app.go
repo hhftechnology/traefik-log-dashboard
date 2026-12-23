@@ -9,10 +9,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"sync"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/web"
 )
 
 // App is the dashboard process. Build it with New, register readiness
@@ -28,9 +30,21 @@ type App struct {
 	workers  sync.WaitGroup
 }
 
-// New builds the process from loaded configuration. It opens nothing;
-// later packets add the store, agent clients and schedulers.
-func New(cfg config.Config, log *slog.Logger) *App {
+// New builds the process from loaded configuration. It reads the web
+// app's index.html and opens nothing else; later packets add the store,
+// agent clients and schedulers. A web build that cannot be served under the
+// base path is an error; a missing one only leaves the API on its own.
+func New(cfg config.Config, log *slog.Logger) (*App, error) {
+	webApp, err := newWeb(cfg)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range webApp.Warnings() {
+		log.Warn(w, "web_dir", cfg.WebDir())
+	}
+	for _, w := range httpapi.HeldToContract(cfg.UI()) {
+		log.Warn(w)
+	}
 	readiness := httpapi.NewReadiness()
 	workCtx, stopWork := context.WithCancel(context.Background())
 	return &App{
@@ -41,10 +55,33 @@ func New(cfg config.Config, log *slog.Logger) *App {
 			Logger:       log,
 			MaxBodyBytes: cfg.MaxRequestBodyBytes(),
 			Readiness:    readiness,
+			UI:           cfg.UI(),
+			Web:          webApp,
 		}),
 		workCtx:  workCtx,
 		stopWork: stopWork,
+	}, nil
+}
+
+// newWeb prepares the web app handler and its runtime-config.js.
+func newWeb(cfg config.Config) (*web.Handler, error) {
+	settings, err := httpapi.RuntimeConfig(cfg.UI())
+	if err != nil {
+		return nil, err
 	}
+	script, err := web.RuntimeConfigScript(settings)
+	if err != nil {
+		return nil, err
+	}
+	o := web.Options{BasePath: cfg.UI().BasePath, RuntimeConfig: script}
+	if dir := cfg.WebDir(); dir != "" {
+		o.Files = os.DirFS(dir)
+	}
+	h, err := web.New(o)
+	if err != nil {
+		return nil, fmt.Errorf("web app in %s: %w", cfg.WebDir(), err)
+	}
+	return h, nil
 }
 
 // RegisterReadiness adds a required check to GET /api/v1/health/ready.

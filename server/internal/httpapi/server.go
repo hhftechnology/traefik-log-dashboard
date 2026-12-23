@@ -7,6 +7,12 @@
 // contract's Error body until its packet lands. Unknown paths under /api/
 // answer a typed 404, or 405 with an Allow header when the path exists for
 // another method.
+//
+// Paths outside /api/ go to the web app (package web), mounted under the
+// configured base path. When the base path is a subpath such as /logs, the
+// API also answers under /logs/api/, so a reverse proxy can pass the prefix
+// through or strip it. Unknown paths under either prefix get the typed 404,
+// never the app shell.
 package httpapi
 
 import (
@@ -15,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 )
 
@@ -25,8 +32,15 @@ const BaseURL = "/api/v1"
 // server registers them. A packet that implements an operation adds it here
 // and its method to apiServer.
 var implemented = map[string]bool{
-	http.MethodGet + " " + BaseURL + "/health/live":  true,
-	http.MethodGet + " " + BaseURL + "/health/ready": true,
+	http.MethodGet + " " + BaseURL + "/health/live":     true,
+	http.MethodGet + " " + BaseURL + "/health/ready":    true,
+	http.MethodGet + " " + BaseURL + "/settings/client": true,
+}
+
+// noStore lists operations whose answers carry settings that change with
+// the server's configuration, so no cache may keep them.
+var noStore = map[string]bool{
+	http.MethodGet + " " + BaseURL + "/settings/client": true,
 }
 
 // apiServer implements the operations in implemented. The embedded
@@ -35,6 +49,7 @@ var implemented = map[string]bool{
 type apiServer struct {
 	gen.StrictServerInterface
 	readiness *Readiness
+	ui        config.UISettings
 }
 
 // Options are what NewHandler needs.
@@ -42,6 +57,11 @@ type Options struct {
 	Logger       *slog.Logger
 	MaxBodyBytes int64
 	Readiness    *Readiness
+	// UI are the web app settings served by GET /api/v1/settings/client.
+	// UI.BasePath is also where Web and the prefixed API are mounted.
+	UI config.UISettings
+	// Web serves every path outside /api/; nil answers them with 404.
+	Web http.Handler
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -50,6 +70,10 @@ type routeMux struct{ *http.ServeMux }
 
 func (m routeMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
 	if implemented[pattern] {
+		if noStore[pattern] {
+			m.Handle(pattern, withNoStore(http.HandlerFunc(h)))
+			return
+		}
 		m.ServeMux.HandleFunc(pattern, h)
 		return
 	}
@@ -62,7 +86,7 @@ func NewHandler(o Options) http.Handler {
 		o.Readiness = NewReadiness()
 	}
 	mux := http.NewServeMux()
-	strict := gen.NewStrictHandlerWithOptions(&apiServer{readiness: o.Readiness}, nil, gen.StrictHTTPServerOptions{
+	strict := gen.NewStrictHandlerWithOptions(&apiServer{readiness: o.Readiness, ui: o.UI}, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  writeRequestError,
 		ResponseErrorHandlerFunc: responseErrorHandler(o.Logger),
 	})
@@ -72,11 +96,29 @@ func NewHandler(o Options) http.Handler {
 		ErrorHandlerFunc: writeRequestError,
 	})
 	mux.Handle(apiPrefix, unknownAPI(mux))
+	api := http.Handler(mux)
+	if base := o.UI.BasePath; base != "" {
+		// The prefixed API answers exactly as the root one does.
+		mux.Handle(base+apiPrefix, http.StripPrefix(base, api))
+	}
+	web := o.Web
+	if web == nil {
+		web = http.NotFoundHandler()
+	}
+	mux.Handle("/", web)
 	return chain(mux, o.Logger, o.MaxBodyBytes)
 }
 
+// withNoStore marks a response as not to be cached.
+func withNoStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
 // apiPrefix catches every API path no operation matched. Paths outside it
-// are the web app's (T07.3).
+// are the web app's.
 const apiPrefix = "/api/"
 
 // probeMethods are the methods an Allow header can name.

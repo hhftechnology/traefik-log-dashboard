@@ -56,6 +56,7 @@ type Config struct {
 	logLevel            slog.Level
 	shutdownTimeout     time.Duration
 	maxRequestBodyBytes int64
+	webDir              string
 	ui                  UISettings
 	warnings            []string
 }
@@ -82,6 +83,10 @@ func (c Config) ShutdownTimeout() time.Duration { return c.shutdownTimeout }
 // MaxRequestBodyBytes is the largest request body the API reads.
 func (c Config) MaxRequestBodyBytes() int64 { return c.maxRequestBodyBytes }
 
+// WebDir is the directory holding the web app's production build
+// (dashboard/dist), served under the base path. "" serves the API alone.
+func (c Config) WebDir() string { return c.webDir }
+
 // UI returns a copy of the web app settings.
 func (c Config) UI() UISettings { return c.ui.clone() }
 
@@ -103,6 +108,7 @@ func (e *FieldError) Error() string {
 const (
 	defaultPort            = "3000"
 	defaultDataDir         = "/data"
+	defaultWebDir          = "/app/web"
 	defaultShutdownTimeout = 15 * time.Second
 	defaultMaxBodyBytes    = 1 << 20
 	maxMaxBodyBytes        = 64 << 20
@@ -273,18 +279,60 @@ func (l *loader) logLevel() slog.Level {
 	return slog.LevelInfo
 }
 
-// basePath accepts a path starting with "/" and drops trailing slashes, so
-// "/tld/" and "/tld" mean the same subpath and "/" means the root.
+// basePath accepts the contract's ClientSettings.basePath form: segments of
+// letters, digits and . _ ~ -, each after a "/". Trailing slashes are
+// dropped, so "/tld/" and "/tld" mean the same subpath and "/" means the
+// root. /api and paths under it are refused, because the API owns them.
 func (l *loader) basePath() string {
 	v, from, ok := l.lookup("DASHBOARD_BASE_PATH", "BASE_PATH", "VITE_BASE_PATH")
 	if !ok {
 		return ""
 	}
-	if !strings.HasPrefix(v, "/") || strings.ContainsAny(v, "?#\\ ") || strings.Contains(v, "//") {
-		l.fail(from, v, "want a path that starts with /, such as /dashboard")
+	p := strings.TrimRight(v, "/")
+	if !validBasePath(p) {
+		l.fail(from, v, "want a path that starts with /, such as /dashboard, made of letters, digits and . _ ~ -")
 		return ""
 	}
-	return strings.TrimRight(v, "/")
+	if p == "/api" || strings.HasPrefix(p, "/api/") {
+		l.fail(from, v, "want a path outside /api, which the API uses")
+		return ""
+	}
+	return p
+}
+
+// validBasePath checks a base path without its trailing slash: "" or one
+// or more "/segment", where a segment is not "." or "..".
+func validBasePath(p string) bool {
+	if p == "" {
+		return true
+	}
+	if !strings.HasPrefix(p, "/") {
+		return false
+	}
+	for seg := range strings.SplitSeq(p[1:], "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return false
+		}
+		for i := 0; i < len(seg); i++ {
+			c := seg[i]
+			ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
+				c == '.' || c == '_' || c == '~' || c == '-'
+			if !ok {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// webDir reads DASHBOARD_WEB_DIR. "off" serves the API alone; an empty
+// value counts as unset, as for every other variable.
+func (l *loader) webDir() string {
+	v := l.str(defaultWebDir, "DASHBOARD_WEB_DIR")
+	if strings.EqualFold(v, "off") {
+		return ""
+	}
+	return v
 }
 
 // Load reads and checks every setting. On error the returned Config is the
@@ -299,6 +347,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		logLevel:            l.logLevel(),
 		shutdownTimeout:     l.duration(defaultShutdownTimeout, time.Second/10, 10*time.Minute, "DASHBOARD_SHUTDOWN_TIMEOUT"),
 		maxRequestBodyBytes: l.integer(defaultMaxBodyBytes, 1024, maxMaxBodyBytes, "DASHBOARD_MAX_REQUEST_BODY_BYTES"),
+		webDir:              l.webDir(),
 		ui: UISettings{
 			BasePath:                     l.basePath(),
 			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),

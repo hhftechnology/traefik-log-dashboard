@@ -238,3 +238,56 @@ func assertUI(t *testing.T, got, want UISettings) {
 		t.Errorf("UI = %+v\nwant %+v", got, want)
 	}
 }
+
+func TestBasePath(t *testing.T) {
+	cases := []struct {
+		value, want string
+		ok          bool
+	}{
+		{"/", "", true},
+		{"/logs", "/logs", true},
+		{"/logs/", "/logs", true},
+		{"/tld/v4/", "/tld/v4", true},
+		{"/a.b_c~d-e", "/a.b_c~d-e", true},
+		{"logs", "", false},
+		{"/logs//x", "", false},
+		{"/logs/../x", "", false},
+		{"/./x", "", false},
+		{"/a b", "", false},
+		{"/a?b", "", false},
+		{"/a#b", "", false},
+		{`/a"b`, "", false},
+		{"/a<b", "", false},
+		{"/é", "", false},
+		{"/api", "", false},
+		{"/api/", "", false},
+		{"/api/v1", "", false},
+		{"/apis", "/apis", true},
+	}
+	for _, c := range cases {
+		cfg, err := Load(env(map[string]string{"DASHBOARD_BASE_PATH": c.value}))
+		if (err == nil) != c.ok {
+			t.Errorf("%q: err %v, want ok %v", c.value, err, c.ok)
+			continue
+		}
+		if c.ok && cfg.UI().BasePath != c.want {
+			t.Errorf("%q: BasePath %q, want %q", c.value, cfg.UI().BasePath, c.want)
+		}
+	}
+}
+
+func TestWebDir(t *testing.T) {
+	for value, want := range map[string]string{"": "/app/web", "../dashboard/dist": "../dashboard/dist", "off": "", "OFF": ""} {
+		vars := map[string]string{}
+		if value != "" {
+			vars["DASHBOARD_WEB_DIR"] = value
+		}
+		cfg, err := Load(env(vars))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.WebDir() != want {
+			t.Errorf("%q: WebDir %q, want %q", value, cfg.WebDir(), want)
+		}
+	}
+}
