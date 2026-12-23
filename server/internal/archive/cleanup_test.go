@@ -281,7 +281,7 @@ func TestOldestAvailableShown(t *testing.T) {
 			t.Fatal(err)
 		}
 		st, _ = h.svc.State(ctx)
-		if !st.Oldest.Equal(t0.Add(-9*time.Second)) {
+		if !st.Oldest.Equal(t0.Add(-9 * time.Second)) {
 			t.Fatalf("after expiry oldest %s", st.Oldest)
 		}
 		if _, _, ok, _ := h.svc.Range(ctx, "a1"); ok {
