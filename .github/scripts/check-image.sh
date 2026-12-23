@@ -11,13 +11,15 @@ component=$1 image=$2 want=${3:-}
 name="check-${component}-$$"
 trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
 
+env=()
 case "$component" in
-  agent) port=5000 path=/ ;;
+  # The agent does not start without a credential; this one is synthetic.
+  agent) port=5000 path=/ env=(-e TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN=check-image-synthetic-token) ;;
   dashboard) port=3000 path=/api/dashboard-config ;;
   *) echo "Unknown component: $component" >&2; exit 1 ;;
 esac
 
-docker run -d --name "$name" -p "127.0.0.1::$port" "$image" >/dev/null
+docker run -d --name "$name" "${env[@]}" -p "127.0.0.1::$port" "$image" >/dev/null
 host_port=$(docker port "$name" "$port/tcp" | head -1 | sed 's/.*://')
 
 body=''

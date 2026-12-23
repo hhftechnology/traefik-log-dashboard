@@ -2,9 +2,10 @@
 // (OpenLogStream), the v3 stream it replaced (StreamAccessLogs) and the
 // backoff the dashboard waits between attempts.
 //
-// Every call takes a context first. The agent's bearer token goes only into
-// the Authorization header of requests to the agent's own address, never
-// into a URL, an error or a log record.
+// Every call takes a context first. The agent's credential goes only into
+// the X-Agent-Token header of requests to the agent's own address, never
+// into a URL, an error or a log record. Requests carry only the headers in
+// AllowedRequestHeaders.
 package agentclient
 
 import (
@@ -77,7 +78,7 @@ type Client struct {
 
 // New returns a client for the agent at baseURL, an http or https URL with
 // no user information, query or fragment. An empty token sends no
-// Authorization header.
+// credential.
 func New(baseURL, token string, o Options) (*Client, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -148,14 +149,7 @@ func (c *Client) openStream(ctx context.Context, path string, q url.Values, resu
 		cancel()
 		return nil, fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
-	req.Header.Set("Accept", "text/event-stream")
-	req.Header.Set("User-Agent", "traefik-log-dashboard-server")
-	if resume != "" {
-		req.Header.Set("Last-Event-ID", resume)
-	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
-	}
+	req.Header = agentHeaders(ctx, "text/event-stream", resume, c.token)
 	resp, err := c.hc.Do(req)
 	if err != nil {
 		cancel()

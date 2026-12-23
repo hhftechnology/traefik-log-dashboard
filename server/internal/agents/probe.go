@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
 )
 
 // Agent routes the prober calls.
@@ -104,7 +106,9 @@ func (p *HTTPProber) get(ctx context.Context, base *url.URL, path, token string)
 	}
 	req.Header.Set("Accept", "application/json")
 	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+		// The agent credential goes in X-Agent-Token, never Authorization,
+		// so a proxy in front of the agent can own Authorization (T09.8).
+		req.Header.Set(agentclient.AgentTokenHeader, token)
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {

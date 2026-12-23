@@ -16,12 +16,15 @@ import (
 	"log/slog"
 	"maps"
 	"net"
+	"net/http"
 	"net/url"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
 )
 
 // UISettings are the values the web app reads at start. T07.3 serves them;
@@ -157,6 +160,16 @@ func (o OIDCSettings) clone() OIDCSettings {
 	return o
 }
 
+// ProxySettings say which reverse proxies the dashboard believes.
+type ProxySettings struct {
+	// Trusted are the peers whose forwarded headers count
+	// (DASHBOARD_TRUSTED_PROXIES); empty trusts none.
+	Trusted proxyheaders.Trusted
+	// ForwardedUserHeader names the header a trusted proxy sets to the
+	// signed-in user's name (DASHBOARD_FORWARDED_USER_HEADER); "" is off.
+	ForwardedUserHeader string
+}
+
 // Config is the validated configuration. The zero value is not useful; get
 // one from Load.
 type Config struct {
@@ -171,6 +184,7 @@ type Config struct {
 	secretKeyFile       string
 	streamMaxDuration   time.Duration
 	session             SessionSettings
+	proxy               ProxySettings
 	oidc                OIDCSettings
 	agent               AgentSettings
 	store               StoreSettings
@@ -269,6 +283,9 @@ func (c Config) SecretKeyFile() string { return c.secretKeyFile }
 // StreamMaxDuration is the longest a log stream stays open before it ends
 // with reason timeout and the client reconnects.
 func (c Config) StreamMaxDuration() time.Duration { return c.streamMaxDuration }
+
+// Proxy returns the trusted proxies and the forwarded user header.
+func (c Config) Proxy() ProxySettings { return c.proxy }
 
 // Session returns the sign-in session settings.
 func (c Config) Session() SessionSettings { return c.session }
@@ -587,6 +604,30 @@ func (l *loader) session() SessionSettings {
 		}
 	}
 	return s
+}
+
+// proxy reads the trusted proxies and the forwarded user header, which
+// needs at least one trusted proxy.
+func (l *loader) proxy() ProxySettings {
+	var p ProxySettings
+	if v, from, ok := l.lookup("DASHBOARD_TRUSTED_PROXIES"); ok {
+		t, err := proxyheaders.Parse(v)
+		if err != nil {
+			l.fail(from, v, "%v", err)
+		}
+		p.Trusted = t
+	}
+	if v, from, ok := l.lookup("DASHBOARD_FORWARDED_USER_HEADER"); ok {
+		switch err := proxyheaders.CheckUserHeader(v); {
+		case err != nil:
+			l.fail(from, v, "%v", err)
+		case p.Trusted.Len() == 0:
+			l.fail(from, v, "needs DASHBOARD_TRUSTED_PROXIES: the header counts only from a trusted proxy")
+		default:
+			p.ForwardedUserHeader = http.CanonicalHeaderKey(v)
+		}
+	}
+	return p
 }
 
 // oidc reads the OpenID Connect settings. With an issuer set, the client
@@ -912,6 +953,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		secretKeyFile:       l.secretKeyFile(),
 		streamMaxDuration:   l.duration(defaultStreamDuration, time.Second, 24*time.Hour, "DASHBOARD_STREAM_MAX_DURATION"),
 		session:             l.session(),
+		proxy:               l.proxy(),
 		oidc:                l.oidc(base),
 		agent:               l.agent(),
 		store:               l.storeSettings(),

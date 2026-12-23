@@ -278,10 +278,10 @@ func agentServer(t *testing.T, liveStatus, statusStatus int, token string) (*htt
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case agentLivePath:
-			liveAuth.Store(r.Header.Get("Authorization"))
+			liveAuth.Store(r.Header.Get("X-Agent-Token") + r.Header.Get("Authorization"))
 			w.WriteHeader(liveStatus)
 		case agentStatusPath:
-			if token != "" && r.Header.Get("Authorization") == "Bearer "+token {
+			if token != "" && r.Header.Get("X-Agent-Token") == token && r.Header.Get("Authorization") == "" {
 				return
 			}
 			w.WriteHeader(statusStatus)
