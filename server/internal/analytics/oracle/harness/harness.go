@@ -15,6 +15,8 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/analytics"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/analytics/sink"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/archive"
+	archivesink "github.com/hhftechnology/traefik-log-dashboard/server/internal/archive/sink"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/ingest"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store/postgres"
@@ -82,6 +84,9 @@ type Options struct {
 	AgentID  string
 	AgentURL string
 	Clock    *Clock
+	// Archive turns the opt-in raw archive on and archives every batch
+	// after the summaries, as the dashboard does.
+	Archive bool
 	// BatchInterval is in virtual time (default 5 s).
 	BatchInterval time.Duration
 	// BeforeCommit and AfterCommit are passed to the pipeline.
@@ -110,12 +115,23 @@ func Start(o Options) (*Server, error) {
 	}
 	s := &Server{done: make(chan struct{})}
 	s.hubs = stream.NewHubs(stream.HubOptions{Done: s.done, MinBackoff: 20 * time.Millisecond, MaxBackoff: 200 * time.Millisecond})
-	summaries := &sink.Sink{Store: o.Store.Summaries(), Now: o.Clock.Now}
+	sinks := []ingest.Sink{&sink.Sink{Store: o.Store.Summaries(), Now: o.Clock.Now}}
+	if o.Archive {
+		svc, err := OpenArchive(context.Background(), o.Store, o.Clock.Now)
+		if err != nil {
+			return nil, err
+		}
+		on := true
+		if _, err := svc.Update(context.Background(), archive.Patch{Enabled: &on}); err != nil {
+			return nil, err
+		}
+		sinks = append(sinks, &archivesink.Sink{Svc: svc})
+	}
 	s.p = ingest.New(ingest.Options{
 		AgentID: o.AgentID,
 		Source:  ingest.HubSource{Hubs: s.hubs, Agent: &stream.Agent{ID: o.AgentID, Client: client}},
 		Store:   o.Store.Ingest(),
-		Sinks:   []ingest.Sink{summaries},
+		Sinks:   sinks,
 		// The batch interval is measured on the scaled clock.
 		BatchInterval: o.BatchInterval,
 		MinBackoff:    20 * time.Millisecond, MaxBackoff: 200 * time.Millisecond,
@@ -162,6 +178,35 @@ func (s *Server) Stop() error {
 	close(s.done)
 	s.hubs.Wait()
 	return s.err
+}
+
+// OpenArchive returns the raw archive of st, started.
+func OpenArchive(ctx context.Context, st store.Store, now func() time.Time) (*archive.Service, error) {
+	svc := &archive.Service{Store: st.Archive(), Settings: &archive.SettingsStore{Store: st.Settings()}, Now: now}
+	return svc, svc.Start(ctx)
+}
+
+// Page reads every archived record of agentID in [from, to) the way the
+// API pages a search: pages of pageSize, each continued from the signed
+// cursor of the one before, until no more follow. It returns the records
+// and the number of pages.
+func Page(ctx context.Context, svc *archive.Service, agentID string, from, to time.Time, pageSize int) ([]store.ArchiveRecord, int, error) {
+	q := store.ArchiveQuery{AgentID: agentID, From: from, To: to, Limit: pageSize}
+	key := archive.FilterKey(q)
+	var out []store.ArchiveRecord
+	for pages := 1; ; pages++ {
+		recs, more, err := svc.Search(ctx, q)
+		if err != nil {
+			return nil, pages, err
+		}
+		out = append(out, recs...)
+		if !more || len(recs) == 0 {
+			return out, pages, nil
+		}
+		if err := svc.ParseCursor(svc.Cursor(agentID, key, recs[len(recs)-1]), key, &q); err != nil {
+			return nil, pages, err
+		}
+	}
 }
 
 // Query reads one agent's summaries for [from, to) in buckets of width w,

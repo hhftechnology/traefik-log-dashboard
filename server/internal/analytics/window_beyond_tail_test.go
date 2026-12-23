@@ -259,7 +259,7 @@ func runWindow(t *testing.T, engine string, v variant) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = st.Close() })
-		if srv, err = harness.Start(harness.Options{Store: st, AgentID: windowAgent, AgentURL: agent.URL(), Clock: clock}); err != nil {
+		if srv, err = harness.Start(harness.Options{Store: st, AgentID: windowAgent, AgentURL: agent.URL(), Clock: clock, Archive: true}); err != nil {
 			t.Fatal(err)
 		}
 	} else {
@@ -333,9 +333,9 @@ func runWindow(t *testing.T, engine string, v variant) {
 		t.Fatalf("agent: %v", err)
 	}
 	checkWindow(t, st, v, events, w.lost, clock, from, to)
+	checkArchive(t, st, events, w.lost, clock, from, to)
 	if v.name == "steady" {
 		checkV3Tail(t, logPath, events, from, to)
-		t.Log("#223 paging: the raw archive (T12.4) is not in this base, so paging through all 30,000 records is not run here; the summaries above are exact")
 	}
 	t.Logf("run time %s (clock x%.0f)", time.Since(began).Round(time.Millisecond), clockSpeed)
 }
@@ -405,6 +405,42 @@ func checkWindow(t *testing.T, st store.Store, v variant, events []oracle.Event,
 	}
 	t.Logf("buckets: %s", strings.Join(states, " "))
 	t.Logf("expected vs actual:\n%s", table(want, got))
+}
+
+// checkArchive is #223 on the server side: with the raw archive on,
+// paging through the window with the search cursor, 1,000 records a page
+// (v3's display limit), reaches every ingested record exactly once.
+func checkArchive(t *testing.T, st store.Store, events []oracle.Event, lost map[int]bool, clock *harness.Clock, from, to time.Time) {
+	t.Helper()
+	ctx := context.Background()
+	svc, err := harness.OpenArchive(ctx, st, clock.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs, pages, err := harness.Page(ctx, svc, windowAgent, from, to, v3DisplayLimit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[int64]bool{}
+	var seen []oracle.Event
+	for _, r := range recs {
+		if ids[r.ID] {
+			t.Fatalf("archived record %d returned twice", r.ID)
+		}
+		ids[r.ID] = true
+		if r.Status == nil || r.DurationMs == nil || r.SizeBytes == nil {
+			t.Fatalf("archived record %d lacks status, duration or size", r.ID)
+		}
+		seen = append(seen, oracle.Event{Time: r.Time, Service: r.Service, Path: r.Path, Status: int(*r.Status),
+			DurationMs: *r.DurationMs, ResponseBytes: *r.SizeBytes})
+	}
+	want := oracle.Expected(oracle.Without(events, lost), from, to)
+	got := oracle.Expected(seen, from, to)
+	got.RequestBytes = want.RequestBytes // the archive keeps no request size
+	if d := oracle.Diff(want, got, 0); len(d) > 0 {
+		t.Errorf("paging the archive differs from the oracle:\n%s", strings.Join(d, "\n"))
+	}
+	t.Logf("#223: %d pages of at most %d reached %d archived records of %d, each once", pages, v3DisplayLimit, len(recs), want.Requests)
 }
 
 // table is the evidence table of a window.
@@ -633,7 +669,7 @@ func (c *child) stderr() string {
 func childArgs(engine, dir, schema, agentURL string, clock *harness.Clock, extra ...string) []string {
 	return append([]string{"-engine", engine, "-dir", dir, "-schema", schema, "-agent", agentURL, "-agent-id", windowAgent,
 		"-base", clock.Base.Format(time.RFC3339Nano), "-real0", strconv.FormatInt(clock.Real0.UnixNano(), 10),
-		"-speed", strconv.FormatFloat(clock.Speed, 'f', -1, 64)}, extra...)
+		"-speed", strconv.FormatFloat(clock.Speed, 'f', -1, 64), "-archive"}, extra...)
 }
 
 // startChild runs the helper; the PostgreSQL DSN reaches it through the

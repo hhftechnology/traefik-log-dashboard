@@ -37,6 +37,7 @@ func run() int {
 	speed := flag.Float64("speed", 1, "clock speed")
 	crash := flag.String("crash", "", "before or after: stop at the batch that reaches -at records")
 	at := flag.Int64("at", 0, "records committed at the crash point")
+	withArchive := flag.Bool("archive", false, "turn the raw archive on")
 	flag.Parse()
 
 	b, err := time.Parse(time.RFC3339Nano, *base)
@@ -65,7 +66,7 @@ func run() int {
 		select {} // wait for SIGKILL
 	}
 	srv, err := harness.Start(harness.Options{
-		Store: st, AgentID: *agentID, AgentURL: *agentURL, Clock: clock,
+		Store: st, AgentID: *agentID, AgentURL: *agentURL, Clock: clock, Archive: *withArchive,
 		BeforeCommit: func(b *ingest.Batch) {
 			if *crash == "before" && committed < *at && committed+int64(len(b.Records)) >= *at {
 				stop("before-commit")
