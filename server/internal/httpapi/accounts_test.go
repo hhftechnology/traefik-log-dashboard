@@ -264,7 +264,7 @@ func TestLoginGenericErrors(t *testing.T) {
 	}
 	var first gen.Error
 	for i, try := range [][2]string{
-		{"synthetic-nobody", adminPassword}, // unknown user
+		{"synthetic-nobody", adminPassword},    // unknown user
 		{adminName, "synthetic-password-9999"}, // wrong password
 		{userName, userPassword},               // right password, disabled user
 	} {

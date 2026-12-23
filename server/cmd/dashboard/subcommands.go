@@ -23,7 +23,7 @@ var (
 )
 
 // healthTimeout bounds the whole health probe, connection included.
-const healthTimeout = 3 * time.Second
+const healthTimeout = 2 * time.Second
 
 // livePath is the liveness route the healthcheck subcommand calls. The API
 // answers under /api whatever DASHBOARD_BASE_PATH is.
@@ -31,9 +31,17 @@ const livePath = "/api/v1/health/live"
 
 // subcommand runs "dashboard healthcheck" or "dashboard version" and returns
 // the exit status. main calls it after runCommand (backup.go) has taken
-// backup, restore, admin and help; any other argument is a usage error. With no
-// arguments the server runs instead.
+// backup, restore, admin and help; any other argument is a usage error.
+// With no arguments the server runs instead. healthcheck and version also
+// take -h or --help.
 func subcommand(args []string, stdout, stderr io.Writer) int {
+	// healthcheck and version also take -h or --help, so an image can be
+	// checked for the subcommand without starting anything.
+	if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") &&
+		(args[0] == "healthcheck" || args[0] == "version") {
+		_, _ = fmt.Fprintln(stdout, "usage: dashboard [healthcheck | version | backup | restore | admin | help]")
+		return 0
+	}
 	if len(args) == 1 {
 		switch args[0] {
 		case "healthcheck":

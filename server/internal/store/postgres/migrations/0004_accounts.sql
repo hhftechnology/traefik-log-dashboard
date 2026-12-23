@@ -1,4 +1,4 @@
--- Mirrors sqlite/migrations/0003_accounts.sql.
+-- Mirrors sqlite/migrations/0004_accounts.sql.
 ALTER TABLE users ADD COLUMN display_name TEXT;
 ALTER TABLE users ADD COLUMN updated_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN password_changed_at TIMESTAMPTZ;

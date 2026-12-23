@@ -114,6 +114,9 @@ func run() int {
 		default:
 			a.UseSetup(svc)
 		}
+		// Every registered agent is ingested from start to shutdown, with
+		// or without a browser open.
+		a.StartIngest(s.Ingest())
 		accounts, err := identity.NewService(identity.ServiceOptions{
 			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log,
 		})

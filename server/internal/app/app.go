@@ -16,6 +16,8 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/ingest"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/stream"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/web"
 )
@@ -32,10 +34,12 @@ type App struct {
 	stopWork context.CancelFunc
 	workers  sync.WaitGroup
 
-	agent    *agentclient.Client
-	stream   *stream.Handler
-	setup    *setupSlot
-	accounts *accountsSlot
+	agent       *agentclient.Client
+	streamAgent *stream.Agent
+	stream      *stream.Handler
+	setup       *setupSlot
+	ingest      *ingest.Manager
+	accounts    *accountsSlot
 }
 
 // Option changes how New builds the process.
@@ -54,10 +58,11 @@ func WithAuthenticator(a auth.Authenticator) Option {
 
 // New builds the process from loaded configuration. It reads the web
 // app's index.html and opens nothing else: the agent client connects when
-// the first reader of the agent's stream arrives, and later packets add the
-// store and schedulers. A web build that
+// ingestion starts or the first reader of the agent's stream arrives,
+// whichever comes first, and later packets add the schedulers. A web build that
 // cannot be served under the base path is an error; a missing one only
-// leaves the API on its own.
+// leaves the API on its own. StartIngest adds the ingest pipelines once
+// the store is open.
 func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 	var o options
 	for _, opt := range opts {
@@ -99,6 +104,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		}
 		a.agent = client
 		agent = &stream.Agent{ID: s.ID, Client: client}
+		a.streamAgent = agent
 	}
 	a.stream = stream.New(stream.Options{
 		Auth:        o.auth,
@@ -140,6 +146,31 @@ func newWeb(cfg config.Config) (*web.Handler, error) {
 		return nil, fmt.Errorf("web app in %s: %w", cfg.WebDir(), err)
 	}
 	return h, nil
+}
+
+// StartIngest starts one ingest pipeline per registered agent, writing
+// to st, and stops them when shutdown begins. Ingestion runs whether or
+// not anyone has the dashboard open. Call it once, before Run.
+func (a *App) StartIngest(st store.Ingest, sinks ...ingest.Sink) *ingest.Manager {
+	m := ingest.NewManager(a.workCtx, ingest.ManagerOptions{Store: st, Sinks: sinks, Logger: a.log})
+	a.ingest = m
+	if a.streamAgent != nil {
+		m.Start(a.streamAgent.ID, ingest.HubSource{Hubs: a.stream.Hubs(), Agent: a.streamAgent})
+	}
+	a.Go(func(ctx context.Context) {
+		<-ctx.Done()
+		m.Wait()
+	})
+	return m
+}
+
+// RemoveAgent stops the agent's ingest pipeline and closes its hub, so its
+// open streams end.
+func (a *App) RemoveAgent(id string) {
+	if a.ingest != nil {
+		a.ingest.Stop(id)
+	}
+	a.stream.Hubs().RemoveAgent(id)
 }
 
 // RegisterReadiness adds a required check to GET /api/v1/health/ready.
