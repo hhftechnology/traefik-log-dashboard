@@ -38,9 +38,9 @@ func (t tokenAuth) Authenticate(r *http.Request) (auth.Principal, error) {
 	return auth.Principal{}, auth.ErrUnauthenticated
 }
 
-// --- fake v3 agent ----------------------------------------------------------
+// --- fake v1 agent ----------------------------------------------------------
 
-// fakeAgent speaks the v3 agent's stream: ": stream-start", then whatever
+// fakeAgent speaks the agent's v1 stream: ": stream opened", then whatever
 // the test sends on the request's channel, flushed as sent. Closing the
 // channel ends the response.
 type fakeAgent struct {
@@ -48,12 +48,17 @@ type fakeAgent struct {
 	mu       sync.Mutex
 	requests []agentRequest
 	conns    chan chan string
-	status   int // when not 0, answer this status instead of a stream
+	status   int    // when not 0, answer this status instead of a stream
+	code     string // error code of that answer
+	// refuseCursor answers 400 cursor_invalid to a request with a cursor.
+	refuseCursor bool
 }
 
 type agentRequest struct {
-	position string
-	auth     string
+	path   string
+	resume string
+	tail   string
+	auth   string
 }
 
 func newFakeAgent(t *testing.T) *fakeAgent {
@@ -64,27 +69,33 @@ func newFakeAgent(t *testing.T) *fakeAgent {
 	return a
 }
 
-func (a *fakeAgent) setStatus(code int) {
+func (a *fakeAgent) setStatus(code int, errCode string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.status = code
+	a.status, a.code = code, errCode
 }
 
 func (a *fakeAgent) serve(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
-	a.requests = append(a.requests, agentRequest{position: r.URL.Query().Get("position"), auth: r.Header.Get("Authorization")})
-	status := a.status
+	a.requests = append(a.requests, agentRequest{path: r.URL.Path, resume: r.Header.Get("Last-Event-ID"),
+		tail: r.URL.Query().Get("tail"), auth: r.Header.Get("Authorization")})
+	status, code := a.status, a.code
+	if a.refuseCursor && r.Header.Get("Last-Event-ID") != "" {
+		status, code = http.StatusBadRequest, "cursor_invalid"
+	}
 	a.mu.Unlock()
-	if r.URL.Path != "/api/logs/stream" {
+	if r.URL.Path != "/api/v1/logs/stream" {
 		http.NotFound(w, r)
 		return
 	}
 	if status != 0 {
+		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
+		_, _ = fmt.Fprintf(w, `{"error":%q,"message":"no","requestId":"agt-1"}`, code)
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
-	_, _ = io.WriteString(w, ": stream-start\n\n")
+	_, _ = io.WriteString(w, ": stream opened\n\n")
 	w.(http.Flusher).Flush()
 	ch := make(chan string, 64)
 	a.conns <- ch
@@ -131,43 +142,53 @@ func (a *fakeAgent) close() {
 	a.srv.Close()
 }
 
-// legacyBatch is what the v3 agent writes for lines from through to that
-// end at byte position end.
-func legacyBatch(from, to int, end int64) string {
-	var b strings.Builder
-	for n := from; n <= to; n++ {
-		b.WriteString("event: log\ndata: " + legacyJSON(n) + "\n\n")
-	}
-	fmt.Fprintf(&b, "event: cursor\ndata: {\"position\":%d}\n\n", end)
-	return b.String()
+// recordTemplate is a contract LogRecord with the request path and time to
+// fill in.
+const recordTemplate = `{"format":"json","timestamp":%q,"clientHost":"203.0.113.10","clientAddr":"203.0.113.10:51234",` +
+	`"clientPort":51234,"clientUsername":null,"requestMethod":"GET","requestScheme":"https","requestProtocol":"HTTP/2.0",` +
+	`"requestHost":"app.example.com","requestPort":443,"requestAddr":"app.example.com","requestPath":%q,` +
+	`"downstreamStatus":200,"originStatus":200,"durationMs":12,"originDurationMs":10,"overheadMs":2,` +
+	`"requestContentBytes":0,"originContentBytes":1532,"downstreamContentBytes":1532,"requestCount":41,` +
+	`"retryAttempts":0,"entryPointName":"websecure","routerName":"app@docker","serviceName":"app@docker",` +
+	`"serviceUrl":"http://192.0.2.20:8080","serviceAddr":"192.0.2.20:8080",` +
+	`"headers":{"request":{"User-Agent":"fixture-client/1.0"},"origin":{},"downstream":{}}}`
+
+func recordTime(n int) string {
+	return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC).Add(time.Duration(n) * time.Millisecond).Format("2006-01-02T15:04:05.000Z")
 }
 
-// legacyJSON is the agent's TraefikLog JSON for line n of streamcheck.
-func legacyJSON(n int) string {
-	start := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC).Add(time.Duration(n) * time.Millisecond)
-	b, _ := json.Marshal(map[string]any{
-		"kind": "access", "ClientAddr": "192.0.2.10:51234", "ClientHost": "192.0.2.10", "ClientPort": "51234",
-		"ClientUsername": "", "DownstreamContentSize": 100 + n, "DownstreamStatus": 200, "Duration": 1500000,
-		"OriginContentSize": 100 + n, "OriginDuration": 1000000, "OriginStatus": 200, "Overhead": 500000,
-		"RequestAddr": "app.example.com", "RequestContentSize": 0, "RequestCount": n, "RequestHost": "app.example.com",
-		"RequestMethod": "GET", "RequestPath": streamcheck.RequestPath(n), "RequestPort": "", "RequestProtocol": "HTTP/1.1",
-		"RequestScheme": "https", "RetryAttempts": 0, "RouterName": "app@docker", "ServiceAddr": "192.0.2.20:8080",
-		"ServiceName": "app@docker", "ServiceURL": "http://192.0.2.20:8080", "StartLocal": start, "StartUTC": start,
-		"entryPointName": "websecure", "RequestUserAgent": "fixture-client/1.0", "request_User-Agent": "fixture-client/1.0",
-		"level": "info",
-	})
-	return string(b)
+// agentLogData is the data of the agent's log event for line n, with the
+// agent's own ID and the historical field the dashboard drops.
+func agentLogData(n int) string {
+	return fmt.Sprintf(`{"seq":%d,"agentId":"agt-remote","source":{"id":"src-1","path":"/var/log/traefik/access.log","generation":1},`+
+		`"offset":%d,"historical":false,"record":`+recordTemplate+`}`, n, n*400, recordTime(n), streamcheck.RequestPath(n))
+}
+
+// agentBatch is what the agent writes for lines from through to: a log
+// event each, then a checkpoint. The agent's cursor after line n is ac-n.
+func agentBatch(from, to int) string {
+	var b strings.Builder
+	for n := from; n <= to; n++ {
+		fmt.Fprintf(&b, "id: ac-%d\nevent: log\ndata: %s\n\n", n, agentLogData(n))
+	}
+	fmt.Fprintf(&b, "id: ac-%d\nevent: checkpoint\ndata: {\"seq\":%d,\"cursor\":\"ac-%d\",\"agentId\":\"agt-remote\",\"at\":\"2026-01-02T03:04:06.000Z\"}\n\n", to, to, to)
+	return b.String()
 }
 
 // --- dashboard --------------------------------------------------------------
 
 type harness struct {
-	t     *testing.T
-	srv   *httptest.Server
-	done  chan struct{}
-	suite *streamcheck.Suite
-	logs  *syncBuffer
+	t        *testing.T
+	srv      *httptest.Server
+	handler  *Handler
+	done     chan struct{}
+	doneOnce sync.Once
+	suite    *streamcheck.Suite
+	logs     *syncBuffer
 }
+
+// shutdown closes Done, as the server does when it stops.
+func (h *harness) shutdown() { h.doneOnce.Do(func() { close(h.done) }) }
 
 type harnessOption func(*Options, *agentclient.Options)
 
@@ -182,6 +203,7 @@ func newHarness(t *testing.T, agentURL string, opts ...harnessOption) *harness {
 		Auth:         tokenAuth(userToken),
 		PingInterval: time.Hour,
 		MaxDuration:  time.Hour,
+		Hub:          HubOptions{Grace: 50 * time.Millisecond, MinBackoff: 20 * time.Millisecond, MaxBackoff: 200 * time.Millisecond},
 	}
 	for _, opt := range opts {
 		opt(&o, &co)
@@ -194,11 +216,14 @@ func newHarness(t *testing.T, agentURL string, opts ...harnessOption) *harness {
 	o.Agent = &Agent{ID: testAgent, Client: client}
 	o.Done = h.done
 	o.Logger = logging.New(h.logs, slog.LevelDebug)
-	srv := httptest.NewServer(httpapi.NewHandler(httpapi.Options{Logger: o.Logger, MaxBodyBytes: 1 << 20, Stream: New(o)}))
+	h.handler = New(o)
+	srv := httptest.NewServer(httpapi.NewHandler(httpapi.Options{Logger: o.Logger, MaxBodyBytes: 1 << 20, Stream: h.handler}))
 	h.srv = srv
 	t.Cleanup(func() {
 		srv.CloseClientConnections()
 		srv.Close()
+		h.shutdown()
+		h.handler.Hubs().Wait()
 		client.CloseIdleConnections()
 	})
 	return h
@@ -231,8 +256,13 @@ type client struct {
 
 func (h *harness) open(header map[string]string) *client {
 	h.t.Helper()
+	return h.openPath("/api/v1/agents/"+testAgent+"/logs/stream", header)
+}
+
+func (h *harness) openPath(path string, header map[string]string) *client {
+	h.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	resp := h.get(ctx, "/api/v1/agents/"+testAgent+"/logs/stream", header)
+	resp := h.get(ctx, path, header)
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
@@ -326,161 +356,160 @@ func path(m map[string]any) string {
 
 // --- tests ------------------------------------------------------------------
 
-func TestStreamTranslatesBatchesAndCheckpoints(t *testing.T) {
-	checkNoGoroutineLeak(t)
-	agent := newFakeAgent(t)
-	h := newHarness(t, agent.srv.URL)
-	c := h.open(nil)
-	up := agent.next(t)
-	if got := agent.lastRequest(); got.position != "-1" || got.auth != "Bearer agent-secret" {
-		t.Fatalf("agent request = %+v, want position -1 with the agent token", got)
-	}
-	up <- legacyBatch(1, 3, 3000)
-	var first map[string]any
-	for n := 1; n <= 3; n++ {
-		m := c.expect("log")
-		if path(m) != streamcheck.RequestPath(n) {
-			t.Fatalf("record %d: path %q", n, path(m))
-		}
-		if n == 1 {
-			first = m
-		}
-		if m["_id"] != "c1-agent-1-g1-o00003000" {
-			t.Errorf("id of a record of the first batch = %v, want the batch end", m["_id"])
-		}
-	}
-	cp := c.expect("checkpoint")
-	if cp["cursor"] != "c1-agent-1-g1-o00003000" || cp["seq"] != float64(3) {
-		t.Errorf("checkpoint = %v", cp)
-	}
-	rec := first["record"].(map[string]any)
-	want := map[string]any{
-		"format": "json", "timestamp": "2026-01-02T03:04:05.001Z", "clientPort": float64(51234),
-		"requestPort": nil, "clientUsername": nil, "durationMs": float64(1), "overheadMs": float64(0),
-		"downstreamStatus": float64(200), "requestContentBytes": float64(0), "serviceUrl": "http://192.0.2.20:8080",
-	}
-	for k, v := range want {
-		if rec[k] != v {
-			t.Errorf("record.%s = %v, want %v", k, rec[k], v)
-		}
-	}
-	if ua := rec["headers"].(map[string]any)["request"].(map[string]any)["User-Agent"]; ua != "fixture-client/1.0" {
-		t.Errorf("User-Agent = %v", ua)
-	}
-
-	up <- legacyBatch(4, 5, 4000)
-	for n := 4; n <= 5; n++ {
-		m := c.expect("log")
-		if want := fmt.Sprintf("c1-agent-1-g1-o00003000-s%d", n-3); m["_id"] != want {
-			t.Errorf("id = %v, want %s", m["_id"], want)
-		}
-	}
-	c.expect("checkpoint")
-}
-
-func TestStreamSkipsNonAccessRecordsAndReadsCommonFormat(t *testing.T) {
-	checkNoGoroutineLeak(t)
-	agent := newFakeAgent(t)
-	h := newHarness(t, agent.srv.URL)
-	c := h.open(nil)
-	up := agent.next(t)
-	common := `{"kind":"access","ClientHost":"198.51.100.7","ClientUsername":"-","DownstreamStatus":0,` +
-		`"DownstreamContentSize":0,"Duration":3000000,"RequestMethod":"GET","RequestPath":"/clf",` +
-		`"RequestProtocol":"HTTP/1.1","RequestCount":7,"RouterName":"r","ServiceURL":"http://192.0.2.20",` +
-		`"StartUTC":"0001-01-01T00:00:00Z","OriginStatus":0,"RetryAttempts":0}`
-	traefikOwn := `{"kind":"error","level":"error","msg":"boom"}`
-	up <- "event: log\ndata: " + traefikOwn + "\n\nevent: log\ndata: " + common + "\n\nevent: cursor\ndata: {\"position\":500}\n\n"
+// expectLog reads a log event and checks its record and seq.
+func (c *client) expectLog(n int, seq int64) map[string]any {
+	c.t.Helper()
 	m := c.expect("log")
-	rec := m["record"].(map[string]any)
-	for k, v := range map[string]any{
-		"format": "common", "timestamp": nil, "clientUsername": nil, "downstreamStatus": float64(0),
-		"originStatus": nil, "retryAttempts": nil, "durationMs": float64(3), "clientAddr": nil,
-	} {
-		if rec[k] != v {
-			t.Errorf("record.%s = %v, want %v", k, rec[k], v)
-		}
+	if path(m) != streamcheck.RequestPath(n) || m["seq"] != float64(seq) || m["agentId"] != testAgent {
+		c.t.Fatalf("got %v, want record %d as seq %d of %s", m, n, seq, testAgent)
 	}
-	if m["seq"] != float64(1) {
-		t.Errorf("seq = %v; the Traefik error line must not count", m["seq"])
-	}
-	c.expect("checkpoint")
+	return m
 }
 
-func TestStreamResumesAfterCursor(t *testing.T) {
+func TestStreamPassesLogsAndCheckpoints(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	agent := newFakeAgent(t)
 	h := newHarness(t, agent.srv.URL)
-
-	// Last-Event-ID wins over the query parameter.
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	resp := h.get(ctx, "/api/v1/agents/"+testAgent+"/logs/stream?cursor=c1-agent-1-g1-o00000001",
-		map[string]string{"Last-Event-ID": "c1-agent-1-g1-o00003000-s2"})
-	_ = resp.Body.Close()
-	cancel()
-	agent.next(t)
-	if got := agent.lastRequest().position; got != "3000" {
-		t.Fatalf("agent position = %s, want 3000 from Last-Event-ID", got)
+	c := h.open(nil)
+	if m := c.expect("checkpoint"); m["seq"] != float64(0) {
+		t.Fatalf("first checkpoint = %v", m)
 	}
-
-	c := h.open(map[string]string{"Last-Event-ID": "c1-agent-1-g1-o00003000-s2"})
 	up := agent.next(t)
-	cp := c.expect("checkpoint")
-	if cp["seq"] != float64(0) || cp["cursor"] != "c1-agent-1-g1-o00003000-s2" {
-		t.Fatalf("opening checkpoint = %v", cp)
+	if r := agent.lastRequest(); r.resume != "" || r.tail != "0" || r.auth != "Bearer agent-secret" {
+		t.Errorf("agent request = %+v", r)
 	}
-	// The agent reads from 3000 again: records 4 and 5 were sent before.
-	up <- legacyBatch(4, 5, 3500)
-	up <- legacyBatch(6, 7, 4000)
-	cp = c.expect("checkpoint")
-	if cp["seq"] != float64(0) || cp["cursor"] != "c1-agent-1-g1-o00003500" {
-		t.Fatalf("checkpoint after the skipped batch = %v", cp)
-	}
-	for n := 6; n <= 7; n++ {
-		m := c.expect("log")
-		if path(m) != streamcheck.RequestPath(n) || m["_id"] != fmt.Sprintf("c1-agent-1-g1-o00003500-s%d", n-5) {
-			t.Fatalf("record %d: %v %v", n, path(m), m["_id"])
+	up <- agentBatch(1, 3)
+	for n := 1; n <= 3; n++ {
+		m := c.expectLog(n, int64(n))
+		if _, ok := m["historical"]; ok {
+			t.Error("the agent's historical field reached the client")
 		}
 	}
-	c.close()
-
-	h.open(map[string]string{"Last-Event-ID": ""})
-	agent.next(t)
-	if got := agent.lastRequest().position; got != "-1" {
-		t.Errorf("empty Last-Event-ID: agent position = %s, want -1", got)
+	if m := c.expect("checkpoint"); m["seq"] != float64(3) || m["cursor"] != m["_id"] {
+		t.Errorf("checkpoint = %v", m)
+	}
+	// A gap from the agent goes on with this connection's afterSeq.
+	up <- `event: gap` + "\ndata: " + `{"reason":"rotated","afterSeq":3,"source":{"id":"src-1","path":"/var/log/traefik/access.log","generation":1},"from":null,"to":null,"skippedBytes":10,"approxCount":null}` + "\n\n"
+	if m := c.expect("gap"); m["reason"] != "rotated" || m["afterSeq"] != float64(3) || m["skippedBytes"] != float64(10) {
+		t.Errorf("gap = %v", m)
 	}
 }
 
-func TestStreamRefusesBadCursors(t *testing.T) {
+// TestSharedUpstreamOneConnection: ten readers of one agent share one agent
+// request and each gets every record once, in order.
+func TestSharedUpstreamOneConnection(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	agent := newFakeAgent(t)
 	h := newHarness(t, agent.srv.URL)
-	for name, q := range map[string]string{
-		"other agent":   "?cursor=c1-agent-2-g1-o00000010",
-		"unknown gen":   "?cursor=c1-agent-1-g2-o00000010",
-		"garbage":       "?cursor=hello",
-		"zero skip":     "?cursor=c1-agent-1-g1-o10-s0",
-		"no offset":     "?cursor=c1-agent-1-g1",
-		"huge offset":   "?cursor=c1-agent-1-g1-o9999999999999999999",
-		"letters":       "?cursor=c1-agent-1-g1-oABC",
-		"bad agent id":  "?cursor=c1-_x-g1-o1",
-		"no generation": "?cursor=c1-agent-1-o1",
+	clients := make([]*client, 10)
+	for i := range clients {
+		clients[i] = h.open(nil)
+		clients[i].expect("checkpoint")
+	}
+	up := agent.next(t)
+	for from := 1; from <= 100; from += 10 {
+		up <- agentBatch(from, from+9)
+	}
+	for _, c := range clients {
+		for n := 1; n <= 100; n++ {
+			c.expectLog(n, int64(n))
+			if n%10 == 0 {
+				c.expect("checkpoint")
+			}
+		}
+	}
+	if n := agent.requestCount(); n != 1 {
+		t.Fatalf("the agent got %d requests for 10 readers, want 1", n)
+	}
+	for _, c := range clients {
+		c.close()
+	}
+	waitFor(t, "the hub to close after its grace period", func() bool { return len(h.handler.Hubs().Stats()) == 0 })
+}
+
+func TestResumeFromCursor(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	agent := newFakeAgent(t)
+	h := newHarness(t, agent.srv.URL, func(o *Options, _ *agentclient.Options) { o.Hub.Grace = time.Minute })
+	a := h.open(nil)
+	a.expect("checkpoint")
+	up := agent.next(t)
+	up <- agentBatch(1, 5)
+	var third string
+	for n := 1; n <= 5; n++ {
+		if m := a.expectLog(n, int64(n)); n == 3 {
+			third = m["_id"].(string)
+		}
+	}
+	a.close()
+
+	for name, header := range map[string]map[string]string{
+		"Last-Event-ID": {"Last-Event-ID": third},
+		"query":         nil,
 	} {
 		t.Run(name, func(t *testing.T) {
-			resp := h.get(t.Context(), "/api/v1/agents/"+testAgent+"/logs/stream"+q, nil)
-			body, _ := io.ReadAll(resp.Body)
-			_ = resp.Body.Close()
-			if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), `"cursor_invalid"`) {
-				t.Fatalf("status %d %s, want 400 cursor_invalid", resp.StatusCode, body)
+			var b *client
+			if header == nil {
+				b = h.openPath("/api/v1/agents/"+testAgent+"/logs/stream?cursor="+third, nil)
+			} else {
+				b = h.open(header)
 			}
-			if err := h.suite.ValidateError(body); err != nil {
-				t.Error(err)
-			}
+			b.expect("checkpoint")
+			b.expectLog(4, 1)
+			b.expectLog(5, 2)
+			b.expect("checkpoint")
+			b.close()
 		})
 	}
-	if n := agent.requestCount(); n != 0 {
-		t.Errorf("the agent was called %d times", n)
+	if n := agent.requestCount(); n != 1 {
+		t.Errorf("resuming opened %d agent requests, want 1", n)
 	}
+}
+
+func TestCrossAgentCursorRejected(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	agent := newFakeAgent(t)
+	h := newHarness(t, agent.srv.URL)
+	other := h.handler.Hubs().signer.encode(cursor{agentID: "agent-2", epoch: 1, seq: 1})
+	for _, c := range []string{other, "c1-agent-1-g1-o00000000", "%%%"} {
+		resp := h.get(t.Context(), "/api/v1/agents/"+testAgent+"/logs/stream", map[string]string{"Last-Event-ID": c})
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), `"cursor_invalid"`) {
+			t.Errorf("cursor %q: status %d %s, want 400 cursor_invalid", c, resp.StatusCode, body)
+		}
+		if err := h.suite.ValidateError(body); err != nil {
+			t.Error(err)
+		}
+	}
+	if n := agent.requestCount(); n != 0 {
+		t.Errorf("the agent was called %d times before the cursor was checked", n)
+	}
+}
+
+// TestExpiredCursorRestartsAtOldest: a cursor of an earlier process cannot
+// resume; the client hears so and reads from the oldest record held.
+func TestExpiredCursorRestartsAtOldest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	agent := newFakeAgent(t)
+	h := newHarness(t, agent.srv.URL, func(o *Options, _ *agentclient.Options) { o.Hub.Grace = time.Minute })
+	a := h.open(nil)
+	a.expect("checkpoint")
+	agent.next(t) <- agentBatch(1, 2)
+	a.expectLog(1, 1)
+	a.expectLog(2, 2)
+
+	stale := newSigner().encode(cursor{agentID: testAgent, epoch: 1, seq: 1})
+	b := h.open(map[string]string{"Last-Event-ID": stale})
+	if e := b.expect("error"); e["error"] != "cursor_expired" {
+		t.Fatalf("error = %v", e)
+	}
+	if g := b.expect("gap"); g["reason"] != "cursor_expired" || g["afterSeq"] != float64(0) {
+		t.Fatalf("gap = %v", g)
+	}
+	b.expect("checkpoint")
+	b.expectLog(1, 1)
+	b.expectLog(2, 2)
 }
 
 func TestStreamUnknownAgent(t *testing.T) {
@@ -523,7 +552,7 @@ func TestStreamAgentErrorsBeforeTheStream(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(http.StatusText(tc.agentStatus), func(t *testing.T) {
 			agent := newFakeAgent(t)
-			agent.setStatus(tc.agentStatus)
+			agent.setStatus(tc.agentStatus, "some_error")
 			h := newHarness(t, agent.srv.URL)
 			resp := h.get(t.Context(), "/api/v1/agents/"+testAgent+"/logs/stream", nil)
 			body, _ := io.ReadAll(resp.Body)
@@ -570,25 +599,71 @@ func TestStreamAgentErrorsBeforeTheStream(t *testing.T) {
 	})
 }
 
-// TestStreamAgentRestart closes the agent mid-stream and starts it again on
-// the same address: the open reader gets an error event and the connection
-// ends; a new request streams again.
-func TestStreamAgentRestart(t *testing.T) {
+// TestRetryStormAvoided: while the agent refuses, many readers share the
+// hub's one attempt and its backoff rather than calling the agent each.
+func TestRetryStormAvoided(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	agent := newFakeAgent(t)
+	agent.setStatus(http.StatusServiceUnavailable, "client_limit")
+	h := newHarness(t, agent.srv.URL, func(o *Options, _ *agentclient.Options) {
+		o.Hub.MinBackoff, o.Hub.MaxBackoff, o.Hub.Grace = time.Minute, time.Minute, time.Minute
+	})
+	for range 20 {
+		resp := h.get(t.Context(), "/api/v1/agents/"+testAgent+"/logs/stream", nil)
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusServiceUnavailable {
+			t.Fatalf("status %d, want 503", resp.StatusCode)
+		}
+	}
+	if n := agent.requestCount(); n != 1 {
+		t.Errorf("20 refused readers made %d agent requests, want 1", n)
+	}
+}
+
+// TestUpstreamReconnectResumes: when the agent stream ends, readers stay
+// open and the hub reconnects from the last agent cursor.
+func TestUpstreamReconnectResumes(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	for name, stop := range map[string]func(chan string){
+		"closed": func(up chan string) { close(up) },
+		"agent end": func(up chan string) {
+			up <- "event: end\ndata: {\"reason\":\"timeout\",\"retryAfterMs\":0,\"resumeCursor\":\"ac-2\"}\n\n"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent := newFakeAgent(t)
+			h := newHarness(t, agent.srv.URL)
+			c := h.open(nil)
+			c.expect("checkpoint")
+			up := agent.next(t)
+			up <- agentBatch(1, 2)
+			c.expectLog(1, 1)
+			c.expectLog(2, 2)
+			c.expect("checkpoint")
+			stop(up)
+			up2 := agent.next(t)
+			if r := agent.lastRequest(); r.resume != "ac-2" {
+				t.Errorf("reconnected with Last-Event-ID %q, want ac-2", r.resume)
+			}
+			up2 <- agentBatch(3, 3)
+			c.expectLog(3, 3)
+		})
+	}
+}
+
+// TestAgentRestartReadersStay: the agent goes away and comes back on the
+// same address; the reader stays open and carries on.
+func TestAgentRestartReadersStay(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	agent := newFakeAgent(t)
 	addr := agent.srv.Listener.Addr().String()
 	h := newHarness(t, agent.srv.URL)
 	c := h.open(nil)
-	up := agent.next(t)
-	up <- legacyBatch(1, 1, 100)
-	c.expect("log")
 	c.expect("checkpoint")
-
+	agent.next(t) <- agentBatch(1, 1)
+	c.expectLog(1, 1)
 	agent.close()
-	if e := c.expect("error"); e["error"] != "agent_unreachable" {
-		t.Errorf("error = %v", e)
-	}
-	c.expectEOF()
 
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -600,59 +675,110 @@ func TestStreamAgentRestart(t *testing.T) {
 	restarted.srv.Listener = ln
 	restarted.srv.Start()
 	t.Cleanup(restarted.close)
-
-	c2 := h.open(nil)
-	up2 := restarted.next(t)
-	up2 <- legacyBatch(2, 2, 200)
-	if m := c2.expect("log"); path(m) != streamcheck.RequestPath(2) || m["seq"] != float64(1) {
-		t.Fatalf("after the restart got %v", m)
+	up := restarted.next(t)
+	if r := restarted.lastRequest(); r.resume != "ac-1" {
+		t.Errorf("reconnected with Last-Event-ID %q, want ac-1", r.resume)
 	}
+	up <- agentBatch(2, 2)
+	c.expect("checkpoint")
+	c.expectLog(2, 2)
 }
 
-func TestStreamAgentEndsCleanly(t *testing.T) {
+// TestAgentForgotCursor: the agent refuses the hub's cursor (its state was
+// reset); the hub reconnects without one and readers get a gap.
+func TestAgentForgotCursor(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	agent := newFakeAgent(t)
 	h := newHarness(t, agent.srv.URL)
 	c := h.open(nil)
+	c.expect("checkpoint")
 	up := agent.next(t)
+	up <- agentBatch(1, 1)
+	c.expectLog(1, 1)
+	c.expect("checkpoint")
+	agent.mu.Lock()
+	agent.refuseCursor = true
+	agent.mu.Unlock()
 	close(up)
-	e := c.expect("error")
-	if e["error"] != "agent_unreachable" || !strings.Contains(e["message"].(string), "closed") {
+	up2 := agent.next(t)
+	if r := agent.lastRequest(); r.resume != "" {
+		t.Errorf("reconnected with Last-Event-ID %q, want none", r.resume)
+	}
+	if g := c.expect("gap"); g["reason"] != "cursor_expired" || g["afterSeq"] != float64(1) {
+		t.Errorf("gap = %v", g)
+	}
+	up2 <- agentBatch(2, 2)
+	c.expectLog(2, 2)
+}
+
+func TestStalledPeerTimeout(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	agent := newFakeAgent(t)
+	h := newHarness(t, agent.srv.URL, func(_ *Options, co *agentclient.Options) { co.IdleTimeout = 200 * time.Millisecond })
+	c := h.open(nil)
+	c.expect("checkpoint")
+	up := agent.next(t)
+	up <- agentBatch(1, 1)
+	c.expectLog(1, 1)
+	c.expect("checkpoint")
+	// The agent now sends nothing, not even a heartbeat.
+	stalled := time.Now()
+	up2 := agent.next(t)
+	if waited := time.Since(stalled); waited < 150*time.Millisecond {
+		t.Errorf("reconnected after %s, before the stall timeout", waited)
+	}
+	if r := agent.lastRequest(); r.resume != "ac-1" {
+		t.Errorf("reconnected with Last-Event-ID %q, want ac-1", r.resume)
+	}
+	up2 <- agentBatch(2, 2)
+	c.expectLog(2, 2)
+}
+
+func TestSplitFramesDecoded(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	agent := newFakeAgent(t)
+	h := newHarness(t, agent.srv.URL)
+	c := h.open(nil)
+	c.expect("checkpoint")
+	up := agent.next(t)
+	batch := strings.ReplaceAll(agentBatch(1, 3), "\n", "\r\n")
+	for i := 0; i < len(batch); i += 7 {
+		up <- batch[i:min(i+7, len(batch))]
+	}
+	for n := 1; n <= 3; n++ {
+		c.expectLog(n, int64(n))
+	}
+	c.expect("checkpoint")
+}
+
+func TestAgentRemovedEndsStreams(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	agent := newFakeAgent(t)
+	h := newHarness(t, agent.srv.URL)
+	c := h.open(nil)
+	c.expect("checkpoint")
+	agent.next(t) <- agentBatch(1, 1)
+	c.expectLog(1, 1)
+	c.expect("checkpoint")
+	h.handler.Hubs().RemoveAgent(testAgent)
+	if e := c.expect("error"); e["error"] != "not_found" {
 		t.Errorf("error = %v", e)
 	}
 	c.expectEOF()
 }
 
-// TestStreamTimeout covers both time limits: the agent's own, which it
-// announces with "event: end", and the dashboard's MaxDuration.
 func TestStreamTimeout(t *testing.T) {
 	checkNoGoroutineLeak(t)
-	t.Run("agent limit", func(t *testing.T) {
-		agent := newFakeAgent(t)
-		h := newHarness(t, agent.srv.URL)
-		c := h.open(nil)
-		up := agent.next(t)
-		up <- legacyBatch(1, 1, 100)
-		c.expect("log")
-		c.expect("checkpoint")
-		up <- "event: end\ndata: stream timeout\n\n"
-		e := c.expect("end")
-		if e["reason"] != "timeout" || e["retryAfterMs"] != float64(1000) || e["resumeCursor"] != "c1-agent-1-g1-o00000100" {
-			t.Errorf("end = %v", e)
-		}
-		c.expectEOF()
-	})
-	t.Run("dashboard limit", func(t *testing.T) {
-		agent := newFakeAgent(t)
-		h := newHarness(t, agent.srv.URL, func(o *Options, _ *agentclient.Options) { o.MaxDuration = 200 * time.Millisecond })
-		c := h.open(nil)
-		agent.next(t)
-		e := c.expect("end")
-		if e["reason"] != "timeout" || e["resumeCursor"] != nil {
-			t.Errorf("end = %v", e)
-		}
-		c.expectEOF()
-	})
+	agent := newFakeAgent(t)
+	h := newHarness(t, agent.srv.URL, func(o *Options, _ *agentclient.Options) { o.MaxDuration = 300 * time.Millisecond })
+	c := h.open(nil)
+	first := c.expect("checkpoint")
+	agent.next(t)
+	e := c.expect("end")
+	if e["reason"] != "timeout" || e["retryAfterMs"] != float64(1000) || e["resumeCursor"] != first["_id"] {
+		t.Errorf("end = %v", e)
+	}
+	c.expectEOF()
 }
 
 func TestStreamServerShutdown(t *testing.T) {
@@ -660,12 +786,19 @@ func TestStreamServerShutdown(t *testing.T) {
 	agent := newFakeAgent(t)
 	h := newHarness(t, agent.srv.URL)
 	c := h.open(nil)
+	c.expect("checkpoint")
 	agent.next(t)
-	close(h.done)
+	h.shutdown()
 	if e := c.expect("end"); e["reason"] != "server_shutdown" {
 		t.Errorf("end = %v", e)
 	}
 	c.expectEOF()
+	h.handler.Hubs().Wait()
+	resp := h.get(t.Context(), "/api/v1/agents/"+testAgent+"/logs/stream", nil)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("a stream after shutdown got %d, want 503", resp.StatusCode)
+	}
 }
 
 func TestStreamPingsWhileIdle(t *testing.T) {
@@ -687,45 +820,36 @@ func TestStreamPingsWhileIdle(t *testing.T) {
 	}
 }
 
-func TestStreamAgentIdleAndOversizedFrames(t *testing.T) {
+// TestUnreadableAgentEventsEndStreams: what the agent sends but this
+// dashboard cannot read will not get better by retrying, so open streams
+// end with agent_incompatible.
+func TestUnreadableAgentEventsEndStreams(t *testing.T) {
 	checkNoGoroutineLeak(t)
-	t.Run("idle", func(t *testing.T) {
-		silent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "text/event-stream")
-			w.WriteHeader(http.StatusOK)
-			w.(http.Flusher).Flush()
-			<-r.Context().Done()
-		}))
-		t.Cleanup(func() { silent.CloseClientConnections(); silent.Close() })
-		h := newHarness(t, silent.URL, func(_ *Options, co *agentclient.Options) { co.IdleTimeout = 150 * time.Millisecond })
-		c := h.open(nil)
-		if e := c.expect("error"); e["error"] != "agent_unreachable" {
-			t.Errorf("error = %v", e)
-		}
-		c.expectEOF()
-	})
-	t.Run("oversized", func(t *testing.T) {
-		agent := newFakeAgent(t)
-		h := newHarness(t, agent.srv.URL, func(_ *Options, co *agentclient.Options) { co.MaxFrameBytes = 1024 })
-		c := h.open(nil)
-		up := agent.next(t)
-		up <- "event: log\ndata: " + strings.Repeat("x", 2048) + "\n\n"
-		if e := c.expect("error"); e["error"] != "agent_incompatible" {
-			t.Errorf("error = %v", e)
-		}
-		c.expectEOF()
-	})
-	t.Run("unreadable record", func(t *testing.T) {
-		agent := newFakeAgent(t)
-		h := newHarness(t, agent.srv.URL)
-		c := h.open(nil)
-		up := agent.next(t)
-		up <- "event: log\ndata: {not json\n\n"
-		if e := c.expect("error"); e["error"] != "agent_incompatible" {
-			t.Errorf("error = %v", e)
-		}
-		c.expectEOF()
-	})
+	for name, tc := range map[string]struct {
+		frame string
+		opt   harnessOption
+	}{
+		"oversized": {"event: log\ndata: " + strings.Repeat("x", 2048) + "\n\n",
+			func(_ *Options, co *agentclient.Options) { co.MaxFrameBytes = 1024 }},
+		"unreadable record": {"event: log\ndata: {not json\n\n", nil},
+		"unknown gap":       {"event: gap\ndata: {\"reason\":\"weather\"}\n\n", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent := newFakeAgent(t)
+			var opts []harnessOption
+			if tc.opt != nil {
+				opts = append(opts, tc.opt)
+			}
+			h := newHarness(t, agent.srv.URL, opts...)
+			c := h.open(nil)
+			c.expect("checkpoint")
+			agent.next(t) <- tc.frame
+			if e := c.expect("error"); e["error"] != "agent_incompatible" {
+				t.Errorf("error = %v", e)
+			}
+			c.expectEOF()
+		})
+	}
 }
 
 // TestStreamOutlivesServerTimeouts runs a stream past short server read and
@@ -741,12 +865,11 @@ func TestStreamOutlivesServerTimeouts(t *testing.T) {
 	t.Cleanup(func() { srv.CloseClientConnections(); srv.Close() })
 	h.srv = srv
 	c := h.open(nil)
+	c.expect("checkpoint")
 	up := agent.next(t)
 	time.Sleep(400 * time.Millisecond)
-	up <- legacyBatch(1, 1, 100)
-	if m := c.expect("log"); path(m) != streamcheck.RequestPath(1) {
-		t.Fatalf("got %v", m)
-	}
+	up <- agentBatch(1, 1)
+	c.expectLog(1, 1)
 }
 
 func TestStreamLogNeverHoldsTokens(t *testing.T) {
@@ -754,12 +877,12 @@ func TestStreamLogNeverHoldsTokens(t *testing.T) {
 	agent := newFakeAgent(t)
 	h := newHarness(t, agent.srv.URL)
 	c := h.open(nil)
-	up := agent.next(t)
-	up <- legacyBatch(1, 1, 100)
-	c.expect("log")
+	c.expect("checkpoint")
+	agent.next(t) <- agentBatch(1, 1)
+	c.expectLog(1, 1)
 	c.close()
 	waitFor(t, "the stream record", func() bool { return strings.Contains(h.logs.String(), `"stream ended"`) })
-	for _, secret := range []string{userToken, "agent-secret"} {
+	for _, secret := range []string{userToken, "agent-secret", "/req-"} {
 		if strings.Contains(h.logs.String(), secret) {
 			t.Errorf("%q reached the log:\n%s", secret, h.logs.String())
 		}

@@ -32,8 +32,9 @@ type App struct {
 	stopWork context.CancelFunc
 	workers  sync.WaitGroup
 
-	agent *agentclient.Client
-	setup *setupSlot
+	agent  *agentclient.Client
+	stream *stream.Handler
+	setup  *setupSlot
 }
 
 // Option changes how New builds the process.
@@ -50,8 +51,9 @@ func WithAuthenticator(a auth.Authenticator) Option {
 }
 
 // New builds the process from loaded configuration. It reads the web
-// app's index.html and opens nothing else: the agent client connects per
-// stream, and later packets add the store and schedulers. A web build that
+// app's index.html and opens nothing else: the agent client connects when
+// the first reader of the agent's stream arrives, and later packets add the
+// store and schedulers. A web build that
 // cannot be served under the base path is an error; a missing one only
 // leaves the API on its own.
 func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
@@ -92,6 +94,13 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		a.agent = client
 		agent = &stream.Agent{ID: s.ID, Client: client}
 	}
+	a.stream = stream.New(stream.Options{
+		Auth:        o.auth,
+		Agent:       agent,
+		Logger:      log,
+		Done:        workCtx.Done(),
+		MaxDuration: cfg.StreamMaxDuration(),
+	})
 	a.handler = httpapi.NewHandler(httpapi.Options{
 		Logger:       log,
 		MaxBodyBytes: cfg.MaxRequestBodyBytes(),
@@ -99,13 +108,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		UI:           cfg.UI(),
 		Web:          webApp,
 		Setup:        a.setup,
-		Stream: stream.New(stream.Options{
-			Auth:        o.auth,
-			Agent:       agent,
-			Logger:      log,
-			Done:        workCtx.Done(),
-			MaxDuration: cfg.StreamMaxDuration(),
-		}),
+		Stream:       a.stream,
 	})
 	return a, nil
 }
@@ -186,6 +189,9 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 		err = fmt.Errorf("serve: %w", serr)
 	}
 	a.workers.Wait()
+	// The hubs stopped when shutdown began; their agent requests are closed
+	// once they return.
+	a.stream.Hubs().Wait()
 	if a.agent != nil {
 		a.agent.CloseIdleConnections()
 	}

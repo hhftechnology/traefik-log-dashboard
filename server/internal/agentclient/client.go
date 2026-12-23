@@ -1,6 +1,6 @@
-// Package agentclient talks to one agent over HTTP. This packet uses one
-// call, the agent's access log stream; the agent registry (T11.1) and
-// bounded retries (T11.x) build on it.
+// Package agentclient talks to one agent over HTTP: its v1 log stream
+// (OpenLogStream), the v3 stream it replaced (StreamAccessLogs) and the
+// backoff the dashboard waits between attempts.
 //
 // Every call takes a context first. The agent's bearer token goes only into
 // the Authorization header of requests to the agent's own address, never
@@ -9,6 +9,7 @@ package agentclient
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -56,6 +57,9 @@ var (
 // StatusError is an answer other than 200 from the agent.
 type StatusError struct {
 	Status int
+	// Code is the error code of the agent's JSON error body, when it sent
+	// one.
+	Code string
 }
 
 func (e *StatusError) Error() string {
@@ -128,19 +132,27 @@ func singleJoin(a, b string) string {
 	return a + b
 }
 
-// StreamAccessLogs opens the agent's access log stream at a byte position,
-// or at FromEnd. The stream ends when ctx ends, when the agent ends it, or
-// after IdleTimeout of silence; Close it when done.
+// StreamAccessLogs opens the agent's v3 access log stream at a byte
+// position, or at FromEnd. The stream ends when ctx ends, when the agent ends
+// it, or after IdleTimeout of silence; Close it when done.
 func (c *Client) StreamAccessLogs(ctx context.Context, position int64) (*Stream, error) {
+	return c.openStream(ctx, "/api/logs/stream", url.Values{"position": {strconv.FormatInt(position, 10)}}, "")
+}
+
+// openStream sends a GET for an event stream and checks the answer. resume,
+// when set, goes in the Last-Event-ID header.
+func (c *Client) openStream(ctx context.Context, path string, q url.Values, resume string) (*Stream, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		c.endpoint("/api/logs/stream", url.Values{"position": {strconv.FormatInt(position, 10)}}), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint(path, q), nil)
 	if err != nil {
 		cancel()
 		return nil, fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
 	req.Header.Set("Accept", "text/event-stream")
 	req.Header.Set("User-Agent", "traefik-log-dashboard-server")
+	if resume != "" {
+		req.Header.Set("Last-Event-ID", resume)
+	}
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
@@ -153,10 +165,17 @@ func (c *Client) StreamAccessLogs(ctx context.Context, position int64) (*Stream,
 		return nil, fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
 	if resp.StatusCode != http.StatusOK {
+		se := &StatusError{Status: resp.StatusCode}
+		var body struct {
+			Error string `json:"error"`
+		}
+		if json.NewDecoder(io.LimitReader(resp.Body, 4<<10)).Decode(&body) == nil && validCode(body.Error) {
+			se.Code = body.Error
+		}
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
 		_ = resp.Body.Close()
 		cancel()
-		return nil, &StatusError{Status: resp.StatusCode}
+		return nil, se
 	}
 	if mt, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); mt != "text/event-stream" {
 		_ = resp.Body.Close()
@@ -170,6 +189,21 @@ func (c *Client) StreamAccessLogs(ctx context.Context, position int64) (*Stream,
 	})
 	s.dec = NewDecoder(idleReader{s}, c.opts.MaxLineBytes, c.opts.MaxFrameBytes)
 	return s, nil
+}
+
+// validCode accepts an error code of the contract's form, so nothing else
+// from an answer body is kept.
+func validCode(s string) bool {
+	if s == "" || len(s) > 64 || s[0] < 'a' || s[0] > 'z' {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' {
+			return false
+		}
+	}
+	return true
 }
 
 // Stream is an open agent stream. It is not safe for concurrent use.
