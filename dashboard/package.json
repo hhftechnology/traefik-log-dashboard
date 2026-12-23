@@ -17,9 +17,12 @@
     "type-check": "tsc -b",
     "type-check:server": "tsc -p tsconfig.server.json --noEmit",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
-    "test": "pnpm run test:unit",
-    "test:unit": "vitest run",
-    "test:watch": "vitest",
+    "test": "pnpm run test:unit && pnpm run test:components",
+    "test:unit": "vitest run --project unit",
+    "test:components": "vitest run --project components",
+    "test:e2e": "tsc -p tsconfig.e2e.json && playwright test",
+    "test:e2e:baseline": "TLD_CAPTURE_BASELINE=1 playwright test --project root baseline.spec.ts",
+    "test:watch": "vitest --project unit",
     "lint": "eslint .",
     "generate:api": "openapi-typescript ../api/openapi.yaml --output src/api/schema.d.ts"
   },
@@ -63,6 +66,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@playwright/test": "1.66.0",
     "@types/better-sqlite3": "^7.6.12",
     "@types/express": "^5.0.0",
     "@types/geojson": "^7946.0.16",
@@ -74,12 +78,14 @@
     "@types/react-dom": "19.3.0",
     "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "6.3.1",
+    "@vitest/browser-playwright": "5.1.2",
     "autoprefixer": "^10.4.20",
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "6.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
     "globals": "^15.15.0",
     "openapi-typescript": "7.13.0",
+    "playwright": "1.66.0",
     "postcss": "^8.4.49",
     "prettier": "^3.4.2",
     "shadcn": "^3.5.0",
@@ -87,7 +93,8 @@
     "typescript": "5.9.3",
     "typescript-eslint": "^8.57.2",
     "vite": "8.4.4",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "vitest-browser-react": "2.3.0"
   },
   "engines": {
     "node": "^24.0.0"
