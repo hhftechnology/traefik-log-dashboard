@@ -8,3 +8,8 @@ import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
 
 export const fixture = [Dialog, cva, Command, toast, useTheme, Button];
+
+// Unreviewed visual tokens the guard must also reject.
+export const Tokens = () => (
+  <div className="bg-blue-500 dark:bg-stone-900" style={{ color: '#ff0000' }} />
+);

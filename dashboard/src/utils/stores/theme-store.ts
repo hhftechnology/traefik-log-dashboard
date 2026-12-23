@@ -101,9 +101,8 @@ export function themeStore(): ThemeStore {
   return browserStore;
 }
 
-// Same shape as the old theme library's useTheme for the callers that still use it
-// (DashboardHeader, the legacy map) until T16.4 and T18.3 move them to
-// YADS ThemeControl.
+// The theme in React: the header feeds `resolvedTheme` and `setTheme` to YADS
+// ThemeControl; the legacy map reads `resolvedTheme` until T18.3 replaces it.
 export function useTheme() {
   const store = themeStore();
   const { theme, resolvedTheme } = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);

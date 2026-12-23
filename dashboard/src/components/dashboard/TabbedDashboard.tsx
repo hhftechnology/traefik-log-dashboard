@@ -189,7 +189,7 @@ export default function TabbedDashboard({
       </Tabs>
 
       {showGeoLoading && (
-        <div className="fixed bottom-4 right-4 bg-primary text-primary-foreground px-4 py-3 rounded-lg shadow-lg text-sm flex items-center gap-3 z-50 animate-in fade-in duration-300">
+        <div className="fixed bottom-4 right-4 bg-primary text-primary-foreground px-4 py-3 rounded-lg shadow-lg text-sm flex items-center gap-3 z-50 animate-fade-in motion-reduce:animate-none">
           <div className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin"></div>
           <span className="font-medium">Loading location data...</span>
         </div>
