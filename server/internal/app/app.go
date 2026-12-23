@@ -43,6 +43,7 @@ type App struct {
 	accounts    *accountsSlot
 	metrics     metricsSlot
 	retention   retentionSlot
+	agents      agentsSlot
 	archive     archiveSlot
 	health      *healthSlot
 }
@@ -141,6 +142,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Stream:       a.stream,
 		Metrics:      a.metrics.source,
 		Retention:    a.retention.get,
+		Agents:       a.agents.get,
 		Archive:      a.archive.get,
 		AgentHealth:  a.health,
 	})

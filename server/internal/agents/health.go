@@ -51,6 +51,21 @@ type Target struct {
 	ID    string
 	URL   string
 	Token string
+	// Disabled agents are not checked in the background until a user
+	// enables them again; a check-now request still probes them.
+	Disabled bool
+}
+
+// parked is how far ahead a disabled agent's next check is put: in
+// effect never, until Refresh sees it enabled.
+const parked = 100 * 365 * 24 * time.Hour
+
+// nextFor is when an agent whose target changed at now falls due.
+func nextFor(t Target, now time.Time) time.Time {
+	if t.Disabled {
+		return now.Add(parked)
+	}
+	return now
 }
 
 // Prober checks one agent. It must return within ctx and never retry.
@@ -180,8 +195,9 @@ func (c *Checker) Notify() {
 }
 
 // Refresh re-reads the registry: new agents are due at once, agents whose
-// URL or token changed are due at once with their backoff cleared, and
-// removed agents are dropped with their results.
+// URL, token or enabled state changed are due at once with their backoff
+// cleared, disabled agents are not due, and removed agents are dropped
+// with their results.
 func (c *Checker) Refresh(ctx context.Context) error {
 	list, err := c.o.Agents.List(ctx)
 	if err != nil {
@@ -199,7 +215,7 @@ func (c *Checker) Refresh(ctx context.Context) error {
 				return fmt.Errorf("agent %s credential: %w", a.ID, err)
 			}
 		}
-		targets = append(targets, Target{ID: a.ID, URL: a.URL, Token: token})
+		targets = append(targets, Target{ID: a.ID, URL: a.URL, Token: token, Disabled: !a.Enabled})
 		stored[a.ID] = a.Status
 	}
 	now := c.o.Now()
@@ -211,13 +227,13 @@ func (c *Checker) Refresh(ctx context.Context) error {
 		s, ok := c.agents[t.ID]
 		if !ok {
 			c.agents[t.ID] = &agentState{
-				target: t, next: now, stored: stored[t.ID],
+				target: t, next: nextFor(t, now), stored: stored[t.ID],
 				res: Result{AgentID: t.ID, Status: StatusUnknown},
 			}
 			continue
 		}
 		if s.target != t {
-			s.target, s.next, s.failures = t, now, 0
+			s.target, s.next, s.failures = t, nextFor(t, now), 0
 		}
 	}
 	for id := range c.agents {
@@ -342,6 +358,9 @@ func (c *Checker) check(ctx context.Context, s *agentState) Result {
 	} else {
 		s.failures++
 		s.next = now.Add(c.o.Jitter(c.backoff(s.failures)))
+	}
+	if s.target.Disabled {
+		s.next = now.Add(parked)
 	}
 	write := res.Status != s.stored || (res.Status == StatusOnline && now.Sub(s.storedAt) >= lastSeenRefresh)
 	if write {
