@@ -1,281 +1,262 @@
-'use client';
-
-import { useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
-import { Agent } from '@/utils/types/agent';
-import { useAgents } from '@/utils/contexts/AgentContext';
-import { AgentConfigManager } from '@/utils/agent-config-manager';
+// Add or edit one agent: a YADS Dialog with Fields for the name, URL,
+// description and enabled flag, and a write-only token. A stored token is
+// never shown; the form can replace it or remove it, and leaves it alone
+// otherwise. "Test connection" asks the server to check the saved agent now.
+import { useState, type FormEvent } from 'react';
+import { KeyRound, PlugZap } from 'lucide-react';
+import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
-import { X, AlertCircle } from 'lucide-react';
+import { Checkbox } from '@/yads/components/Checkbox';
+import { Dialog } from '@/yads/components/Dialog';
+import { Field } from '@/yads/components/Field';
+import { Input } from '@/yads/components/Input';
+import { ApiError, errorText } from '@/api/client';
+import { describeHealth } from '@/utils/agent-health';
+import type { AgentFormValues } from '@/utils/stores/agent-store';
+import type { Agent, ApiAgentHealth } from '@/utils/types/agent';
 
-interface AgentFormModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  agent?: Agent | null;
+export interface AgentFormModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The agent to edit; null adds a new one. */
+  agent: Agent | null;
+  onSubmit: (values: AgentFormValues) => Promise<void>;
+  /** Checks the saved agent now (checkAgentHealth). */
+  onTestConnection?: (agentId: string) => Promise<ApiAgentHealth | null>;
 }
 
-export default function AgentFormModal({ isOpen, onClose, agent }: AgentFormModalProps) {
-  const { addAgent, updateAgent } = useAgents();
-  const [errors, setErrors] = useState<string[]>([]);
-  const [formData, setFormData] = useState({
-    name: '',
-    url: '',
-    token: '',
-    location: 'on-site' as Agent['location'],
-    description: '',
-    tags: '',
-  });
+type TokenMode = 'keep' | 'replace' | 'remove';
 
-  // eslint-disable-next-line no-restricted-syntax -- form reset on prop change
-  useEffect(() => {
-    if (agent) {
-      setFormData({
-        name: agent.name,
-        url: agent.configuredUrl || agent.url,
-        token: agent.token ?? '',
-        location: agent.location,
-        description: agent.description || '',
-        tags: agent.tags?.join(', ') || '',
-      });
-    } else {
-      setFormData({
-        name: '',
-        url: '',
-        token: '',
-        location: 'on-site',
-        description: '',
-        tags: '',
-      });
-    }
-    setErrors([]);
-  }, [agent?.id, isOpen]);
+/** Why a URL can't be saved, or null. Plain http(s) with a host, no credentials. */
+export function agentUrlError(raw: string): string | null {
+  const value = raw.trim();
+  if (value === '') return 'Enter the agent URL.';
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return 'Enter a full URL, such as http://traefik-agent:5000.';
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'The URL must start with http:// or https://.';
+  if (!url.hostname) return 'The URL needs a host name.';
+  if (url.username || url.password) return 'Put the token in the token field, not in the URL.';
+  if (url.hash) return 'Remove the # part from the URL.';
+  return null;
+}
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrors([]);
+function bannerType(tone: string): 'success' | 'warning' | 'danger' | 'info' {
+  if (tone === 'success') return 'success';
+  if (tone === 'warning') return 'warning';
+  if (tone === 'danger') return 'danger';
+  return 'info';
+}
 
-    // Normalize address: store original as configuredUrl, prepend http:// for API use
-    const rawAddress = formData.url.trim();
-    const hasProtocol = /^https?:\/\//i.test(rawAddress);
-    const effectiveUrl = hasProtocol ? rawAddress : `http://${rawAddress}`;
+function AgentForm({
+  agent,
+  onSubmit,
+  onTestConnection,
+  onDone,
+}: Omit<AgentFormModalProps, 'open' | 'onOpenChange'> & { onDone: () => void }) {
+  const [name, setName] = useState(agent?.name ?? '');
+  const [url, setUrl] = useState(agent?.url ?? '');
+  const [description, setDescription] = useState(agent?.description ?? '');
+  const [enabled, setEnabled] = useState(agent?.enabled ?? true);
+  const [tokenMode, setTokenMode] = useState<TokenMode>(agent ? 'keep' : 'replace');
+  const [token, setToken] = useState('');
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<ApiAgentHealth | 'failed' | null>(null);
 
-    const agentData = {
-      name: formData.name.trim(),
-      url: effectiveUrl,
-      configuredUrl: rawAddress,
-      token: formData.token.trim(),
-      location: formData.location,
-      description: formData.description.trim() || undefined,
-      tags: formData.tags
-        .split(',')
-        .map(t => t.trim())
-        .filter(Boolean),
+  const nameError = (touched && name.trim() === '' ? 'Enter a name.' : null) ?? fieldErrors.name;
+  const urlError = (touched ? agentUrlError(url) : null) ?? fieldErrors.url;
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setTouched(true);
+    if (name.trim() === '' || agentUrlError(url)) return;
+    const values: AgentFormValues = {
+      name: name.trim(),
+      url: url.trim(),
+      description: description.trim(),
+      enabled,
     };
-
-    // Validate with raw address (before protocol normalization)
-    const validation = AgentConfigManager.validateAgent({ ...agentData, url: rawAddress });
-    if (!validation.valid) {
-      setErrors(validation.errors);
-      return;
-    }
-
+    if (tokenMode === 'replace' && token !== '') values.token = token;
+    if (tokenMode === 'remove') values.token = null;
+    setBusy(true);
+    setFormError(null);
+    setFieldErrors({});
     try {
-      if (agent) {
-        updateAgent(agent.id, agentData);
-      } else {
-        addAgent(agentData);
-      }
-      onClose();
+      await onSubmit(values);
+      setToken('');
+      onDone();
     } catch (error) {
-      setErrors([error instanceof Error ? error.message : 'Failed to save agent']);
+      if (error instanceof ApiError && error.code === 'agent_url_exists') {
+        setFieldErrors({ url: 'Another agent already has this URL.' });
+      } else if (error instanceof ApiError && error.field && ['name', 'url', 'description', 'token'].includes(error.field)) {
+        setFieldErrors({ [error.field]: errorText(error) });
+      } else {
+        setFormError(errorText(error, 'The agent could not be saved. Try again.'));
+      }
+    } finally {
+      setBusy(false);
     }
   };
 
-  if (!isOpen) return null;
+  const test = async () => {
+    if (!agent || !onTestConnection) return;
+    setTesting(true);
+    setTestResult(null);
+    try {
+      setTestResult((await onTestConnection(agent.id)) ?? 'failed');
+    } catch {
+      setTestResult('failed');
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const testDescription =
+    testResult && testResult !== 'failed' && agent ? describeHealth({ ...agent, enabled: true }, testResult) : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/50"
-        onClick={onClose}
+    <form className="flex flex-col gap-4" onSubmit={submit} noValidate aria-label={agent ? `Edit ${agent.name}` : 'Add an agent'}>
+      {formError && <Banner type="danger" title={formError} />}
+      <Field label="Name" error={nameError ?? undefined}>
+        <Input name="agentName" maxLength={128} value={name} invalid={Boolean(nameError)} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field
+        label="Agent URL"
+        description="The address the dashboard server uses to reach the agent, such as http://traefik-agent:5000."
+        error={urlError ?? undefined}
+      >
+        <Input
+          name="agentUrl"
+          inputMode="url"
+          spellCheck={false}
+          value={url}
+          invalid={Boolean(urlError)}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </Field>
+      <Field label="Description" description="Optional." error={fieldErrors.description}>
+        <Input name="agentDescription" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
+      </Field>
+      <Checkbox
+        name="agentEnabled"
+        label="Enabled"
+        description="The dashboard reads logs from enabled agents only."
+        checked={enabled}
+        onCheckedChange={(checked: boolean) => setEnabled(checked)}
       />
 
-      {/* Modal */}
-      <div className="relative bg-card border border-border rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-border">
-          <h2 className="text-2xl font-bold text-foreground">
-            {agent ? 'Edit Agent' : 'Add New Agent'}
-          </h2>
-          <Button onClick={onClose} appearance="ghost" startIcon={X} aria-label="Close" />
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {/* Errors */}
-          {errors.length > 0 && (
-            <div className="bg-destructive-muted border border-destructive/30 rounded-lg p-4">
-              <div className="flex gap-2">
-                <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <h4 className="font-semibold text-destructive mb-1">
-                    Please fix the following errors:
-                  </h4>
-                  <ul className="text-sm text-destructive/80 list-disc list-inside space-y-1">
-                    {errors.map((error, index) => (
-                      <li key={index}>{error}</li>
-                    ))}
-                  </ul>
-                </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 flex items-center gap-2 text-base font-semibold text-content-emphasized">
+          <KeyRound className="size-4" aria-hidden /> Agent token
+        </legend>
+        {tokenMode === 'replace' ? (
+          <>
+            <Field
+              label={agent?.tokenSet ? 'New token' : 'Token'}
+              description="The agent’s TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN. Stored on the server and never shown again."
+              error={fieldErrors.token}
+            >
+              <Input
+                name="agentToken"
+                type="password"
+                autoComplete="new-password"
+                spellCheck={false}
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+              />
+            </Field>
+            {agent && (
+              <div>
+                <Button
+                  appearance="ghost"
+                  size="small"
+                  onClick={() => {
+                    setToken('');
+                    setTokenMode('keep');
+                  }}
+                >
+                  {agent.tokenSet ? 'Keep the current token' : 'Cancel'}
+                </Button>
               </div>
-            </div>
-          )}
-
-          {/* Agent Name */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Agent Name *
-            </label>
-            <input
-              type="text"
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="Production Server"
-              className="w-full px-4 py-2 border border-input rounded-lg bg-card text-foreground focus:ring-2 focus:ring-primary focus:border-transparent"
-              required
-            />
-            <p className="mt-1 text-xs text-muted-foreground">
-              A friendly name to identify this agent
-            </p>
-          </div>
-
-          {/* Agent Address */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Agent Address *
-            </label>
-            <input
-              type="text"
-              value={formData.url}
-              onChange={(e) => setFormData({ ...formData, url: e.target.value })}
-              placeholder="traefik-agent:5000 or 192.168.1.100:5000 or https://agent.example.com"
-              className="w-full px-4 py-2 border border-input rounded-lg bg-card text-foreground focus:ring-2 focus:ring-primary focus:border-transparent font-mono text-sm"
-              required
-            />
-            <p className="mt-1 text-xs text-muted-foreground">
-              Container name:port, IP:port, or full URL where the agent is running
-            </p>
-          </div>
-
-          {/* Authentication Token */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Authentication Token *
-            </label>
-            <input
-              type="password"
-              value={formData.token}
-              onChange={(e) => setFormData({ ...formData, token: e.target.value })}
-              placeholder="your-secret-token"
-              className="w-full px-4 py-2 border border-input rounded-lg bg-card text-foreground focus:ring-2 focus:ring-primary focus:border-transparent font-mono text-sm"
-              required
-            />
-            <p className="mt-1 text-xs text-muted-foreground">
-              The TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN configured on the agent
-            </p>
-          </div>
-
-          {/* Location */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Location *
-            </label>
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  value="on-site"
-                  checked={formData.location === 'on-site'}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value as Agent['location'] })}
-                  className="w-4 h-4"
-                />
-                <span className="text-sm text-foreground">On-site</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  value="off-site"
-                  checked={formData.location === 'off-site'}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value as Agent['location'] })}
-                  className="w-4 h-4"
-                />
-                <span className="text-sm text-foreground">Off-site</span>
-              </label>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              On-site: Same network · Off-site: Remote server or cloud
-            </p>
-          </div>
-
-          {/* Description */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Description (optional)
-            </label>
-            <textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Monitoring production Traefik logs on AWS EC2"
-              rows={3}
-              className="w-full px-4 py-2 border border-input rounded-lg bg-card text-foreground focus:ring-2 focus:ring-primary focus:border-transparent resize-none"
-            />
-          </div>
-
-          {/* Tags */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Tags (optional)
-            </label>
-            <input
-              type="text"
-              value={formData.tags}
-              onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-              placeholder="production, us-east-1, aws"
-              className="w-full px-4 py-2 border border-input rounded-lg bg-card text-foreground focus:ring-2 focus:ring-primary focus:border-transparent"
-            />
-            <p className="mt-1 text-xs text-muted-foreground">
-              Comma-separated tags to help organize agents
-            </p>
-          </div>
-
-          {/* Agent Number Preview */}
-          {!agent && (
-            <div className="bg-info-muted border border-info/30 rounded-lg p-4">
-              <p className="text-sm text-info">
-                This agent will be automatically assigned the next sequential number
-              </p>
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex gap-3 pt-4">
-            <Button
-              type="button"
-              onClick={onClose}
-              appearance="secondary"
-              className="flex-1"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              className="flex-1"
-            >
-              {agent ? 'Update Agent' : 'Add Agent'}
+            )}
+          </>
+        ) : tokenMode === 'remove' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-content-subtle">The stored token will be removed when you save.</p>
+            <Button appearance="ghost" size="small" onClick={() => setTokenMode('keep')}>
+              Keep the current token
             </Button>
           </div>
-        </form>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-content-subtle">
+              {agent?.tokenSet ? 'A token is stored. It is never shown here.' : 'No token is stored.'}
+            </p>
+            <Button appearance="secondary" size="small" onClick={() => setTokenMode('replace')}>
+              {agent?.tokenSet ? 'Replace token' : 'Add a token'}
+            </Button>
+            {agent?.tokenSet && (
+              <Button appearance="ghost" size="small" onClick={() => setTokenMode('remove')}>
+                Remove token
+              </Button>
+            )}
+          </div>
+        )}
+      </fieldset>
+
+      {agent && onTestConnection && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button appearance="secondary" size="small" startIcon={PlugZap} onClick={test} disabled={testing}>
+              {testing ? 'Testing…' : 'Test connection'}
+            </Button>
+            <span className="text-sm text-content-subtle">Tests the saved settings. Save changes first to test them.</span>
+          </div>
+          <div role="status" aria-live="polite">
+            {testResult === 'failed' && <Banner type="danger" title="The check could not run. Try again in a moment." />}
+            {testDescription && (
+              <Banner type={bannerType(testDescription.tone)} title={testDescription.label}>
+                {testDescription.message}
+              </Banner>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-end gap-2">
+        <Dialog.Close render={<Button appearance="secondary">Cancel</Button>} />
+        <Button appearance="primary" type="submit" disabled={busy}>
+          {busy ? 'Saving…' : agent ? 'Save changes' : 'Add agent'}
+        </Button>
       </div>
-    </div>
+    </form>
+  );
+}
+
+export default function AgentFormModal({ open, onOpenChange, agent, onSubmit, onTestConnection }: AgentFormModalProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog.Popup width={560}>
+        <Dialog.Title>{agent ? `Edit “${agent.name}”` : 'Add an agent'}</Dialog.Title>
+        <Dialog.Body>
+          {open && (
+            <AgentForm
+              key={agent?.id ?? 'new'}
+              agent={agent}
+              onSubmit={onSubmit}
+              onTestConnection={onTestConnection}
+              onDone={() => onOpenChange(false)}
+            />
+          )}
+        </Dialog.Body>
+      </Dialog.Popup>
+    </Dialog>
   );
 }
