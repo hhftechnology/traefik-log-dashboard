@@ -7,7 +7,8 @@
 //
 // Same call shape as before: toast.success(title, { description }) and
 // toast.error(title, { description }). Errors stay until dismissed, as YADS
-// does for its danger type; everything else closes on the default timer.
+// does for its danger type, and like YADS they stay at normal priority so the
+// dismiss button remains reachable; everything else closes on the default timer.
 import { Toast } from '@/yads/components/Toast';
 
 export const toastManager = Toast.createToastManager();
@@ -23,7 +24,7 @@ function add(type: 'default' | 'success' | 'danger', title: string, options?: To
     type,
     title,
     description: options?.description,
-    ...(type === 'danger' ? { timeout: 0, priority: 'high' as const } : null),
+    ...(type === 'danger' ? { timeout: 0 } : null),
     ...(options?.duration !== undefined ? { timeout: options.duration } : null),
   });
 }

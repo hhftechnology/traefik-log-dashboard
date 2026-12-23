@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
-import { page, userEvent } from 'vitest/browser';
+import { userEvent } from 'vitest/browser';
 import { Toast } from '@/yads/components/Toast';
 import { setTheme } from '@/test/theme';
 import { textContrast } from '@/test/contrast';
@@ -48,8 +48,11 @@ describe('toast', () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(card('Synthetic failure')?.checkVisibility()).toBe(true);
 
-    // The stack is portalled to the body, outside the rendered container.
-    await userEvent.click(page.getByRole('button', { name: 'Dismiss' }).first());
+    // The stack is portalled to the body, outside the rendered container, so
+    // the button is found inside the error card itself.
+    const dismiss = card('Synthetic failure')!.querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]');
+    expect(dismiss).not.toBeNull();
+    await userEvent.click(dismiss!);
     await expect.poll(() => card('Synthetic failure')).toBeUndefined();
     clear();
   });
