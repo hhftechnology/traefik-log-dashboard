@@ -133,6 +133,9 @@ type Options struct {
 	// Alerts serves alert rules, rule tests and manual runs; nil leaves
 	// them at 501.
 	Alerts AlertsProvider
+	// Geography serves the GeoIP status and address lookups; nil leaves
+	// them at 501.
+	Geography GeographySource
 	// TrustedProxies are the peers whose X-Forwarded-For names the client
 	// for rate limits and session records; the zero value trusts none.
 	TrustedProxies proxyheaders.Trusted
@@ -242,6 +245,11 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.Alerts != nil {
 		for route, h := range (alertHandlers{svc: o.Alerts, log: o.Logger}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.Geography != nil {
+		for route, h := range (geographyHandlers{src: o.Geography, log: o.Logger}).routes() {
 			direct[route] = h
 		}
 	}

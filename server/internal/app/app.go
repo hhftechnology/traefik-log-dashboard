@@ -15,6 +15,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/geo"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/ingest"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
@@ -47,6 +48,7 @@ type App struct {
 	archive     archiveSlot
 	alerts      alertsSlot
 	health      *healthSlot
+	geo         *geo.Resolver
 }
 
 // Option changes how New builds the process.
@@ -119,6 +121,8 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		agent = &stream.Agent{ID: s.ID, Client: client}
 		a.streamAgent = agent
 	}
+	a.geo = newGeo(cfg.GeoIP(), log, readiness)
+	a.Go(a.geo.Run)
 	changes := policy.NewChanges()
 	a.stream = stream.New(stream.Options{
 		Auth:        o.auth,
@@ -147,10 +151,35 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Archive:      a.archive.get,
 		AgentHealth:  a.health,
 		Alerts:       a.alerts.get,
+		Geography:    a.geo,
 		// Forwarded headers count only from these peers.
 		TrustedProxies: cfg.Proxy().Trusted,
 	})
 	return a, nil
+}
+
+// newGeo loads the local GeoIP database, if one is set and lookups are
+// on. A missing or bad file never stops the start: it is reported by the
+// GeoIP status and by an optional "geoip" readiness check, without its
+// path. Its Run, started by New, picks up a replaced file.
+func newGeo(s config.GeoIPSettings, log *slog.Logger, readiness *httpapi.Readiness) *geo.Resolver {
+	if !s.Enabled {
+		return geo.New(geo.Options{Logger: log})
+	}
+	r := geo.New(geo.Options{Path: s.LocalDBPath, ReloadInterval: s.ReloadInterval, Logger: log})
+	if s.LocalDBPath != "" {
+		readiness.Register("geoip", false, func(context.Context) error {
+			st := r.Status()
+			switch {
+			case st.Error != "" && st.Loaded:
+				return fmt.Errorf("%s; the last good copy is still in use", st.Error)
+			case st.Error != "":
+				return errors.New(st.Error)
+			}
+			return nil
+		})
+	}
+	return r
 }
 
 // newWeb prepares the web app handler and its runtime-config.js.
