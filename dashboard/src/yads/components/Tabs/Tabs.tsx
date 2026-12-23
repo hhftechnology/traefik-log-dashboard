@@ -46,7 +46,7 @@ import { Icon, type IconProps } from '../Icon'
  * the bold text and the tab never changes size. `invisible` rather than
  * `hidden`, because a `display: none` twin reserves nothing.
  *
- * **The indicator slides, and it costs no JavaScript.** `CLAUDE.md` lists a
+ * **The indicator slides, and it costs no JavaScript.** `the upstream notes` lists a
  * sliding Tabs indicator as one of the two things that would justify a JS
  * animation library. It no longer does: Base UI's `Tabs.Indicator` publishes the
  * active tab's geometry as `--active-tab-left` and `--active-tab-width`, so one

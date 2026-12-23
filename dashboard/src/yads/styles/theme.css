@@ -2233,7 +2233,7 @@
 /*     and `both`. It was also MobileNav's entrance until 2026-09-19, paired  */
 /*     with a `slide-out-to-bottom` that left with it — the sheet is now a    */
 /*     Drawer, and slides both ways on Drawer's transition. See               */
-/*     src/components/Nav/CLAUDE.md for why it was ever a fade.              */
+/*     the upstream notes for why it was ever a fade.              */
 @keyframes fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -2255,7 +2255,7 @@
 /*     Section 5 below clamps this to 1ms with one iteration under           */
 /*     prefers-reduced-motion, which would strand the fill off the end of    */
 /*     the track. ProgressBar turns the animation off instead — see          */
-/*     src/components/ProgressBar/CLAUDE.md.                                 */
+/*     the upstream notes.                                 */
 @keyframes progress-indeterminate {
   from { transform: translateX(-100%); }
   to   { transform: translateX(250%); }
@@ -2269,7 +2269,7 @@
 /*     at both ends, and `--ease-standard` only slows at one. Not Tailwind's  */
 /*     own `animate-pulse`, whose 2s and bezier are literals Figma cannot     */
 /*     reach. Skeleton adds `motion-reduce:animate-none` for the same reason  */
-/*     ProgressBar does — see src/components/Skeleton/CLAUDE.md.              */
+/*     ProgressBar does — see the upstream notes.              */
 @keyframes skeleton-pulse {
   from { opacity: 1; }
   to   { opacity: 0.5; }

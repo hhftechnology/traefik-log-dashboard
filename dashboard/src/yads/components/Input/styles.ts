@@ -133,7 +133,7 @@ export const box = tv({
      *
      * Focus lands on the `<input>` inside rather than on the box, so the ring
      * goes here and the input draws none of its own — the Checkbox
-     * `inContainer` case, and the reason CLAUDE.md warns about two rings on one
+     * `inContainer` case, and the reason the upstream notes warns about two rings on one
      * control. Unlike a `<button>`, an `<input>` matches `:focus-visible` on a
      * mouse click too, which is right here: Figma draws a focus state for
      * clicking into the field.

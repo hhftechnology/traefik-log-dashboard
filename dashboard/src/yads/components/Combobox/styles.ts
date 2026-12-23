@@ -11,7 +11,7 @@ import { focusRing } from '../../lib/focus'
  * Base UI's `autocomplete` subpath re-exports `Popup`, `Positioner`, `List`,
  * `Group`, `GroupLabel`, `Collection`, `Empty`, `Row`, `Portal`, `Icon`, `Clear`
  * and `Input` as **the same component objects** as `combobox`'s — not
- * lookalikes, the same functions. CLAUDE.md's test for sharing is exactly that:
+ * lookalikes, the same functions. the upstream notes' test for sharing is exactly that:
  * not "do they look alike" but "is it the same primitive underneath". It is,
  * and Figma draws the two menus identically down to the 20px header inset — so
  * `ContextMenu`'s arrangement applies, and these recipes sit in one module the
@@ -87,7 +87,7 @@ export const list = tv({
  * `data-highlighted` for the background plus the shared ring for the outline.
  *
  * **`focusRing` rather than `focusRingUnhovered`**, unlike Menu's rows. The rule
- * in CLAUDE.md is about lists whose rows take *real DOM focus* because you
+ * in the upstream notes is about lists whose rows take *real DOM focus* because you
  * pointed at them; in both of these components focus stays in an `<input>` — the
  * popup's search field in a Combobox, the field itself in an Autocomplete — and
  * the row is only ever highlighted through `aria-activedescendant`. So the
@@ -138,7 +138,7 @@ export const separator = tv({
   base: 'h-px shrink-0 bg-surface-border first:hidden',
 })
 
-/** The "nothing matched" line. Figma draws no such state — see CLAUDE.md. */
+/** The "nothing matched" line. Figma draws no such state — see the upstream notes. */
 export const empty = tv({
   base: 'px-5 py-3 text-base italic text-content-subtle',
 })

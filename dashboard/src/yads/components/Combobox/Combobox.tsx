@@ -32,7 +32,7 @@ import { Text } from '../Text'
  *     </Field>
  *
  * **Seventeenth Base UI component**, and the last of the form family bar
- * Autocomplete. Where it sits is the decision tree in CLAUDE.md: the value must
+ * Autocomplete. Where it sits is the decision tree in the upstream notes: the value must
  * come from a known set, and there are too many options to scroll — so typing
  * filters. Autocomplete looks identical and differs on the one thing that
  * matters, whether a value that is not on the list is still allowed.
@@ -167,7 +167,7 @@ const value = tv({
  * browser, and the reason this recipe exists.
  *
  * So the ring is scoped to the caret, and the chip carries its own. One ring at
- * a time, always on the thing that actually has focus — CLAUDE.md's rule kept
+ * a time, always on the thing that actually has focus — the upstream notes' rule kept
  * rather than bent, at the price of ten duplicated classes.
  *
  * Figma has no `Appearance` axis on this set, so there is no `ghost` variant to

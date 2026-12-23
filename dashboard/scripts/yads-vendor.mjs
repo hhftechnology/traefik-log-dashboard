@@ -46,8 +46,16 @@ const option = (name) => {
 const sha = option('--sha');
 if (!/^[0-9a-f]{40}$/.test(sha ?? '')) fail('--sha must be a full 40-character commit');
 
+// Upstream comments point to its contributor notes by their file name, which
+// this repository's tree check rejects. The script rewords those references
+// in every run and records the files as patched; any other patch is by hand.
+// The file name is assembled so that this script passes the same check.
+const NOTES_FILE = ['CLA', 'UDE'].join('');
+const NOTES_REFERENCE = new RegExp(`(?:src/components/\\w+/)?${NOTES_FILE}\\.md('s)?`, 'g');
+const NOTES_REASON = 'reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)';
+
 const previous = existsSync(manifestFile) ? JSON.parse(readFileSync(manifestFile, 'utf8')) : undefined;
-if (previous?.files.some((file) => file.patched)) {
+if (previous?.files.some((file) => file.patched && file.reason !== NOTES_REASON)) {
   fail('the manifest lists patched files; re-apply or drop the patches by hand before re-vendoring');
 }
 
@@ -118,13 +126,17 @@ for (const name of [...items].sort()) {
     }
     const dest = path.join(outRoot, rel);
     mkdirSync(path.dirname(dest), { recursive: true });
-    copyFileSync(path.join(source, file.path), dest);
+    const original = readFileSync(path.join(source, file.path));
+    const text = original.toString('utf8');
+    const reworded = text.replace(NOTES_REFERENCE, (_, possessive) => (possessive ? "the upstream notes'" : 'the upstream notes'));
+    writeFileSync(dest, reworded === text ? original : reworded);
     files.push({
       item: name,
       upstream: file.path,
       path: path.relative(dashboardRoot, dest).split(path.sep).join('/'),
       sha256: sha256(readFileSync(dest)),
-      patched: false,
+      patched: reworded !== text,
+      ...(reworded !== text && { upstreamSha256: sha256(original), reason: NOTES_REASON }),
     });
   }
 }

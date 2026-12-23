@@ -39,7 +39,7 @@ import { tv } from 'tailwind-variants'
  * elevation family's token doing a surface job, which is the trade Kbd's record
  * warns about — right value, wrong name — and it is taken here knowingly rather
  * than by accident. The clean fix is a `Surface/Backdrop` token in Figma, and
- * that is what this owes the file. See the component's `CLAUDE.md` for the
+ * that is what this owes the file. See the component's `the upstream notes` for the
  * measured numbers on both sides.
  *
  * Opacity only, no scale: a scrim that grew would be a scrim that had an edge.

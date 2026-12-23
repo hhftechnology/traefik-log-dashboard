@@ -302,8 +302,10 @@
       "item": "combobox",
       "upstream": "src/components/Combobox/Combobox.tsx",
       "path": "src/yads/components/Combobox/Combobox.tsx",
-      "sha256": "c0a97d02c86b43fc627672a27b57f3172d6d63d69a67e672c443a9cac93fbdce",
-      "patched": false
+      "sha256": "60d61b951c63285e71ce27df4f4ddc64d44e5fbefbf7c86283f567818a8fb96c",
+      "patched": true,
+      "upstreamSha256": "c0a97d02c86b43fc627672a27b57f3172d6d63d69a67e672c443a9cac93fbdce",
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
     },
     {
       "item": "combobox",
@@ -323,8 +325,10 @@
       "item": "combobox",
       "upstream": "src/components/Combobox/styles.ts",
       "path": "src/yads/components/Combobox/styles.ts",
-      "sha256": "4388ab96b8248b6e33bfa16523eaf091c276fb4765f48c608a975377f677f636",
-      "patched": false
+      "sha256": "e1920787ae1450481d6a3e4f6b9f07fa7391dae668bfab476d28637b11db3945",
+      "patched": true,
+      "upstreamSha256": "4388ab96b8248b6e33bfa16523eaf091c276fb4765f48c608a975377f677f636",
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
     },
     {
       "item": "content-block",
@@ -372,8 +376,10 @@
       "item": "dialog",
       "upstream": "src/components/Dialog/styles.ts",
       "path": "src/yads/components/Dialog/styles.ts",
-      "sha256": "1705a8ee999aa61a10216c5a1ae690d65e7b3aa3b7587405dcf5deb74f76cb46",
-      "patched": false
+      "sha256": "173a036b094c2ab70f43c10f21a700087e76ab682773d0889e107e7c7fc70fa9",
+      "patched": true,
+      "upstreamSha256": "1705a8ee999aa61a10216c5a1ae690d65e7b3aa3b7587405dcf5deb74f76cb46",
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
     },
     {
       "item": "divider",
@@ -484,8 +490,10 @@
       "item": "input",
       "upstream": "src/components/Input/styles.ts",
       "path": "src/yads/components/Input/styles.ts",
-      "sha256": "56865aaa9da9f43435cc8162f7417f0350b9c3c17981d48ac35df3595de9974c",
-      "patched": false
+      "sha256": "b3d194cc5ee1472a9d0fee2543764ca9d4230ae3bd9b5eb6aca093e6efdbd72e",
+      "patched": true,
+      "upstreamSha256": "56865aaa9da9f43435cc8162f7417f0350b9c3c17981d48ac35df3595de9974c",
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
     },
     {
       "item": "lib-cn",
@@ -617,8 +625,10 @@
       "item": "nav",
       "upstream": "src/components/Nav/styles.ts",
       "path": "src/yads/components/Nav/styles.ts",
-      "sha256": "02dd07174b8474598f7e0b2818b1b5f3bb762449bf7d0905c55a3c1328c45ccd",
-      "patched": false
+      "sha256": "adbc401e2171ae16841e9692f378b7e8408e21fc4d3a7a07325416a57da3011c",
+      "patched": true,
+      "upstreamSha256": "02dd07174b8474598f7e0b2818b1b5f3bb762449bf7d0905c55a3c1328c45ccd",
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
     },
     {
       "item": "panel",
@@ -708,8 +718,10 @@
       "item": "select",
       "upstream": "src/components/Select/Select.tsx",
       "path": "src/yads/components/Select/Select.tsx",
-      "sha256": "10a7ccf8ff53f669e1cda7f3a5682f253601f75c847bd7afe05b51b347d5b7ad",
-      "patched": false
+      "sha256": "d60a4856dfc34860177d790f66c7ba05fd4f37195ecd13f20a3641a5947cac97",
+      "patched": true,
+      "upstreamSha256": "10a7ccf8ff53f669e1cda7f3a5682f253601f75c847bd7afe05b51b347d5b7ad",
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
     },
     {
       "item": "select",
@@ -799,8 +811,10 @@
       "item": "tabs",
       "upstream": "src/components/Tabs/Tabs.tsx",
       "path": "src/yads/components/Tabs/Tabs.tsx",
-      "sha256": "a744887589034a6cd758e6f45b36adfe9a947fef597773ab05a0fa83a7425a68",
-      "patched": false
+      "sha256": "30da5b556d6e81ddc990f12abc3dc708c0e17f15424e734405543f69f30d1a75",
+      "patched": true,
+      "upstreamSha256": "a744887589034a6cd758e6f45b36adfe9a947fef597773ab05a0fa83a7425a68",
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
     },
     {
       "item": "tabs",
@@ -862,8 +876,10 @@
       "item": "theme",
       "upstream": "src/styles/theme.css",
       "path": "src/yads/styles/theme.css",
-      "sha256": "d77f738f01ed41a585364aec068cd156aa356242be3557a3a2715d0b7159f2db",
-      "patched": false
+      "sha256": "9c35933788c7a2fb883fce43db04a7bf226fa498857118f44ac3d35a94c1f6ac",
+      "patched": true,
+      "upstreamSha256": "d77f738f01ed41a585364aec068cd156aa356242be3557a3a2715d0b7159f2db",
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
     },
     {
       "item": "theme-control",
@@ -932,8 +948,10 @@
       "item": "token",
       "upstream": "src/components/Token/styles.ts",
       "path": "src/yads/components/Token/styles.ts",
-      "sha256": "9be290671b6eb48d2b88f89c17530c17163d547f539987a04ab9e8c3717c078a",
-      "patched": false
+      "sha256": "1c15b3fb3465411f9301e8c776ee5f76e748e64561ed2bed73b762a4cd6fb1eb",
+      "patched": true,
+      "upstreamSha256": "9be290671b6eb48d2b88f89c17530c17163d547f539987a04ab9e8c3717c078a",
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
     },
     {
       "item": "tooltip",

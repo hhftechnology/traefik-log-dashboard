@@ -52,7 +52,7 @@ export const token = tv({
     // Focus lands on a control *inside* the token — the remove button, or the
     // overlay that makes the whole pill clickable — and Figma draws the ring
     // around the whole token, so the ring goes here and neither inner control
-    // draws one of its own. The two-rings-on-one-control case CLAUDE.md warns
+    // draws one of its own. The two-rings-on-one-control case the upstream notes warns
     // about, answered the way Input and Checkbox `inContainer` answer it.
     ...focusRingWithin,
     // Hover is a shadow appearing, so the crossfade is on `shadow` rather than

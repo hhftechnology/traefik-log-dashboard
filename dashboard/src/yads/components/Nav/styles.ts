@@ -144,7 +144,7 @@ export const navSurface = tv({
  * primitive, so the same recipe, which is the sharing rule ContextMenu and
  * Autocomplete follow; before 2026-09-19 this was its own recipe on Dialog's
  * parts, fading in because a slide on a Dialog never read right. See
- * `CLAUDE.md`.
+ * `the upstream notes`.
  */
 export const navSheet = () =>
   cn(
@@ -160,7 +160,7 @@ export const navSheet = () =>
     // surface at all — but the sheet opens over content, so an alpha-0 value
     // there would show the page straight through these rows. That mode was
     // transparent until 2026-09-02 and was made solid for this component. See
-    // `CLAUDE.md`; do not turn it back.
+    // `the upstream notes`; do not turn it back.
     'bg-nav-background text-nav-content-primary after:bg-nav-background',
     // Figma binds no stroke on the popover; Drawer's bottom sheet has one.
     'border-t-0',

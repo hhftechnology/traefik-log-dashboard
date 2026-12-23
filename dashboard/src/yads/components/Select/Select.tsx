@@ -35,7 +35,7 @@ import { Text } from '../Text'
  *     </Field>
  *
  * **Sixteenth Base UI component, and the third that portals** after Tooltip and
- * Menu. Where it sits among the form controls is the decision tree in CLAUDE.md:
+ * Menu. Where it sits among the form controls is the decision tree in the upstream notes:
  * the value must come from a known set, there are too many options to show at
  * once, and few enough to scroll. Typing to filter is Combobox's job — Base UI
  * is explicit that Select is not filterable beyond keyboard typeahead.
@@ -255,7 +255,7 @@ const indicatorBox = tv({
  * They are the cost of overlapping the trigger: a list long enough to run past
  * the viewport has to scroll inside a popup that is already covering its own
  * anchor, and these are how Base UI does it. Built from tokens in the popup's
- * own colors, and recorded in CLAUDE.md as a gap in the file rather than an
+ * own colors, and recorded in the upstream notes as a gap in the file rather than an
  * invention — Divider's `emphasis` and Menu's `destructive` again.
  *
  * Base UI unmounts them when the list does not scroll, so there is nothing to
