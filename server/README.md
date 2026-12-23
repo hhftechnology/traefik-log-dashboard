@@ -41,7 +41,8 @@ is silently clamped. Booleans take `1/true/yes/on` and `0/false/no/off`.
 | v4 name | Older names | Default | Allowed |
 | --- | --- | --- | --- |
 | `DASHBOARD_LISTEN_ADDR` | `PORT` (port only) | `:3000` | `host:port` |
-| `DASHBOARD_DATA_DIR` | `DATA_DIR` | `/data` | any path, not opened yet |
+| `DASHBOARD_DATA_DIR` | `DATA_DIR` | `/data` | the data volume; v4 only looks here for v3 files |
+| `DASHBOARD_STATE_DIR` | none | `<data dir>/v4/dashboard` | absolute path; see "v4 state and v3 data" |
 | `DASHBOARD_LOG_LEVEL` | none | `info` | `debug`, `info`, `warn`, `error` |
 | `DASHBOARD_SHUTDOWN_TIMEOUT` | none | `15s` | 100ms to 10m |
 | `DASHBOARD_MAX_REQUEST_BODY_BYTES` | none | `1048576` | 1024 to 64 MiB; larger bodies get `413` |
@@ -63,12 +64,38 @@ Logs are JSON lines on stdout. Keys that look like credentials
 (authorization, cookie, token, password, secret, api key) are written as
 `[redacted]`. Access logs leave out the query string.
 
+## v4 state and v3 data
+
+v4 keeps its own state in `DASHBOARD_STATE_DIR` and never shares files with
+v3. At start, before anything else is opened, the server:
+
+1. Resolves the state directory (absolute path, symbolic links, device and
+   inode) and refuses to start, with exit status 2 and a message naming
+   `DASHBOARD_STATE_DIR`, when it is the data directory itself, holds it,
+   reaches a v3 file (`dashboard.db` and its `-wal`, `-shm` and `-journal`
+   files), or overlaps the agent's `<data dir>/v4/agent`.
+2. Looks for those v3 files by name only. It never opens, reads, renames or
+   changes them.
+3. Creates the state directory with mode `0700` if needed and, the first
+   time only, writes `state.json` (format version, service, install ID,
+   creation time and whether v3 data was found). Starts that run at the
+   same time take turns through `state.lock`, so only one writes it. Later
+   starts reuse the file as it is.
+4. When v3 data is present, logs one warning with the migration notice on
+   the first start, and an info line on later starts.
+
+If the directory can't be created or written (read-only mount, full disk,
+wrong owner) or `state.json` is unreadable, the server keeps running but
+`GET /api/v1/health/ready` answers `503` with a `state` check that names
+the problem. A damaged `state.json` is never replaced automatically: move
+it aside by hand once you have looked at it.
+
 ## What happened to each v3 server setting
 
 | v3 setting or behaviour | v4 |
 | --- | --- |
 | `PORT` | fallback for `DASHBOARD_LISTEN_ADDR` |
-| `DATA_DIR` and creating it | parsed here; creating it and opening the store move to the store packet |
+| `DATA_DIR` and creating it | still read as the data volume; v4 writes only in `DASHBOARD_STATE_DIR` |
 | Base path, base domain, demo page, intro, refresh, display limits, top items, trend window, agents-env-only, internal traffic filters | ported, table above |
 | `DASHBOARD_DENSITY`, `UI_DENSITY` | retired; a set value logs a warning |
 | `chartPalette`, `themeTokens` | retired; the web app owns its theme |
