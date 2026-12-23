@@ -263,7 +263,7 @@ func (h *Handler) HandleStreamLogs(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		cancel()
 		if !followerDone {
-			<-done
+			_ = <-done // the follower stops with the stream; its error no longer matters
 		}
 	}()
 
