@@ -79,6 +79,9 @@ FROM node:24.24.0-alpine3.25@sha256:deb5d6677935319519001805859a80efb24b45a7e9e2
 WORKDIR /app
 ENV NODE_ENV=production
 
+# Take the fixed busybox ahead of a new base image (CVE-2026-124747).
+RUN apk --no-cache upgrade busybox busybox-binsh ssl_client
+
 COPY --from=runtime-deps /app/package.json ./package.json
 COPY --from=runtime-deps /app/node_modules ./node_modules
 
