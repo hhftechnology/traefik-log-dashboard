@@ -16,4 +16,7 @@ data:
   TRAEFIK_LOG_DASHBOARD_STREAM_FLUSH_INTERVAL_MS: {{ .Values.agent.config.streamFlushIntervalMs | quote }}
   TRAEFIK_LOG_DASHBOARD_STREAM_MAX_CLIENTS: {{ .Values.agent.config.streamMaxClients | quote }}
   TRAEFIK_LOG_DASHBOARD_STREAM_MAX_DURATION_SEC: {{ .Values.agent.config.streamMaxDurationSec | quote }}
-  POSITION_FILE: {{ .Values.agent.config.positionFile | quote }}
+  # v4 state goes to its own folder in the claim. A v3 position file in the
+  # same claim is only detected and reported, never written.
+  TRAEFIK_LOG_DASHBOARD_STATE_DIR: /data/v4/agent
+  POSITION_FILE: /data/.position

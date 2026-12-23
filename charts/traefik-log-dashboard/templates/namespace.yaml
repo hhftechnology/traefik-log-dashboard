@@ -1,8 +1,12 @@
-{{- if .Values.createNamespace }}
+{{- /* The release's own namespace is left to Helm (helm install --create-namespace). */}}
+{{- if and .Values.createNamespace (ne .Values.namespace .Release.Namespace) }}
 apiVersion: v1
 kind: Namespace
 metadata:
   name: {{ .Values.namespace }}
   labels:
     {{- include "traefik-log-dashboard.labels" . | nindent 4 }}
+  annotations:
+    # helm uninstall keeps the namespace, so the claims in it survive.
+    helm.sh/resource-policy: keep
 {{- end }}

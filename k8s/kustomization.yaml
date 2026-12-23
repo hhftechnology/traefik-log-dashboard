@@ -1,9 +1,20 @@
+# Traefik Log Dashboard v4 for Kubernetes.
+#
+# The agent token is not in these files. Create its Secret once, before or
+# after the first apply (the pods wait for it):
+#   kubectl create namespace traefik-dashboard
+#   kubectl -n traefik-dashboard create secret generic traefik-dashboard-auth \
+#     --from-literal=auth-token="$(openssl rand -hex 32)"
+#   kubectl apply -k k8s
+#
+# Set the release below; both images use it. Never latest.
+# PostgreSQL instead of SQLite: uncomment the components block and create the
+# Secret described in components/postgres/kustomization.yaml.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: traefik-dashboard
 resources:
   - namespace.yaml
-  - secret.yaml
   - configmap-agent.yaml
   - configmap-dashboard.yaml
   - agent-pvc.yaml
@@ -13,3 +24,10 @@ resources:
   - dashboard-deployment.yaml
   - dashboard-service.yaml
   - ingressroute.yaml
+images:
+  - name: hhftechnology/traefik-log-dashboard-agent
+    newTag: "4.0.0"
+  - name: hhftechnology/traefik-log-dashboard
+    newTag: "4.0.0"
+# components:
+#   - components/postgres

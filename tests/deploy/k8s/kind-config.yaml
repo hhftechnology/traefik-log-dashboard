@@ -1,0 +1,17 @@
+# The disposable cluster for kind.sh: one node, named tld-v4-test.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: tld-v4-test
+# Hosts that refuse to lower a process's OOM score (some sandboxes) cannot
+# start the pause container otherwise; elsewhere this changes nothing.
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.cri.v1.runtime"]
+      restrict_oom_score_adj = true
+nodes:
+  - role: control-plane
+    # Lets the kubelet start on a cgroup v1 host; cgroup v2 hosts ignore it.
+    kubeadmConfigPatches:
+      - |
+        kind: KubeletConfiguration
+        failCgroupV1: false
