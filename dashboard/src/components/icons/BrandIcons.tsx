@@ -1,3 +1,7 @@
+// Brand marks Lucide does not ship (Discord, Google Play, App Store), drawn as
+// inline SVG in currentColor so they take the surrounding YADS content token.
+// Decorative: each sits next to a text label, so they are hidden from
+// assistive technology.
 import type { SVGProps } from 'react';
 
 export function DiscordIcon(props: SVGProps<SVGSVGElement>) {

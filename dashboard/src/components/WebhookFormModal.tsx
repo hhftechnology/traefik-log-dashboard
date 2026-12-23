@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
 import { X } from 'lucide-react';
 import { Webhook, WebhookType } from '@/utils/types/alerting';
 
@@ -171,7 +171,7 @@ export default function WebhookFormModal({
                   onChange={e => handleInputChange('type', e.target.value as WebhookType)}
                   className="mr-2"
                 />
-                <Badge variant="default">Discord</Badge>
+                <Badge color="blue">Discord</Badge>
               </label>
               <label className="flex items-center cursor-pointer">
                 <input
@@ -181,7 +181,7 @@ export default function WebhookFormModal({
                   onChange={e => handleInputChange('type', e.target.value as WebhookType)}
                   className="mr-2"
                 />
-                <Badge variant="secondary">Telegram</Badge>
+                <Badge color="neutral">Telegram</Badge>
               </label>
               <label className="flex items-center cursor-pointer">
                 <input
@@ -191,7 +191,7 @@ export default function WebhookFormModal({
                   onChange={e => handleInputChange('type', e.target.value as WebhookType)}
                   className="mr-2"
                 />
-                <Badge variant="outline">Generic</Badge>
+                <Badge color="neutral">Generic</Badge>
               </label>
             </div>
           </div>

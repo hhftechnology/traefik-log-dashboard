@@ -3,8 +3,9 @@
 import { memo, useState } from 'react';
 import { AlertCircle, Clock } from 'lucide-react';
 import { type ColumnDef } from '@tanstack/react-table';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Badge } from '@/yads/components/Badge';
+import { httpMethodHue, httpStatusHue, variantHue } from '@/utils/status-badge';
 import { DataTable } from '@/components/dashboard/cards/DataTable';
 import LogDetailSheet from '@/components/dashboard/cards/LogDetailSheet';
 import { TraefikLog, ErrorLog } from '@/utils/types';
@@ -15,24 +16,7 @@ interface LogsSectionProps {
   errors: ErrorLog[];
 }
 
-function getMethodColor(method: string): string {
-  switch (method?.toUpperCase()) {
-    case 'GET': return 'bg-info-muted text-info';
-    case 'POST': return 'bg-success-muted text-success';
-    case 'PUT': return 'bg-warning-muted text-warning';
-    case 'DELETE': return 'bg-destructive-muted text-destructive';
-    case 'PATCH': return 'bg-accent text-accent-foreground';
-    default: return 'bg-muted text-muted-foreground';
-  }
-}
 
-function getStatusVariant(status: number): 'success' | 'info' | 'warning' | 'destructive' | 'secondary' {
-  if (status >= 200 && status < 300) return 'success';
-  if (status >= 300 && status < 400) return 'info';
-  if (status >= 400 && status < 500) return 'warning';
-  if (status >= 500) return 'destructive';
-  return 'secondary';
-}
 
 function formatDuration(ns: number): string {
   if (!ns || ns === 0) return '-';
@@ -76,7 +60,7 @@ const columns: ColumnDef<TraefikLog, unknown>[] = [
     header: 'Method',
     size: 75,
     cell: ({ getValue }) => (
-      <Badge className={`text-[10px] px-1.5 py-0 ${getMethodColor(getValue() as string)}`}>
+      <Badge color={httpMethodHue(getValue() as string)} className="text-[10px] px-1.5 py-0">
         {getValue() as string}
       </Badge>
     ),
@@ -98,7 +82,7 @@ const columns: ColumnDef<TraefikLog, unknown>[] = [
     cell: ({ getValue }) => {
       const status = getValue() as number;
       return (
-        <Badge variant={getStatusVariant(status)} className="text-[10px] px-1.5 py-0">
+        <Badge color={httpStatusHue(status)} className="text-[10px] px-1.5 py-0">
           {status}
         </Badge>
       );
@@ -212,7 +196,7 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
                   <div className="w-1.5 h-1.5 rounded-full bg-destructive mt-1.5 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <Badge variant={error.level === 'error' ? 'destructive' : 'warning'} className="text-[10px] px-1.5 py-0">
+                      <Badge color={variantHue(error.level === 'error' ? 'destructive' : 'warning')} className="text-[10px] px-1.5 py-0">
                         {error.level}
                       </Badge>
                       <span className="text-[10px] text-muted-foreground flex items-center gap-1">
@@ -234,7 +218,7 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <div className="flex items-center gap-3">
             <CardTitle className="text-sm font-semibold uppercase tracking-wide">Recent Logs</CardTitle>
-            <Badge variant="outline" className="text-xs tabular-nums">
+            <Badge color="neutral" className="text-xs tabular-nums">
               {formatNumber(logs.length)} entries
             </Badge>
             <div className="flex items-center gap-1.5">

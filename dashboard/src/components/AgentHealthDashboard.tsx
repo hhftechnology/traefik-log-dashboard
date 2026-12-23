@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { useAgents } from '@/utils/contexts/AgentContext';
 import { useAgentHealth } from '@/hooks/useAgentHealth';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
 import { Button } from '@/components/ui/button';
 import {
   Server,
@@ -65,9 +65,9 @@ export default function AgentHealthDashboard() {
 
   const getStatusBadge = (isOnline: boolean) => {
     return isOnline ? (
-      <Badge className="bg-success text-success-foreground">Online</Badge>
+      <Badge color="green">Online</Badge>
     ) : (
-      <Badge className="bg-destructive text-destructive-foreground">Offline</Badge>
+      <Badge color="red">Offline</Badge>
     );
   };
 
@@ -90,7 +90,7 @@ export default function AgentHealthDashboard() {
         <div className="bg-card border border-border rounded-lg p-6 shadow-sm hover:border-primary/50 transition-colors">
           <div className="flex items-center justify-between mb-2">
             <Server className="w-5 h-5 text-muted-foreground" />
-            <Badge variant="secondary">{overallHealth.totalAgents}</Badge>
+            <Badge color="neutral">{overallHealth.totalAgents}</Badge>
           </div>
           <div className="text-2xl font-bold text-foreground mb-1">
             {overallHealth.totalAgents}
@@ -101,7 +101,7 @@ export default function AgentHealthDashboard() {
         <div className="bg-card border border-border rounded-lg p-6 shadow-sm hover:border-primary/50 transition-colors">
           <div className="flex items-center justify-between mb-2">
             <CheckCircle2 className="w-5 h-5 text-success" />
-            <Badge className="bg-success text-success-foreground">{overallHealth.onlineAgents}</Badge>
+            <Badge color="green">{overallHealth.onlineAgents}</Badge>
           </div>
           <div className="text-2xl font-bold text-foreground mb-1">
             {overallHealth.onlineAgents}
@@ -112,7 +112,7 @@ export default function AgentHealthDashboard() {
         <div className="bg-card border border-border rounded-lg p-6 shadow-sm hover:border-primary/50 transition-colors">
           <div className="flex items-center justify-between mb-2">
             <XCircle className="w-5 h-5 text-destructive" />
-            <Badge className="bg-destructive text-destructive-foreground">{overallHealth.offlineAgents}</Badge>
+            <Badge color="red">{overallHealth.offlineAgents}</Badge>
           </div>
           <div className="text-2xl font-bold text-foreground mb-1">
             {overallHealth.offlineAgents}
@@ -123,7 +123,7 @@ export default function AgentHealthDashboard() {
         <div className="bg-card border border-border rounded-lg p-6 shadow-sm hover:border-primary/50 transition-colors">
           <div className="flex items-center justify-between mb-2">
             <TrendingUp className="w-5 h-5 text-primary" />
-            <Badge variant="secondary">{overallHealth.overallUptime.toFixed(1)}%</Badge>
+            <Badge color="neutral">{overallHealth.overallUptime.toFixed(1)}%</Badge>
           </div>
           <div className="text-2xl font-bold text-foreground mb-1">
             {(overallHealth?.overallUptime ?? 0).toFixed(1)}%
@@ -245,7 +245,7 @@ export default function AgentHealthDashboard() {
                         {metric ? (
                           getStatusBadge(metric.isOnline)
                         ) : (
-                          <Badge variant="secondary">Unknown</Badge>
+                          <Badge color="neutral">Unknown</Badge>
                         )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">

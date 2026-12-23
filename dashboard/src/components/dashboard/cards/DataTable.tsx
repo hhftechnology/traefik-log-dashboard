@@ -13,14 +13,7 @@ import {
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search, ChevronDown, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Table } from '@/yads/components/Table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -197,62 +190,62 @@ export function DataTable<TData>({
             </div>
           </>
         ) : (
-          <Table>
-            <TableHeader>
+          <table className="w-full border-separate border-spacing-0 font-sans text-sm">
+            <Table.Header>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <TableHead
-                      key={header.id}
-                      className={header.column.getCanSort() ? 'cursor-pointer hover:bg-muted/80 hover:text-foreground select-none transition-colors' : ''}
-                      onClick={header.column.getToggleSortingHandler()}
-                    >
-                      <div className="flex items-center gap-1.5 overflow-hidden">
-                        <span className="truncate">
-                          {header.isPlaceholder
-                            ? null
-                            : flexRender(header.column.columnDef.header, header.getContext())}
-                        </span>
-                        {header.column.getCanSort() && (
-                          <span className="shrink-0">
-                            {{
-                              asc: <ArrowUp className="h-3.5 w-3.5 text-primary" />,
-                              desc: <ArrowDown className="h-3.5 w-3.5 text-primary" />,
-                            }[header.column.getIsSorted() as string] ?? (
-                              <ArrowUpDown className="h-3 w-3 opacity-30" />
-                            )}
-                          </span>
-                        )}
-                      </div>
-                    </TableHead>
-                  ))}
-                </TableRow>
+                <Table.Row key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => {
+                    const name = header.isPlaceholder
+                      ? null
+                      : flexRender(header.column.columnDef.header, header.getContext());
+                    const sorted = header.column.getIsSorted();
+                    return (
+                      <Table.Head
+                        key={header.id}
+                        sortDirection={
+                          header.column.getCanSort()
+                            ? sorted === 'asc'
+                              ? 'ascending'
+                              : sorted === 'desc'
+                                ? 'descending'
+                                : 'none'
+                            : undefined
+                        }
+                        sortLabel={`Sort by ${typeof header.column.columnDef.header === 'string' ? header.column.columnDef.header : header.id}`}
+                        onSort={() => header.column.getToggleSortingHandler()?.(undefined)}
+                      >
+                        {name}
+                      </Table.Head>
+                    );
+                  })}
+                </Table.Row>
               ))}
-            </TableHeader>
-            <TableBody>
+            </Table.Header>
+            <Table.Body>
               {rows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
+                <Table.Row>
+                  <Table.Cell colSpan={columns.length} className="h-24 text-center text-content-subtle">
                     No results.
-                  </TableCell>
-                </TableRow>
+                  </Table.Cell>
+                </Table.Row>
               ) : (
                 rows.map((row) => (
-                  <TableRow
+                  <Table.Row
                     key={row.id}
-                    className={onRowClick ? 'cursor-pointer' : undefined}
+                    hoverable
+                    clickable={Boolean(onRowClick)}
                     onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
+                      <Table.Cell key={cell.id}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCell>
+                      </Table.Cell>
                     ))}
-                  </TableRow>
+                  </Table.Row>
                 ))
               )}
-            </TableBody>
-          </Table>
+            </Table.Body>
+          </table>
         )}
       </div>
 

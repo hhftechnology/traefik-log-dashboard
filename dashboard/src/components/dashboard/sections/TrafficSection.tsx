@@ -2,9 +2,10 @@
 
 import { memo } from 'react';
 import { Route, Server, Activity } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Badge } from '@/yads/components/Badge';
+import { httpMethodHue, variantHue } from '@/utils/status-badge';
+import { ScrollRegion } from '@/components/layout/ScrollRegion';
 import { DashboardMetrics } from '@/utils/types';
 import { formatNumber } from '@/utils/utils';
 import { useConfig } from '@/utils/contexts/ConfigContext';
@@ -14,15 +15,6 @@ interface TrafficSectionProps {
   metrics: DashboardMetrics;
 }
 
-function getMethodBg(method: string): string {
-  switch (method?.toUpperCase()) {
-    case 'GET': return 'bg-info-muted text-info';
-    case 'POST': return 'bg-success-muted text-success';
-    case 'PUT': return 'bg-warning-muted text-warning';
-    case 'DELETE': return 'bg-destructive-muted text-destructive';
-    default: return 'bg-muted text-muted-foreground';
-  }
-}
 
 function TrafficSection({ metrics }: TrafficSectionProps) {
   const { config } = useConfig();
@@ -60,7 +52,7 @@ function TrafficSection({ metrics }: TrafficSectionProps) {
             <Route className="h-5 w-5 text-primary" />
           </CardHeader>
           <CardContent>
-            <ScrollArea className="h-80">
+            <ScrollRegion label="Top routes" className="h-80">
               <div className="space-y-1">
                 {topRoutes.map((route, idx) => {
                   const barWidth = (route.count / maxRouteCount) * 100;
@@ -72,7 +64,7 @@ function TrafficSection({ metrics }: TrafficSectionProps) {
                       />
                       <div className="relative flex items-center gap-2 flex-1 min-w-0">
                         {route.method && (
-                          <Badge className={`text-[10px] px-1.5 py-0 shrink-0 ${getMethodBg(route.method)}`}>
+                          <Badge color={httpMethodHue(route.method)} className="text-[10px] px-1.5 py-0 shrink-0">
                             {route.method}
                           </Badge>
                         )}
@@ -91,7 +83,7 @@ function TrafficSection({ metrics }: TrafficSectionProps) {
                   <p className="text-sm text-muted-foreground text-center py-8">No route data available</p>
                 )}
               </div>
-            </ScrollArea>
+            </ScrollRegion>
             {metrics.topRoutes.length > topItemsLimit && (
               <p className="text-xs text-muted-foreground text-center pt-2">
                 Showing top {topItemsLimit} of {metrics.topRoutes.length} routes
@@ -107,7 +99,7 @@ function TrafficSection({ metrics }: TrafficSectionProps) {
             <Server className="h-5 w-5 text-primary" />
           </CardHeader>
           <CardContent>
-            <ScrollArea className="h-80">
+            <ScrollRegion label="Top services" className="h-80">
               <div className="space-y-1">
                 {topServices.map((service, idx) => {
                   const barWidth = (service.requests / maxServiceCount) * 100;
@@ -141,7 +133,7 @@ function TrafficSection({ metrics }: TrafficSectionProps) {
                   <p className="text-sm text-muted-foreground text-center py-8">No service data available</p>
                 )}
               </div>
-            </ScrollArea>
+            </ScrollRegion>
             {metrics.backends.length > topItemsLimit && (
               <p className="text-xs text-muted-foreground text-center pt-2">
                 Showing top {topItemsLimit} of {metrics.backends.length} services
@@ -173,7 +165,7 @@ function TrafficSection({ metrics }: TrafficSectionProps) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-semibold text-sm truncate" title={backend.name}>{backend.name}</span>
-                      <Badge variant={severityVariant} className="text-[10px] px-1.5 py-0">
+                      <Badge color={variantHue(severityVariant)} className="text-[10px] px-1.5 py-0">
                         {backend.errorRate < 5 ? 'Healthy' : backend.errorRate < 10 ? 'Warning' : 'Critical'}
                       </Badge>
                     </div>
@@ -216,7 +208,7 @@ function TrafficSection({ metrics }: TrafficSectionProps) {
           <Activity className="h-5 w-5 text-primary" />
         </CardHeader>
         <CardContent>
-          <ScrollArea className="h-72">
+          <ScrollRegion label="Routers" className="h-72">
             <div className="space-y-1">
               {topRouters.map((router, idx) => {
                 const barWidth = (router.requests / maxRouterCount) * 100;
@@ -243,7 +235,7 @@ function TrafficSection({ metrics }: TrafficSectionProps) {
                 <p className="text-sm text-muted-foreground text-center py-8">No router data available</p>
               )}
             </div>
-          </ScrollArea>
+          </ScrollRegion>
           {metrics.routers.length > topItemsLimit && (
             <p className="text-xs text-muted-foreground text-center pt-2">
               Showing top {topItemsLimit} of {metrics.routers.length} routers

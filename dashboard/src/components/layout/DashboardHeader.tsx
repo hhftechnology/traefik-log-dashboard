@@ -11,7 +11,7 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
 } from '@/components/ui/breadcrumb';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
 import AgentSelector from '@/components/ui/AgentSelector';
 
 interface DashboardHeaderProps {
@@ -68,12 +68,12 @@ export function DashboardHeader({
             {/* Connection Status */}
             <div className="flex items-center gap-2">
               {connected ? (
-                <Badge variant="outline" className="gap-1.5 text-success border-success/30 bg-success-muted">
+                <Badge color="green" className="gap-1.5">
                   <Wifi className="h-3 w-3" />
                   <span className="hidden sm:inline">Connected</span>
                 </Badge>
               ) : (
-                <Badge variant="outline" className="gap-1.5 text-destructive border-destructive/30 bg-destructive-muted">
+                <Badge color="red" className="gap-1.5">
                   <WifiOff className="h-3 w-3" />
                   <span className="hidden sm:inline">Disconnected</span>
                 </Badge>
@@ -82,20 +82,20 @@ export function DashboardHeader({
 
             {/* Agent Name */}
             {agentName && (
-              <Badge variant="secondary" className="hidden md:flex">
+              <Badge color="neutral" className="hidden md:flex">
                 {agentName}
               </Badge>
             )}
 
             {/* Logs Count */}
             {logsCount !== undefined && logsCount > 0 && (
-              <Badge variant="outline" className="hidden sm:flex">
+              <Badge color="neutral" className="hidden sm:flex">
                 {logsCount.toLocaleString()} logs
               </Badge>
             )}
 
             {import.meta.env.DEV && dedupeDebug && dedupeDebug.received > 0 && (
-              <Badge variant="outline" className="hidden xl:flex text-warning border-warning/30 bg-warning-muted">
+              <Badge color="amber" className="hidden xl:flex">
                 Dedupe drop {dedupeDebug.dropRate.toFixed(1)}% ({dedupeDebug.dropped}/{dedupeDebug.received})
               </Badge>
             )}

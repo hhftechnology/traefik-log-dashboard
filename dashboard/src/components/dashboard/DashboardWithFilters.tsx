@@ -7,7 +7,7 @@ import { useConfig } from '@/utils/contexts/ConfigContext';
 import { applyFilters, getActiveFilterSummary } from '@/utils/utils/filter-utils';
 import { TraefikLog } from '@/utils/types';
 import TabbedDashboard from './TabbedDashboard';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
 import { Filter } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@/components/ui/button';
@@ -54,11 +54,7 @@ export default function DashboardWithFilters({ logs, demoMode = false, agentId }
               </div>
               <div className="flex flex-wrap gap-2">
                 {filterSummary.map((summary, index) => (
-                  <Badge
-                    key={index}
-                    variant="secondary"
-                    className="bg-info/20 text-info border-info/30"
-                  >
+                  <Badge key={index} color="blue">
                     {summary}
                   </Badge>
                 ))}

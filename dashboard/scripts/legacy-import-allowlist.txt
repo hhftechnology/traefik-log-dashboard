@@ -1,0 +1,104 @@
+# Legacy imports that may stay for now, checked by legacy-import-guard.sh.
+# <file> <import text> <owner packet> [reason]. `-` lists a file that still
+# lives under src/components/ui/. This list only shrinks: the owner packet
+# removes its rows when it replaces the import.
+#
+# T16.4b: forms and overlays (Button, inputs, Select, AgentSelector, dialogs,
+#         sheet, menus, toasts). T16.4c: navigation and shell. T18.1: charts on
+#         recharts 3. T18.3: the map engine and its controls.
+src/components/AgentBulkOperations.tsx @/components/ui/button T16.4b
+src/components/AgentFormModal.tsx @/components/ui/button T16.4b
+src/components/AgentHealthDashboard.tsx @/components/ui/button T16.4b
+src/components/AlertRuleFormModal.tsx @/components/ui/button T16.4b
+src/components/ErrorBoundary.tsx ./ui/button T16.4b
+src/components/WebhookFormModal.tsx @/components/ui/button T16.4b
+src/components/charts/BarChart.tsx @/components/ui/chart T18.1
+src/components/charts/PieChart.tsx @/components/ui/chart T18.1
+src/components/charts/SparklineChart.tsx @/components/ui/chart T18.1
+src/components/charts/TimeSeriesChart.tsx @/components/ui/chart T18.1
+src/components/dashboard/DashboardWithFilters.tsx @/components/ui/button T16.4b
+src/components/dashboard/cards/DataTable.tsx @/components/ui/button T16.4b
+src/components/dashboard/cards/DataTable.tsx @/components/ui/dropdown-menu T16.4b
+src/components/dashboard/cards/DataTable.tsx @/components/ui/input T16.4b
+src/components/dashboard/cards/InteractiveGeoMap.tsx @/components/ui/map T18.3
+src/components/dashboard/cards/LogDetailSheet.tsx @/components/ui/sheet T16.4b
+src/components/dashboard/cards/ResponseTimeGauge.tsx @/components/ui/chart T18.1
+src/components/dashboard/cards/StatusCodeChart.tsx @/components/ui/chart T18.1
+src/components/dashboard/sections/ClientsSection.tsx @/components/ui/chart T18.1
+src/components/dashboard/sections/GeographySection.tsx @/components/ui/button T16.4b
+src/components/dashboard/sections/SystemSection.tsx @/components/ui/chart T18.1
+src/components/layout/DashboardHeader.tsx @/components/ui/AgentSelector T16.4c
+src/components/layout/DashboardHeader.tsx @/components/ui/breadcrumb T16.4c
+src/components/layout/DashboardHeader.tsx @/components/ui/button T16.4c
+src/components/layout/DashboardHeader.tsx @/components/ui/separator T16.4c
+src/components/layout/DashboardHeader.tsx @/components/ui/ui-sidebar T16.4c
+src/components/layout/DashboardShell.tsx @/components/ui/ui-sidebar T16.4c
+src/components/layout/DashboardSidebar.tsx @/components/ui/tooltip T16.4c
+src/components/layout/DashboardSidebar.tsx @/components/ui/ui-sidebar T16.4c
+src/components/ui/AgentSelector.tsx - T16.4b legacy file
+src/components/ui/AgentSelector.tsx @/components/ui/badge T16.4b
+src/components/ui/AgentSelector.tsx @/components/ui/select T16.4b
+src/components/ui/Footer.tsx - T16.4c legacy file
+src/components/ui/badge.tsx - T16.4b legacy file
+src/components/ui/badge.tsx class-variance-authority T16.4b
+src/components/ui/breadcrumb.tsx - T16.4c legacy file
+src/components/ui/breadcrumb.tsx @radix-ui/react-slot T16.4c
+src/components/ui/button-group.tsx - T18.3 legacy file
+src/components/ui/button-group.tsx @/components/ui/separator T18.3
+src/components/ui/button-group.tsx @radix-ui/react-slot T18.3
+src/components/ui/button-group.tsx class-variance-authority T18.3
+src/components/ui/button.tsx - T16.4b legacy file
+src/components/ui/button.tsx @radix-ui/react-slot T16.4b
+src/components/ui/button.tsx class-variance-authority T16.4b
+src/components/ui/chart.tsx - T18.1 legacy file
+src/components/ui/command.tsx - T18.3 legacy file
+src/components/ui/command.tsx @/components/ui/dialog T18.3
+src/components/ui/command.tsx @radix-ui/react-dialog T18.3
+src/components/ui/command.tsx cmdk T18.3
+src/components/ui/dialog.tsx - T16.4b legacy file
+src/components/ui/dialog.tsx @radix-ui/react-dialog T16.4b
+src/components/ui/dropdown-menu.tsx - T16.4b legacy file
+src/components/ui/dropdown-menu.tsx @radix-ui/react-dropdown-menu T16.4b
+src/components/ui/input-group.tsx - T18.3 legacy file
+src/components/ui/input-group.tsx @/components/ui/button T18.3
+src/components/ui/input-group.tsx @/components/ui/input T18.3
+src/components/ui/input-group.tsx @/components/ui/textarea T18.3
+src/components/ui/input-group.tsx class-variance-authority T18.3
+src/components/ui/input.tsx - T16.4b legacy file
+src/components/ui/map.tsx - T18.3 legacy file
+src/components/ui/map.tsx @/components/ui/button T18.3
+src/components/ui/map.tsx @/components/ui/button-group T18.3
+src/components/ui/map.tsx @/components/ui/dropdown-menu T18.3
+src/components/ui/map.tsx @/components/ui/place-autocomplete T18.3
+src/components/ui/map.tsx @radix-ui/react-dropdown-menu T18.3
+src/components/ui/place-autocomplete.tsx - T18.3 legacy file
+src/components/ui/place-autocomplete.tsx @/components/ui/command T18.3
+src/components/ui/place-autocomplete.tsx @/components/ui/input-group T18.3
+src/components/ui/place-autocomplete.tsx @/components/ui/spinner T18.3
+src/components/ui/select.tsx - T16.4b legacy file
+src/components/ui/select.tsx @radix-ui/react-select T16.4b
+src/components/ui/separator.tsx - T16.4c legacy file
+src/components/ui/separator.tsx @radix-ui/react-separator T16.4c
+src/components/ui/sheet.tsx - T16.4b legacy file
+src/components/ui/sheet.tsx @radix-ui/react-dialog T16.4b
+src/components/ui/sheet.tsx class-variance-authority T16.4b
+src/components/ui/spinner.tsx - T18.3 legacy file
+src/components/ui/textarea.tsx - T16.4b legacy file
+src/components/ui/tooltip.tsx - T16.4c legacy file
+src/components/ui/tooltip.tsx @radix-ui/react-tooltip T16.4c
+src/components/ui/ui-sidebar.tsx - T16.4c legacy file
+src/components/ui/ui-sidebar.tsx @/components/ui/button T16.4c
+src/components/ui/ui-sidebar.tsx @/components/ui/input T16.4c
+src/components/ui/ui-sidebar.tsx @/components/ui/separator T16.4c
+src/components/ui/ui-sidebar.tsx @/components/ui/sheet T16.4c
+src/components/ui/ui-sidebar.tsx @/components/ui/tooltip T16.4c
+src/components/ui/ui-sidebar.tsx @radix-ui/react-slot T16.4c
+src/components/ui/ui-sidebar.tsx class-variance-authority T16.4c
+src/pages/DashboardPage.tsx @/components/ui/button T16.4b
+src/pages/HomePage.tsx @/components/ui/button T16.4b
+src/pages/SettingsAgentsPage.tsx @/components/ui/button T16.4b
+src/pages/SettingsAgentsPage.tsx sonner T16.4b
+src/pages/SettingsAlertsPage.tsx @/components/ui/button T16.4b
+src/pages/SettingsAlertsPage.tsx sonner T16.4b
+src/pages/SettingsFiltersPage.tsx @/components/ui/button T16.4b
+src/utils/contexts/AgentContext.tsx sonner T16.4b

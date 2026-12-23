@@ -10,7 +10,7 @@ import { Link } from '@tanstack/react-router';
 import { useAgents } from '@/utils/contexts/AgentContext';
 import { Agent } from '@/utils/types/agent';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Badge } from '@/yads/components/Badge';
 import {
   Plus,
   Trash2,
