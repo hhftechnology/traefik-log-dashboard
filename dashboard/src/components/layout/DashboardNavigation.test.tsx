@@ -71,7 +71,7 @@ describe('DashboardNavigation on YADS SideNav and MobileNav', () => {
     await expect.poll(() => (nav.element() as HTMLElement).getBoundingClientRect().width).toBeLessThan(80);
   });
 
-  it('names the external links and shows no placeholder (#213)', async () => {
+  it('names the external links and lists no coming-soon entry (issue 213)', async () => {
     await page.viewport(1440, 900);
     const screen = await renderAt('/dashboard');
     const nav = screen.getByRole('navigation', { name: 'Main' });
