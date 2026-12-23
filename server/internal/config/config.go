@@ -76,6 +76,7 @@ type Config struct {
 	shutdownTimeout     time.Duration
 	maxRequestBodyBytes int64
 	webDir              string
+	setupTokenFile      string
 	streamMaxDuration   time.Duration
 	agent               AgentSettings
 	ui                  UISettings
@@ -107,6 +108,11 @@ func (c Config) MaxRequestBodyBytes() int64 { return c.maxRequestBodyBytes }
 // WebDir is the directory holding the web app's production build
 // (dashboard/dist), served under the base path. "" serves the API alone.
 func (c Config) WebDir() string { return c.webDir }
+
+// SetupTokenFile is an operator-supplied file holding the setup token for
+// the first administrator (DASHBOARD_SETUP_TOKEN_FILE). "" means the
+// server generates the token in its state directory.
+func (c Config) SetupTokenFile() string { return c.setupTokenFile }
 
 // StreamMaxDuration is the longest a log stream stays open before it ends
 // with reason timeout and the client reconnects.
@@ -274,6 +280,20 @@ func (l *loader) listenAddr() string {
 	return ":" + v
 }
 
+// setupTokenFile reads DASHBOARD_SETUP_TOKEN_FILE, an absolute path. The
+// token itself is never accepted from the environment.
+func (l *loader) setupTokenFile() string {
+	v, from, ok := l.lookup("DASHBOARD_SETUP_TOKEN_FILE")
+	if !ok {
+		return ""
+	}
+	if !filepath.IsAbs(v) {
+		l.fail(from, v, "want an absolute path to a file holding the setup token")
+		return ""
+	}
+	return filepath.Clean(v)
+}
+
 // stateDir reads DASHBOARD_STATE_DIR, which must be an absolute path, and
 // falls back to a v4 subdirectory of the data directory.
 func (l *loader) stateDir(dataDir string) string {
@@ -437,6 +457,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		shutdownTimeout:     l.duration(defaultShutdownTimeout, time.Second/10, 10*time.Minute, "DASHBOARD_SHUTDOWN_TIMEOUT"),
 		maxRequestBodyBytes: l.integer(defaultMaxBodyBytes, 1024, maxMaxBodyBytes, "DASHBOARD_MAX_REQUEST_BODY_BYTES"),
 		webDir:              l.webDir(),
+		setupTokenFile:      l.setupTokenFile(),
 		streamMaxDuration:   l.duration(defaultStreamDuration, time.Second, 24*time.Hour, "DASHBOARD_STREAM_MAX_DURATION"),
 		agent:               l.agent(),
 		ui: UISettings{

@@ -84,6 +84,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether setup is required
+         * @description Says whether the first administrator still has to be created. The web client reads it to show the setup screen. Public; it says nothing about the setup token.
+         */
+        get: operations["getSetupStatus"];
+        put?: never;
+        /**
+         * Create the first administrator
+         * @description Creates the first administrator with the single-use setup token. The server writes the token to the setup-token file in its state directory, or reads it from the file named by DASHBOARD_SETUP_TOKEN_FILE, so only someone who controls the installation can read it. The first call that succeeds completes setup; every later call answers 409 setup_completed. A missing or wrong token answers 401. Rate limited per client and in total. No session is created; the administrator signs in afterwards.
+         */
+        post: operations["completeSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions": {
         parameters: {
             query?: never;
@@ -1046,7 +1070,8 @@ export interface components {
          *     forbidden (403), not_found (404), conflict (409), rate_limited (429),
          *     internal (500), agent_unreachable (502), unavailable (503),
          *     gateway_timeout (504), cursor_invalid (400), cursor_expired (409, or
-         *     an error event on a stream), agent_incompatible (502).
+         *     an error event on a stream), agent_incompatible (502),
+         *     setup_required (403), setup_completed (409).
          * @example not_found
          */
         ErrorCode: string;
@@ -1227,6 +1252,22 @@ export interface components {
              * @example 1.0.0
              */
             apiVersion: string;
+        };
+        SetupStatus: {
+            /** @description True until the first administrator exists. */
+            required: boolean;
+        };
+        SetupRequest: {
+            /** @description The single-use setup token from the server's setup-token file. */
+            setupToken: string;
+            /** @description Username of the first administrator. */
+            username: string;
+            password: string;
+        };
+        SetupResult: {
+            userId: components["schemas"]["Id"];
+            username: string;
+            role: components["schemas"]["Role"];
         };
         /**
          * @description Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
@@ -2702,6 +2743,67 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getSetupStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setup status. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    completeSetup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupRequest"];
+            };
+        };
+        responses: {
+            /** @description The first administrator exists and setup is complete. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     listSessions: {
         parameters: {
             query?: never;
@@ -2759,6 +2861,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };

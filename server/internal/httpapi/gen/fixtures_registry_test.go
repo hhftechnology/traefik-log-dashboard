@@ -28,6 +28,15 @@ var responseTypes = map[string]map[int]responseType{
 		429: {json: true, new: func() any { return new(CheckAgentHealth429JSONResponse) }},
 		500: {json: true, new: func() any { return new(CheckAgentHealth500JSONResponse) }},
 	},
+	"completeSetup": {
+		201: {json: true, new: func() any { return new(CompleteSetup201JSONResponse) }},
+		400: {json: true, new: func() any { return new(CompleteSetup400JSONResponse) }},
+		401: {json: true, new: func() any { return new(CompleteSetup401JSONResponse) }},
+		409: {json: true, new: func() any { return new(CompleteSetup409JSONResponse) }},
+		429: {json: true, new: func() any { return new(CompleteSetup429JSONResponse) }},
+		500: {json: true, new: func() any { return new(CompleteSetup500JSONResponse) }},
+		503: {json: true, new: func() any { return new(CompleteSetup503JSONResponse) }},
+	},
 	"createAgent": {
 		201: {json: true, new: func() any { return new(CreateAgent201JSONResponse) }},
 		400: {json: true, new: func() any { return new(CreateAgent400JSONResponse) }},
@@ -70,6 +79,7 @@ var responseTypes = map[string]map[int]responseType{
 		201: {json: true, new: func() any { return new(CreateSession201JSONResponse) }},
 		400: {json: true, new: func() any { return new(CreateSession400JSONResponse) }},
 		401: {json: true, new: func() any { return new(CreateSession401JSONResponse) }},
+		403: {json: true, new: func() any { return new(CreateSession403JSONResponse) }},
 		429: {json: true, new: func() any { return new(CreateSession429JSONResponse) }},
 		500: {json: true, new: func() any { return new(CreateSession500JSONResponse) }},
 	},
@@ -295,6 +305,12 @@ var responseTypes = map[string]map[int]responseType{
 		403: {json: true, new: func() any { return new(GetSettings403JSONResponse) }},
 		429: {json: true, new: func() any { return new(GetSettings429JSONResponse) }},
 		500: {json: true, new: func() any { return new(GetSettings500JSONResponse) }},
+	},
+	"getSetupStatus": {
+		200: {json: true, new: func() any { return new(GetSetupStatus200JSONResponse) }},
+		429: {json: true, new: func() any { return new(GetSetupStatus429JSONResponse) }},
+		500: {json: true, new: func() any { return new(GetSetupStatus500JSONResponse) }},
+		503: {json: true, new: func() any { return new(GetSetupStatus503JSONResponse) }},
 	},
 	"getSystemMetrics": {
 		200: {json: true, new: func() any { return new(GetSystemMetrics200JSONResponse) }},

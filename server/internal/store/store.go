@@ -56,13 +56,14 @@ type Store interface {
 	ThresholdState() ThresholdState
 	Snapshots() Snapshots
 	Settings() Settings
+	Setup() Setup
 	// Engine names the engine, such as "sqlite".
 	Engine() string
 	// Ping reports whether the store can serve requests.
 	Ping(ctx context.Context) error
 	Close() error
-	// contract extension point: accounts, permissions, credentials and
-	// sessions (T09), ingest progress and summaries (T12) and the delivery
+	// contract extension point: the rest of accounts, permissions,
+	// credentials and sessions (T09), ingest progress and summaries (T12) and the delivery
 	// outbox (T13) add their own interfaces here.
 }
 
@@ -321,4 +322,48 @@ type Settings interface {
 	// Set stores a valid JSON value.
 	Set(ctx context.Context, key string, value []byte) error
 	Delete(ctx context.Context, key string) error
+}
+
+// Roles a user can hold. Their permissions are set by the role and
+// permission work; setup only ever creates RoleAdmin.
+const (
+	RoleViewer   = "viewer"
+	RoleOperator = "operator"
+	RoleAdmin    = "admin"
+)
+
+// User is a local account. Its password hash is never part of it.
+type User struct {
+	ID        string
+	Username  string
+	Role      string
+	Disabled  bool
+	CreatedAt time.Time
+}
+
+// SetupState says whether the first administrator exists. CompletedAt and
+// AdminUserID are zero until setup completes.
+type SetupState struct {
+	CompletedAt time.Time
+	AdminUserID string
+}
+
+// Completed reports whether setup has completed.
+func (s SetupState) Completed() bool { return !s.CompletedAt.IsZero() }
+
+// NewAdmin is the input to Setup.Complete. PasswordHash is an encoded hash
+// from the server's password hasher, never a password.
+type NewAdmin struct {
+	Username     string
+	PasswordHash string
+}
+
+// Setup keeps the one-time enrollment of the first administrator.
+type Setup interface {
+	// State returns the current setup state.
+	State(ctx context.Context) (SetupState, error)
+	// Complete creates the first administrator and marks setup complete in
+	// one transaction. It returns ErrConflict when setup already completed,
+	// including when another caller completed it first, and creates nothing.
+	Complete(ctx context.Context, in NewAdmin) (User, error)
 }

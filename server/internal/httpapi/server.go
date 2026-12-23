@@ -87,36 +87,49 @@ type Options struct {
 	Web http.Handler
 	// Stream serves the log stream; nil leaves it at 501.
 	Stream StreamHandler
+	// Setup enrolls the first administrator and keeps every other
+	// operation, except probes, the version and client settings, at 403
+	// setup_required until it has. The process always sets it; nil, for
+	// tests of other behavior only, leaves the API ungated and /setup at 501.
+	Setup SetupService
 }
 
 // routeMux sends the generated routes of implemented operations to the
 // generated handlers, routes in direct to their own handlers, and every
-// other route to the 501 answer.
+// other route to the 501 answer. With a setup service, every route not in
+// openBeforeSetup is gated until the first administrator exists.
 type routeMux struct {
 	*http.ServeMux
 	direct map[string]http.HandlerFunc
+	setup  SetupService
+	log    *slog.Logger
 }
 
 func (m routeMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
-	if d, ok := m.direct[pattern]; ok {
-		m.ServeMux.HandleFunc(pattern, d)
-		return
+	var handler http.Handler
+	switch d, ok := m.direct[pattern]; {
+	case ok:
+		handler = d
+	case implemented[pattern] && noStore[pattern]:
+		handler = withNoStore(http.HandlerFunc(h))
+	case implemented[pattern]:
+		handler = http.HandlerFunc(h)
+	default:
+		handler = notImplemented(pattern)
 	}
-	if implemented[pattern] {
-		if noStore[pattern] {
-			m.Handle(pattern, withNoStore(http.HandlerFunc(h)))
-			return
-		}
-		m.ServeMux.HandleFunc(pattern, h)
-		return
+	if m.setup != nil && !openBeforeSetup[pattern] {
+		handler = gate(m.setup, m.log, handler)
 	}
-	m.Handle(pattern, notImplemented(pattern))
+	m.Handle(pattern, handler)
 }
 
 // NewHandler returns the API with its middleware.
 func NewHandler(o Options) http.Handler {
 	if o.Readiness == nil {
 		o.Readiness = NewReadiness()
+	}
+	if o.Logger == nil {
+		o.Logger = slog.New(slog.DiscardHandler)
 	}
 	mux := http.NewServeMux()
 	strict := gen.NewStrictHandlerWithOptions(&apiServer{readiness: o.Readiness, ui: o.UI}, nil, gen.StrictHTTPServerOptions{
@@ -128,9 +141,14 @@ func NewHandler(o Options) http.Handler {
 		wrapper := &gen.ServerInterfaceWrapper{Handler: streamServer{h: o.Stream}, ErrorHandlerFunc: writeRequestError}
 		direct[streamRoute] = wrapper.StreamAgentLogs
 	}
+	if o.Setup != nil {
+		sh := setupHandlers{svc: o.Setup, log: o.Logger}
+		direct[setupStatusRoute] = sh.status
+		direct[setupCompleteRoute] = sh.complete
+	}
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
 		BaseURL:          BaseURL,
-		BaseRouter:       routeMux{ServeMux: mux, direct: direct},
+		BaseRouter:       routeMux{ServeMux: mux, direct: direct, setup: o.Setup, log: o.Logger},
 		ErrorHandlerFunc: writeRequestError,
 	})
 	mux.Handle(apiPrefix, unknownAPI(mux))

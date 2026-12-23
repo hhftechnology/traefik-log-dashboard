@@ -1,0 +1,19 @@
+{
+  "description": "Sign in before setup: no account exists yet.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sessions",
+    "body": {
+      "username": "example-operator",
+      "password": "synthetic-password-01"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "setup_required",
+      "message": "Create the first administrator first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

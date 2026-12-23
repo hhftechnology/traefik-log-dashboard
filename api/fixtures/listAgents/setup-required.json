@@ -1,0 +1,21 @@
+{
+  "description": "List agents before setup: no protected operation answers until the first administrator exists.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents",
+    "query": {
+      "limit": 50
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "setup_required",
+      "message": "Create the first administrator first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}
