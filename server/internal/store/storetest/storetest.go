@@ -45,6 +45,7 @@ func Run(t *testing.T, f Factory) {
 		{"OIDCAppCodes", testOIDCAppCodes},
 		{"IngestProgress", testIngestProgress},
 		{"IngestRollback", testIngestRollback},
+		{"Summaries", testSummaries},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

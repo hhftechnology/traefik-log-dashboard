@@ -63,13 +63,14 @@ type Store interface {
 	Access() Access
 	OIDC() OIDC
 	Ingest() Ingest
+	Summaries() Summaries
 	// Engine names the engine, such as "sqlite".
 	Engine() string
 	// Ping reports whether the store can serve requests.
 	Ping(ctx context.Context) error
 	Close() error
 	// contract extension point: second factors, permissions
-	// and audit (T09), summaries (T12) and the delivery
+	// and audit (T09), retention (T12) and the delivery
 	// outbox (T13) add their own interfaces here.
 }
 

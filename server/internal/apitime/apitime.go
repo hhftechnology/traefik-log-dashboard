@@ -50,6 +50,13 @@ func (t *Time) UnmarshalText(b []byte) error {
 	return nil
 }
 
+// Bind implements the generated bindings' Binder, so a time in a query or
+// path parameter is read as UnmarshalText reads it. Without it the
+// bindings read a date-time parameter as a date and refuse the time part.
+func (t *Time) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
 // MarshalJSON implements json.Marshaler.
 func (t Time) MarshalJSON() ([]byte, error) {
 	b, err := t.MarshalText()

@@ -116,7 +116,9 @@ func run() int {
 		}
 		// Every registered agent is ingested from start to shutdown, with
 		// or without a browser open.
-		a.StartIngest(s.Ingest())
+		// Summaries are written in each batch's transaction.
+		a.StartIngest(s.Ingest(), app.SummarySink(s))
+		a.UseSummaries(s)
 		accounts, err := identity.NewService(identity.ServiceOptions{
 			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log, AgentKnown: agentKnown(cfg, s),
 		})
