@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -84,18 +83,30 @@ func (h *Handler) handleLogs(w http.ResponseWriter, r *http.Request, path string
 	utils.RespondJSON(w, http.StatusOK, result)
 }
 
-// HandleGetLog handles requests for a specific log file
+// HandleGetLog handles requests for a specific log file. The filename must
+// be a plain name the file listing returns: a path separator or a dot
+// segment is refused with 400, any other name the listing doesn't hold with
+// 404. v3 joined whatever was sent with the access path.
 func (h *Handler) HandleGetLog(w http.ResponseWriter, r *http.Request) {
 	filename := utils.GetQueryParam(r, "filename", "")
 	if filename == "" {
 		utils.RespondError(w, http.StatusBadRequest, "filename parameter is required")
 		return
 	}
+	if unsafeFileName(filename) || !logFileName.MatchString(filename) {
+		utils.RespondError(w, http.StatusBadRequest, "filename must be a file name from the log file list")
+		return
+	}
+	entry, ok := h.findLogFile(filename)
+	if !ok || entry.Kind != "access" {
+		utils.RespondError(w, http.StatusNotFound, "no listed access log file has this name")
+		return
+	}
 
 	position := utils.GetQueryParamInt64(r, "position", 0)
 	lines := utils.GetQueryParamInt(r, "lines", 100)
 
-	fullPath := filepath.Join(h.config.AccessPath, filename)
+	fullPath := entry.path
 
 	positions := []logs.Position{{Position: position, Filename: filename}}
 	result, err := logs.GetLogs(fullPath, positions, false, false)
