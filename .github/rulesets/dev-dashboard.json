@@ -86,6 +86,18 @@
             "integration_id": 15368
           },
           {
+            "context": "checks / images (dashboard-v4 amd64)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (dashboard-v4 arm64)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (dashboard-v4 armv7)",
+            "integration_id": 15368
+          },
+          {
             "context": "checks / contract",
             "integration_id": 15368
           },

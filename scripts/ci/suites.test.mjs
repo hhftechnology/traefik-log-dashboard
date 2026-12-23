@@ -36,6 +36,9 @@ const PLATFORMS = {
   // Node 24 publishes no linux/arm/v7 image, so the dashboard image is
   // built for amd64 and arm64 only.
   dashboard: ['linux/amd64', 'linux/arm64'],
+  // The v4 dashboard (Go server and web app) has no Node runtime and builds
+  // for every platform the agent does.
+  'dashboard-v4': ['linux/amd64', 'linux/arm64', 'linux/arm/v7'],
 };
 const CLI_TARGETS = [
   'linux/amd64', 'linux/arm64', 'linux/arm/7', 'linux/386',
