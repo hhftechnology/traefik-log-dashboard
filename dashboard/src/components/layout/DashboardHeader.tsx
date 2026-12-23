@@ -1,16 +1,11 @@
 'use client';
 
-import { Moon, Sun, Wifi, WifiOff, Pause, Play, RefreshCw, FilterX, RotateCcw } from 'lucide-react';
+import { Wifi, WifiOff, Pause, Play, RefreshCw, FilterX, RotateCcw } from 'lucide-react';
 import { useTheme } from '@/utils/stores/theme-store';
-import { SidebarTrigger } from '@/components/ui/ui-sidebar';
 import { Button } from '@/yads/components/Button';
-import { Separator } from '@/components/ui/separator';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-} from '@/components/ui/breadcrumb';
+import { Divider } from '@/yads/components/Divider';
+import { Breadcrumbs } from '@/yads/components/Breadcrumbs';
+import { ThemeControl } from '@/yads/components/ThemeControl';
 import { Badge } from '@/yads/components/Badge';
 import AgentSelector from '@/components/agents/AgentSelector';
 
@@ -48,19 +43,13 @@ export function DashboardHeader({
   onLoadRecent,
   dedupeDebug,
 }: DashboardHeaderProps) {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4">
-      <SidebarTrigger className="-ml-1" />
-      <Separator orientation="vertical" className="mr-1 h-4" />
-      <Breadcrumb>
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbPage className="font-medium no-underline decoration-transparent">{title}</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
+    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-surface-border px-4">
+      <Breadcrumbs>
+        <Breadcrumbs.Item isCurrent>{title}</Breadcrumbs.Item>
+      </Breadcrumbs>
 
       <div className="ml-auto flex items-center gap-2">
         {showControls && (
@@ -69,13 +58,13 @@ export function DashboardHeader({
             <div className="flex items-center gap-2">
               {connected ? (
                 <Badge color="green" className="gap-1.5">
-                  <Wifi className="h-3 w-3" />
-                  <span className="hidden sm:inline">Connected</span>
+                  <Wifi className="h-3 w-3" aria-hidden />
+                  <span className="max-sm:sr-only">Connected</span>
                 </Badge>
               ) : (
                 <Badge color="red" className="gap-1.5">
-                  <WifiOff className="h-3 w-3" />
-                  <span className="hidden sm:inline">Disconnected</span>
+                  <WifiOff className="h-3 w-3" aria-hidden />
+                  <span className="max-sm:sr-only">Disconnected</span>
                 </Badge>
               )}
             </div>
@@ -102,7 +91,7 @@ export function DashboardHeader({
 
             {/* Last Update */}
             {lastUpdate && (
-              <span className="text-xs text-muted-foreground hidden lg:flex items-center gap-1">
+              <span className="text-xs text-content-subtle hidden lg:flex items-center gap-1">
                 <RefreshCw className="h-3 w-3" />
                 {lastUpdate.toLocaleTimeString()}
               </span>
@@ -112,12 +101,11 @@ export function DashboardHeader({
             {onLoadRecent && (
               <Button
                 appearance="ghost"
-                size="small"
+                startIcon={RotateCcw}
                 onClick={onLoadRecent}
-                className="h-8 gap-1.5"
+                aria-label="Load recent"
                 title="Load recent logs (reset position and fetch tail)"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
                 <span className="hidden lg:inline">Load recent</span>
               </Button>
             )}
@@ -148,7 +136,7 @@ export function DashboardHeader({
               </Button>
             )}
 
-            <Separator orientation="vertical" className="h-4" />
+            <Divider orientation="vertical" />
           </>
         )}
 
@@ -156,12 +144,7 @@ export function DashboardHeader({
         <AgentSelector />
 
         {/* Theme Toggle */}
-        <Button
-          appearance="ghost"
-          startIcon={theme === 'dark' ? Sun : Moon}
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          aria-label="Toggle theme"
-        />
+        <ThemeControl theme={resolvedTheme} onThemeChange={setTheme} />
       </div>
     </header>
   );

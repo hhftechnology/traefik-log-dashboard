@@ -1,6 +1,6 @@
 'use client';
 
-import { SidebarProvider, SidebarInset } from '@/components/ui/ui-sidebar';
+import { AppShell } from '@/yads/components/AppShell';
 import { DashboardSidebar } from './DashboardSidebar';
 import { DashboardHeader } from './DashboardHeader';
 
@@ -41,9 +41,9 @@ export function DashboardShell({
   dedupeDebug,
 }: DashboardShellProps) {
   return (
-    <SidebarProvider>
+    <AppShell>
       <DashboardSidebar />
-      <SidebarInset>
+      <AppShell.Page>
         <DashboardHeader
           title={title}
           connected={connected}
@@ -58,10 +58,8 @@ export function DashboardShell({
           onLoadRecent={onLoadRecent}
           dedupeDebug={dedupeDebug}
         />
-        <div className="flex-1 overflow-auto p-4 md:p-6">
-          {children}
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+        <AppShell.Content className="md:px-6">{children}</AppShell.Content>
+      </AppShell.Page>
+    </AppShell>
   );
 }

@@ -3,9 +3,9 @@
 # lives under src/components/ui/. This list only shrinks: the owner packet
 # removes its rows when it replaces the import.
 #
-# T16.4b: forms and overlays (Button, inputs, Select, AgentSelector, dialogs,
-#         sheet, menus, toasts). T16.4c: navigation and shell. T18.1: charts on
-#         recharts 3. T18.3: the map engine and its controls.
+# T18.1: charts on recharts 3 (chart.tsx and its importers).
+# T18.3: the map engine and its controls (map.tsx, place-autocomplete.tsx and
+#        the legacy files only they still reach).
 src/components/charts/BarChart.tsx @/components/ui/chart T18.1
 src/components/charts/PieChart.tsx @/components/ui/chart T18.1
 src/components/charts/SparklineChart.tsx @/components/ui/chart T18.1
@@ -15,15 +15,6 @@ src/components/dashboard/cards/ResponseTimeGauge.tsx @/components/ui/chart T18.1
 src/components/dashboard/cards/StatusCodeChart.tsx @/components/ui/chart T18.1
 src/components/dashboard/sections/ClientsSection.tsx @/components/ui/chart T18.1
 src/components/dashboard/sections/SystemSection.tsx @/components/ui/chart T18.1
-src/components/layout/DashboardHeader.tsx @/components/ui/breadcrumb T16.4c
-src/components/layout/DashboardHeader.tsx @/components/ui/separator T16.4c
-src/components/layout/DashboardHeader.tsx @/components/ui/ui-sidebar T16.4c
-src/components/layout/DashboardShell.tsx @/components/ui/ui-sidebar T16.4c
-src/components/layout/DashboardSidebar.tsx @/components/ui/tooltip T16.4c
-src/components/layout/DashboardSidebar.tsx @/components/ui/ui-sidebar T16.4c
-src/components/ui/Footer.tsx - T16.4c legacy file
-src/components/ui/breadcrumb.tsx - T16.4c legacy file
-src/components/ui/breadcrumb.tsx @radix-ui/react-slot T16.4c
 src/components/ui/button-group.tsx - T18.3 legacy file
 src/components/ui/button-group.tsx @/components/ui/separator T18.3
 src/components/ui/button-group.tsx @radix-ui/react-slot T18.3
@@ -56,20 +47,7 @@ src/components/ui/place-autocomplete.tsx - T18.3 legacy file
 src/components/ui/place-autocomplete.tsx @/components/ui/command T18.3
 src/components/ui/place-autocomplete.tsx @/components/ui/input-group T18.3
 src/components/ui/place-autocomplete.tsx @/components/ui/spinner T18.3
-src/components/ui/separator.tsx - T16.4c legacy file
-src/components/ui/separator.tsx @radix-ui/react-separator T16.4c
-src/components/ui/sheet.tsx - T16.4c legacy file
-src/components/ui/sheet.tsx @radix-ui/react-dialog T16.4c
-src/components/ui/sheet.tsx class-variance-authority T16.4c
+src/components/ui/separator.tsx - T18.3 legacy file
+src/components/ui/separator.tsx @radix-ui/react-separator T18.3
 src/components/ui/spinner.tsx - T18.3 legacy file
 src/components/ui/textarea.tsx - T18.3 legacy file
-src/components/ui/tooltip.tsx - T16.4c legacy file
-src/components/ui/tooltip.tsx @radix-ui/react-tooltip T16.4c
-src/components/ui/ui-sidebar.tsx - T16.4c legacy file
-src/components/ui/ui-sidebar.tsx @/components/ui/button T16.4c
-src/components/ui/ui-sidebar.tsx @/components/ui/input T16.4c
-src/components/ui/ui-sidebar.tsx @/components/ui/separator T16.4c
-src/components/ui/ui-sidebar.tsx @/components/ui/sheet T16.4c
-src/components/ui/ui-sidebar.tsx @/components/ui/tooltip T16.4c
-src/components/ui/ui-sidebar.tsx @radix-ui/react-slot T16.4c
-src/components/ui/ui-sidebar.tsx class-variance-authority T16.4c

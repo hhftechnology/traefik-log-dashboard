@@ -80,6 +80,25 @@ done < <(for dir in "$@"; do
   find "$dir" -path '*/components/ui/*' -type f 2>/dev/null
 done | sort)
 
+# Unreviewed visual tokens: raw hex colors, Tailwind primitive color classes and
+# dark: variants in app TSX. YADS semantic tokens switch with the theme by
+# themselves. Comment lines are skipped (issue numbers look like hex), and so are
+# the legacy files listed above, which their owner packet replaces whole.
+primitive='(^|[^a-z-])(bg|text|border|ring|fill|stroke|from|via|to|outline|decoration|divide|shadow|accent|caret)-(stone|slate|gray|zinc|neutral|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}'
+hex="['\"(: ]#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})['\"); ,]"
+token_hits=$(grep -rnE --include='*.tsx' -e "$primitive" -e "$hex" -e '(^|[^a-z-])dark:' "$@" --exclude-dir=yads || true)
+while IFS= read -r hit; do
+  [ -z "$hit" ] && continue
+  file=${hit%%:*}
+  rest=${hit#*:}
+  text=${rest#*:}
+  trimmed=${text#"${text%%[![:space:]]*}"}
+  case "$trimmed" in //* | '*'* | /'*'*) continue ;; esac
+  is_allowed "$file" "" && continue
+  echo "unreviewed token: $hit"
+  failed=1
+done <<<"$token_hits"
+
 # An entry nothing needs any more is stale: drop it, so the list only shrinks.
 # Only checked on a full run over src, where every listed file is scanned.
 if [ "$*" = "src" ]; then

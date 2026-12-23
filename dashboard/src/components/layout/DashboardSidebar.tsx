@@ -9,27 +9,15 @@ import {
   Server,
   Activity,
   Play,
+  Tag,
   GitFork as Github,
+  type LucideIcon,
 } from 'lucide-react';
 import { DiscordIcon, PlayStoreIcon, AppStoreIcon } from '@/components/icons/BrandIcons';
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarFooter,
-  SidebarRail,
-} from '@/components/ui/ui-sidebar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { NavItem, SideNav, MobileNav } from '@/yads/components/Nav';
+import { Tooltip } from '@/yads/components/Tooltip';
+import { focusRing } from '@/yads/lib/focus';
+import { cn } from '@/yads/lib/cn';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 
 type SocialItem = {
@@ -39,7 +27,9 @@ type SocialItem = {
   isComingSoon: boolean;
 };
 
-const baseNavItems = [
+type NavEntry = { title: string; url: string; icon: LucideIcon };
+
+const baseNavItems: NavEntry[] = [
   {
     title: 'Dashboard',
     url: '/dashboard',
@@ -47,13 +37,13 @@ const baseNavItems = [
   },
 ];
 
-const demoNavItem = {
+const demoNavItem: NavEntry = {
   title: 'Demo Mode',
   url: '/dashboard/demo',
   icon: Play,
 };
 
-const settingsNavItems = [
+const settingsNavItems: NavEntry[] = [
   {
     title: 'General',
     url: '/settings',
@@ -103,129 +93,129 @@ const socialItems: SocialItem[] = [
   },
 ];
 
+function NavSections({ main, pathname }: { main: NavEntry[]; pathname: string }) {
+  return (
+    <>
+      {[
+        { header: 'Main', items: main },
+        { header: 'Settings', items: settingsNavItems },
+      ].map((section) => (
+        <SideNav.Section key={section.header} header={section.header}>
+          {section.items.map((item) => (
+            <NavItem
+              key={item.url}
+              render={<Link to={item.url} />}
+              startIcon={item.icon}
+              selected={pathname === item.url}
+            >
+              {item.title}
+            </NavItem>
+          ))}
+        </SideNav.Section>
+      ))}
+    </>
+  );
+}
+
+function Logo() {
+  return (
+    <Link
+      to="/dashboard"
+      aria-label="Traefik Logs dashboard"
+      className={cn('flex min-w-0 items-center gap-2 rounded-button', focusRing)}
+    >
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-button bg-action-primary-background text-action-primary-foreground">
+        <Activity className="size-4" aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5 leading-none">
+        <span className="truncate font-semibold text-content-primary">Traefik Logs</span>
+        <span className="truncate text-xs text-content-subtle">Dashboard</span>
+      </span>
+    </Link>
+  );
+}
+
+const socialLink = cn(
+  'inline-flex items-center justify-center rounded-button p-1.5 text-content-subtle transition-colors',
+  focusRing,
+);
+
+function SocialLinks() {
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-2 py-1">
+      {socialItems.map((item) => {
+        const isDisabled = item.isComingSoon || !item.href;
+        return (
+          <Tooltip key={item.label} label={isDisabled ? `${item.label} (Coming soon)` : item.label} side="top">
+            {!isDisabled && item.href ? (
+              <a
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={item.label}
+                className={cn(socialLink, 'hover:bg-surface-canvas-overlay hover:text-content-primary')}
+              >
+                <item.icon className="size-4" />
+              </a>
+            ) : (
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-label={`${item.label} coming soon`}
+                className={cn(socialLink, 'cursor-not-allowed opacity-40')}
+                onClick={(event) => event.preventDefault()}
+              >
+                <item.icon className="size-4" />
+              </button>
+            )}
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}
+
 export function DashboardSidebar() {
   const { config } = useConfig();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  return <DashboardNavigation pathname={pathname} showDemoPage={Boolean(config.showDemoPage)} />;
+}
+
+/** The side rail and the phone bar, without the router and config hooks. */
+export function DashboardNavigation({ pathname, showDemoPage }: { pathname: string; showDemoPage: boolean }) {
   const appVersion = `v${packageJson.version}`;
-  const mainNavItems = config.showDemoPage ? [...baseNavItems, demoNavItem] : baseNavItems;
+  const mainNavItems = showDemoPage ? [...baseNavItems, demoNavItem] : baseNavItems;
 
+  const current = [...mainNavItems, ...settingsNavItems].find((item) => item.url === pathname);
+  const sections = <NavSections main={mainNavItems} pathname={pathname} />;
+  const utilities = (
+    <>
+      <SocialLinks />
+      <NavItem
+        render={<a href="https://github.com/hhftechnology/traefik-log-dashboard" target="_blank" rel="noopener noreferrer" />}
+        startIcon={Tag}
+      >
+        {appVersion}
+      </NavItem>
+    </>
+  );
+
+  // Both bars render; AppShell shows the rail from 768px up and the mobile bar
+  // below it.
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="h-14 shrink-0 border-b border-sidebar-border px-2 flex items-center">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <Link to="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Activity className="size-4" />
-                </div>
-                <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-semibold">Traefik Logs</span>
-                  <span className="text-xs text-muted-foreground">Dashboard</span>
-                </div>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Main</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {mainNavItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={pathname === item.url}
-                    tooltip={item.title}
-                  >
-                    <Link to={item.url}>
-                      <item.icon className="size-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel>Settings</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {settingsNavItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={pathname === item.url}
-                    tooltip={item.title}
-                  >
-                    <Link to={item.url}>
-                      <item.icon className="size-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-      <SidebarFooter className="border-t border-sidebar-border">
-        <div className="flex items-center justify-center gap-3 py-2 group-data-[collapsible=icon]:hidden">
-          {socialItems.map((item) => {
-            const isDisabled = item.isComingSoon || !item.href;
-            const tooltipLabel = isDisabled
-              ? `${item.label} (Coming soon)`
-              : item.label;
-
-            return (
-              <Tooltip key={item.label}>
-                <TooltipTrigger asChild>
-                  {!isDisabled && item.href ? (
-                    <a
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={item.label}
-                      className="inline-flex items-center justify-center rounded-md p-1.5 text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                    >
-                      <item.icon className="size-4" />
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      aria-disabled="true"
-                      aria-label={`${item.label} coming soon`}
-                      className="inline-flex cursor-not-allowed items-center justify-center rounded-md p-1.5 text-sidebar-foreground/30"
-                      onClick={(e) => e.preventDefault()}
-                    >
-                      <item.icon className="size-4" />
-                    </button>
-                  )}
-                </TooltipTrigger>
-                <TooltipContent side="top">{tooltipLabel}</TooltipContent>
-              </Tooltip>
-            );
-          })}
-        </div>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild size="sm">
-              <a
-                href="https://github.com/hhftechnology/traefik-log-dashboard"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span className="text-xs text-muted-foreground">{appVersion}</span>
-              </a>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
-      <SidebarRail />
-    </Sidebar>
+    <>
+      <SideNav aria-label="Main" logo={<Logo />} utilities={utilities}>
+        {sections}
+      </SideNav>
+      <MobileNav
+        aria-label="Main"
+        logo={<Logo />}
+        section={current?.title ?? 'Menu'}
+        sectionIcon={current?.icon}
+        utilities={utilities}
+      >
+        {sections}
+      </MobileNav>
+    </>
   );
 }
