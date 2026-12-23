@@ -9,6 +9,7 @@ import (
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/token"
@@ -159,17 +160,53 @@ type Service struct {
 	// OIDC is OpenID Connect sign-in; nil when no provider is
 	// configured.
 	OIDC *OIDC
+
+	// forwarded names the user a trusted proxy signed in, when
+	// DASHBOARD_FORWARDED_USER_HEADER is set; users finds that user.
+	forwarded proxyheaders.ForwardedUser
+	users     store.Users
 }
 
 // Authenticate implements auth.Authenticator: an API token when the
-// request carries one, otherwise the session cookie. A request with a
-// token is decided by the token alone, so a bad token is never rescued by
-// a cookie.
+// request carries one, otherwise the session cookie, otherwise the user a
+// trusted proxy names in the forwarded user header, when one is
+// configured. A request with a token is decided by the token alone, so a
+// bad token is never rescued by a cookie or a forwarded name. Basic Auth
+// and Pangolin access tokens are never an identity.
 func (s *Service) Authenticate(r *http.Request) (auth.Principal, error) {
 	if token.Present(r) {
 		return s.Tokens.Authenticate(r)
 	}
-	return s.Sessions.Authenticate(r)
+	p, err := s.Sessions.Authenticate(r)
+	if err == nil || !s.forwarded.Enabled() || !errors.Is(err, auth.ErrUnauthenticated) {
+		return p, err
+	}
+	name, ok := s.forwarded.User(r)
+	if !ok {
+		return p, err
+	}
+	return s.forwardedPrincipal(r, name)
+}
+
+// ErrForwardedUserUnknown means a trusted proxy named a user that does not
+// exist here or is disabled. Accounts are never created from the header.
+var ErrForwardedUserUnknown = fmt.Errorf("%w: the forwarded user is not an enabled local user", auth.ErrUnauthenticated)
+
+// forwardedPrincipal is the enabled local user with the forwarded name.
+// It carries no session, so session-only operations (tokens, password,
+// authenticator) stay closed to it.
+func (s *Service) forwardedPrincipal(r *http.Request, name string) (auth.Principal, error) {
+	cred, err := s.users.Credential(r.Context(), name)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return auth.Principal{}, ErrForwardedUserUnknown
+	case err != nil:
+		return auth.Principal{}, err
+	case cred.User.Disabled:
+		return auth.Principal{}, ErrForwardedUserUnknown
+	}
+	u := cred.User
+	return auth.Principal{ID: u.ID, Username: u.Username, Role: u.Role}, nil
 }
 
 // ServiceOptions are what NewService needs.
@@ -187,6 +224,10 @@ type ServiceOptions struct {
 	// Key encrypts authenticator secrets; nil means none can be stored,
 	// and accounts that have one can sign in only with a recovery code.
 	Key *SecretKey
+	// ForwardedUser, when enabled, accepts the user a trusted proxy names
+	// in a header (DASHBOARD_FORWARDED_USER_HEADER) for requests with no
+	// token and no session.
+	ForwardedUser proxyheaders.ForwardedUser
 }
 
 // NewService wires sign-in, account operations and sessions over one
@@ -216,6 +257,8 @@ func NewService(o ServiceOptions) (*Service, error) {
 		Tokens: token.New(token.Options{
 			Store: o.Store.APITokens(), Policy: policy.StoreSource{Access: o.Store.Access()}, AgentKnown: o.AgentKnown, Now: so.Now,
 		}),
-		Access: o.Store.Access(),
+		Access:    o.Store.Access(),
+		forwarded: o.ForwardedUser,
+		users:     o.Store.Users(),
 	}, nil
 }

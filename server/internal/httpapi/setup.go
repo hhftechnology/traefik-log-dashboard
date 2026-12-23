@@ -6,13 +6,13 @@ import (
 	"errors"
 	"log/slog"
 	"math"
-	"net"
 	"net/http"
 	"strconv"
 	"unicode/utf8"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
 
@@ -146,14 +146,13 @@ func invalidSetupField(b gen.SetupRequest) string {
 	return ""
 }
 
-// clientKey is the caller's address for rate limiting. Behind a proxy all
-// callers share the proxy's address; the total limit still applies.
+// clientKey is the caller's address for rate limiting: the peer, or behind
+// a trusted proxy the client it forwarded for (see proxyheaders).
 func clientKey(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
+	if a, ok := proxyheaders.ClientFrom(r); ok {
+		return a.String()
 	}
-	return host
+	return r.RemoteAddr
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

@@ -7,9 +7,7 @@ import (
 	"log/slog"
 	"maps"
 	"math"
-	"net"
 	"net/http"
-	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +21,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/token"
 )
@@ -606,18 +605,14 @@ func (h accountHandlers) deleteUser(w http.ResponseWriter, r *http.Request) {
 
 // clientPrefix is the caller's network: the /24 of an IPv4 address or the
 // /48 of an IPv6 one. It keys rate limits and is kept with a session; the
-// full address is not. Behind a proxy it is the proxy's network until
-// trusted proxies arrive (T09.8).
+// full address is not. Behind a trusted proxy (DASHBOARD_TRUSTED_PROXIES)
+// it is the network of the client the proxy forwarded for; otherwise the
+// peer's.
 func clientPrefix(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	addr, err := netip.ParseAddr(host)
-	if err != nil {
+	addr, ok := proxyheaders.ClientFrom(r)
+	if !ok {
 		return ""
 	}
-	addr = addr.Unmap()
 	bits := 48
 	if addr.Is4() {
 		bits = 24

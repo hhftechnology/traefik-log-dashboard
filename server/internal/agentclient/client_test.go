@@ -137,7 +137,7 @@ func TestStreamAccessLogsRequest(t *testing.T) {
 	type seen struct{ path, query, auth, accept string }
 	got := make(chan seen, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got <- seen{r.URL.Path, r.URL.RawQuery, r.Header.Get("Authorization"), r.Header.Get("Accept")}
+		got <- seen{r.URL.Path, r.URL.RawQuery, r.Header.Get("X-Agent-Token") + "|" + r.Header.Get("Authorization"), r.Header.Get("Accept")}
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = io.WriteString(w, ": stream-start\n\nevent: log\ndata: {}\n\nevent: cursor\ndata: {\"position\":9}\n\n")
 	}))
@@ -152,7 +152,7 @@ func TestStreamAccessLogsRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = s.Close() }()
-	if r := <-got; r.path != "/base/api/logs/stream" || r.query != "position=1234" || r.auth != "Bearer secret" || r.accept != "text/event-stream" {
+	if r := <-got; r.path != "/base/api/logs/stream" || r.query != "position=1234" || r.auth != "secret|" || r.accept != "text/event-stream" {
 		t.Errorf("request = %+v", r)
 	}
 	for _, want := range []string{"log", "cursor"} {
@@ -179,7 +179,7 @@ func TestStreamAccessLogsRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = s2.Close()
-	if r := <-got; r.auth != "" || r.query != "position=-1" {
+	if r := <-got; r.auth != "|" || r.query != "position=-1" {
 		t.Errorf("request without a token = %+v", r)
 	}
 }

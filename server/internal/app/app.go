@@ -145,6 +145,8 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Agents:       a.agents.get,
 		Archive:      a.archive.get,
 		AgentHealth:  a.health,
+		// Forwarded headers count only from these peers.
+		TrustedProxies: cfg.Proxy().Trusted,
 	})
 	return a, nil
 }

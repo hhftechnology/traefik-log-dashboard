@@ -33,6 +33,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/ingest"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/logging"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store/storeopen"
@@ -66,6 +67,9 @@ func run() int {
 	log := logging.New(os.Stdout, cfg.LogLevel())
 	for _, w := range cfg.Warnings() {
 		log.Warn(w)
+	}
+	if px := cfg.Proxy(); px.Trusted.Len() > 0 {
+		log.Info("trusted proxies set", "ranges", px.Trusted.Len(), "forwarded_user_header", px.ForwardedUserHeader)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -157,7 +161,8 @@ func run() int {
 		key := loadSecretKey(ctx, cfg.SecretKeyFile(), st.Dir, s, a.RegisterReadiness, log)
 		accounts, err := identity.NewService(identity.ServiceOptions{
 			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log, Key: key,
-			AgentKnown: agentKnown(cfg, s),
+			AgentKnown:    agentKnown(cfg, s),
+			ForwardedUser: proxyheaders.ForwardedUser{Header: cfg.Proxy().ForwardedUserHeader, Trusted: cfg.Proxy().Trusted},
 		})
 		if err != nil {
 			// Without accounts nobody can sign in; protected operations

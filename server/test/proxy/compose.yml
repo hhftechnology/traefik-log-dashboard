@@ -1,0 +1,83 @@
+# Real Traefik basicAuth rehearsal for T09.8 (run on Kiri, label
+# tld-v4-test). rehearse.sh signs in through Traefik, calls the API with an
+# API token in X-TLD-Token, opens and resumes the log stream, then checks
+# that no credential reached the agent or any log. Synthetic credentials
+# only; nothing here is a real secret.
+#
+#   docker compose -f server/test/proxy/compose.yml up -d --wait --build
+#   bash server/test/proxy/rehearse.sh
+#   docker compose -f server/test/proxy/compose.yml down -v
+#
+# Images are pinned by digest (the Traefik digest is the one T10.1's
+# fixtures use). The network uses a documentation range (RFC 5737).
+name: tld-proxy-rehearsal
+
+services:
+  traefik:
+    image: traefik:v3.8.2@sha256:941d9c397e4e3a22376d0c7d188c441375f42ff6314330a67ab9ea5a21c32968
+    labels: [tld-v4-test]
+    command:
+      - --entrypoints.web.address=:8080
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --accesslog=true
+      - --accesslog.format=json
+      - --accesslog.filepath=/logs/access.log
+      - --log.filepath=/logs/traefik.log
+    volumes:
+      - ./dynamic.yml:/etc/traefik/dynamic.yml:ro
+      - logs:/logs
+    ports:
+      - "127.0.0.1:${TLD_REHEARSAL_PORT:-18080}:8080"
+    networks:
+      rehearsal:
+        ipv4_address: 192.0.2.2
+
+  agent:
+    build:
+      context: ../../../agent
+    labels: [tld-v4-test]
+    environment:
+      TRAEFIK_LOG_DASHBOARD_ACCESS_PATH: /logs/access.log
+      TRAEFIK_LOG_DASHBOARD_ERROR_PATH: /logs/traefik.log
+      TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN: synthetic-rehearsal-agent-secret-0001
+      TRAEFIK_LOG_DASHBOARD_STATE_DIR: /data/v4/agent
+      TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING: "false"
+    volumes:
+      - logs:/logs:ro
+      - agent-state:/data
+    networks:
+      rehearsal:
+        ipv4_address: 192.0.2.3
+
+  dashboard:
+    build:
+      context: ../../..
+      dockerfile: dashboard/Dockerfile
+      target: v4
+    labels: [tld-v4-test]
+    environment:
+      DASHBOARD_AGENT_URL: http://192.0.2.3:5000
+      DASHBOARD_AGENT_TOKEN: synthetic-rehearsal-agent-secret-0001
+      DASHBOARD_TRUSTED_PROXIES: 192.0.2.2
+      DASHBOARD_DATA_DIR: /data
+    volumes:
+      - dashboard-state:/data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/dashboard", "healthcheck"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    networks:
+      rehearsal:
+        ipv4_address: 192.0.2.4
+
+volumes:
+  logs:
+  agent-state:
+  dashboard-state:
+
+networks:
+  rehearsal:
+    ipam:
+      config:
+        - subnet: 192.0.2.0/24
