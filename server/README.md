@@ -63,6 +63,7 @@ warning.
 | `GET /api/v1/agents/{agentId}/health`, `POST /api/v1/agents/{agentId}/health/check` | the agent's last health check, and a check run at once (once per agent every 10 s, else `429` with `Retry-After`); see "Agent health" |
 | `GET /api/v1/overview`, `GET /api/v1/metrics/traffic`, `GET /api/v1/metrics/clients` | totals, series and top lists from stored summaries; see "Summaries" |
 | `GET` and `PATCH /api/v1/settings/retention` | how long summaries are kept, administrators only; see "Summaries" |
+| `GET` and `POST /api/v1/agents`, `GET`, `PATCH` and `DELETE /api/v1/agents/{agentId}`, `POST /api/v1/agents/bulk`, `POST /api/v1/agents/import`, `GET /api/v1/agents/export`, `GET` and `PUT /api/v1/me/agent-selection` | agent management and each user's selection; see "Managing agents" |
 | `GET /api/v1/agents/{agentId}/archive/records`, `GET /api/v1/agents/{agentId}/archive/records/export` | search and export of the opt-in raw archive, by grant only; see "Raw archive" |
 | `GET` and `PATCH /api/v1/settings/archive`, `DELETE /api/v1/settings/archive/records?confirm=purge` | the raw archive's settings, state and purge, administrators only; see "Raw archive" |
 | `GET` and `POST /api/v1/alerts/rules`, `GET`, `PATCH` and `DELETE /api/v1/alerts/rules/{ruleId}`, `POST /api/v1/alerts/rules/{ruleId}/test`, `POST /api/v1/alerts/runs`, `GET /api/v1/alerts/runs/{runId}` | alert rules, a rule's test and manual runs; see "Alerts" |
@@ -620,8 +621,8 @@ At every start, after the store opens and before anything is served, the
 server makes the environment agents match the environment in one store
 transaction. It adds and updates configured agents, and removes the
 environment agents no longer configured, with every user's selection of
-them and every grant of them. A user whose selected agent was removed has
-no selected agent; nothing picks another one for them. Agents users added
+them and every grant of them. A removed agent is taken out of every
+user's selection; nothing picks another one for them. Agents users added
 are never changed or removed, and an environment entry whose ID belongs to
 one stops the start. New agents get no grants: administrators see every
 agent, and give other users access by hand. Environment agents can't be
@@ -650,6 +651,46 @@ that holds a user, query or fragment, a location other than `on-site` or
 `off-site`, an ID longer than 64 characters, or two agents with one ID.
 Other numbered variables without their `AGENT_<n>_URL` are ignored with a
 warning.
+
+## Managing agents
+
+Administrators (and users granted `agents:write`) manage agents under
+`/api/v1/agents`; everyone lists and reads the agents they may see. An
+agent's token is write-only: `POST` and `PATCH` accept it, `PATCH` with
+`"token": null` removes it, and every answer only says `tokenSet`. Agent
+URLs are checked as for the environment (`http` or `https` with a host and
+no user, query or fragment; trailing slashes dropped), and two agents may
+not share a URL (`409 agent_url_exists`; scheme and host compare without
+case). Each agent can be disabled, which stops its background health
+checks until it is enabled again, and keeps `createdAt` and `updatedAt`;
+health results don't change `updatedAt`. Every change made here reaches
+the health checker at once.
+
+- **Environment agents** are listed with `source: environment`; changing
+  or deleting one answers `409 agent_env_managed`.
+- **`DASHBOARD_AGENTS_ENV_ONLY=true`** refuses every change with
+  `409 agents_env_only` (in a bulk call, per agent); reads, the export and
+  selections still work.
+- **Bulk** (`POST /api/v1/agents/bulk`) enables, disables or deletes up to
+  100 agents in one transaction and reports each one; every agent named
+  must be one the caller may see, or nothing changes and the answer is 403.
+- **Export** (`GET /api/v1/agents/export`) is `{format: "v4", exportedAt,
+  agents: [{name, url, enabled, description}]}`, ordered by number, with
+  no tokens and no environment agents.
+- **Import** (`POST /api/v1/agents/import`) takes up to 500 entries with
+  `format` `v4` (an export) or `v3-browser` (the list v3 kept in the
+  browser). An entry whose URL repeats a registered agent is a conflict:
+  `onConflict: "skip"` (the default) reports it, `"replace"` gives that
+  agent the entry's name, enabled and description, and its token when the
+  entry has one. An agent from the environment is never replaced, and an
+  entry that repeats an earlier entry is always reported. `dryRun: true`
+  answers what the import would do and writes nothing. Every entry that is
+  not created or replaced is in `skipped` with its index, code and the
+  agent it conflicts with; nothing is dropped silently. Imported agents get
+  IDs from the server; an entry can't name one.
+- **Selection** (`/api/v1/me/agent-selection`) is each user's own, up to
+  100 agents in order. Agents the user may no longer see are left out of
+  the answer, and a deleted agent is taken out of every selection.
 
 ## Log stream
 

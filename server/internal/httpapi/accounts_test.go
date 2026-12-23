@@ -17,6 +17,7 @@ import (
 
 	_ "modernc.org/sqlite" // read raw rows
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agents"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/alerts"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/analytics"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/archive"
@@ -66,6 +67,9 @@ type siteOptions struct {
 	// metrics, when set, serves the metrics operations from the site's
 	// store.
 	metrics func(t *testing.T, s store.Store) httpapi.MetricsSource
+	// agentsEnvOnly refuses every agent change, as
+	// DASHBOARD_AGENTS_ENV_ONLY does.
+	agentsEnvOnly bool
 	// archive serves the raw archive from the site's store; audit, when
 	// set, receives audit events.
 	archive bool
@@ -170,6 +174,9 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: policy.NewChanges(),
 		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health,
 		Archive: archiveProvider, Audit: o.audit, Alerts: alertsProvider,
+		Agents: func() *agents.Service {
+			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
+		},
 	})
 	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token)), store: s, archive: arch}
 	w := x.do(t, http.MethodPost, "/api/v1/setup", map[string]string{

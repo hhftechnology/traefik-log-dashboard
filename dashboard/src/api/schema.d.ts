@@ -659,7 +659,7 @@ export interface paths {
         put?: never;
         /**
          * Import agents
-         * @description Registers up to 500 agents from an export or from the v3 browser list. Entries that fail validation or repeat an existing URL are skipped and reported. Refused with 409 while agents are managed only by environment variables.
+         * @description Registers up to 500 agents from an export or from the v3 browser list. Entries that fail validation are skipped and reported. An entry whose URL repeats a registered agent or an earlier entry is a conflict: onConflict skip (the default) reports it, replace updates that registered agent instead. An agent defined by environment variables is never replaced. With dryRun the result is what the import would do and nothing is written. Refused with 409 while agents are managed only by environment variables.
          */
         post: operations["importAgents"];
         delete?: never;
@@ -1513,6 +1513,7 @@ export interface components {
          *     an error event on a stream), agent_incompatible (502),
          *     setup_required (403), setup_completed (409),
          *     second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
+         *     agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
          *     alert_run_in_progress (409).
          * @example not_found
          */
@@ -2098,6 +2099,17 @@ export interface components {
              */
             format: "v4" | "v3-browser";
             agents: components["schemas"]["AgentCreate"][];
+            /**
+             * @description What an entry whose URL is already registered does. skip: it is reported in skipped with error agent_url_exists. replace: the registered agent takes the entry's name, enabled and description, and its token when the entry has one; an entry without a token keeps the stored one.
+             * @default skip
+             * @enum {string}
+             */
+            onConflict: "skip" | "replace";
+            /**
+             * @description Report what the import would do without writing anything.
+             * @default false
+             */
+            dryRun: boolean;
         };
         AgentImportResult: {
             /**
@@ -2105,6 +2117,13 @@ export interface components {
              * @description Agents registered.
              */
             created: number;
+            /**
+             * Format: int64
+             * @description Registered agents replaced by an entry (onConflict replace).
+             */
+            updated?: number;
+            /** @description True when nothing was written. */
+            dryRun?: boolean;
             skipped: {
                 /**
                  * Format: int64
@@ -2114,6 +2133,8 @@ export interface components {
                 error: components["schemas"]["ErrorCode"];
                 /** @description Why it was skipped, without the token. */
                 message: string;
+                /** @description The registered agent the entry conflicts with, when there is one. */
+                agentId?: components["schemas"]["Id"];
             }[];
         };
         /** @description Registered agents without tokens; agents from environment variables are left out. */

@@ -1570,8 +1570,12 @@ paths:
       summary: Import agents
       description: >-
         Registers up to 500 agents from an export or from the v3 browser list.
-        Entries that fail validation or repeat an existing URL are skipped and
-        reported. Refused with 409 while agents are managed only by
+        Entries that fail validation are skipped and reported. An entry whose
+        URL repeats a registered agent or an earlier entry is a conflict:
+        onConflict skip (the default) reports it, replace updates that
+        registered agent instead. An agent defined by environment variables is
+        never replaced. With dryRun the result is what the import would do and
+        nothing is written. Refused with 409 while agents are managed only by
         environment variables.
       security:
         - session: []
@@ -3845,6 +3849,8 @@ components:
 
         second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
 
+        agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
+
         alert_run_in_progress (409).
 
         '
@@ -5078,6 +5084,20 @@ components:
           maxItems: 500
           items:
             $ref: '#/components/schemas/AgentCreate'
+        onConflict:
+          type: string
+          enum:
+          - skip
+          - replace
+          default: skip
+          description: 'What an entry whose URL is already registered does. skip: it is reported
+            in skipped with error agent_url_exists. replace: the registered agent takes the entry''s
+            name, enabled and description, and its token when the entry has one; an entry without
+            a token keeps the stored one.'
+        dryRun:
+          type: boolean
+          default: false
+          description: Report what the import would do without writing anything.
       additionalProperties: false
     AgentImportResult:
       type: object
@@ -5090,6 +5110,14 @@ components:
           format: int64
           minimum: 0
           description: Agents registered.
+        updated:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Registered agents replaced by an entry (onConflict replace).
+        dryRun:
+          type: boolean
+          description: True when nothing was written.
         skipped:
           type: array
           items:
@@ -5111,6 +5139,9 @@ components:
                 minLength: 1
                 maxLength: 512
                 description: Why it was skipped, without the token.
+              agentId:
+                $ref: '#/components/schemas/Id'
+                description: The registered agent the entry conflicts with, when there is one.
     AgentExport:
       type: object
       description: Registered agents without tokens; agents from environment variables are left out.

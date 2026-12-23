@@ -381,3 +381,82 @@ func TestUnresolvableAgentHostError(t *testing.T) {
 		t.Fatalf("message %q does not name the host", res.Message)
 	}
 }
+
+// TestDisabledAgentNotChecked: an agent a user disabled is not checked in
+// the background, and is checked again at once when it is enabled.
+func TestDisabledAgentNotChecked(t *testing.T) {
+	ag := healthStore(t, 0)
+	ctx := context.Background()
+	a, err := ag.Create(ctx, store.NewAgent{Name: "off", URL: "http://off.test:5000", Disabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var probes atomic.Int64
+	clock := newFakeClock()
+	c := NewChecker(CheckerOptions{
+		Agents: ag, Interval: time.Minute, Now: clock.Now, Jitter: noJitter,
+		Prober: proberFunc(func(context.Context, Target) Result {
+			probes.Add(1)
+			return Result{Status: StatusOnline}
+		}),
+	})
+	if err := c.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		c.RunDue(ctx)
+		clock.Add(time.Hour)
+	}
+	if n := probes.Load(); n != 0 {
+		t.Fatalf("disabled agent probed %d times", n)
+	}
+	on := true
+	if _, err := ag.Update(ctx, a.ID, store.AgentPatch{Enabled: &on}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	c.RunDue(ctx)
+	if n := probes.Load(); n != 1 {
+		t.Fatalf("enabled agent probed %d times, want 1", n)
+	}
+}
+
+// TestServiceNotifiesChanges: every change through the service tells the
+// checker; a dry-run import and a refused change do not.
+func TestServiceNotifiesChanges(t *testing.T) {
+	ag := healthStore(t, 1)
+	var n int
+	s := &Service{Agents: ag, Changed: func() { n++ }}
+	ctx := context.Background()
+	a, err := s.Create(ctx, Input{Name: "a", URL: "http://a.test:5000"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "renamed"
+	if _, err := s.Update(ctx, a.ID, Change{Name: &name}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Update(ctx, "agent-env-1", Change{Name: &name}); !errors.Is(err, store.ErrImmutable) {
+		t.Fatalf("env update = %v", err)
+	}
+	if _, err := s.Import(ctx, []Input{{Name: "b", URL: "http://b.test:5000"}}, store.ImportOptions{DryRun: true}); err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("notified %d times after create, update and refusals, want 2", n)
+	}
+	if _, err := s.Import(ctx, []Input{{Name: "b", URL: "http://b.test:5000"}}, store.ImportOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Bulk(ctx, store.BulkDisable, []string{a.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n != 5 {
+		t.Fatalf("notified %d times, want 5", n)
+	}
+}

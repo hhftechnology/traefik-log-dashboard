@@ -1,4 +1,4 @@
--- Mirrors sqlite/migrations/0012_alert_scheduler.sql: the alert scheduler
+-- Mirrors sqlite/migrations/0013_alert_scheduler.sql: the alert scheduler
 -- (T13.1). Window times are Unix milliseconds, 0 meaning never, so a
 -- commit can compare them exactly on both engines.
 

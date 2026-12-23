@@ -39,6 +39,104 @@ func ValidateAgent(name, url, location string, source AgentSource) error {
 	return nil
 }
 
+// NormalizeNewAgent fills an Agents.Create input's default source and
+// location and checks it. It returns a copy.
+func NormalizeNewAgent(in NewAgent) (NewAgent, error) {
+	if in.Source == "" {
+		in.Source = SourceUser
+	}
+	if in.Location == "" {
+		in.Location = "on-site"
+	}
+	in.Tags = append([]string(nil), in.Tags...)
+	if err := ValidateAgent(in.Name, in.URL, in.Location, in.Source); err != nil {
+		return NewAgent{}, err
+	}
+	if in.Source == SourceEnv && in.Disabled {
+		return NewAgent{}, invalid("environment agents are always enabled")
+	}
+	return in, nil
+}
+
+// MaxSelection is how many agents one selection may hold.
+const MaxSelection = 100
+
+// NormalizeSelection checks an Selection.Set input: a user, and at most
+// MaxSelection distinct agent IDs. It returns a copy, never nil.
+func NormalizeSelection(userID string, agentIDs []string) ([]string, error) {
+	if userID == "" {
+		return nil, invalid("user ID is empty")
+	}
+	if len(agentIDs) > MaxSelection {
+		return nil, invalid("a selection holds at most %d agents", MaxSelection)
+	}
+	out := make([]string, 0, len(agentIDs))
+	for _, id := range agentIDs {
+		if id == "" || slices.Contains(out, id) {
+			return nil, invalid("selection agent IDs must be distinct and not empty")
+		}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+// MaxBulk is how many agents one Agents.Bulk call may name.
+const MaxBulk = 100
+
+// ValidateBulk checks an Agents.Bulk input: a known action and 1 to
+// MaxBulk distinct agent IDs.
+func ValidateBulk(action BulkAction, ids []string) error {
+	switch action {
+	case BulkEnable, BulkDisable, BulkDelete:
+	default:
+		return invalid("bulk action %q", action)
+	}
+	if len(ids) == 0 || len(ids) > MaxBulk {
+		return invalid("a bulk action names 1 to %d agents", MaxBulk)
+	}
+	for i, id := range ids {
+		if id == "" || slices.Contains(ids[:i], id) {
+			return invalid("bulk agent IDs must be distinct and not empty")
+		}
+	}
+	return nil
+}
+
+// NormalizeImportEntry checks one Agents.Import entry. Imported agents
+// are user agents with a store-assigned ID, so an entry may not name an
+// ID or another source.
+func NormalizeImportEntry(in NewAgent) (NewAgent, error) {
+	if in.ID != "" || (in.Source != "" && in.Source != SourceUser) {
+		return NewAgent{}, invalid("an imported agent gets its ID from the store and is a user agent")
+	}
+	return NormalizeNewAgent(in)
+}
+
+// ChangesRegistration reports whether p changes more than the health
+// fields (Status and LastSeen), which every agent accepts.
+func (p AgentPatch) ChangesRegistration() bool {
+	return p.Name != nil || p.URL != nil || p.ConfiguredURL != nil || p.Token != nil ||
+		p.Location != nil || p.Description != nil || p.Tags != nil || p.Enabled != nil
+}
+
+// SameAgentURL reports whether two agent URLs name the same agent: equal
+// once the scheme and host are lower case and trailing slashes are gone.
+func SameAgentURL(a, b string) bool { return agentURLKey(a) == agentURLKey(b) }
+
+func agentURLKey(raw string) string {
+	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
+	scheme, rest, ok := strings.Cut(raw, "://")
+	if !ok {
+		return raw
+	}
+	host, path, _ := strings.Cut(rest, "/")
+	key := strings.ToLower(scheme) + "://" + strings.ToLower(host)
+	if path != "" {
+		key += "/" + path
+	}
+	return key
+}
+
 // NormalizeEnvAgents fills each entry's default location and checks the
 // whole input to Agents.SyncEnv: valid IDs, no ID twice, and the fields
 // every agent row needs. It returns a copy; in is not changed.
