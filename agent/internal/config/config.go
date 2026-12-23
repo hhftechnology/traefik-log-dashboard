@@ -71,6 +71,11 @@ type Config struct {
 	FollowMaxFiles     int
 	ReadCompressed     bool
 
+	// HistoryTailRecords is how many recent records a stream that attaches
+	// without a resume position sends first, marked historical
+	// (TRAEFIK_LOG_DASHBOARD_HISTORY_TAIL_RECORDS, default 5000, 0 to 50000).
+	HistoryTailRecords int
+
 	// invalid lists settings whose value could not be read.
 	invalid []string
 
@@ -99,6 +104,7 @@ func Load() *Config {
 	poll := getEnvDuration("TRAEFIK_LOG_DASHBOARD_POLL_INTERVAL", 500*time.Millisecond, &invalid)
 	drain := getEnvDuration("TRAEFIK_LOG_DASHBOARD_DRAIN_TIMEOUT", 5*time.Second, &invalid)
 	maxFiles := getEnvIntChecked("TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES", 32, &invalid)
+	historyTail := getEnvIntChecked("TRAEFIK_LOG_DASHBOARD_HISTORY_TAIL_RECORDS", logs.DefaultHistoryTailRecords, &invalid)
 
 	return &Config{
 		Port:                    getEnv("PORT", "5000"),
@@ -122,6 +128,7 @@ func Load() *Config {
 		FollowDrainTimeout:      drain,
 		FollowMaxFiles:          maxFiles,
 		ReadCompressed:          getEnvBool("TRAEFIK_LOG_DASHBOARD_READ_COMPRESSED", false),
+		HistoryTailRecords:      historyTail,
 		RateLimitRPM:            getEnvInt("RATE_LIMIT_RPM", 300),
 		invalid:                 invalid,
 	}
@@ -213,7 +220,7 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_STATE_DIR must be an absolute path, got %q", v)
 	}
 	if len(c.invalid) > 0 {
-		if c.invalid[0] == "TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES" {
+		if c.invalid[0] == "TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES" || c.invalid[0] == "TRAEFIK_LOG_DASHBOARD_HISTORY_TAIL_RECORDS" {
 			return fmt.Errorf("%s must be a whole number", c.invalid[0])
 		}
 		return fmt.Errorf("%s must be a duration such as 1s or 500ms", c.invalid[0])
@@ -226,6 +233,9 @@ func (c *Config) Validate() error {
 	}
 	if c.FollowMaxFiles < 1 || c.FollowMaxFiles > 1024 {
 		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_MAX_FOLLOWED_FILES must be between 1 and 1024, got %d", c.FollowMaxFiles)
+	}
+	if c.HistoryTailRecords < 0 || c.HistoryTailRecords > logs.MaxHistoryTailRecords {
+		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_HISTORY_TAIL_RECORDS must be between 0 and %d, got %d", logs.MaxHistoryTailRecords, c.HistoryTailRecords)
 	}
 	if c.CheckpointFlushInterval < 10*time.Millisecond || c.CheckpointFlushInterval > time.Minute {
 		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_CHECKPOINT_FLUSH_INTERVAL must be between 10ms and 1m, got %s", c.CheckpointFlushInterval)
