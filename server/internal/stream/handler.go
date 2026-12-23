@@ -159,6 +159,13 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 		httpapi.WriteError(w, r, http.StatusUnauthorized, codeUnauthorized, "Sign in to read this stream.", nil)
 		return
 	}
+	// Watch for access changes before access is decided, so a change made
+	// at any time after this check, even before the stream answers, wakes
+	// the stream at once instead of waiting for the periodic re-check.
+	var changed <-chan struct{}
+	if h.o.Changes != nil {
+		changed = h.o.Changes.Watch(principal.ID)
+	}
 	// Access is decided before the agent is looked up, so a denied agent
 	// answers 403 whether or not it exists.
 	switch allowed, err := h.allowed(r, principal.ID, agentID); {
@@ -212,6 +219,7 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 		reqID:   httpapi.RequestIDFrom(r.Context()),
 		buf:     make([]event, 0, batchEvents),
 		userID:  principal.ID,
+		changed: changed,
 		recheck: func() bool {
 			ok, err := h.allowed(r, principal.ID, agent.ID)
 			if err != nil {
@@ -313,8 +321,9 @@ type session struct {
 	lastID string // last cursor sent as a frame id
 	wrote  bool   // an event was written since the last ping tick
 
-	userID  string      // the caller, whose changes wake the stream
-	recheck func() bool // whether the caller may still read the stream
+	userID  string          // the caller, whose changes wake the stream
+	changed <-chan struct{} // closed when the caller's access may have changed
+	recheck func() bool     // whether the caller may still read the stream
 }
 
 // run writes the stream until it ends and says why.
@@ -344,10 +353,7 @@ func (s *session) run(ctx context.Context) string {
 	defer limit.Stop()
 	recheck := time.NewTicker(s.o.RecheckInterval)
 	defer recheck.Stop()
-	var changed <-chan struct{}
-	if s.o.Changes != nil {
-		changed = s.o.Changes.Watch(s.userID)
-	}
+	changed := s.changed
 
 	for {
 		select {

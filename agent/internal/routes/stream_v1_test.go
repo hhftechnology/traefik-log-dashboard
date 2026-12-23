@@ -921,3 +921,21 @@ func TestCursorRoundTripAndKey(t *testing.T) {
 		t.Fatal("a cursor of another agent ID was accepted")
 	}
 }
+
+// TestLiveFromResponse: a record written once the stream has answered is
+// live, never lost behind the boundary. The boundary is fixed before the
+// answer, so a client that writes as soon as it is connected sees it.
+func TestLiveFromResponse(t *testing.T) {
+	for i := range 30 {
+		path := filepath.Join(t.TempDir(), "access.log")
+		appendLines(t, path, 1, 3, 200)
+		srv := newStreamServer(t, streamConfig(path), nil)
+		cl := openStream(t, srv, q("tail", "0"), "")
+		appendLines(t, path, 4, 4, 200)
+		got := logsOf(t, cl.until(hasPath(reqPath(4)), 5*time.Second))
+		if len(got) != 1 || got[0].Path != reqPath(4) || got[0].Historical {
+			t.Fatalf("run %d: got %+v, want record 4 once, live", i, got)
+		}
+		cl.close()
+	}
+}
