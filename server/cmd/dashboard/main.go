@@ -1,9 +1,11 @@
 // Command dashboard runs the Traefik Log Dashboard API server.
 //
 // It reads its settings from the environment (see server/README.md),
-// prepares its own v4 state directory beside any v3 data, keeps every
-// protected operation closed until the first administrator is created with
-// the setup token and to callers without a signed-in session (see
+// prepares its own v4 state directory beside any v3 data, makes the agent
+// registry's environment agents match the environment (see
+// internal/agents), keeps every protected operation closed until the first
+// administrator is created with the setup token and to callers without a
+// signed-in session (see
 // internal/identity and internal/session), serves until it
 // gets SIGINT or SIGTERM, then drains in-flight requests within
 // DASHBOARD_SHUTDOWN_TIMEOUT.
@@ -24,6 +26,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agents"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/app"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
@@ -49,6 +52,13 @@ func run() int {
 	if err != nil {
 		// The logger's level comes from the same settings, so a bad
 		// configuration is reported as one plain line before any logging.
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	// Agents come only from the environment or a user's action. A setting
+	// that can't be used stops the start, before anything is opened.
+	envAgents, err := agents.ParseEnv(os.Environ(), cfg.Agent())
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
@@ -94,6 +104,15 @@ func run() int {
 				log.Error("closing the store failed", "err", err)
 			}
 		}()
+		// The registry matches the environment before anything is served
+		// or ingested.
+		if _, err := agents.Sync(ctx, s.Agents(), envAgents, log); err != nil {
+			log.Error("agent registry could not be synced", "err", err)
+			if errors.Is(err, store.ErrConflict) || errors.Is(err, store.ErrInvalid) {
+				return 2
+			}
+			return 1
+		}
 		// One hasher, so its bound on concurrent hashes covers setup,
 		// sign-in and password changes together.
 		hasher := identity.NewArgon2id()

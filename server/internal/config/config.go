@@ -49,8 +49,9 @@ func (u UISettings) clone() UISettings {
 	return u
 }
 
-// AgentSettings name the one agent the dashboard streams from until the
-// agent registry (T11.1) replaces them with any number of agents.
+// AgentSettings name the one agent the dashboard streams from. The agent
+// registry (internal/agents) also lists it, beside the agents the v3
+// variables define.
 type AgentSettings struct {
 	// URL is the agent's base URL; empty means no agent is configured.
 	URL string
@@ -614,9 +615,9 @@ func (l *loader) webDir() string {
 	return v
 }
 
-// agent reads the single agent's settings. v3 names (AGENT_API_URL and the
-// rest) are left to the agent registry packet, which turns them into
-// registry entries.
+// agent reads the single agent's settings. The v3 names (AGENT_API_URL and
+// the rest) are read by internal/agents, which turns them into registry
+// entries.
 func (l *loader) agent() AgentSettings {
 	a := AgentSettings{
 		URL:               l.agentURL(),
