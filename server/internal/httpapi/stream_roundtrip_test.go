@@ -69,11 +69,10 @@ func TestDashboardStreamRoundTrip(t *testing.T) {
 	a.expectLogs(t, "A", 1001, 1100)
 	b.expectLogs(t, "B", 1001, 1100)
 	t.Logf("time to the 100th record on both readers: %s", time.Since(opened).Round(time.Millisecond))
-	for name, r := range map[string]*reader{"A": a, "B": b} {
-		if r.checkpoints.Load() == 0 {
-			t.Errorf("reader %s got no checkpoint", name)
-		}
-	}
+	// A checkpoint follows each batch, after its last record.
+	waitFor(t, "a checkpoint on both readers", 5*time.Second, func() bool {
+		return a.checkpoints.Load() > 0 && b.checkpoints.Load() > 0
+	})
 
 	a.close()
 	waitFor(t, "the agent request of reader A to end", time.Second, func() bool { return proxy.Active() == 1 })
