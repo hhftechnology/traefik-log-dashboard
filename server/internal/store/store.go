@@ -55,6 +55,11 @@ type Store interface {
 	DeliveryHistory() DeliveryHistory
 	ThresholdState() ThresholdState
 	Snapshots() Snapshots
+	// AlertStates, AlertRuns and SchedulerLease are the alert scheduler's
+	// state (T13.1).
+	AlertStates() AlertStates
+	AlertRuns() AlertRuns
+	SchedulerLease() SchedulerLease
 	Settings() Settings
 	Setup() Setup
 	Users() Users
