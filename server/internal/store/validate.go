@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -36,6 +37,32 @@ func ValidateAgent(name, url, location string, source AgentSource) error {
 		return invalid("agent source %q", source)
 	}
 	return nil
+}
+
+// NormalizeEnvAgents fills each entry's default location and checks the
+// whole input to Agents.SyncEnv: valid IDs, no ID twice, and the fields
+// every agent row needs. It returns a copy; in is not changed.
+func NormalizeEnvAgents(in []EnvAgent) ([]EnvAgent, error) {
+	out := make([]EnvAgent, len(in))
+	seen := make(map[string]bool, len(in))
+	for i, a := range in {
+		if a.Location == "" {
+			a.Location = "on-site"
+		}
+		a.Tags = append([]string(nil), a.Tags...)
+		switch {
+		case !validResourceID(a.ID):
+			return nil, invalid("environment agent ID %q", a.ID)
+		case seen[a.ID]:
+			return nil, invalid("environment agent ID %q appears twice", a.ID)
+		}
+		if err := ValidateAgent(a.Name, a.URL, a.Location, SourceEnv); err != nil {
+			return nil, fmt.Errorf("environment agent %s: %w", a.ID, err)
+		}
+		seen[a.ID] = true
+		out[i] = a
+	}
+	return out, nil
 }
 
 // ValidateDestination checks a destination input.
@@ -186,4 +213,11 @@ func validRole(role string) error {
 		return nil
 	}
 	return invalid("role %q is unknown", role)
+}
+
+// EnvAgentUnchanged reports whether the stored environment agent cur, with
+// its token, already holds every field of e, so SyncEnv need not write it.
+func EnvAgentUnchanged(cur Agent, token string, e EnvAgent) bool {
+	return cur.Name == e.Name && cur.URL == e.URL && cur.ConfiguredURL == e.URL && token == e.Token &&
+		cur.Location == e.Location && cur.Description == e.Description && slices.Equal(cur.Tags, e.Tags)
 }

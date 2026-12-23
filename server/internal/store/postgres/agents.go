@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -239,4 +240,95 @@ func (x settings) Delete(ctx context.Context, key string) error {
 		_, err := tx.Exec(ctx, `DELETE FROM settings WHERE key = $1`, key)
 		return err
 	})
+}
+
+func (g agents) SyncEnv(ctx context.Context, in []store.EnvAgent) (store.EnvSyncResult, error) {
+	want, err := store.NormalizeEnvAgents(in)
+	if err != nil {
+		return store.EnvSyncResult{}, err
+	}
+	var res store.EnvSyncResult
+	err = g.s.write(ctx, func(tx pgx.Tx) error {
+		res = store.EnvSyncResult{}
+		// One writer at a time, as for Create, so numbers stay unique.
+		if _, err := tx.Exec(ctx, `LOCK TABLE agents IN EXCLUSIVE MODE`); err != nil {
+			return err
+		}
+		stale, err := staleEnvAgents(ctx, tx, want)
+		if err != nil {
+			return err
+		}
+		for _, id := range stale {
+			var n int
+			if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM agent_selections WHERE agent_id = $1`, id).Scan(&n); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM agent_grants WHERE agent_id = $1`, id); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM agents WHERE id = $1 AND source = 'env'`, id); err != nil {
+				return err
+			}
+			res.ClearedSelections += n
+			res.Removed = append(res.Removed, id)
+		}
+		for _, a := range want {
+			cur, token, err := getAgentTx(ctx, tx, a.ID)
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+				var next int64
+				if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(number), 0) + 1 FROM agents`).Scan(&next); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(ctx, `INSERT INTO agents
+					(id, name, url, configured_url, token, source, location, number, status, description, tags)
+					VALUES ($1, $2, $3, $4, $5, 'env', $6, $7, 'checking', $8, $9)`,
+					a.ID, a.Name, a.URL, a.URL, a.Token, a.Location, next, a.Description, tagsJSON(a.Tags)); err != nil {
+					return err
+				}
+				res.Added = append(res.Added, a.ID)
+			case err != nil:
+				return err
+			case cur.Source != store.SourceEnv:
+				return fmt.Errorf("%w: agent %s was added by a user; the environment cannot take it over", store.ErrConflict, a.ID)
+			case store.EnvAgentUnchanged(cur, token, a):
+			default:
+				if _, err := tx.Exec(ctx, `UPDATE agents SET name = $1, url = $2, configured_url = $3, token = $4,
+					location = $5, description = $6, tags = $7 WHERE id = $8`,
+					a.Name, a.URL, a.URL, a.Token, a.Location, a.Description, tagsJSON(a.Tags), a.ID); err != nil {
+					return err
+				}
+				res.Updated = append(res.Updated, a.ID)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return store.EnvSyncResult{}, err
+	}
+	return res, nil
+}
+
+// staleEnvAgents lists the environment agents want leaves out.
+func staleEnvAgents(ctx context.Context, tx pgx.Tx, want []store.EnvAgent) ([]string, error) {
+	keep := make(map[string]bool, len(want))
+	for _, a := range want {
+		keep[a.ID] = true
+	}
+	rows, err := tx.Query(ctx, `SELECT id FROM agents WHERE source = 'env' ORDER BY number`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var stale []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		if !keep[id] {
+			stale = append(stale, id)
+		}
+	}
+	return stale, rows.Err()
 }

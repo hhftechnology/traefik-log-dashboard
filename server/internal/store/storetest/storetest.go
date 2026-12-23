@@ -27,6 +27,7 @@ func Run(t *testing.T, f Factory) {
 	}{
 		{"Agents", testAgents},
 		{"EnvAgentImmutable", testEnvAgentImmutable},
+		{"EnvAgentSync", testEnvAgentSync},
 		{"Selection", testSelection},
 		{"Destinations", testDestinations},
 		{"RulesWithOrderedParameters", testRules},
