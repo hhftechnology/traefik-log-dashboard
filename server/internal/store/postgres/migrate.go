@@ -111,3 +111,24 @@ func (s *Store) migrate(ctx context.Context, conn *pgxpool.Conn, installID strin
 		}
 	}
 }
+
+// KnownVersion is the newest schema version this release migrates to.
+// Backup and restore compare a backup's version with it.
+func KnownVersion() (int, error) {
+	ms, err := migrations()
+	if err != nil {
+		return 0, err
+	}
+	return len(ms), nil
+}
+
+// Identity returns the install ID the database records and its applied
+// schema version, for the backup sidecar.
+func (s *Store) Identity(ctx context.Context) (installID string, version int, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT (SELECT install_id FROM store_identity WHERE id = 1),
+		(SELECT COALESCE(MAX(version), 0) FROM schema_migrations)`).Scan(&installID, &version)
+	if err != nil {
+		return "", 0, mapErr(err)
+	}
+	return installID, version, nil
+}

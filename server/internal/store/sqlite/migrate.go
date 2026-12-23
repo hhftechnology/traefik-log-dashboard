@@ -95,3 +95,13 @@ func (s *Store) migrate(ctx context.Context, installID string) error {
 		}
 	}
 }
+
+// KnownVersion is the newest schema version this release migrates to.
+// Backup and restore compare a backup's version with it.
+func KnownVersion() (int, error) {
+	ms, err := migrations()
+	if err != nil {
+		return 0, err
+	}
+	return len(ms), nil
+}
