@@ -41,6 +41,10 @@ func (h *Handler) HandleStatus(w http.ResponseWriter, r *http.Request) {
 		"system_monitoring":  h.config.SystemMonitoring,
 		"auth_enabled":       h.config.AuthToken != "",
 		"parser_metrics":     logs.GetParserMetrics(),
+		"legacy_detected":    h.migration.LegacyDetected,
+	}
+	if h.migration.LegacyDetected {
+		status["migration_notice"] = h.migration.Notice
 	}
 
 	utils.RespondJSON(w, http.StatusOK, status)

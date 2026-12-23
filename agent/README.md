@@ -62,6 +62,14 @@ When using the agent, it's recommended to set an authentication token. Set the p
 
 The agent will verify that the auth token sent by the client matches the locally stored value before allowing access to the logs.
 
+### State and upgrading from v3
+
+The agent keeps its read positions in its own v4 state directory, set by `TRAEFIK_LOG_DASHBOARD_STATE_DIR` (an absolute path). By default it is a `v4/agent` folder next to `POSITION_FILE`, so `/data/v4/agent` with the default `/data/.position`. v4 saves positions to `positions.json` inside it.
+
+v3's `POSITION_FILE` and its `.tmp` file are only checked for by name. They are never read, written or changed, so a v3 agent can be put back on the same volume. A v4 agent next to v3 data starts with no saved position, writes a migration notice to its log on its first start and reports `legacy_detected` (and `migration_notice`) in `/api/logs/status`.
+
+The agent refuses to start when the state directory is the position file's directory or one of its parents, reaches the v3 files, overlaps the dashboard's `v4/dashboard` folder or a Traefik log path, or cannot be created or written (for example on a read-only mount). The first start writes `state.json` once; later starts reuse it as it is, and a damaged `state.json` is never replaced automatically.
+
 ### Docker
 
 ```bash

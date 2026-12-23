@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logger"
@@ -37,8 +38,14 @@ type Config struct {
 	StreamMaxDurationSec   int
 	StreamMaxBytesPerBatch int
 
-	// State persistence
-	PositionFile string
+	// State persistence. StateDir is the agent's own v4 directory, set by
+	// TRAEFIK_LOG_DASHBOARD_STATE_DIR or <dir of POSITION_FILE>/v4/agent.
+	// PositionFile is where v4 keeps read positions, inside StateDir.
+	// LegacyPositionFile is v3's POSITION_FILE: v4 only checks whether it
+	// exists and never reads or writes it.
+	StateDir           string
+	PositionFile       string
+	LegacyPositionFile string
 
 	// Rate limiting
 	RateLimitRPM int
@@ -56,6 +63,9 @@ func Load() *Config {
 		}
 	}
 
+	legacyPositionFile := getEnv("POSITION_FILE", "/data/.position")
+	stateDir := getEnv("TRAEFIK_LOG_DASHBOARD_STATE_DIR", filepath.Join(filepath.Dir(legacyPositionFile), "v4", "agent"))
+
 	return &Config{
 		Port:                   getEnv("PORT", "5000"),
 		AccessPath:             getEnv("TRAEFIK_LOG_DASHBOARD_ACCESS_PATH", "/var/log/traefik/access.log"),
@@ -69,7 +79,9 @@ func Load() *Config {
 		StreamMaxClients:       getEnvInt("TRAEFIK_LOG_DASHBOARD_STREAM_MAX_CLIENTS", 50),
 		StreamMaxDurationSec:   getEnvInt("TRAEFIK_LOG_DASHBOARD_STREAM_MAX_DURATION_SEC", 300),
 		StreamMaxBytesPerBatch: getEnvInt("TRAEFIK_LOG_DASHBOARD_STREAM_MAX_BYTES_PER_BATCH", 512*1024),
-		PositionFile:           getEnv("POSITION_FILE", "/data/.position"),
+		StateDir:               stateDir,
+		PositionFile:           filepath.Join(stateDir, "positions.json"),
+		LegacyPositionFile:     legacyPositionFile,
 		RateLimitRPM:           getEnvInt("RATE_LIMIT_RPM", 300),
 	}
 }
@@ -121,6 +133,9 @@ func (c *Config) Validate() error {
 	}
 	if c.MonitorInterval <= 0 {
 		return fmt.Errorf("MonitorInterval must be > 0, got %d", c.MonitorInterval)
+	}
+	if v := os.Getenv("TRAEFIK_LOG_DASHBOARD_STATE_DIR"); v != "" && !filepath.IsAbs(v) {
+		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_STATE_DIR must be an absolute path, got %q", v)
 	}
 	if c.RateLimitRPM < 0 {
 		return fmt.Errorf("RateLimitRPM must be >= 0, got %d", c.RateLimitRPM)

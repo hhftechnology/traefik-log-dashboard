@@ -29,6 +29,9 @@ func TestConfigLoad(t *testing.T) {
 		if got := c.DataDir(); got != "/data" {
 			t.Errorf("DataDir = %q, want /data", got)
 		}
+		if got := c.StateDir(); got != "/data/v4/dashboard" {
+			t.Errorf("StateDir = %q, want /data/v4/dashboard", got)
+		}
 		if got := c.LogLevel().String(); got != "INFO" {
 			t.Errorf("LogLevel = %q, want INFO", got)
 		}
@@ -68,6 +71,7 @@ func TestConfigLoad(t *testing.T) {
 	}{
 		{"PORT", "8080", func(c Config) any { return c.ListenAddr() }, ":8080"},
 		{"DATA_DIR", "/srv/tld", func(c Config) any { return c.DataDir() }, "/srv/tld"},
+		{"DATA_DIR", "/srv/tld", func(c Config) any { return c.StateDir() }, "/srv/tld/v4/dashboard"},
 		{"BASE_PATH", "/logs", func(c Config) any { return c.UI().BasePath }, "/logs"},
 		{"VITE_BASE_PATH", "/logs", func(c Config) any { return c.UI().BasePath }, "/logs"},
 		{"BASE_DOMAIN", "example.test", func(c Config) any { return c.UI().BaseDomain }, "example.test"},
@@ -110,6 +114,7 @@ func TestConfigLoad(t *testing.T) {
 		c, err := Load(env(map[string]string{
 			"DASHBOARD_LISTEN_ADDR":                     ":4000",
 			"DASHBOARD_DATA_DIR":                        "/var/lib/tld",
+			"DASHBOARD_STATE_DIR":                       "/var/lib/tld-v4/",
 			"DASHBOARD_LOG_LEVEL":                       "debug",
 			"DASHBOARD_SHUTDOWN_TIMEOUT":                "3s",
 			"DASHBOARD_MAX_REQUEST_BODY_BYTES":          "2048",
@@ -133,6 +138,9 @@ func TestConfigLoad(t *testing.T) {
 		if c.ListenAddr() != ":4000" || c.DataDir() != "/var/lib/tld" || c.LogLevel().String() != "DEBUG" ||
 			c.ShutdownTimeout() != 3*time.Second || c.MaxRequestBodyBytes() != 2048 {
 			t.Errorf("server fields: %q %q %v %v %d", c.ListenAddr(), c.DataDir(), c.LogLevel(), c.ShutdownTimeout(), c.MaxRequestBodyBytes())
+		}
+		if got := c.StateDir(); got != "/var/lib/tld-v4" {
+			t.Errorf("StateDir = %q, want /var/lib/tld-v4", got)
 		}
 		assertUI(t, c.UI(), UISettings{
 			BasePath:                     "/tld",
@@ -162,6 +170,7 @@ func TestConfigLoad(t *testing.T) {
 			"DASHBOARD_REFRESH_INTERVAL_MS":         "0",
 			"DASHBOARD_TRAFFIC_TOP_ITEMS_LIMIT":     "500",
 			"DASHBOARD_PARSER_TREND_WINDOW_MINUTES": "5",
+			"DASHBOARD_STATE_DIR":                   "relative/state",
 		}
 		_, err := Load(env(names))
 		if err == nil {
