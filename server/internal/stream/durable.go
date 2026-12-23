@@ -36,6 +36,9 @@ type Item struct {
 	Source Source
 	Offset int64
 	Record json.RawMessage
+	// At is the record's own time, zero when it carries none or one that
+	// can't be read.
+	At time.Time
 	// Gap fields. GapSource is empty when the gap spans several sources;
 	// GapFrom and GapTo are the records' times when known.
 	GapReason      string
@@ -72,6 +75,9 @@ func (s *Subscriber) ReadItems(buf []Item) []Item {
 		case kindLog:
 			it := Item{Kind: ItemRecord, AgentCursor: ev.cursor, Offset: ev.offset,
 				Record: json.RawMessage(ev.body[ev.recordAt : len(ev.body)-1])}
+			if ev.at != "" {
+				it.At, _ = time.Parse(time.RFC3339Nano, ev.at)
+			}
 			if ev.source != nil {
 				it.Source = Source{ID: ev.source.ID, Path: ev.source.Path, Generation: ev.source.Generation}
 			}
