@@ -12,7 +12,7 @@
 # Scenarios, in order:
 #   kustomize  k8s/ with the test images (and no IngressRoute, as the
 #              cluster has no Traefik CRDs): server-side dry run, apply,
-#              both pods ready as user 65532, the agent reading a log
+#              both pods ready as user 65532, the agent finding a log
 #              written on the node, the dashboard ready with the agent
 #              scaled to 0 (#216), a deleted dashboard pod replaced
 #   helm       the chart in a second namespace: install, upgrade with a
@@ -134,7 +134,7 @@ check_running() { # check_running NAME NS
     sleep 2
   done
   if [[ $(jq -r '.access_path_exists // false' <<<"$status" 2>/dev/null) == true ]]; then
-    ok "$name: the agent reads the access log written on the node"
+    ok "$name: the agent finds the access log written on the node (access_path_exists)"
     [[ -n $evidence ]] && jq . <<<"$status" >"$evidence/agent-status-$name.json"
   else fail "$name: the agent does not see the access log" "$status"; fi
   local live ready
