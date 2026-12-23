@@ -33,6 +33,7 @@ what is left and exits 1. A bad setting exits 2 with one line naming it.
 | `GET` and `POST /api/v1/users`, `GET`, `PATCH` and `DELETE /api/v1/users/{userId}` | user administration, administrators only |
 | `GET /api/v1/auth/methods`, `GET /api/v1/auth/oidc/start`, `GET /api/v1/auth/oidc/callback`, `POST /api/v1/auth/oidc/sign-out`, `POST /api/v1/auth/mobile/exchange` | OpenID Connect sign-in; see "OpenID Connect sign-in" |
 | `GET /api/v1/agents/{agentId}/logs/stream` | the agent's access log as server-sent events; see below |
+| `GET /api/v1/overview`, `GET /api/v1/metrics/traffic`, `GET /api/v1/metrics/clients` | totals, series and top lists from stored summaries; see "Summaries" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
@@ -388,6 +389,50 @@ docker compose -f test/oidc/compose.yml up -d --wait
 OIDC_TEST_ISSUER=http://127.0.0.1:5556/dex go test -race -count=1 -tags integration -run TestOIDCRealRedirects ./internal/identity/
 docker compose -f test/oidc/compose.yml down -v
 ```
+
+## Summaries
+
+Every ingested record is added to its agent's summary of the minute it
+happened in (by its timestamp; a record without one counts in the minute it
+arrived), and in the same transaction to the hour and the UTC day that
+minute belongs to. A summary holds the request count, answers per status
+group (1xx to 5xx and other), bytes received and sent, latency
+distributions of the total time and the backend time, counts per log format
+and of records without a timestamp, and top lists of status codes, routers,
+services, hosts, entry points, paths, client families and countries. It
+holds no client address, query string or header value: paths are cut at
+`?` and `#`, and the `User-Agent` header becomes a family such as Firefox,
+curl or Googlebot.
+
+- **Exact merges**: counts add up, and latencies are histograms with
+  logarithmic bins 2 percent wide, so p50, p95 and p99 of any number of
+  merged minutes, hours, days and agents are within 1 percent of the exact
+  nearest-rank value. Percentiles are never averaged. A record that arrives
+  late still lands in its own minute, hour and day, and a replayed batch is
+  refused with its progress, so nothing counts twice.
+- **Bounded top lists**: each list keeps at most 1,000 values per row and
+  counts the rest as other; a record without the value (a common log line
+  has no router) counts as `not_available`. Lists in the API add `top`
+  entries and `otherRequests`, which always add up to the total. Countries
+  are `unknown` until the location packets fill them in.
+- **Missing is not zero**: while an agent's ingestion is connected it
+  records coverage every 30 seconds, and each committed batch does too. A
+  bucket no selected agent was ingesting during has `null` values; a quiet
+  bucket during ingestion has `0`. A bucket that overlaps a recorded ingest
+  gap, was only partly covered or ended less than 10 seconds before the
+  last coverage is `complete: false`, and so is the interval.
+- **Reads**: `agentId` (repeated, up to 100) selects agents; without it
+  the read covers every agent the caller may see. A named agent the caller
+  may not see refuses the whole request with 403, and so does a caller who
+  sees no agent. `from` defaults to an hour before `to`, which defaults to
+  now; the interval is widened to whole buckets. `bucketMs` is one of 1, 5
+  and 15 minutes, 1 hour and 1 day, by default the narrowest giving at most
+  500 buckets; minute rows serve buckets up to 15 minutes, hour rows 1
+  hour and day rows 1 day. The client address list is empty, with every
+  request counted as other, because summaries keep no addresses.
+- **Size**: a minute row of a busy agent is about 28 to 31 KB, most of it
+  the paths list (measured at 100, 1,000 and 10,000 requests per second with
+  20,000 distinct paths). Retention of old rows comes with a later release.
 
 ## Log stream
 
