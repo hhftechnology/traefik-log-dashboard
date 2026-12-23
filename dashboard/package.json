@@ -20,7 +20,7 @@
     "test": "pnpm run test:unit && pnpm run test:components",
     "test:unit": "vitest run --project unit",
     "test:components": "vitest run --project components",
-    "test:e2e": "playwright test",
+    "test:e2e": "tsc -p tsconfig.e2e.json && playwright test",
     "test:e2e:baseline": "TLD_CAPTURE_BASELINE=1 playwright test --project root baseline.spec.ts",
     "test:watch": "vitest --project unit",
     "lint": "eslint .",
