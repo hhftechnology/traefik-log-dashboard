@@ -28,6 +28,10 @@ tags:
       answers 403 setup_required.
   - name: sessions
     description: Sign-in, sign-out and the caller's device sessions.
+  - name: auth
+    description: >-
+      Sign-in methods, OpenID Connect sign-in in the browser and the mobile
+      app, and sign-out at the provider.
   - name: users
     description: Accounts, roles and per-agent access (administrators).
   - name: me
@@ -441,6 +445,235 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /auth/methods:
+    get:
+      operationId: getAuthMethods
+      tags: [auth]
+      summary: Sign-in methods
+      description: >-
+        Which sign-in methods the server offers, for the sign-in screen.
+        Local accounts always work, also while the OpenID Connect provider
+        can't be reached. oidc.enabled is true when an issuer is configured;
+        oidc.available is false until the provider's discovery document has
+        been read, and the server keeps retrying in the background. Public.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The sign-in methods.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/AuthMethods'}}}
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /auth/oidc/start:
+    get:
+      operationId: startOidcSignIn
+      tags: [auth]
+      summary: Start OpenID Connect sign-in
+      description: >-
+        Opened in the browser, never fetched: redirects to the configured
+        OpenID Connect provider with a fresh state, nonce and PKCE (S256)
+        challenge, which the server keeps for 10 minutes, and sets a
+        short-lived cookie that ties the sign-in to this browser.
+        client=web (the default) returns to returnTo, a path under the
+        dashboard's base path. client=mobile runs the same flow in the
+        system browser for the mobile app: appChallenge is the app's own
+        S256 PKCE challenge and redirect one of the app redirects the
+        server allows; the app gets a single-use code to exchange with
+        exchangeMobileCode. intent=link binds the provider account to the
+        signed-in user instead of signing in, and needs a session. 404 when
+        OpenID Connect is not configured, 503 while the provider can't be
+        reached.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - name: client
+          in: query
+          required: false
+          schema: {type: string, enum: [web, mobile], default: web}
+        - name: intent
+          in: query
+          required: false
+          schema: {type: string, enum: [sign-in, link], default: sign-in}
+        - name: returnTo
+          in: query
+          required: false
+          description: Path under the base path to open after a web sign-in; the base path itself by default.
+          schema: {type: string, minLength: 1, maxLength: 512, pattern: '^/'}
+        - name: appChallenge
+          in: query
+          required: false
+          description: The app's PKCE challenge, the base64url SHA-256 of its verifier. Required for client=mobile.
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        - name: redirect
+          in: query
+          required: false
+          description: The app redirect to return to, exactly as configured. Required for client=mobile.
+          schema: {type: string, minLength: 1, maxLength: 512}
+        - name: appState
+          in: query
+          required: false
+          description: An opaque value the app gets back with its code.
+          schema: {type: string, pattern: '^[A-Za-z0-9._~-]{1,256}$'}
+      responses:
+        '302':
+          description: Redirect to the provider's authorization endpoint.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Location: {$ref: '#/components/headers/Location'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /auth/oidc/callback:
+    get:
+      operationId: finishOidcSignIn
+      tags: [auth]
+      summary: OpenID Connect callback
+      description: >-
+        The redirect URI registered at the provider, which sends the browser
+        here. The sign-in state is used once and must come with the cookie
+        startOidcSignIn set. The ID token must name the configured issuer
+        and client, be unexpired, carry the nonce and a valid signature;
+        the account is found by issuer and subject, never by email. A web
+        sign-in sets the session cookie and redirects to returnTo; a mobile
+        one redirects to the app with app_code (single use, 60 seconds) and
+        appState. A refusal redirects there too, with oidc_error (web) or
+        error (app) set to access_denied, not_linked, link_conflict or
+        sign_in_failed. An unknown or used state answers 400.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - name: state
+          in: query
+          required: false
+          schema: {type: string, maxLength: 512}
+        - name: code
+          in: query
+          required: false
+          schema: {type: string, maxLength: 4096}
+        - name: error
+          in: query
+          required: false
+          schema: {type: string, maxLength: 256}
+        - name: error_description
+          in: query
+          required: false
+          schema: {type: string, maxLength: 1024}
+        - name: iss
+          in: query
+          required: false
+          schema: {type: string, maxLength: 512}
+      responses:
+        '302':
+          description: Redirect to returnTo, or to the app redirect.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Location: {$ref: '#/components/headers/Location'}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /auth/oidc/sign-out:
+    post:
+      operationId: signOutOidc
+      tags: [auth]
+      summary: Sign out, also at the provider
+      description: >-
+        Ends the current session and clears the cookie, like
+        deleteCurrentSession, and returns where to send the browser to end
+        the provider's session too: the provider's end-session endpoint
+        with client_id and the dashboard's post-logout redirect, or null
+        when the user has no provider account or the provider has no
+        end-session endpoint.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Signed out.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/XRequestId'}
+            Set-Cookie: {$ref: '#/components/headers/ClearSessionCookie'}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SignOutResult'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /auth/mobile/exchange:
+    post:
+      operationId: exchangeMobileCode
+      tags: [auth]
+      summary: Exchange the app's sign-in code
+      description: >-
+        The mobile app sends the app_code it received, the PKCE verifier of
+        the appChallenge it started with and a device name, and gets a
+        device session. The code works once, within 60 seconds, and only
+        with the matching verifier; anything else answers the same 401. The
+        token is shown only here. Rate limited per client.
+      security: []
+      x-permission: public
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MobileExchange'}}}
+      responses:
+        '201':
+          description: A device session for the app.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/MobileSession'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
         '429':
@@ -2936,6 +3169,11 @@ components:
       required: true
       schema:
         type: string
+    Location:
+      description: Where the browser goes next.
+      required: true
+      schema:
+        type: string
     ContentDisposition:
       description: attachment, with a file name built from the agent and the interval.
       required: true
@@ -3575,13 +3813,90 @@ components:
       - $ref: '#/components/schemas/ApiToken'
       - type: object
         required:
-        - value
+        - token
         properties:
-          value:
+          token:
             type: string
             pattern: ^tld_[0-9a-f]{16}_[A-Za-z0-9_-]{43}$
+            readOnly: true
+            x-show-once: true
             description: The full token, shown this once. Store it now; the server keeps only the
               SHA-256 of its secret.
+    AuthMethods:
+      type: object
+      required:
+      - local
+      - oidc
+      properties:
+        local:
+          type: boolean
+          description: Local username and password sign-in; always true.
+        oidc:
+          type: object
+          required:
+          - enabled
+          - available
+          properties:
+            enabled:
+              type: boolean
+              description: An OpenID Connect provider is configured.
+            available:
+              type: boolean
+              description: The provider's discovery document has been read, so sign-in can start.
+          additionalProperties: false
+      additionalProperties: false
+    SignOutResult:
+      type: object
+      required:
+      - redirectUrl
+      properties:
+        redirectUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+          maxLength: 2048
+          description: Where to send the browser to end the provider's session; null when there is nothing to end there.
+      additionalProperties: false
+    MobileExchange:
+      type: object
+      required:
+      - appCode
+      - appVerifier
+      - deviceName
+      properties:
+        appCode:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+          writeOnly: true
+          description: The code the callback gave the app.
+        appVerifier:
+          type: string
+          pattern: ^[A-Za-z0-9._~-]{43,128}$
+          writeOnly: true
+          description: The PKCE verifier whose S256 challenge started the sign-in.
+        deviceName:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Name of the device, shown in the user's session list.
+      additionalProperties: false
+    MobileSession:
+      type: object
+      required:
+      - token
+      - session
+      properties:
+        token:
+          type: string
+          minLength: 43
+          maxLength: 43
+          readOnly: true
+          x-show-once: true
+          description: The device session's secret, shown once. Only its SHA-256 is stored.
+        session:
+          $ref: '#/components/schemas/Session'
+      additionalProperties: false
     User:
       type: object
       required:

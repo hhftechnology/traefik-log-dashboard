@@ -33,18 +33,24 @@ func (x *site) createUserRole(t *testing.T, admin []*http.Cookie, username, pass
 	return u
 }
 
+// newToken is a created token with its text as a plain string.
+type newToken struct {
+	gen.ApiTokenCreated
+	Token string
+}
+
 // createToken creates an API token for the signed-in caller.
-func (x *site) createToken(t *testing.T, cookies []*http.Cookie, body map[string]any) gen.ApiTokenCreated {
+func (x *site) createToken(t *testing.T, cookies []*http.Cookie, body map[string]any) newToken {
 	t.Helper()
 	w := x.do(t, http.MethodPost, "/api/v1/me/tokens", body, cookies)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("create token = %d %s", w.Code, w.Body)
 	}
 	var out gen.ApiTokenCreated
-	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
-		t.Fatal(err)
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || out.Token == nil {
+		t.Fatalf("created token body %s: %v", w.Body, err)
 	}
-	return out
+	return newToken{ApiTokenCreated: out, Token: *out.Token}
 }
 
 // withToken sends a request with the token in the given header.
@@ -61,19 +67,19 @@ func TestTokenShownOnce(t *testing.T) {
 	x := newSite(t)
 	admin := x.signIn(t, adminName, adminPassword)
 	created := x.createToken(t, admin, map[string]any{"name": "synthetic-ci", "scopes": []string{"users:read"}})
-	if !strings.HasPrefix(created.Value, "tld_"+created.Id+"_") || len(created.Value) != 64 {
-		t.Fatalf("token = %d characters, id %s", len(created.Value), created.Id)
+	if !strings.HasPrefix(created.Token, "tld_"+created.Id+"_") || len(created.Token) != 64 {
+		t.Fatalf("token = %d characters, id %s", len(created.Token), created.Id)
 	}
-	_, secret, _ := strings.Cut(created.Value[4:], "_")
+	_, secret, _ := strings.Cut(created.Token[4:], "_")
 	w := x.do(t, http.MethodGet, "/api/v1/me/tokens", nil, admin)
-	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), secret) || strings.Contains(w.Body.String(), `"value"`) {
+	if w.Code != http.StatusOK || strings.Contains(w.Body.String(), secret) || strings.Contains(w.Body.String(), `"token"`) {
 		t.Fatalf("list = %d %s: it must not show the secret again", w.Code, w.Body)
 	}
 	var list gen.ApiTokenList
 	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil || len(list.Items) != 1 || list.Items[0].Id != created.Id {
 		t.Fatalf("list = %s", w.Body)
 	}
-	if got := x.createToken(t, admin, map[string]any{"name": "synthetic-ci", "scopes": []string{"users:read"}}); got.Value == created.Value {
+	if got := x.createToken(t, admin, map[string]any{"name": "synthetic-ci", "scopes": []string{"users:read"}}); got.Token == created.Token {
 		t.Fatal("two tokens share a text")
 	}
 }
@@ -82,14 +88,14 @@ func TestTokenStoredHashed(t *testing.T) {
 	x := newSite(t)
 	admin := x.signIn(t, adminName, adminPassword)
 	created := x.createToken(t, admin, map[string]any{"name": "synthetic-ci", "scopes": []string{"users:read"}})
-	_, secret, _ := strings.Cut(created.Value[4:], "_")
+	_, secret, _ := strings.Cut(created.Token[4:], "_")
 	var row, hash string
 	err := rawDB(t, x).QueryRow(`SELECT id || user_id || name || secret_hash || scopes || COALESCE(agent_ids, ''),
 		secret_hash FROM api_tokens WHERE id = ?`, created.Id).Scan(&row, &hash)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(row, secret) || strings.Contains(row, created.Value) {
+	if strings.Contains(row, secret) || strings.Contains(row, created.Token) {
 		t.Fatal("the stored row holds the token secret")
 	}
 	sum := sha256.Sum256([]byte(secret))
@@ -118,11 +124,11 @@ func TestTokenExpiryEnforced(t *testing.T) {
 		t.Fatalf("default lifetime = %v, want 90 days", got)
 	}
 	short := x.createToken(t, admin, map[string]any{"name": "short", "scopes": []string{"users:read"}, "expiresInDays": 1})
-	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", bearer(short.Value), nil); w.Code != http.StatusOK {
+	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", bearer(short.Token), nil); w.Code != http.StatusOK {
 		t.Fatalf("fresh token = %d %s", w.Code, w.Body)
 	}
 	c.add(24*time.Hour + time.Second)
-	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", bearer(short.Value), nil); w.Code != http.StatusUnauthorized {
+	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", bearer(short.Token), nil); w.Code != http.StatusUnauthorized {
 		t.Fatalf("expired token = %d %s, want 401", w.Code, w.Body)
 	}
 }
@@ -141,15 +147,15 @@ func TestTokenNeverExceedsOwner(t *testing.T) {
 
 	second := x.createUserRole(t, admin, secondAdmin, secondPassword, "admin")
 	tok := x.createToken(t, x.signIn(t, secondAdmin, secondPassword), map[string]any{"name": "n", "scopes": []string{"users:read"}})
-	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Value, nil); w.Code != http.StatusOK {
+	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Token, nil); w.Code != http.StatusOK {
 		t.Fatalf("admin token = %d %s", w.Code, w.Body)
 	}
-	if w := x.withToken(t, http.MethodPost, "/api/v1/users", "X-TLD-Token", tok.Value,
+	if w := x.withToken(t, http.MethodPost, "/api/v1/users", "X-TLD-Token", tok.Token,
 		map[string]any{"username": "synthetic-other", "role": "viewer", "password": "synthetic-password-0006"}); w.Code != http.StatusForbidden {
 		t.Fatalf("a scope the token lacks = %d %s, want 403", w.Code, w.Body)
 	}
 	x.do(t, http.MethodPatch, "/api/v1/users/"+second.Id, map[string]any{"role": "viewer"}, admin)
-	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Value, nil); w.Code != http.StatusForbidden {
+	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Token, nil); w.Code != http.StatusForbidden {
 		t.Fatalf("token after the owner's downgrade = %d %s, want 403", w.Code, w.Body)
 	}
 }
@@ -158,13 +164,13 @@ func TestTokenAcceptedFromBearer(t *testing.T) {
 	x := newSite(t)
 	admin := x.signIn(t, adminName, adminPassword)
 	tok := x.createToken(t, admin, map[string]any{"name": "n", "scopes": []string{"users:read"}})
-	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", bearer(tok.Value), nil); w.Code != http.StatusOK {
+	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", bearer(tok.Token), nil); w.Code != http.StatusOK {
 		t.Fatalf("bearer = %d %s", w.Code, w.Body)
 	}
-	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", "bearer "+tok.Value, nil); w.Code != http.StatusOK {
+	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", "bearer "+tok.Token, nil); w.Code != http.StatusOK {
 		t.Fatalf("lower-case scheme = %d %s", w.Code, w.Body)
 	}
-	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", bearer(tok.Value[:len(tok.Value)-1]+"x"), nil); w.Code != http.StatusUnauthorized {
+	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", bearer(tok.Token[:len(tok.Token)-1]+"x"), nil); w.Code != http.StatusUnauthorized {
 		t.Fatalf("wrong secret = %d %s, want 401", w.Code, w.Body)
 	}
 }
@@ -180,7 +186,7 @@ func TestTokenAltHeaderBehindBasicAuth(t *testing.T) {
 
 	req := request(t, http.MethodGet, "/api/v1/users", nil, nil)
 	req.Header.Set("Authorization", basic)
-	req.Header.Set("X-TLD-Token", tok.Value)
+	req.Header.Set("X-TLD-Token", tok.Token)
 	if w := x.serve(req); w.Code != http.StatusOK {
 		t.Fatalf("token behind Basic = %d %s", w.Code, w.Body)
 	}
@@ -208,14 +214,14 @@ func TestConflictingTokenHeadersRejected(t *testing.T) {
 	a := x.createToken(t, admin, map[string]any{"name": "a", "scopes": []string{"users:read"}})
 	b := x.createToken(t, admin, map[string]any{"name": "b", "scopes": []string{"users:read"}})
 	req := request(t, http.MethodGet, "/api/v1/users", nil, nil)
-	req.Header.Set("Authorization", bearer(a.Value))
-	req.Header.Set("X-TLD-Token", b.Value)
+	req.Header.Set("Authorization", bearer(a.Token))
+	req.Header.Set("X-TLD-Token", b.Token)
 	if w := x.serve(req); w.Code != http.StatusUnauthorized || errorBody(t, w).Error != "token_conflict" {
 		t.Fatalf("two tokens = %d %s, want 401 token_conflict", w.Code, w.Body)
 	}
 	req = request(t, http.MethodGet, "/api/v1/users", nil, nil)
-	req.Header.Set("Authorization", bearer(a.Value))
-	req.Header.Set("X-TLD-Token", a.Value)
+	req.Header.Set("Authorization", bearer(a.Token))
+	req.Header.Set("X-TLD-Token", a.Token)
 	if w := x.serve(req); w.Code != http.StatusOK {
 		t.Fatalf("the same token twice = %d %s", w.Code, w.Body)
 	}
@@ -233,12 +239,12 @@ func TestDisableUserRevokesTokensAndSessions(t *testing.T) {
 	if code := status(t, x, http.MethodGet, "/api/v1/users", cookies); code != http.StatusUnauthorized {
 		t.Fatalf("session after disable = %d, want 401", code)
 	}
-	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Value, nil); w.Code != http.StatusUnauthorized {
+	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Token, nil); w.Code != http.StatusUnauthorized {
 		t.Fatalf("token after disable = %d %s, want 401", w.Code, w.Body)
 	}
 	// Enabling the user again does not bring the token back.
 	x.do(t, http.MethodPatch, "/api/v1/users/"+second.Id, map[string]any{"disabled": false}, admin)
-	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Value, nil); w.Code != http.StatusUnauthorized {
+	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Token, nil); w.Code != http.StatusUnauthorized {
 		t.Fatalf("token after re-enable = %d %s, want 401", w.Code, w.Body)
 	}
 	var revoked int
@@ -274,7 +280,7 @@ func TestDeviceSessionListOwnOnly(t *testing.T) {
 	}
 	current := 0
 	for _, s := range own.Items {
-		if s.Kind == nil || *s.Kind != gen.Web || !s.IpPrefix.IsSpecified() || s.IpPrefix.IsNull() {
+		if s.Kind == nil || *s.Kind != gen.SessionKindWeb || !s.IpPrefix.IsSpecified() || s.IpPrefix.IsNull() {
 			t.Fatalf("session = %+v, want kind web and an IP prefix", s)
 		}
 		if s.Current {
@@ -356,7 +362,7 @@ func TestTokenRequestNotBlockedByCSRF(t *testing.T) {
 	tok := x.createToken(t, admin, map[string]any{"name": "n", "scopes": []string{"users:read", "users:write"}})
 	body := map[string]any{"username": "synthetic-script-user", "role": "viewer", "password": "synthetic-password-0007"}
 	req := request(t, http.MethodPost, "/api/v1/users", body, nil)
-	req.Header.Set("X-TLD-Token", tok.Value)
+	req.Header.Set("X-TLD-Token", tok.Token)
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	req.Header.Set("Origin", "https://attacker.example.test")
 	if w := x.serve(req); w.Code != http.StatusCreated {
@@ -364,7 +370,7 @@ func TestTokenRequestNotBlockedByCSRF(t *testing.T) {
 	}
 	body["username"] = "synthetic-script-user-2"
 	req = request(t, http.MethodPost, "/api/v1/users", body, admin)
-	req.Header.Set("X-TLD-Token", tok.Value)
+	req.Header.Set("X-TLD-Token", tok.Token)
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	if w := x.serve(req); w.Code != http.StatusForbidden {
 		t.Fatalf("token and cookie with cross-site headers = %d %s, want 403", w.Code, w.Body)
@@ -384,7 +390,7 @@ func TestTokenCannotManageCredentials(t *testing.T) {
 		{http.MethodGet, "/api/v1/sessions"},
 		{http.MethodDelete, "/api/v1/sessions"},
 	} {
-		w := x.withToken(t, c.method, c.path, "X-TLD-Token", tok.Value, map[string]any{"name": "n", "scopes": []string{"account:read"}})
+		w := x.withToken(t, c.method, c.path, "X-TLD-Token", tok.Token, map[string]any{"name": "n", "scopes": []string{"account:read"}})
 		if w.Code != http.StatusForbidden {
 			t.Errorf("%s %s with a token = %d %s, want 403", c.method, c.path, w.Code, w.Body)
 		}
@@ -395,7 +401,7 @@ func TestTokenCannotManageCredentials(t *testing.T) {
 	if code := status(t, x, http.MethodDelete, "/api/v1/me/tokens/"+tok.Id, admin); code != http.StatusNotFound {
 		t.Fatalf("revoke again = %d, want 404", code)
 	}
-	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Value, nil); w.Code != http.StatusUnauthorized {
+	if w := x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Token, nil); w.Code != http.StatusUnauthorized {
 		t.Fatalf("revoked token = %d, want 401", w.Code)
 	}
 }
@@ -407,20 +413,20 @@ func TestNoTokenInLogs(t *testing.T) {
 	admin := x.signIn(t, adminName, adminPassword)
 	tok := x.createToken(t, admin, map[string]any{"name": "n", "scopes": []string{"users:read"}})
 	other := x.createToken(t, admin, map[string]any{"name": "m", "scopes": []string{"users:read"}})
-	x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", bearer(tok.Value), nil)
-	x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", other.Value, nil)
-	x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Value[:len(tok.Value)-2]+"zz", nil)
+	x.withToken(t, http.MethodGet, "/api/v1/users", "Authorization", bearer(tok.Token), nil)
+	x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", other.Token, nil)
+	x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Token[:len(tok.Token)-2]+"zz", nil)
 	req := request(t, http.MethodGet, "/api/v1/users", nil, nil)
-	req.Header.Set("Authorization", bearer(tok.Value))
-	req.Header.Set("X-TLD-Token", other.Value)
+	req.Header.Set("Authorization", bearer(tok.Token))
+	req.Header.Set("X-TLD-Token", other.Token)
 	x.serve(req)
 	x.do(t, http.MethodDelete, "/api/v1/me/tokens/"+tok.Id, nil, admin)
-	x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Value, nil)
+	x.withToken(t, http.MethodGet, "/api/v1/users", "X-TLD-Token", tok.Token, nil)
 
 	logs := x.logs.String()
-	for _, created := range []gen.ApiTokenCreated{tok, other} {
-		_, secret, _ := strings.Cut(created.Value[4:], "_")
-		if strings.Contains(logs, created.Value) || strings.Contains(logs, secret) || strings.Contains(logs, "tld_"+created.Id) {
+	for _, created := range []newToken{tok, other} {
+		_, secret, _ := strings.Cut(created.Token[4:], "_")
+		if strings.Contains(logs, created.Token) || strings.Contains(logs, secret) || strings.Contains(logs, "tld_"+created.Id) {
 			t.Errorf("logs hold API token %s or its secret", created.Id)
 		}
 	}

@@ -1,0 +1,39 @@
+{
+  "description": "Exchange the app's sign-in code for a device session.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/mobile/exchange",
+    "body": {
+      "appCode": "c3ludGhldGljLWFwcC1jb2RlLTAwMDEtc3ludGhldGk",
+      "appVerifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+      "deviceName": "Example phone"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "token": "synthetic-device-token-00000000000000000000",
+      "session": {
+        "id": "ses_01",
+        "current": true,
+        "createdAt": "2026-01-02T03:04:05.678Z",
+        "lastSeenAt": "2026-01-02T03:04:05.678Z",
+        "expiresAt": "2026-01-02T03:04:05.678Z",
+        "userAgent": "ExampleApp/1.0",
+        "user": {
+          "id": "usr_01",
+          "username": "example-viewer",
+          "displayName": null,
+          "role": "viewer",
+          "permissions": [
+            "logs:read"
+          ],
+          "agentAccess": {
+            "all": false,
+            "agentIds": []
+          }
+        }
+      }
+    }
+  }
+}

@@ -36,6 +36,8 @@ const (
 	touchEvery = time.Minute
 	// maxUserAgent is the contract's limit on a stored user agent.
 	maxUserAgent = 256
+	// maxDeviceLabel is the stored limit of a device's name.
+	maxDeviceLabel = 128
 )
 
 // ErrNoSession means the request carries no live session: no cookie, an
@@ -112,17 +114,22 @@ type Meta struct {
 	// full address.
 	IPPrefix  string
 	UserAgent string
+	// Kind is store.SessionWeb (the default) or store.SessionDevice for
+	// the mobile app, with DeviceLabel naming the device.
+	Kind        string
+	DeviceLabel string
 }
 
 // Issue starts a session for userID and returns its secret, for the
-// cookie only.
+// cookie, or for the mobile app once (Kind store.SessionDevice).
 func (m *Manager) Issue(ctx context.Context, userID string, meta Meta) (string, store.Session, error) {
 	secret := newSecret()
 	now := m.now().UTC()
 	s, err := m.store.Create(ctx, store.NewSession{
 		IDHash:            Hash(secret),
 		UserID:            userID,
-		Kind:              store.SessionWeb,
+		Kind:              meta.Kind,
+		DeviceLabel:       cut(meta.DeviceLabel, maxDeviceLabel),
 		CreatedAt:         now,
 		IdleExpiresAt:     now.Add(m.idle),
 		AbsoluteExpiresAt: now.Add(m.maxAge),

@@ -36,7 +36,8 @@ rule and 2 when a tool is missing.
 has no `valid` fixture or a protected one no `unauthorized` fixture, when a
 fixture's request or answer does not fit its operation's schemas, and when a
 response schema could show a secret (a property named like a password, token,
-secret or webhook URL that is not `writeOnly`). A legacy entry whose
+secret or webhook URL that is not `writeOnly`, unless it is a credential the
+response issues, marked `readOnly` and `x-show-once: true`). A legacy entry whose
 operation another change specifies carries `pending: <change>`; it is listed,
 and fails once the operation exists so the marker is removed.
 
@@ -231,6 +232,9 @@ Several agents are named by repeating the `agentId` query.
 
 **Secrets.** Agent tokens, passwords, authenticator codes, webhook URLs and
 bot tokens are `writeOnly`: they are accepted in requests and never returned.
+A credential the server issues, such as the mobile app's device session
+token, is returned once, in the answer that creates it (`x-show-once`), and
+only its SHA-256 is stored.
 Answers say whether one is stored (`tokenSet`, `secretSet`) and may show a
 redacted target. An access record's request headers keep their names but
 show `[redacted]` for `Authorization`, `Cookie`, `Set-Cookie` and `X-API-Key`.

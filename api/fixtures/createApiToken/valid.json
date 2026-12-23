@@ -28,7 +28,7 @@
       "createdAt": "2026-01-02T03:04:05.678Z",
       "expiresAt": "2026-04-02T03:04:05.678Z",
       "lastUsedAt": null,
-      "value": "tld_0123456789abcdef_syntheticNotARealSecret00000000000000000000"
+      "token": "tld_0123456789abcdef_syntheticNotARealSecret00000000000000000000"
     }
   }
 }

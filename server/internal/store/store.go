@@ -61,6 +61,7 @@ type Store interface {
 	Sessions() Sessions
 	APITokens() APITokens
 	Access() Access
+	OIDC() OIDC
 	Ingest() Ingest
 	// Engine names the engine, such as "sqlite".
 	Engine() string

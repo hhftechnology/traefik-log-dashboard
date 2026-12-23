@@ -151,6 +151,9 @@ type Service struct {
 	Tokens   *token.Service
 	// Access holds each user's agents and grants (T09.6).
 	Access store.Access
+	// OIDC is OpenID Connect sign-in; nil when no provider is
+	// configured.
+	OIDC *OIDC
 }
 
 // Authenticate implements auth.Authenticator: an API token when the

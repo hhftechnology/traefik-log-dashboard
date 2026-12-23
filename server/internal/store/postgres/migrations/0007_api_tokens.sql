@@ -1,4 +1,4 @@
--- Mirrors sqlite/migrations/0006_api_tokens.sql.
+-- Mirrors sqlite/migrations/0007_api_tokens.sql.
 CREATE TABLE api_tokens (
   id TEXT COLLATE "C" PRIMARY KEY,
   user_id TEXT COLLATE "C" NOT NULL REFERENCES users (id) ON DELETE CASCADE,
