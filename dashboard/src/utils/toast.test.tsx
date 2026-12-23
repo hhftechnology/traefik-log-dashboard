@@ -24,13 +24,19 @@ function clear() {
   for (const id of open.splice(0)) toastManager.close(id);
 }
 
+// Base UI also announces each toast through a hidden live region, so the text
+// appears twice; the visible card is the element that carries data-type.
+function card(text: string): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>('[data-type]')].find((element) => element.textContent === text);
+}
+
 describe('toast', () => {
   it('shows a success toast with its title and description from outside React', async () => {
-    const screen = await render(<App />);
+    await render(<App />);
     track(toast.success('Synthetic agent added', { description: 'Agent #9 is ready' }));
 
-    await expect.element(screen.getByText('Synthetic agent added')).toBeVisible();
-    await expect.element(screen.getByText('Agent #9 is ready')).toBeVisible();
+    await expect.poll(() => card('Synthetic agent added')?.checkVisibility()).toBe(true);
+    await expect.poll(() => card('Agent #9 is ready')?.checkVisibility()).toBe(true);
     clear();
   });
 
@@ -38,28 +44,25 @@ describe('toast', () => {
     const screen = await render(<App />);
     track(toast.error('Synthetic failure'));
 
-    const message = screen.getByText('Synthetic failure');
-    await expect.element(message).toBeVisible();
+    await expect.poll(() => card('Synthetic failure')?.checkVisibility()).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 600));
-    await expect.element(message).toBeVisible();
+    expect(card('Synthetic failure')?.checkVisibility()).toBe(true);
 
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }).first());
-    await expect.element(message).not.toBeInTheDocument();
+    await expect.poll(() => card('Synthetic failure')).toBeUndefined();
     clear();
   });
 
   it.each(['light', 'dark'] as const)('keeps toast text readable in the %s theme', async (theme) => {
     setTheme(theme);
-    const screen = await render(<App />);
+    await render(<App />);
     track(toast.success('Synthetic saved'));
     track(toast.error('Synthetic error'));
 
-    const saved = screen.getByText('Synthetic saved');
-    const error = screen.getByText('Synthetic error');
-    await expect.element(saved).toBeVisible();
-    await expect.element(error).toBeVisible();
-    expect(textContrast(saved.element())).toBeGreaterThanOrEqual(4.5);
-    expect(textContrast(error.element())).toBeGreaterThanOrEqual(4.5);
+    await expect.poll(() => card('Synthetic saved')?.checkVisibility()).toBe(true);
+    await expect.poll(() => card('Synthetic error')?.checkVisibility()).toBe(true);
+    expect(textContrast(card('Synthetic saved')!)).toBeGreaterThanOrEqual(4.5);
+    expect(textContrast(card('Synthetic error')!)).toBeGreaterThanOrEqual(4.5);
     clear();
   });
 });
