@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 )
@@ -92,16 +93,26 @@ type Options struct {
 	// setup_required until it has. The process always sets it; nil, for
 	// tests of other behavior only, leaves the API ungated and /setup at 501.
 	Setup SetupService
+	// Auth says who sends each request. Every operation except probes,
+	// the version, client settings, setup and sign-in answers 401 without
+	// a credential it accepts. The process always sets it; nil, for tests
+	// of other behavior only, leaves operations unauthenticated.
+	Auth auth.Authenticator
+	// Accounts serves sign-in, sessions, the caller's password and user
+	// administration; nil leaves those operations at 501.
+	Accounts AccountsProvider
 }
 
 // routeMux sends the generated routes of implemented operations to the
 // generated handlers, routes in direct to their own handlers, and every
 // other route to the 501 answer. With a setup service, every route not in
-// openBeforeSetup is gated until the first administrator exists.
+// openBeforeSetup is gated until the first administrator exists; with an
+// authenticator, every route but those and sign-in needs a credential.
 type routeMux struct {
 	*http.ServeMux
 	direct map[string]http.HandlerFunc
 	setup  SetupService
+	authn  auth.Authenticator
 	log    *slog.Logger
 }
 
@@ -116,6 +127,9 @@ func (m routeMux) HandleFunc(pattern string, h func(http.ResponseWriter, *http.R
 		handler = http.HandlerFunc(h)
 	default:
 		handler = notImplemented(pattern)
+	}
+	if m.authn != nil && !signedOut(pattern) {
+		handler = requireAuth(m.authn, m.log, handler)
 	}
 	if m.setup != nil && !openBeforeSetup[pattern] {
 		handler = gate(m.setup, m.log, handler)
@@ -146,9 +160,14 @@ func NewHandler(o Options) http.Handler {
 		direct[setupStatusRoute] = sh.status
 		direct[setupCompleteRoute] = sh.complete
 	}
+	if o.Accounts != nil {
+		for route, h := range (accountHandlers{svc: o.Accounts, log: o.Logger}).routes() {
+			direct[route] = h
+		}
+	}
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
 		BaseURL:          BaseURL,
-		BaseRouter:       routeMux{ServeMux: mux, direct: direct, setup: o.Setup, log: o.Logger},
+		BaseRouter:       routeMux{ServeMux: mux, direct: direct, setup: o.Setup, authn: o.Auth, log: o.Logger},
 		ErrorHandlerFunc: writeRequestError,
 	})
 	mux.Handle(apiPrefix, unknownAPI(mux))
@@ -162,7 +181,9 @@ func NewHandler(o Options) http.Handler {
 		web = http.NotFoundHandler()
 	}
 	mux.Handle("/", web)
-	return chain(mux, o.Logger, o.MaxBodyBytes)
+	// Cross-origin writes are refused before any handler runs, so the
+	// session cookie can't be used by another site.
+	return chain(crossOrigin(mux), o.Logger, o.MaxBodyBytes)
 }
 
 // withNoStore marks a response as not to be cached.

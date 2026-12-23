@@ -24,13 +24,14 @@ import (
 // TokenFileName is the generated setup token's file in the state directory.
 const TokenFileName = "setup-token"
 
-// Limits on setup input, matching the contract's SetupRequest.
+// Limits on setup input. The token and username limits match the
+// contract's SetupRequest; the password follows the password policy
+// (CheckPassword), which is stricter than the contract's floor.
 const (
 	MinTokenLen    = 32
 	MaxTokenLen    = 512
 	MaxUsernameLen = 128
-	MinPasswordLen = 12
-	MaxPasswordLen = 1024
+	MaxPasswordLen = MaxPasswordBytes
 )
 
 // Setup errors. Each one names a different answer the API gives.
@@ -45,11 +46,12 @@ var (
 	ErrTokenFile = errors.New("identity: unusable setup token file")
 )
 
-// RateLimitError means too many setup attempts; retry after RetryAfter.
+// RateLimitError means too many setup, sign-in or password attempts;
+// retry after RetryAfter.
 type RateLimitError struct{ RetryAfter time.Duration }
 
 func (e *RateLimitError) Error() string {
-	return fmt.Sprintf("identity: too many setup attempts, retry in %s", e.RetryAfter)
+	return fmt.Sprintf("identity: too many attempts, retry in %s", e.RetryAfter)
 }
 
 // Limit is a token bucket: Burst attempts at once, one more every Every.
@@ -246,10 +248,7 @@ func checkCredentials(username, password string) error {
 	case !utf8.ValidString(username) || !utf8.ValidString(password):
 		return fmt.Errorf("%w: username and password must be UTF-8", ErrInvalidInput)
 	}
-	if n := utf8.RuneCountInString(password); n < MinPasswordLen || n > MaxPasswordLen {
-		return fmt.Errorf("%w: password must be %d to %d characters", ErrInvalidInput, MinPasswordLen, MaxPasswordLen)
-	}
-	return nil
+	return CheckPassword(password, false)
 }
 
 // readToken reads a token file and trims surrounding white space, so a

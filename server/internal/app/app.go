@@ -32,9 +32,10 @@ type App struct {
 	stopWork context.CancelFunc
 	workers  sync.WaitGroup
 
-	agent  *agentclient.Client
-	stream *stream.Handler
-	setup  *setupSlot
+	agent    *agentclient.Client
+	stream   *stream.Handler
+	setup    *setupSlot
+	accounts *accountsSlot
 }
 
 // Option changes how New builds the process.
@@ -44,8 +45,9 @@ type options struct {
 	auth auth.Authenticator
 }
 
-// WithAuthenticator sets how callers sign in. Without it every caller is
-// refused (auth.DenyAll) until the account packets add sign-in methods.
+// WithAuthenticator sets how callers are authenticated, for tests. Without
+// it the session cookie of a signed-in user is accepted once UseAccounts
+// has run, and every caller is refused before that.
 func WithAuthenticator(a auth.Authenticator) Option {
 	return func(o *options) { o.auth = a }
 }
@@ -57,7 +59,7 @@ func WithAuthenticator(a auth.Authenticator) Option {
 // cannot be served under the base path is an error; a missing one only
 // leaves the API on its own.
 func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
-	o := options{auth: auth.DenyAll{}}
+	var o options
 	for _, opt := range opts {
 		opt(&o)
 	}
@@ -80,6 +82,10 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		workCtx:   workCtx,
 		stopWork:  stopWork,
 		setup:     &setupSlot{},
+		accounts:  &accountsSlot{},
+	}
+	if o.auth == nil {
+		o.auth = a.accounts
 	}
 	var agent *stream.Agent
 	if s := cfg.Agent(); s.Configured() {
@@ -108,6 +114,8 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		UI:           cfg.UI(),
 		Web:          webApp,
 		Setup:        a.setup,
+		Auth:         o.auth,
+		Accounts:     a.accounts.get,
 		Stream:       a.stream,
 	})
 	return a, nil

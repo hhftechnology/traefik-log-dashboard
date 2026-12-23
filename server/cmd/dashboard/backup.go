@@ -36,16 +36,17 @@ Run it with a PostgreSQL client of the server's major version or newer, then sea
 Keep FILE and FILE.json together.
 `
 
-// runCommand runs the backup or restore subcommand named in args. ok is
+// runCommand runs the backup, restore or admin subcommand named in args. ok is
 // false when args name no subcommand and the server should start.
 func runCommand(args []string, lookup func(string) (string, bool), stdout, stderr io.Writer) (code int, ok bool) {
 	if len(args) == 0 {
 		return 0, false
 	}
 	switch args[0] {
-	case "backup", "restore":
+	case "backup", "restore", "admin":
 	case "help", "-h", "--help":
 		_, _ = fmt.Fprintln(stdout, backupUsage)
+		_, _ = fmt.Fprintln(stdout, adminUsage)
 		return 0, true
 	default:
 		return 0, false
@@ -57,8 +58,11 @@ func runCommand(args []string, lookup func(string) (string, bool), stdout, stder
 		_, _ = fmt.Fprintln(stderr, err)
 		return 2, true
 	}
-	if args[0] == "backup" {
+	switch args[0] {
+	case "backup":
 		return runBackup(ctx, cfg, args[1:], stdout, stderr), true
+	case "admin":
+		return runAdmin(ctx, cfg, args[1:], stdout, stderr), true
 	}
 	return runRestore(ctx, cfg, args[1:], stdout, stderr), true
 }

@@ -3,12 +3,14 @@
 // It reads its settings from the environment (see server/README.md),
 // prepares its own v4 state directory beside any v3 data, keeps every
 // protected operation closed until the first administrator is created with
-// the setup token (see internal/identity), serves until it
+// the setup token and to callers without a signed-in session (see
+// internal/identity and internal/session), serves until it
 // gets SIGINT or SIGTERM, then drains in-flight requests within
 // DASHBOARD_SHUTDOWN_TIMEOUT.
 //
 // "dashboard backup" and "dashboard restore" back up and restore the v4
-// state instead of serving (see backup.go); "dashboard healthcheck" and
+// state instead of serving (see backup.go); "dashboard admin
+// reset-password" recovers an account's password (see admin.go); "dashboard healthcheck" and
 // "dashboard version" probe the running server and print the build (see
 // subcommands.go).
 package main
@@ -92,10 +94,14 @@ func run() int {
 				log.Error("closing the store failed", "err", err)
 			}
 		}()
+		// One hasher, so its bound on concurrent hashes covers setup,
+		// sign-in and password changes together.
+		hasher := identity.NewArgon2id()
 		svc, err := identity.NewSetup(ctx, identity.SetupOptions{
 			StateDir:  st.Dir,
 			TokenFile: cfg.SetupTokenFile(),
 			Store:     s.Setup(),
+			Hasher:    hasher,
 			Logger:    log,
 		})
 		switch {
@@ -107,6 +113,16 @@ func run() int {
 			log.Error("first-administrator setup is not ready", "err", err)
 		default:
 			a.UseSetup(svc)
+		}
+		accounts, err := identity.NewService(identity.ServiceOptions{
+			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log,
+		})
+		if err != nil {
+			// Without accounts nobody can sign in; protected operations
+			// answer 401 and sign-in answers 503.
+			log.Error("sign-in is not ready", "err", err)
+		} else {
+			a.UseAccounts(accounts)
 		}
 	}
 	if err := a.Run(ctx); err != nil {

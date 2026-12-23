@@ -31,7 +31,7 @@ const livePath = "/api/v1/health/live"
 
 // subcommand runs "dashboard healthcheck" or "dashboard version" and returns
 // the exit status. main calls it after runCommand (backup.go) has taken
-// backup, restore and help; any other argument is a usage error. With no
+// backup, restore, admin and help; any other argument is a usage error. With no
 // arguments the server runs instead.
 func subcommand(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 {
@@ -43,7 +43,7 @@ func subcommand(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 	}
-	_, _ = fmt.Fprintln(stderr, "usage: dashboard [healthcheck | version | backup | restore | help]")
+	_, _ = fmt.Fprintln(stderr, "usage: dashboard [healthcheck | version | backup | restore | admin | help]")
 	return 2
 }
 

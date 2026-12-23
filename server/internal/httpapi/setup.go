@@ -140,7 +140,7 @@ func invalidSetupField(b gen.SetupRequest) string {
 		return "setupToken"
 	case b.Username == "" || length(b.Username) > identity.MaxUsernameLen:
 		return "username"
-	case b.Password == nil || length(*b.Password) < identity.MinPasswordLen || length(*b.Password) > identity.MaxPasswordLen:
+	case b.Password == nil || identity.CheckPassword(*b.Password, false) != nil:
 		return "password"
 	}
 	return ""
