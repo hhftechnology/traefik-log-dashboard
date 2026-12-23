@@ -206,18 +206,24 @@ func (c *Client) statusErr(code int, body []byte) error {
 // netWait decides whether a transport error is retried: not when the
 // caller gave up and not after a timeout, which already used the deadline.
 func netWait(ctx context.Context, err error) time.Duration {
-	var ne net.Error
-	if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
+	if ctx.Err() != nil || isTimeout(err) {
 		return -1
 	}
 	return 0
+}
+
+// isTimeout reports a deadline from the attempt's context or one of the
+// transport's own timeouts, which share its length.
+func isTimeout(err error) bool {
+	var ne net.Error
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout())
 }
 
 func (c *Client) netErr(ctx, actx context.Context, err error) error {
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
-	case actx.Err() != nil:
+	case actx.Err() != nil || isTimeout(err):
 		return fmt.Errorf("the agent at %s did not answer within %s", c.base.Host, c.opts.RequestTimeout)
 	}
 	var ue *url.Error
