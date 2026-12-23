@@ -111,6 +111,9 @@ type Options struct {
 	// change, so open streams re-check at once. Nil tells nobody; streams
 	// then notice at their next periodic check.
 	Changes *policy.Changes
+	// Metrics serves the overview and the traffic and client metrics from
+	// stored summaries; nil leaves those operations at 501.
+	Metrics MetricsProvider
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -176,6 +179,11 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.Accounts != nil {
 		for route, h := range (accountHandlers{svc: o.Accounts, log: o.Logger, changes: o.Changes}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.Metrics != nil {
+		for route, h := range (metricsHandlers{src: o.Metrics, log: o.Logger}).routes() {
 			direct[route] = h
 		}
 	}
