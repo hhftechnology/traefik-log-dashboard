@@ -122,8 +122,15 @@ func TestDurableOverflowIsAGap(t *testing.T) {
 	defer d.Close()
 	buf := make([]Item, 16)
 	for round := range 3 {
+		gaps := hubGaps(hs)
 		for n := 1; n <= 6; n++ {
 			send(t, frames, logFrame(round*10+n))
+		}
+		// Read only once the hub holds the round's frames past the
+		// reader's buffer; reading while it still takes them in lets the
+		// reader keep up, and then there is no overflow to report.
+		for i := 0; i < 400 && !fellBehind(hs, gaps, 4); i++ {
+			time.Sleep(5 * time.Millisecond)
 		}
 		ok := false
 		for i := 0; i < 200 && !ok; i++ {
@@ -141,4 +148,24 @@ func TestDurableOverflowIsAGap(t *testing.T) {
 		default:
 		}
 	}
+}
+
+// hubGaps is the gaps the hubs have sent so far.
+func hubGaps(hs *Hubs) uint64 {
+	var n uint64
+	for _, st := range hs.Stats() {
+		n += st.GapsSent
+	}
+	return n
+}
+
+// fellBehind reports whether a subscriber is more than buffer events
+// behind, or a gap was sent since before.
+func fellBehind(hs *Hubs, before uint64, buffer int) bool {
+	for _, st := range hs.Stats() {
+		if st.MaxBufferDepth > buffer {
+			return true
+		}
+	}
+	return hubGaps(hs) > before
 }

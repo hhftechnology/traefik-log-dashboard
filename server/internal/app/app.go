@@ -41,6 +41,7 @@ type App struct {
 	setup       *setupSlot
 	ingest      *ingest.Manager
 	accounts    *accountsSlot
+	metrics     metricsSlot
 }
 
 // Option changes how New builds the process.
@@ -133,6 +134,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Policy:       a.accounts,
 		Changes:      changes,
 		Stream:       a.stream,
+		Metrics:      a.metrics.source,
 	})
 	return a, nil
 }
