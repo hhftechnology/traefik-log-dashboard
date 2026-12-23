@@ -692,6 +692,45 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /me/password:
+    post:
+      operationId: changeOwnPassword
+      tags: [me]
+      summary: Change the caller's password
+      description: >-
+        Checks the current password, sets the new one and ends the caller's
+        other sessions; the session of this request stays. A wrong current
+        password answers 422 with details.field currentPassword; a new
+        password outside the server's policy (at least 15 characters while
+        the account has no authenticator) answers 422 with details.field
+        newPassword. Rate limited per client and per account.
+      security:
+        - session: []
+      x-permission: account:write
+      x-timeout-class: read
+      x-agent-authorization: none
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PasswordChange'}}}
+      responses:
+        '204':
+          description: The password is changed and the caller's other sessions are ended.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /agents:
     get:
       operationId: listAgents
@@ -3134,6 +3173,27 @@ components:
           pattern: ^[0-9]{6,8}$
           writeOnly: true
           description: Authenticator code; required when the account has one.
+      additionalProperties: false
+    PasswordChange:
+      type: object
+      required:
+      - currentPassword
+      - newPassword
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 1024
+          writeOnly: true
+          description: >-
+            New password. The server's policy can ask for more than the
+            schema's floor: at least 15 characters while the account has no
+            authenticator, and at most 1024 bytes.
       additionalProperties: false
     SessionUser:
       type: object

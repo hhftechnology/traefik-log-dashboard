@@ -36,6 +36,8 @@ func Run(t *testing.T, f Factory) {
 		{"Settings", testSettings},
 		{"SetupOnce", testSetupOnce},
 		{"SetupConcurrentOneWins", testSetupConcurrent},
+		{"UsersCRUD", testUsersCRUD},
+		{"SessionsLifecycle", testSessionsLifecycle},
 		{"IngestProgress", testIngestProgress},
 		{"IngestRollback", testIngestRollback},
 	} {

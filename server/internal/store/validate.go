@@ -113,3 +113,77 @@ func ValidateNewAdmin(in NewAdmin) error {
 	}
 	return nil
 }
+
+// ValidateNewUser checks a user before it is stored.
+func ValidateNewUser(in NewUser) error {
+	if err := validUsername(in.Username); err != nil {
+		return err
+	}
+	if err := validDisplayName(in.DisplayName); err != nil {
+		return err
+	}
+	if err := validRole(in.Role); err != nil {
+		return err
+	}
+	if in.PasswordHash == "" {
+		return invalid("password hash is empty")
+	}
+	return nil
+}
+
+// ValidateUserPatch checks a user change before it is stored.
+func ValidateUserPatch(p UserPatch) error {
+	if p.SetDisplayName {
+		if err := validDisplayName(p.DisplayName); err != nil {
+			return err
+		}
+	}
+	if p.Role != nil {
+		if err := validRole(*p.Role); err != nil {
+			return err
+		}
+	}
+	if p.PasswordHash != nil && *p.PasswordHash == "" {
+		return invalid("password hash is empty")
+	}
+	return nil
+}
+
+// ValidateNewSession checks a session before it is stored.
+func ValidateNewSession(in NewSession) error {
+	switch {
+	case len(in.IDHash) != 64:
+		return invalid("session ID hash must be 64 hex digits")
+	case in.UserID == "":
+		return invalid("session has no user")
+	case in.Kind != "" && in.Kind != SessionWeb && in.Kind != SessionDevice:
+		return invalid("session kind %q is unknown", in.Kind)
+	case !in.CreatedAt.Before(in.IdleExpiresAt) || in.AbsoluteExpiresAt.Before(in.IdleExpiresAt):
+		return invalid("session expiry must follow its creation, idle before absolute")
+	case utf8.RuneCountInString(in.UserAgent) > 256 || utf8.RuneCountInString(in.DeviceLabel) > 128:
+		return invalid("session user agent or device label is too long")
+	}
+	return nil
+}
+
+func validUsername(name string) error {
+	if strings.TrimSpace(name) == "" || utf8.RuneCountInString(name) > 128 || !utf8.ValidString(name) {
+		return invalid("username must be 1 to 128 characters")
+	}
+	return nil
+}
+
+func validDisplayName(name *string) error {
+	if name != nil && (utf8.RuneCountInString(*name) > 128 || !utf8.ValidString(*name)) {
+		return invalid("display name must be at most 128 characters")
+	}
+	return nil
+}
+
+func validRole(role string) error {
+	switch role {
+	case RoleViewer, RoleOperator, RoleAdmin:
+		return nil
+	}
+	return invalid("role %q is unknown", role)
+}

@@ -96,6 +96,25 @@ type StoreSettings struct {
 	StartupTimeout time.Duration
 }
 
+// Cookie security modes of DASHBOARD_COOKIE_SECURE.
+const (
+	CookieSecureAuto   = "auto"
+	CookieSecureAlways = "always"
+	CookieSecureNever  = "never"
+)
+
+// SessionSettings say how long sign-in sessions last and how their cookie
+// is marked.
+type SessionSettings struct {
+	// IdleTimeout ends a session not used for this long.
+	IdleTimeout time.Duration
+	// MaxAge ends a session this long after sign-in.
+	MaxAge time.Duration
+	// CookieSecure is auto (Secure over HTTPS, as the request or the
+	// proxy's X-Forwarded-Proto shows), always or never.
+	CookieSecure string
+}
+
 // Config is the validated configuration. The zero value is not useful; get
 // one from Load.
 type Config struct {
@@ -108,6 +127,7 @@ type Config struct {
 	webDir              string
 	setupTokenFile      string
 	streamMaxDuration   time.Duration
+	session             SessionSettings
 	agent               AgentSettings
 	store               StoreSettings
 	ui                  UISettings
@@ -148,6 +168,9 @@ func (c Config) SetupTokenFile() string { return c.setupTokenFile }
 // StreamMaxDuration is the longest a log stream stays open before it ends
 // with reason timeout and the client reconnects.
 func (c Config) StreamMaxDuration() time.Duration { return c.streamMaxDuration }
+
+// Session returns the sign-in session settings.
+func (c Config) Session() SessionSettings { return c.session }
 
 // Agent returns the configured agent.
 func (c Config) Agent() AgentSettings { return c.agent }
@@ -316,6 +339,33 @@ func (l *loader) listenAddr() string {
 		return ":" + defaultPort
 	}
 	return ":" + v
+}
+
+// Session defaults: a session ends after 12 hours unused or 30 days after
+// sign-in.
+const (
+	defaultSessionIdle   = 12 * time.Hour
+	defaultSessionMaxAge = 30 * 24 * time.Hour
+)
+
+func (l *loader) session() SessionSettings {
+	s := SessionSettings{
+		IdleTimeout:  l.duration(defaultSessionIdle, 5*time.Minute, 30*24*time.Hour, "DASHBOARD_SESSION_IDLE_TIMEOUT"),
+		MaxAge:       l.duration(defaultSessionMaxAge, time.Hour, 365*24*time.Hour, "DASHBOARD_SESSION_MAX_AGE"),
+		CookieSecure: CookieSecureAuto,
+	}
+	if s.IdleTimeout > s.MaxAge {
+		l.fail("DASHBOARD_SESSION_IDLE_TIMEOUT", s.IdleTimeout.String(), "want at most DASHBOARD_SESSION_MAX_AGE (%s)", s.MaxAge)
+	}
+	if v, from, ok := l.lookup("DASHBOARD_COOKIE_SECURE"); ok {
+		switch v = strings.ToLower(v); v {
+		case CookieSecureAuto, CookieSecureAlways, CookieSecureNever:
+			s.CookieSecure = v
+		default:
+			l.fail(from, v, "want one of auto, always, never")
+		}
+	}
+	return s
 }
 
 // setupTokenFile reads DASHBOARD_SETUP_TOKEN_FILE, an absolute path. The
@@ -551,6 +601,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		webDir:              l.webDir(),
 		setupTokenFile:      l.setupTokenFile(),
 		streamMaxDuration:   l.duration(defaultStreamDuration, time.Second, 24*time.Hour, "DASHBOARD_STREAM_MAX_DURATION"),
+		session:             l.session(),
 		agent:               l.agent(),
 		store:               l.storeSettings(),
 		ui: UISettings{
