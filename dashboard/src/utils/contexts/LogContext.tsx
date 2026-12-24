@@ -107,9 +107,9 @@ export function LogProvider({ children }: { children: React.ReactNode }) {
     const status: StreamStatus = own ? state.status : { state: 'connecting' };
     return {
       logs: own ? state.logs : [],
-      // Only until the first connection has an outcome, so a reconnect never
-      // brings the full-page loader back.
-      loading: agentId !== null && (!own || (!state.settled && state.logs.length === 0)),
+      // Only until the first stream has an outcome, so neither a reconnect nor
+      // an agent switch brings the full-page loader back (it would reset the tab).
+      loading: agentId !== null && !state.everSettled && (!own || (!state.settled && state.logs.length === 0)),
       error: agentId === null ? NO_AGENT_ERROR : statusError(status),
       connected: status.state === 'open',
       lastUpdate: own ? state.lastUpdate : null,

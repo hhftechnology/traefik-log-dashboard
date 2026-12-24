@@ -30,6 +30,8 @@ export interface LogStoreState {
   status: StreamStatus;
   /** The first connection attempt has an outcome (open, retrying or stopped). */
   settled: boolean;
+  /** Some agent's stream has settled since sign-in, so the page has been shown. */
+  everSettled: boolean;
   lastUpdate: Date | null;
   /** The view holds records restored from this browser's cache, not yet live. */
   isCached: boolean;
@@ -65,6 +67,7 @@ export function createLogStore(options: LogStoreOptions = {}) {
   let limit = options.limit ?? 1000;
   let paused = false;
   let resets = 0;
+  let everSettled = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   function buffer(agentId: string): AgentBuffer {
@@ -100,6 +103,7 @@ export function createLogStore(options: LogStoreOptions = {}) {
       gaps: b ? [...b.gaps] : [],
       status: b?.status ?? { state: 'connecting' },
       settled: b?.settled ?? false,
+      everSettled,
       lastUpdate: b?.lastUpdate ?? null,
       isCached: b?.isCached ?? false,
       resets,
@@ -184,7 +188,10 @@ export function createLogStore(options: LogStoreOptions = {}) {
     setStatus(agentId: string, status: StreamStatus) {
       const b = buffer(agentId);
       b.status = status;
-      if (status.state !== 'connecting') b.settled = true;
+      if (status.state !== 'connecting') {
+        b.settled = true;
+        everSettled = true;
+      }
       if (agentId === current) emit();
     },
 
@@ -256,6 +263,7 @@ export function createLogStore(options: LogStoreOptions = {}) {
       buffers.clear();
       current = null;
       paused = false;
+      everSettled = false;
       emit();
     },
 

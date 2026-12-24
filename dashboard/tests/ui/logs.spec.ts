@@ -119,26 +119,46 @@ test('a record without a readable time says so, never "Invalid Date"', async ({ 
 test('sign-out clears the signed-in user’s cached records', async ({ page }) => {
   await open(page, { totals: { [A.id]: 20 } });
   await expect(counts(page)).toContainText('20 received');
+  // The same read of the app's IndexedDB store as the shell tests.
   const cacheKeys = () =>
-    page.evaluate(
-      () =>
-        new Promise<string[]>((resolve) => {
-          const request = indexedDB.open('keyval-store');
-          request.onupgradeneeded = () => request.result.createObjectStore('keyval');
-          request.onsuccess = () => {
-            const all = request.result.transaction('keyval').objectStore('keyval').getAllKeys();
-            all.onsuccess = () => {
-              resolve((all.result as IDBValidKey[]).map(String));
-              request.result.close();
-            };
+    page.evaluate(async () => {
+      const keys: string[] = await new Promise((resolve) => {
+        const request = indexedDB.open('keyval-store');
+        request.onupgradeneeded = () => request.result.createObjectStore('keyval');
+        request.onsuccess = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('keyval')) {
+            db.close();
+            resolve([]);
+            return;
+          }
+          const all = db.transaction('keyval').objectStore('keyval').getAllKeys();
+          all.onsuccess = () => {
+            resolve((all.result as IDBValidKey[]).map(String));
+            db.close();
           };
-        }),
-    );
-  // Saves are debounced by 2 s.
-  await expect.poll(cacheKeys, { timeout: 10_000 }).toContain(`tld:v4:logs:${viewer.id}:${A.id}`);
+          all.onerror = () => {
+            resolve([]);
+            db.close();
+          };
+        };
+        request.onerror = () => resolve([]);
+      });
+      return keys;
+    });
 
-  await page.getByRole('button', { name: /^Account:/ }).click();
-  await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-  expect((await cacheKeys()).filter((key) => key.startsWith('tld:'))).toEqual([]);
+  await test.step('the records are cached under the user and agent', async () => {
+    // Saves are debounced by 2 s.
+    await expect.poll(cacheKeys, { timeout: 10_000 }).toContain(`tld:v4:logs:${viewer.id}:${A.id}`);
+  });
+
+  await test.step('sign out', async () => {
+    await page.getByRole('button', { name: /^Account:/ }).click({ timeout: 10_000 });
+    await page.getByRole('menuitem', { name: 'Sign out' }).click({ timeout: 10_000 });
+    await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  });
+
+  await test.step('nothing of the user’s is cached', async () => {
+    expect((await cacheKeys()).filter((key) => key.startsWith('tld:'))).toEqual([]);
+  });
 });
