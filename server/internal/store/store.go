@@ -270,6 +270,8 @@ const (
 	DestinationDiscord  = "discord"
 	DestinationTelegram = "telegram"
 	DestinationWebhook  = "webhook"
+	DestinationSlack    = "slack"
+	DestinationApprise  = "apprise"
 )
 
 // Destination is where alert notifications go.

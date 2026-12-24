@@ -27,10 +27,10 @@ func (a *alertsSlot) get() *httpapi.AlertsService { return a.svc.Load() }
 // both; the lease in s lets one of them evaluate, and outbox claims give
 // each notification to one worker. The scheduler enqueues notifications
 // in the transaction that commits each event; the worker sends them to
-// Discord, Telegram and generic webhooks. key seals destination secrets
-// at rest; nil (not loaded) leaves secrets unwritable and unreadable, so
-// sends wait and destination changes answer 503. Call it after
-// UseSummaries.
+// Discord, Telegram, Slack, Apprise and generic webhooks. key seals
+// destination secrets at rest; nil (not loaded) leaves secrets unwritable
+// and unreadable, so sends wait and destination changes answer 503. Call
+// it after UseSummaries.
 func (a *App) StartAlerts(s store.Store, key delivery.Secrets) {
 	allowPrivate := a.cfg.AlertAllowPrivateWebhooks()
 	channels := &delivery.Channels{

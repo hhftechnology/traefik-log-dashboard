@@ -6975,11 +6975,13 @@ components:
           description: Destination name.
         type: &id013
           type: string
+          description: Destination type. A slack destination takes a Slack incoming-webhook URL; an apprise destination takes an Apprise API URL ending in /notify/<key>.
           enum:
           - webhook
           - discord
           - slack
           - telegram
+          - apprise
         enabled:
           type: boolean
           description: Disabled destinations get nothing.
@@ -7021,7 +7023,7 @@ components:
           maxLength: 2048
           pattern: ^https://[^\s]+$
           writeOnly: true
-          description: Webhook URL. Stored encrypted and never returned.
+          description: Webhook URL (Discord, Slack or generic webhook), or the Apprise API URL ending in /notify/<key>. Stored encrypted and never returned.
         botToken: &id016
           type: string
           minLength: 1

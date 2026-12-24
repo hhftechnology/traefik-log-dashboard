@@ -1055,6 +1055,7 @@ func (e DeliveryStatus) Valid() bool {
 
 // Defines values for DestinationType.
 const (
+	DestinationTypeApprise  DestinationType = "apprise"
 	DestinationTypeDiscord  DestinationType = "discord"
 	DestinationTypeSlack    DestinationType = "slack"
 	DestinationTypeTelegram DestinationType = "telegram"
@@ -1064,6 +1065,8 @@ const (
 // Valid indicates whether the value is a known member of the DestinationType enum.
 func (e DestinationType) Valid() bool {
 	switch e {
+	case DestinationTypeApprise:
+		return true
 	case DestinationTypeDiscord:
 		return true
 	case DestinationTypeSlack:
@@ -1079,6 +1082,7 @@ func (e DestinationType) Valid() bool {
 
 // Defines values for DestinationCreateType.
 const (
+	DestinationCreateTypeApprise  DestinationCreateType = "apprise"
 	DestinationCreateTypeDiscord  DestinationCreateType = "discord"
 	DestinationCreateTypeSlack    DestinationCreateType = "slack"
 	DestinationCreateTypeTelegram DestinationCreateType = "telegram"
@@ -1088,6 +1092,8 @@ const (
 // Valid indicates whether the value is a known member of the DestinationCreateType enum.
 func (e DestinationCreateType) Valid() bool {
 	switch e {
+	case DestinationCreateTypeApprise:
+		return true
 	case DestinationCreateTypeDiscord:
 		return true
 	case DestinationCreateTypeSlack:
@@ -3178,7 +3184,9 @@ type Destination struct {
 
 	// Target Redacted target for display, such as the webhook host; null when no secret is set.
 	Target nullable.Nullable[string] `json:"target"`
-	Type   DestinationType           `json:"type"`
+
+	// Type Destination type. A slack destination takes a Slack incoming-webhook URL; an apprise destination takes an Apprise API URL ending in /notify/<key>.
+	Type DestinationType `json:"type"`
 
 	// UpdatedAt RFC 3339 time in UTC with millisecond precision.
 	//
@@ -3186,7 +3194,7 @@ type Destination struct {
 	UpdatedAt Timestamp `json:"updatedAt"`
 }
 
-// DestinationType defines model for Destination.Type.
+// DestinationType Destination type. A slack destination takes a Slack incoming-webhook URL; an apprise destination takes an Apprise API URL ending in /notify/<key>.
 type DestinationType string
 
 // DestinationCreate defines model for DestinationCreate.
@@ -3199,14 +3207,16 @@ type DestinationCreate struct {
 	Enabled *bool                     `json:"enabled,omitempty"`
 
 	// Name Destination name.
-	Name string                `json:"name"`
+	Name string `json:"name"`
+
+	// Type Destination type. A slack destination takes a Slack incoming-webhook URL; an apprise destination takes an Apprise API URL ending in /notify/<key>.
 	Type DestinationCreateType `json:"type"`
 
-	// WebhookUrl Webhook URL. Stored encrypted and never returned.
+	// WebhookUrl Webhook URL (Discord, Slack or generic webhook), or the Apprise API URL ending in /notify/<key>. Stored encrypted and never returned.
 	WebhookUrl *string `json:"webhookUrl,omitempty"`
 }
 
-// DestinationCreateType defines model for DestinationCreate.Type.
+// DestinationCreateType Destination type. A slack destination takes a Slack incoming-webhook URL; an apprise destination takes an Apprise API URL ending in /notify/<key>.
 type DestinationCreateType string
 
 // DestinationPage A page of destinations.
@@ -3231,7 +3241,7 @@ type DestinationUpdate struct {
 	// Name Destination name.
 	Name *string `json:"name,omitempty"`
 
-	// WebhookUrl Webhook URL. Stored encrypted and never returned.
+	// WebhookUrl Webhook URL (Discord, Slack or generic webhook), or the Apprise API URL ending in /notify/<key>. Stored encrypted and never returned.
 	WebhookUrl *string `json:"webhookUrl,omitempty"`
 }
 
