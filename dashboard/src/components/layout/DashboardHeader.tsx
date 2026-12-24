@@ -74,14 +74,14 @@ export function DashboardHeader({
 
             {/* Agent Name */}
             {agentName && (
-              <Badge color="neutral" className="hidden 2xl:flex">
+              <Badge color="neutral" className="hidden md:flex">
                 {agentName}
               </Badge>
             )}
 
             {/* Logs Count */}
             {logsCount !== undefined && logsCount > 0 && (
-              <Badge color="neutral" className="hidden xl:flex">
+              <Badge color="neutral" className="hidden 2xl:flex">
                 {logsCount.toLocaleString()} logs
               </Badge>
             )}
@@ -94,7 +94,7 @@ export function DashboardHeader({
 
             {/* Last Update */}
             {lastUpdate && (
-              <span className="text-xs text-content-subtle hidden xl:flex items-center gap-1">
+              <span className="text-xs text-content-subtle hidden 2xl:flex items-center gap-1">
                 <RefreshCw className="h-3 w-3" />
                 {formatTime(lastUpdate)}
               </span>
