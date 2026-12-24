@@ -234,6 +234,25 @@ func testDestinations(t *testing.T, s store.Store) {
 	ok(t, d.Delete(ctx, c.ID))
 	isErr(t, store.ErrNotFound)(d.Get(ctx, c.ID))
 	isErr(t, store.ErrNotFound)(d.Update(ctx, c.ID, in))
+
+	// A sealed secret, its key, the Telegram chat and the redacted target
+	// round-trip; Create keeps a given ID.
+	tg := store.DestinationInput{ID: "dst_given", Name: "tg", Type: store.DestinationTelegram, URL: "v4s1.sealed",
+		Enabled: true, ChatID: "-100123", SecretKeyID: "k1-aaaa", Target: "https://api.telegram.org/bot****"}
+	g := must(d.Create(ctx, tg))(t)
+	if g.ID != "dst_given" || g.ChatID != "-100123" || g.SecretKeyID != "k1-aaaa" || g.Target != tg.Target || g.URL != tg.URL {
+		t.Fatalf("sealed destination = %+v", g)
+	}
+	must(d.Create(ctx, store.DestinationInput{Name: "plain", Type: store.DestinationWebhook, URL: "https://h/1", Enabled: true}))(t)
+	tg.SecretKeyID, tg.ChatID = "k1-bbbb", "@room"
+	if u := must(d.Update(ctx, g.ID, tg))(t); u.SecretKeyID != "k1-bbbb" || u.ChatID != "@room" {
+		t.Fatalf("updated sealed destination = %+v", u)
+	}
+	for key, want := range map[string]int{"": 1, "k1-bbbb": 0, "k1-aaaa": 1} {
+		if n := must(d.SecretsNotUnder(ctx, key))(t); n != want {
+			t.Fatalf("SecretsNotUnder(%q) = %d, want %d", key, n, want)
+		}
+	}
 }
 
 func ruleInput(agentID string, dests ...string) store.RuleInput {

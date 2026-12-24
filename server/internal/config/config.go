@@ -182,6 +182,7 @@ type Config struct {
 	webDir              string
 	setupTokenFile      string
 	secretKeyFile       string
+	allowPrivateHooks   bool
 	streamMaxDuration   time.Duration
 	session             SessionSettings
 	proxy               ProxySettings
@@ -308,6 +309,12 @@ func (c Config) SetupTokenFile() string { return c.setupTokenFile }
 // random bytes. "" means the server generates the key in its state
 // directory. The key is never read from the environment or the database.
 func (c Config) SecretKeyFile() string { return c.secretKeyFile }
+
+// AlertAllowPrivateWebhooks lets alert notifications reach private and
+// local addresses and plain http URLs (ALERT_ALLOW_PRIVATE_WEBHOOKS, kept
+// from v3). It is off by default: notifications go only to public
+// addresses over https.
+func (c Config) AlertAllowPrivateWebhooks() bool { return c.allowPrivateHooks }
 
 // StreamMaxDuration is the longest a log stream stays open before it ends
 // with reason timeout and the client reconnects.
@@ -988,6 +995,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		webDir:              l.webDir(),
 		setupTokenFile:      l.setupTokenFile(),
 		secretKeyFile:       l.secretKeyFile(),
+		allowPrivateHooks:   l.boolean(false, "ALERT_ALLOW_PRIVATE_WEBHOOKS"),
 		streamMaxDuration:   l.duration(defaultStreamDuration, time.Second, 24*time.Hour, "DASHBOARD_STREAM_MAX_DURATION"),
 		session:             l.session(),
 		proxy:               l.proxy(),

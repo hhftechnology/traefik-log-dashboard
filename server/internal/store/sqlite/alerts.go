@@ -11,12 +11,12 @@ import (
 
 type destinations struct{ s *Store }
 
-const destinationCols = `id, name, type, url, enabled, description, created_at, updated_at`
+const destinationCols = `id, name, type, url, enabled, description, chat_id, secret_key_id, target, created_at, updated_at`
 
 func scanDestination(row scanner) (store.Destination, error) {
 	var d store.Destination
 	var created, updated string
-	if err := row.Scan(&d.ID, &d.Name, &d.Type, &d.URL, &d.Enabled, &d.Description, &created, &updated); err != nil {
+	if err := row.Scan(&d.ID, &d.Name, &d.Type, &d.URL, &d.Enabled, &d.Description, &d.ChatID, &d.SecretKeyID, &d.Target, &created, &updated); err != nil {
 		return d, err
 	}
 	var err error
@@ -54,9 +54,12 @@ func (x destinations) Create(ctx context.Context, in store.DestinationInput) (st
 	}
 	var out store.Destination
 	err := x.s.write(ctx, func(tx *sql.Tx) error {
-		id, now := store.NewID("dst_"), fmtTime(x.s.now())
-		if _, err := tx.ExecContext(ctx, `INSERT INTO alert_destinations (`+destinationCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			id, in.Name, in.Type, in.URL, in.Enabled, in.Description, now, now); err != nil {
+		id, now := in.ID, fmtTime(x.s.now())
+		if id == "" {
+			id = store.NewID("dst_")
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO alert_destinations (`+destinationCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			id, in.Name, in.Type, in.URL, in.Enabled, in.Description, in.ChatID, in.SecretKeyID, in.Target, now, now); err != nil {
 			return err
 		}
 		var err error
@@ -73,8 +76,8 @@ func (x destinations) Update(ctx context.Context, id string, in store.Destinatio
 	var out store.Destination
 	err := x.s.write(ctx, func(tx *sql.Tx) error {
 		if err := affected(tx.ExecContext(ctx, `UPDATE alert_destinations SET name = ?, type = ?, url = ?, enabled = ?,
-			description = ?, updated_at = ? WHERE id = ?`,
-			in.Name, in.Type, in.URL, in.Enabled, in.Description, fmtTime(x.s.now()), id)); err != nil {
+			description = ?, chat_id = ?, secret_key_id = ?, target = ?, updated_at = ? WHERE id = ?`,
+			in.Name, in.Type, in.URL, in.Enabled, in.Description, in.ChatID, in.SecretKeyID, in.Target, fmtTime(x.s.now()), id)); err != nil {
 			return err
 		}
 		var err error
@@ -88,6 +91,13 @@ func (x destinations) Delete(ctx context.Context, id string) error {
 	return x.s.write(ctx, func(tx *sql.Tx) error {
 		return affected(tx.ExecContext(ctx, `DELETE FROM alert_destinations WHERE id = ?`, id))
 	})
+}
+
+func (x destinations) SecretsNotUnder(ctx context.Context, keyID string) (int, error) {
+	var n int
+	err := x.s.r.QueryRowContext(ctx, `SELECT COUNT(*) FROM alert_destinations WHERE secret_key_id <> '' AND secret_key_id <> ?`,
+		keyID).Scan(&n)
+	return n, mapErr(err)
 }
 
 type rules struct{ s *Store }
