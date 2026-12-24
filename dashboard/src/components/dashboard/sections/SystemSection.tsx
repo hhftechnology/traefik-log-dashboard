@@ -6,12 +6,10 @@
 // own plain state; an unknown value shows as unknown, never as 0%.
 import { memo } from 'react';
 import { Cpu, HardDrive, MemoryStick, Server } from 'lucide-react';
-import { RadialBarChart, RadialBar, PolarAngleAxis } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Badge } from '@/yads/components/Badge';
-import { variantHue } from '@/utils/status-badge';
-import { ChartContainer } from '@/components/ui/chart';
-import type { ChartConfig } from '@/components/ui/chart';
+import { usageTone, variantHue } from '@/utils/status-badge';
+import Meter from '@/components/charts/Meter';
 import { ParserMetrics } from '@/utils/types';
 import SparklineChart from '@/components/charts/SparklineChart';
 import HealthBar from '@/components/dashboard/cards/HealthBar';
@@ -42,12 +40,6 @@ function formatBytes(bytes: number | null): string {
 function usedPercent(used: number | null, total: number | null): number | null {
   if (used === null || total === null || total <= 0) return null;
   return Math.min(100, (used / total) * 100);
-}
-
-function getColor(percentage: number): string {
-  if (percentage < 50) return 'var(--success)';
-  if (percentage < 75) return 'var(--warning)';
-  return 'var(--destructive)';
 }
 
 function getTextColor(percentage: number): string {
@@ -94,10 +86,7 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
   icon: React.ComponentType<{ className?: string }>;
   details: { label: string; value: string }[];
 }) {
-  const color = getColor(percentage);
   const textColor = getTextColor(percentage);
-  const chartConfig = { value: { label, color } } satisfies ChartConfig;
-  const data = [{ name: label, value: percentage, fill: color }];
 
   return (
     <Card className="hover:shadow-md transition-shadow" role="group" aria-label={label}>
@@ -112,30 +101,18 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
           </Badge>
         </div>
         <div className="flex items-center gap-4">
-          <ChartContainer config={chartConfig} className="h-24 w-24 shrink-0">
-            <RadialBarChart
-              cx="50%"
-              cy="50%"
-              innerRadius="65%"
-              outerRadius="100%"
-              startAngle={180}
-              endAngle={0}
-              data={data}
-              barSize={10}
-            >
-              <PolarAngleAxis type="number" domain={[0, 100]} angleAxisId={0} tick={false} />
-              <RadialBar
-                dataKey="value"
-                cornerRadius={5}
-                background={{ fill: 'var(--muted)' }}
-              />
-              <text x="50%" y="55%" textAnchor="middle" dominantBaseline="middle">
-                <tspan className="text-lg font-bold" style={{ fill: color }}>
-                  {percentage.toFixed(1)}%
-                </tspan>
-              </text>
-            </RadialBarChart>
-          </ChartContainer>
+          <div className="w-32 shrink-0">
+            <Meter
+              label={`${label} used`}
+              value={percentage}
+              max={100}
+              valueText={`${percentage.toFixed(1)}%`}
+              tone={usageTone(percentage)}
+              status={getStatusLabel(percentage)}
+              marks={[50, 75]}
+              statusShown={false}
+            />
+          </div>
           <div className="flex-1 space-y-1.5">
             {details.map((detail) => (
               <div key={detail.label} className="flex justify-between text-xs">
@@ -149,7 +126,6 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
     </Card>
   );
 }
-
 
 function getParserHealth(metrics: ParserMetrics): { label: string; variant: 'success' | 'warning' | 'destructive' } {
   const parsedTotal = metrics.json + metrics.traefik_clf + metrics.generic_clf;
