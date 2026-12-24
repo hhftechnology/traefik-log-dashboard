@@ -1,9 +1,13 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useSyncExternalStore } from 'react';
 import { Drawer } from '@/yads/components/Drawer';
 import { Badge } from '@/yads/components/Badge';
+import { CopyButton } from '@/components/account/CopyButton';
+import { useTimeFormat } from '@/hooks/useTimeFormat';
 import { httpMethodHue, httpStatusHue } from '@/utils/status-badge';
+import { clientAddressOf, locationCache } from '@/utils/stores/location-cache';
+import { logTimeText, type StreamLog } from '@/utils/utils/log-utils';
 import type { TraefikLog } from '@/utils/types';
 
 interface LogDetailSheetProps {
@@ -43,8 +47,38 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+/** Every field of a v1 record, as the server sent it: a null is "Not logged", never 0. */
+function RecordFields({ record }: { record: StreamLog['record'] }) {
+  const rows: [string, string][] = [];
+  for (const [key, value] of Object.entries(record)) {
+    if (key === 'headers' && value && typeof value === 'object') {
+      for (const [group, headers] of Object.entries(value as Record<string, Record<string, string> | undefined>)) {
+        for (const [name, headerValue] of Object.entries(headers ?? {})) rows.push([`${group} ${name}`, headerValue]);
+      }
+      continue;
+    }
+    rows.push([key, value === null || value === undefined ? 'Not logged' : String(value)]);
+  }
+  return (
+    <>
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex items-start justify-between gap-4 py-1.5">
+          <span className="text-xs text-content-subtle shrink-0">{label}</span>
+          <span className="text-xs font-mono text-right break-all">{value}</span>
+        </div>
+      ))}
+    </>
+  );
+}
+
 function LogDetailSheet({ log, open, onOpenChange }: LogDetailSheetProps) {
+  const { formatDateTime } = useTimeFormat();
+  useSyncExternalStore(locationCache.subscribe, locationCache.getVersion, locationCache.getVersion);
   if (!log) return null;
+  const record = (log as Partial<StreamLog>).record;
+  const place = locationCache.get(clientAddressOf(log.ClientHost, log.ClientAddr));
+  const country = log.geoCountry || place?.countryCode || undefined;
+  const city = log.geoCity || place?.city || undefined;
 
   return (
     <Drawer open={open} onOpenChange={(next) => onOpenChange(next)}>
@@ -57,6 +91,10 @@ function LogDetailSheet({ log, open, onOpenChange }: LogDetailSheetProps) {
         </Drawer.Header>
         <Drawer.Body>
         <Drawer.Description className="font-mono text-xs break-all">{log.RequestPath}</Drawer.Description>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <CopyButton value={log.RequestPath} label="Copy path" />
+          <CopyButton value={JSON.stringify(record ?? log, null, 2)} label="Copy record" />
+        </div>
 
         <div className="space-y-4 mt-6">
           <Section title="Request">
@@ -89,15 +127,21 @@ function LogDetailSheet({ log, open, onOpenChange }: LogDetailSheetProps) {
             <Field label="Host" value={log.ClientHost} />
             <Field label="Port" value={log.ClientPort} />
             <Field label="Username" value={log.ClientUsername} />
-            <Field label="Country" value={log.geoCountry} />
-            <Field label="City" value={log.geoCity} />
+            <Field label="Country" value={country} />
+            <Field label="City" value={city} />
           </Section>
 
           <Section title="Timing">
-            <Field label="Start (Local)" value={log.StartLocal} />
+            <Field label="Start" value={logTimeText((value) => formatDateTime(value), log)} />
             <Field label="Start (UTC)" value={log.StartUTC} />
             <Field label="Duration" value={formatDuration(log.Duration)} />
           </Section>
+
+          {record && (
+            <Section title="Every field">
+              <RecordFields record={record} />
+            </Section>
+          )}
         </div>
         </Drawer.Body>
       </Drawer.Popup>
