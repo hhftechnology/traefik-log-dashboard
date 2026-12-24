@@ -101,7 +101,15 @@ func (h retentionHandlers) update(w http.ResponseWriter, r *http.Request) {
 		}
 		*f.out = &d
 	}
-	if p.Minute == nil && p.Hour == nil && p.Day == nil {
+	if body.AlertHistoryRetentionMs != nil {
+		d := time.Duration(*body.AlertHistoryRetentionMs) * time.Millisecond
+		if b := analytics.AlertHistoryBounds; d < b[0] || d > b[1] {
+			invalidField(w, r, http.StatusBadRequest, analytics.AlertHistoryField, "The value is outside the allowed range.")
+			return
+		}
+		p.AlertHistory = &d
+	}
+	if p.Minute == nil && p.Hour == nil && p.Day == nil && p.AlertHistory == nil {
 		writeError(w, r, http.StatusBadRequest, codeValidationFailed, "The body changes nothing.", nil)
 		return
 	}
@@ -113,6 +121,9 @@ func (h retentionHandlers) update(w http.ResponseWriter, r *http.Request) {
 		if f.set {
 			fields = append(fields, analytics.RetentionFields[f.level])
 		}
+	}
+	if p.AlertHistory != nil {
+		fields = append(fields, analytics.AlertHistoryField)
 	}
 	ctx := audit.Attach(r.Context(), audit.Entry{Action: audit.SettingsChanged, TargetID: "retention",
 		Details: audit.Details{Fields: fields}})
@@ -143,10 +154,11 @@ func (h retentionHandlers) answer(w http.ResponseWriter, r *http.Request, svc Re
 		return
 	}
 	out := gen.RetentionSettings{
-		MinuteRetentionMs: ret.Minute.Milliseconds(),
-		HourRetentionMs:   ret.Hour.Milliseconds(),
-		DayRetentionMs:    ret.Day.Milliseconds(),
-		Fixed:             []gen.RetentionSettingsFixed{},
+		MinuteRetentionMs:       ret.Minute.Milliseconds(),
+		HourRetentionMs:         ret.Hour.Milliseconds(),
+		DayRetentionMs:          ret.Day.Milliseconds(),
+		AlertHistoryRetentionMs: ret.History().Milliseconds(),
+		Fixed:                   []gen.RetentionSettingsFixed{},
 	}
 	for _, f := range svc.FixedFields() {
 		out.Fixed = append(out.Fixed, gen.RetentionSettingsFixed(f))

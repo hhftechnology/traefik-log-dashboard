@@ -40,16 +40,17 @@ func (r *retentionService) Oldest(ctx context.Context, ret analytics.Retention) 
 func (a *App) retentionSettings(s store.Store) *analytics.RetentionSettings {
 	env := a.cfg.Retention()
 	return &analytics.RetentionSettings{Store: s.Settings(),
-		Fixed: analytics.Retention{Minute: env.Minute, Hour: env.Hour, Day: env.Day}}
+		Fixed: analytics.Retention{Minute: env.Minute, Hour: env.Hour, Day: env.Day, AlertHistory: env.AlertHistory}}
 }
 
-// StartPruning serves the retention settings from s and prunes summaries
-// older than the retention every analytics.PruneEvery, from shortly after
-// start until shutdown (#212). Call it after UseSummaries.
+// StartPruning serves the retention settings from s and prunes summaries,
+// and alert history (T13.4), older than the retention every
+// analytics.PruneEvery, from shortly after start until shutdown (#212).
+// Call it after UseSummaries.
 func (a *App) StartPruning(s store.Store) {
 	rs := a.retentionSettings(s)
 	a.retention.svc.Store(&retentionService{RetentionSettings: rs, sums: s.Summaries(),
 		now: func() time.Time { return time.Now().UTC() }})
-	p := &analytics.Pruner{Store: s.Summaries(), Retention: rs.Get, Logger: a.log}
+	p := &analytics.Pruner{Store: s.Summaries(), History: s.AlertHistory(), Retention: rs.Get, Logger: a.log}
 	a.Go(p.Run)
 }

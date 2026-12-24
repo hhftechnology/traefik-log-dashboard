@@ -16,15 +16,32 @@ const Day = 24 * time.Hour
 
 // Retention says how long the summaries of each level are kept (#212).
 // Narrower levels keep their rows for less time than wider ones, so every
-// pruned row's counts are still held by a wider row.
+// pruned row's counts are still held by a wider row. AlertHistory is how
+// long triggered alerts and their deliveries are kept (T13.4); it is
+// independent of the summary levels, and zero means the default.
 type Retention struct {
 	Minute, Hour, Day time.Duration
+	AlertHistory      time.Duration
 }
 
 // DefaultRetention is the retention used when neither the environment nor
-// an administrator set one: 7 days of minute rows, 90 of hour rows and a
-// year of day rows.
-var DefaultRetention = Retention{Minute: 7 * Day, Hour: 90 * Day, Day: 365 * Day}
+// an administrator set one: 7 days of minute rows, 90 of hour rows, a year
+// of day rows and 90 days of alert history.
+var DefaultRetention = Retention{Minute: 7 * Day, Hour: 90 * Day, Day: 365 * Day, AlertHistory: 90 * Day}
+
+// AlertHistoryBounds are the shortest and longest alert history retention.
+var AlertHistoryBounds = [2]time.Duration{Day, 3650 * Day}
+
+// AlertHistoryField is the settings field of the alert history retention.
+const AlertHistoryField = "alertHistoryRetentionMs"
+
+// History returns the alert history retention, the default when unset.
+func (r Retention) History() time.Duration {
+	if r.AlertHistory == 0 {
+		return DefaultRetention.AlertHistory
+	}
+	return r.AlertHistory
+}
 
 // RetentionBounds are the shortest and longest retention of each level.
 var RetentionBounds = map[store.SummaryLevel][2]time.Duration{
@@ -87,6 +104,10 @@ func (r Retention) Validate() error {
 				Reason: fmt.Sprintf("want %d to %d milliseconds", b[0].Milliseconds(), b[1].Milliseconds())}
 		}
 	}
+	if d := r.AlertHistory; d != 0 && (d < AlertHistoryBounds[0] || d > AlertHistoryBounds[1] || d%time.Millisecond != 0) {
+		return &RetentionError{Field: AlertHistoryField, OutOfRange: true,
+			Reason: fmt.Sprintf("want %d to %d milliseconds", AlertHistoryBounds[0].Milliseconds(), AlertHistoryBounds[1].Milliseconds())}
+	}
 	if r.Minute > r.Hour {
 		return &RetentionError{Field: RetentionFields[store.LevelMinute], Reason: "minute rows can't be kept longer than hour rows"}
 	}
@@ -133,9 +154,10 @@ func (e *RetentionFixedError) Error() string { return ErrRetentionFixed.Error() 
 // Unwrap returns ErrRetentionFixed.
 func (e *RetentionFixedError) Unwrap() error { return ErrRetentionFixed }
 
-// RetentionPatch changes the levels that are not nil.
+// RetentionPatch changes the values that are not nil.
 type RetentionPatch struct {
 	Minute, Hour, Day *time.Duration
+	AlertHistory      *time.Duration
 }
 
 func (p RetentionPatch) get(level store.SummaryLevel) *time.Duration {
@@ -168,6 +190,9 @@ func (s *RetentionSettings) FixedFields() []string {
 			out = append(out, RetentionFields[level])
 		}
 	}
+	if s.Fixed.AlertHistory != 0 {
+		out = append(out, AlertHistoryField)
+	}
 	return out
 }
 
@@ -179,6 +204,9 @@ func (s *RetentionSettings) base() Retention {
 			r = r.with(level, d)
 		}
 	}
+	if s.Fixed.AlertHistory != 0 {
+		r.AlertHistory = s.Fixed.AlertHistory
+	}
 	return r
 }
 
@@ -187,6 +215,8 @@ type storedRetention struct {
 	MinuteMs *int64 `json:"minuteRetentionMs,omitempty"`
 	HourMs   *int64 `json:"hourRetentionMs,omitempty"`
 	DayMs    *int64 `json:"dayRetentionMs,omitempty"`
+	// AlertHistoryMs is kept apart from the levels' order (T13.4).
+	AlertHistoryMs *int64 `json:"alertHistoryRetentionMs,omitempty"`
 }
 
 func (v storedRetention) ms(level store.SummaryLevel) *int64 {
@@ -221,6 +251,9 @@ func (s *RetentionSettings) Get(ctx context.Context) (Retention, error) {
 			r = r.with(level, time.Duration(*ms)*time.Millisecond)
 		}
 	}
+	if ms := v.AlertHistoryMs; ms != nil && s.Fixed.AlertHistory == 0 {
+		r.AlertHistory = time.Duration(*ms) * time.Millisecond
+	}
 	if r.Validate() != nil {
 		return base, nil
 	}
@@ -237,6 +270,9 @@ func (s *RetentionSettings) Update(ctx context.Context, p RetentionPatch) (Reten
 			return Retention{}, &RetentionFixedError{Field: RetentionFields[level]}
 		}
 	}
+	if p.AlertHistory != nil && s.Fixed.AlertHistory != 0 {
+		return Retention{}, &RetentionFixedError{Field: AlertHistoryField}
+	}
 	r, err := s.Get(ctx)
 	if err != nil {
 		return Retention{}, err
@@ -245,6 +281,9 @@ func (s *RetentionSettings) Update(ctx context.Context, p RetentionPatch) (Reten
 		if d := p.get(level); d != nil {
 			r = r.with(level, *d)
 		}
+	}
+	if p.AlertHistory != nil {
+		r.AlertHistory = *p.AlertHistory
 	}
 	if err := r.Validate(); err != nil {
 		return Retention{}, err
@@ -263,6 +302,10 @@ func (s *RetentionSettings) Update(ctx context.Context, p RetentionPatch) (Reten
 		case store.LevelDay:
 			v.DayMs = &ms
 		}
+	}
+	if s.Fixed.AlertHistory == 0 {
+		ms := r.History().Milliseconds()
+		v.AlertHistoryMs = &ms
 	}
 	raw, err := json.Marshal(v)
 	if err != nil {
@@ -303,6 +346,9 @@ const (
 // the row, so no dimension row is left behind.
 type Pruner struct {
 	Store store.Summaries
+	// History, when set, also prunes triggered alerts older than the
+	// alert history retention whose deliveries no longer wait (T13.4).
+	History store.AlertHistory
 	// Retention returns the retention; it is read at the start of every
 	// cycle, so a change takes effect at the next one.
 	Retention func(ctx context.Context) (Retention, error)
@@ -392,7 +438,45 @@ func (p *Pruner) Cycle(ctx context.Context) (PruneReport, error) {
 			return rep, fmt.Errorf("pruning %s: %w", target, err)
 		}
 	}
+	if p.History != nil {
+		n, err := p.pruneHistory(ctx, now.Add(-r.History()))
+		rep.Deleted[PruneAlertHistory] = n
+		if err != nil {
+			return rep, fmt.Errorf("pruning %s: %w", PruneAlertHistory, err)
+		}
+	}
 	return rep, nil
+}
+
+// PruneAlertHistory is the report key of pruned alert events. It is not a
+// summary target, so it keeps no resume state: each cycle deletes
+// everything before the cutoff again, which is idempotent.
+const PruneAlertHistory store.PruneTarget = "alert_history"
+
+// pruneHistory deletes triggered alerts created before before, in batches
+// with a pause between full ones. Events with a delivery that still waits
+// are kept until it ends; the next cycle prunes them.
+func (p *Pruner) pruneHistory(ctx context.Context, before time.Time) (int, error) {
+	batch, pause := orDefault(p.BatchRows, PruneBatchRows), orDefault(p.Pause, PrunePause)
+	total := 0
+	for {
+		n, err := p.History.Prune(ctx, before, batch)
+		total += n
+		if err != nil {
+			return total, err
+		}
+		if p.AfterBatch != nil {
+			p.AfterBatch(PruneAlertHistory, "", n)
+		}
+		if n < batch {
+			return total, nil
+		}
+		select {
+		case <-ctx.Done():
+			return total, ctx.Err()
+		case <-time.After(pause):
+		}
+	}
 }
 
 // prune deletes target's rows before before, agent by agent, resuming at

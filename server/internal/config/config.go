@@ -203,6 +203,9 @@ type Config struct {
 // default. A value set here is fixed and cannot be changed through the API.
 type RetentionSettings struct {
 	Minute, Hour, Day time.Duration
+	// AlertHistory is DASHBOARD_RETENTION_ALERT_HISTORY (T13.4): how long
+	// triggered alerts and their deliveries are kept.
+	AlertHistory time.Duration
 }
 
 // Default summary retention, and the bounds of each value. They match
@@ -211,7 +214,13 @@ const (
 	DefaultRetentionMinute = 7 * 24 * time.Hour
 	DefaultRetentionHour   = 90 * 24 * time.Hour
 	DefaultRetentionDay    = 365 * 24 * time.Hour
+	// DefaultRetentionAlertHistory matches analytics.DefaultRetention.
+	DefaultRetentionAlertHistory = 90 * 24 * time.Hour
 )
+
+// AlertHistoryRetentionBounds are the shortest and longest alert history
+// retention, as analytics.AlertHistoryBounds.
+var AlertHistoryRetentionBounds = [2]time.Duration{24 * time.Hour, 3650 * 24 * time.Hour}
 
 // RetentionBounds are the shortest and longest value of each retention
 // variable, minute, hour and day in that order.
@@ -520,6 +529,9 @@ func (l *loader) retention() RetentionSettings {
 	}
 	if eff[1] > eff[2] {
 		l.fail(names[1], eff[1].String(), "want at most the day retention (%s)", eff[2])
+	}
+	if d, ok := l.retentionValue("DASHBOARD_RETENTION_ALERT_HISTORY", AlertHistoryRetentionBounds); ok {
+		r.AlertHistory = d
 	}
 	return r
 }
