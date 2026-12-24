@@ -40,7 +40,9 @@
     "text-area",
     "theme-control",
     "toast",
-    "tooltip"
+    "tooltip",
+    "chart",
+    "spark"
   ],
   "items": [
     "alert-dialog",
@@ -51,6 +53,7 @@
     "breadcrumbs",
     "button",
     "card",
+    "chart",
     "checkbox",
     "combobox",
     "content-block",
@@ -75,6 +78,7 @@
     "segmented-control",
     "select",
     "skeleton",
+    "spark",
     "table",
     "tabs",
     "text",
@@ -105,6 +109,10 @@
     "lucide-react": {
       "range": "^1.40.0",
       "installed": "1.94.0"
+    },
+    "recharts": {
+      "range": "^3.10.1",
+      "installed": "3.11.3"
     },
     "tailwind-merge": {
       "range": "^3.6.0",
@@ -275,6 +283,106 @@
       "upstream": "src/components/Card/styles.ts",
       "path": "src/yads/components/Card/styles.ts",
       "sha256": "a707ac39634f43289be574b8486ce6ab1edb182965ca202cffdf4eb71b67778a",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/ChartClickParts.tsx",
+      "path": "src/yads/components/Chart/ChartClickParts.tsx",
+      "sha256": "1036ea66d04a670f30f9c06a81d95037addacf44c979e9a28f762a56f65745ad",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/ChartContainer.tsx",
+      "path": "src/yads/components/Chart/ChartContainer.tsx",
+      "sha256": "942b28e5a859091f401d389228b60daf39c5b232d695b60e26c4a157e8e4ab8e",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/ChartLegend.tsx",
+      "path": "src/yads/components/Chart/ChartLegend.tsx",
+      "sha256": "7f150c8e6f7af56c0f6608de8a210349360d1b805b21dcd28fa1e572cb07eca3",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/ChartTooltip.tsx",
+      "path": "src/yads/components/Chart/ChartTooltip.tsx",
+      "sha256": "b3f5cac3ddb77892bfe38e82dd9b28fb17794e51cad8885aa99572a4781ffdf4",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/Swatch.tsx",
+      "path": "src/yads/components/Chart/Swatch.tsx",
+      "sha256": "db1d6ef5a55b3985168d142bf6b751bef24013c0defaba91eb9297e2116870a5",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/axes.ts",
+      "path": "src/yads/components/Chart/axes.ts",
+      "sha256": "79916fe193178916332f611c1bb652f2ce540ca44bff75c5e5df89d10f486bb9",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/bars.tsx",
+      "path": "src/yads/components/Chart/bars.tsx",
+      "sha256": "2102dfc6ea128d70faf10188c1219e7b6a704540eab5f1c4983742900b3fc69c",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/clicks.ts",
+      "path": "src/yads/components/Chart/clicks.ts",
+      "sha256": "374ac1be4a622f9f80bc41e2969ac8e889c91e519c030c3278dca71d77250b11",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/context.ts",
+      "path": "src/yads/components/Chart/context.ts",
+      "sha256": "bb75ab7b6173cbfc4dc8b0e42b31827bc00afb192def19ce2bbd442e94144059",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/index.ts",
+      "path": "src/yads/components/Chart/index.ts",
+      "sha256": "3ee19d0cdb3b439942359610d3896a274d5ee2cdeedc6e4083a2ac1ec90c5984",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/palette.ts",
+      "path": "src/yads/components/Chart/palette.ts",
+      "sha256": "5f9913233a6544d9d58ac0181c4d6e423773ccc5df30b1ec47606910b444f907",
+      "patched": true,
+      "upstreamSha256": "8ad1f6f3f55f5cf40925d8e8056adb1ccbeb3ba03ca31f85c431b05d4c25a9fe",
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/polar.ts",
+      "path": "src/yads/components/Chart/polar.ts",
+      "sha256": "caaa0400df281617bb1f6a3ea91b0c1fd7ba59a21a9c85abbd03b41efa579a44",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/shapes.tsx",
+      "path": "src/yads/components/Chart/shapes.tsx",
+      "sha256": "747e1dcc05cfa93fb05dc10a709146795d48cacbd26d5d72147e2d750ca1b84c",
+      "patched": false
+    },
+    {
+      "item": "chart",
+      "upstream": "src/components/Chart/styles.ts",
+      "path": "src/yads/components/Chart/styles.ts",
+      "sha256": "752e642e70084e5f92848ed7402359f6d9d96394cab1efb7e73359f867706a0a",
       "patched": false
     },
     {
@@ -749,6 +857,20 @@
       "upstream": "src/components/Skeleton/index.ts",
       "path": "src/yads/components/Skeleton/index.ts",
       "sha256": "1cfde203d0a5dfbbe2b7e0c629d3ea66452492bdbda1330b6a8a9f7646551898",
+      "patched": false
+    },
+    {
+      "item": "spark",
+      "upstream": "src/components/Spark/Spark.tsx",
+      "path": "src/yads/components/Spark/Spark.tsx",
+      "sha256": "4f5f43280d6e489e7eacaa12f967bec0795fb5f89c33635dcefbc9d5d3921a3c",
+      "patched": false
+    },
+    {
+      "item": "spark",
+      "upstream": "src/components/Spark/index.ts",
+      "path": "src/yads/components/Spark/index.ts",
+      "sha256": "57b4854ed8ddd87b000ee7e4e30e4f9e26d94c4de1b746f62d6773fb4de3416a",
       "patched": false
     },
     {

@@ -1,5 +1,9 @@
 'use client';
 
+// The agent's host resources from the v1 system operation: CPU, memory and
+// each configured disk path (#99). Monitoring turned off on the agent (#183),
+// an agent that cannot be reached and a caller without access each get their
+// own plain state; an unknown value shows as unknown, never as 0%.
 import { memo } from 'react';
 import { Cpu, HardDrive, MemoryStick, Server } from 'lucide-react';
 import { RadialBarChart, RadialBar, PolarAngleAxis } from 'recharts';
@@ -8,13 +12,16 @@ import { Badge } from '@/yads/components/Badge';
 import { variantHue } from '@/utils/status-badge';
 import { ChartContainer } from '@/components/ui/chart';
 import type { ChartConfig } from '@/components/ui/chart';
-import { ParserMetrics, SystemMonitoringDisabled, SystemStats, SystemStatsResponse } from '@/utils/types';
+import { ParserMetrics } from '@/utils/types';
 import SparklineChart from '@/components/charts/SparklineChart';
 import HealthBar from '@/components/dashboard/cards/HealthBar';
 import type { ParserRatioTrendPoint } from '@/hooks/useAgentStatus';
+import type { AgentSystem, SystemStatsState } from '@/hooks/useSystemStats';
+import { useTimeFormat } from '@/hooks/useTimeFormat';
+import { errorText } from '@/api/client';
 
 interface SystemSectionProps {
-  systemStats: SystemStatsResponse | null | undefined;
+  systemStats: SystemStatsState;
   parserMetrics?: ParserMetrics;
   parserTrend?: ParserRatioTrendPoint[];
   statusLoading?: boolean;
@@ -22,12 +29,19 @@ interface SystemSectionProps {
   statusLastUpdate?: Date | null;
 }
 
-function formatBytes(bytes: number): string {
+function formatBytes(bytes: number | null): string {
+  if (bytes === null) return 'Unknown';
   if (bytes === 0) return '0 B';
   const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  const i = Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k)));
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+}
+
+/** Used share of a total, or null when either is unknown. */
+function usedPercent(used: number | null, total: number | null): number | null {
+  if (used === null || total === null || total <= 0) return null;
+  return Math.min(100, (used / total) * 100);
 }
 
 function getColor(percentage: number): string {
@@ -49,6 +63,31 @@ function getStatusLabel(percentage: number): string {
   return 'Critical';
 }
 
+/** A resource whose share is unknown: no gauge, so no made-up 0%. */
+function UnknownGauge({ label, icon: Icon, details }: {
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  details: { label: string; value: string }[];
+}) {
+  return (
+    <Card className="hover:shadow-md transition-shadow" role="group" aria-label={label}>
+      <CardContent className="p-4 space-y-2">
+        <div className="flex items-center gap-2">
+          <Icon className="h-4 w-4 text-muted-foreground" />
+          <span className="text-sm font-semibold uppercase tracking-wide">{label}</span>
+        </div>
+        <p className="text-sm text-muted-foreground">Unknown: the agent did not report this value.</p>
+        {details.map((detail) => (
+          <div key={detail.label} className="flex justify-between text-xs">
+            <span className="text-muted-foreground">{detail.label}</span>
+            <span className="font-medium tabular-nums">{detail.value}</span>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 function ResourceGauge({ label, percentage, icon: Icon, details }: {
   label: string;
   percentage: number;
@@ -61,7 +100,7 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
   const data = [{ name: label, value: percentage, fill: color }];
 
   return (
-    <Card className="hover:shadow-md transition-shadow">
+    <Card className="hover:shadow-md transition-shadow" role="group" aria-label={label}>
       <CardContent className="p-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
@@ -111,6 +150,7 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
   );
 }
 
+
 function getParserHealth(metrics: ParserMetrics): { label: string; variant: 'success' | 'warning' | 'destructive' } {
   const parsedTotal = metrics.json + metrics.traefik_clf + metrics.generic_clf;
   const totalSeen = parsedTotal + metrics.unknown;
@@ -135,6 +175,7 @@ function ParserMetricsPanel({
   statusError?: string | null;
   statusLastUpdate?: Date | null;
 }) {
+  const { formatTime } = useTimeFormat();
   if (!parserMetrics && !statusLoading && !statusError) return null;
 
   const metrics = parserMetrics || { json: 0, traefik_clf: 0, generic_clf: 0, unknown: 0, errors: 0 };
@@ -208,7 +249,7 @@ function ParserMetricsPanel({
               </div>
             )}
             <div className="text-xs text-muted-foreground">
-              {statusLoading ? 'Refreshing parser status...' : `Last update: ${statusLastUpdate?.toLocaleTimeString() || 'n/a'}`}
+              {statusLoading ? 'Refreshing parser status...' : `Last update: ${statusLastUpdate ? formatTime(statusLastUpdate) : 'n/a'}`}
             </div>
           </div>
         )}
@@ -217,102 +258,98 @@ function ParserMetricsPanel({
   );
 }
 
-function SystemSection({ systemStats, parserMetrics, parserTrend, statusLoading, statusError, statusLastUpdate }: SystemSectionProps) {
-  const isDisabled = (value: SystemStatsResponse): value is SystemMonitoringDisabled =>
-    typeof value === 'object' && value !== null && (value as Record<string, unknown>).status === 'disabled';
 
-  if (systemStats && isDisabled(systemStats)) {
-    return (
-      <div className="space-y-6">
-        <Card className="hover:shadow-md transition-shadow">
-          <CardContent className="flex items-center justify-center py-12 text-muted-foreground">
-            <div className="text-center space-y-2">
-              <div className="mx-auto w-12 h-12 bg-muted rounded-full flex items-center justify-center">
-                <Server className="h-6 w-6" />
-              </div>
-              <p className="text-sm font-medium">Monitoring disabled</p>
-              <p className="text-xs">{systemStats.message || 'System monitoring is disabled'}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <ParserMetricsPanel parserMetrics={parserMetrics} parserTrend={parserTrend} statusLoading={statusLoading} statusError={statusError} statusLastUpdate={statusLastUpdate} />
-      </div>
+function Notice({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <Card className="hover:shadow-md transition-shadow">
+      <CardContent className="flex items-center justify-center py-12 text-muted-foreground">
+        <div className="text-center space-y-2" role="status">
+          <div className="mx-auto w-12 h-12 bg-muted rounded-full flex items-center justify-center">
+            <Server className="h-6 w-6" />
+          </div>
+          <p className="text-sm font-medium">{title}</p>
+          <p className="text-xs">{children}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Resources({ system }: { system: AgentSystem }) {
+  const { formatDateTime } = useTimeFormat();
+  const cpu = system.cpu.usagePercent;
+  const memory = usedPercent(system.memory.usedBytes, system.memory.totalBytes);
+  const disks = system.disks.map((disk) => ({ ...disk, percent: usedPercent(disk.usedBytes, disk.totalBytes) }));
+  const known = [cpu, memory, ...disks.map((d) => d.percent)].filter((p): p is number => p !== null);
+
+  const gauge = (label: string, percent: number | null, icon: React.ComponentType<{ className?: string }>, details: { label: string; value: string }[]) =>
+    percent === null ? (
+      <UnknownGauge key={label} label={label} icon={icon} details={details} />
+    ) : (
+      <ResourceGauge key={label} label={label} percentage={percent} icon={icon} details={details} />
     );
-  }
-
-  if (!systemStats) {
-    return (
-      <div className="space-y-6">
-        <Card className="hover:shadow-md transition-shadow">
-          <CardContent className="flex items-center justify-center py-12 text-muted-foreground">
-            <div className="text-center">
-              <Server className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p className="text-sm">System statistics not available</p>
-              <p className="text-xs mt-1">Connect to an agent to view system resources</p>
-            </div>
-          </CardContent>
-        </Card>
-        <ParserMetricsPanel parserMetrics={parserMetrics} parserTrend={parserTrend} statusLoading={statusLoading} statusError={statusError} statusLastUpdate={statusLastUpdate} />
-      </div>
-    );
-  }
-
-  const stats = systemStats as SystemStats;
-  const cpuPercent = stats.cpu.usage_percent;
-  const memoryPercent = stats.memory.used_percent;
-  const diskPercent = stats.disk.used_percent;
-
-  // Overall health
-  const healthyCount = [cpuPercent, memoryPercent, diskPercent].filter(p => p < 75).length;
-  const warningCount = [cpuPercent, memoryPercent, diskPercent].filter(p => p >= 75 && p < 90).length;
-  const criticalCount = [cpuPercent, memoryPercent, diskPercent].filter(p => p >= 90).length;
 
   return (
-    <div className="space-y-6">
-      {/* Resource Gauges */}
+    <>
+      <p className="text-xs text-muted-foreground" data-testid="system-collected-at">
+        {`Read ${formatDateTime(system.collectedAt)}`}
+      </p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <ResourceGauge
-          label="CPU"
-          percentage={cpuPercent}
-          icon={Cpu}
-          details={[
-            { label: 'Cores', value: String(stats.cpu.cores) },
-            ...(stats.cpu.model ? [{ label: 'Model', value: stats.cpu.model.slice(0, 30) }] : []),
-          ]}
-        />
-        <ResourceGauge
-          label="Memory"
-          percentage={memoryPercent}
-          icon={MemoryStick}
-          details={[
-            { label: 'Used', value: formatBytes(stats.memory.used) },
-            { label: 'Total', value: formatBytes(stats.memory.total) },
-            { label: 'Available', value: formatBytes(stats.memory.available) },
-          ]}
-        />
-        <ResourceGauge
-          label="Disk"
-          percentage={diskPercent}
-          icon={HardDrive}
-          details={[
-            { label: 'Used', value: formatBytes(stats.disk.used) },
-            { label: 'Total', value: formatBytes(stats.disk.total) },
-            { label: 'Free', value: formatBytes(stats.disk.free) },
-          ]}
-        />
+        {gauge('CPU', cpu, Cpu, [{ label: 'Cores', value: system.cpu.cores === null ? 'Unknown' : String(system.cpu.cores) }])}
+        {gauge('Memory', memory, MemoryStick, [
+          { label: 'Used', value: formatBytes(system.memory.usedBytes) },
+          { label: 'Total', value: formatBytes(system.memory.totalBytes) },
+        ])}
+        {disks.map((disk) =>
+          gauge(`Disk ${disk.path}`, disk.percent, HardDrive, [
+            { label: 'Used', value: formatBytes(disk.usedBytes) },
+            { label: 'Total', value: formatBytes(disk.totalBytes) },
+          ]),
+        )}
       </div>
-
-      {/* System Health Bar */}
+      {disks.length === 0 && <p className="text-sm text-muted-foreground">No disk paths are set up on this agent.</p>}
       <HealthBar
         label="System Health"
         segments={[
-          { label: 'Normal', count: healthyCount, color: 'var(--success)', variant: 'success' },
-          { label: 'Warning', count: warningCount, color: 'var(--warning)', variant: 'warning' },
-          { label: 'Critical', count: criticalCount, color: 'var(--destructive)', variant: 'destructive' },
+          { label: 'Normal', count: known.filter((p) => p < 75).length, color: 'var(--success)', variant: 'success' },
+          { label: 'Warning', count: known.filter((p) => p >= 75 && p < 90).length, color: 'var(--warning)', variant: 'warning' },
+          { label: 'Critical', count: known.filter((p) => p >= 90).length, color: 'var(--destructive)', variant: 'destructive' },
         ]}
       />
+    </>
+  );
+}
 
-      {/* Parser Metrics */}
+function ResourceState({ state }: { state: SystemStatsState }) {
+  if (!state.agentId) {
+    return <Notice title="System statistics not available">Select an agent to see its host resources.</Notice>;
+  }
+  if (state.error && !state.data) {
+    if (state.error.status === 403) {
+      return <Notice title="No access">Your role can’t see this agent’s host resources.</Notice>;
+    }
+    if (state.error.code === 'agent_unreachable' || state.error.status === 502 || state.error.status === 504) {
+      return <Notice title="Agent can’t be reached">The dashboard could not reach this agent. It tries again every 15 seconds.</Notice>;
+    }
+    return <Notice title="Host resources unavailable">{errorText(state.error)}</Notice>;
+  }
+  if (!state.data) {
+    return <Notice title="Loading host resources">Asking the agent…</Notice>;
+  }
+  if (state.data.monitoring === 'disabled') {
+    return (
+      <Notice title="Monitoring disabled">
+        This agent does not collect host resources. Turn on system monitoring on the agent to see CPU, memory and disks here.
+      </Notice>
+    );
+  }
+  return <Resources system={state.data} />;
+}
+
+function SystemSection({ systemStats, parserMetrics, parserTrend, statusLoading, statusError, statusLastUpdate }: SystemSectionProps) {
+  return (
+    <div className="space-y-6">
+      <ResourceState state={systemStats} />
       <ParserMetricsPanel parserMetrics={parserMetrics} parserTrend={parserTrend} statusLoading={statusLoading} statusError={statusError} statusLastUpdate={statusLastUpdate} />
     </div>
   );

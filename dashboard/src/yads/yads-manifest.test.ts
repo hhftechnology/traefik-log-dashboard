@@ -62,12 +62,15 @@ describe('vendored YADS', () => {
     expect(sha256(path.join(yadsRoot, 'LICENSE'))).toBe(manifest.licenseSha256);
   });
 
-  it('includes the theme, every root item and no chart item', () => {
-    const { items, roots } = readManifest();
+  it('includes the theme and every root item, and chart items only on recharts 3', () => {
+    const { items, roots, dependencies } = readManifest();
     expect(items).toContain('theme');
     for (const root of roots) expect(items).toContain(root);
     expect(items).toEqual([...items].sort());
-    expect(items.filter((item) => item === 'chart' || item.endsWith('-series'))).toEqual([]);
+    // T18.1 brought the chart parts and Spark; YADS charts need recharts ^3.10.1.
+    if (items.some((item) => item === 'chart' || item === 'spark' || item.endsWith('-series'))) {
+      expect(dependencies.recharts?.installed).toMatch(/^3\.\d+\.\d+$/);
+    }
   });
 
   it('matches every file hash and lists every file under src/yads', () => {

@@ -8,8 +8,6 @@
 #        the legacy files only they still reach).
 src/components/charts/BarChart.tsx @/components/ui/chart T18.1
 src/components/charts/PieChart.tsx @/components/ui/chart T18.1
-src/components/charts/SparklineChart.tsx @/components/ui/chart T18.1
-src/components/charts/TimeSeriesChart.tsx @/components/ui/chart T18.1
 src/components/dashboard/cards/InteractiveGeoMap.tsx @/components/ui/map T18.3
 src/components/dashboard/cards/ResponseTimeGauge.tsx @/components/ui/chart T18.1
 src/components/dashboard/cards/StatusCodeChart.tsx @/components/ui/chart T18.1
