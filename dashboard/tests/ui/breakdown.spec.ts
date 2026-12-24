@@ -107,12 +107,16 @@ test('with reduced motion, the breakdown cards have no transitions or animations
   for (const name of ['Status codes', 'Response time percentiles']) {
     const card = page.getByRole('group', { name, exact: true });
     await expect(card).toBeVisible();
-    const moving = await card.evaluate((root) =>
-      [...root.querySelectorAll('[data-bar-fill], [data-tone]')].filter((el) => {
+    // The design system's reduced-motion rule sets every duration to 1 ms,
+    // so anything longer than that is motion the cards added themselves.
+    const moving = await card.evaluate((root) => {
+      const seconds = (list: string) => list.split(',').map((d) => (d.trim().endsWith('ms') ? parseFloat(d) / 1000 : parseFloat(d)));
+      return [...root.querySelectorAll('[data-bar-fill], [data-tone]')].filter((el) => {
         const s = getComputedStyle(el);
-        return s.animationName !== 'none' || s.transitionDuration.split(',').some((d) => d.trim() !== '0s');
-      }).length,
-    );
+        const animated = s.animationName !== 'none' && seconds(s.animationDuration).some((d) => d > 0.001);
+        return animated || seconds(s.transitionDuration).some((d) => d > 0.001);
+      }).length;
+    });
     expect(moving).toBe(0);
   }
 });
