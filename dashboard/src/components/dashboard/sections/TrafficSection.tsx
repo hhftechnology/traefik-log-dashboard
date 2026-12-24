@@ -11,6 +11,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { formatNumber } from '@/utils/utils';
 import HealthBar from '@/components/dashboard/cards/HealthBar';
+import BarChart from '@/components/charts/BarChart';
 import TimeRangeControl from '@/components/dashboard/TimeRangeControl';
 import SummaryStatus from '@/components/dashboard/SummaryStatus';
 import type { SummaryData, SummarySectionProps, TrafficMetrics } from '@/hooks/useSummaries';
@@ -21,6 +22,8 @@ interface RankingProps {
   title: string;
   /** Plural noun for the values, such as "services". */
   noun: string;
+  /** The table's first column heading, such as "Service". */
+  keyHeader: string;
   icon: LucideIcon;
   list: TopList;
   limit: number;
@@ -29,10 +32,9 @@ interface RankingProps {
   mono?: boolean;
 }
 
-export function Ranking({ title, noun, icon: Icon, list, limit, rangeTotal, mono = false }: RankingProps) {
+export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, rangeTotal, mono = false }: RankingProps) {
   const { rows, other, total, distinct } = topN(list, limit);
   const listTotal = total ?? rangeTotal;
-  const max = Math.max(1, ...rows.map((row) => row.requests), other ?? 0);
   const hidden = distinct.count - rows.length;
   const unknown = rows.length === 0 && other === null;
   const empty = rows.length === 0 && other === 0;
@@ -54,28 +56,16 @@ export function Ranking({ title, noun, icon: Icon, list, limit, rangeTotal, mono
         ) : empty ? (
           <p className="text-sm text-muted-foreground text-center py-8">No {noun} in this range</p>
         ) : (
-          <ol className="space-y-1" aria-label={`${title}, largest first`}>
-            {rows.map((row) => (
-              <li key={row.key} className="relative flex items-center gap-3 px-3 py-2 rounded-md hover:bg-muted/50 transition-colors">
-                <div className="absolute inset-y-0 left-0 bg-primary/5 rounded-md" style={{ width: `${(row.requests / max) * 100}%` }} aria-hidden />
-                <span className={`relative flex-1 min-w-0 truncate ${mono ? 'font-mono text-xs' : 'text-sm font-medium'}`} title={row.key}>
-                  {row.key || '(none)'}
-                </span>
-                <span className="relative text-sm font-semibold tabular-nums shrink-0">{formatNumber(row.requests)}</span>
-              </li>
-            ))}
-            {(other === null || other > 0) && (
-              <li className="relative flex items-center gap-3 px-3 py-2 rounded-md border-t border-dashed" data-testid="ranking-other">
-                {other !== null && (
-                  <div className="absolute inset-y-0 left-0 bg-muted rounded-md" style={{ width: `${(other / max) * 100}%` }} aria-hidden />
-                )}
-                <span className="relative flex-1 min-w-0 text-sm text-muted-foreground">
-                  Other{hidden > 0 ? ` (${distinct.exact ? hidden : `${hidden}+`} ${noun})` : ''}
-                </span>
-                <span className="relative text-sm font-semibold tabular-nums shrink-0">{other === null ? '—' : formatNumber(other)}</span>
-              </li>
-            )}
-          </ol>
+          <BarChart
+            label={`${title}, largest first`}
+            rows={rows.map((row) => ({ key: row.key, value: row.requests }))}
+            other={{ label: `Other${hidden > 0 ? ` (${distinct.exact ? hidden : `${hidden}+`} ${noun})` : ''}`, value: other }}
+            total={listTotal}
+            unit="requests"
+            keyHeader={keyHeader}
+            mono={mono}
+            testId="ranking"
+          />
         )}
       </CardContent>
     </Card>
@@ -101,10 +91,10 @@ function TrafficFigures({ data, topItemsLimit }: { data: SummaryData; topItemsLi
         ]}
       />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Ranking title="Top Services" noun="services" icon={Server} list={traffic.top.services} limit={topItemsLimit} rangeTotal={rangeTotal} />
-        <Ranking title="Top Routers" noun="routers" icon={Network} list={traffic.top.routers} limit={topItemsLimit} rangeTotal={rangeTotal} />
-        <Ranking title="Top Routes" noun="paths" icon={Route} list={traffic.top.paths} limit={topItemsLimit} rangeTotal={rangeTotal} mono />
-        <Ranking title="Top Hosts" noun="hosts" icon={Globe} list={traffic.top.hosts} limit={topItemsLimit} rangeTotal={rangeTotal} />
+        <Ranking title="Top Services" keyHeader="Service" noun="services" icon={Server} list={traffic.top.services} limit={topItemsLimit} rangeTotal={rangeTotal} />
+        <Ranking title="Top Routers" keyHeader="Router" noun="routers" icon={Network} list={traffic.top.routers} limit={topItemsLimit} rangeTotal={rangeTotal} />
+        <Ranking title="Top Routes" keyHeader="Path" noun="paths" icon={Route} list={traffic.top.paths} limit={topItemsLimit} rangeTotal={rangeTotal} mono />
+        <Ranking title="Top Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={traffic.top.hosts} limit={topItemsLimit} rangeTotal={rangeTotal} />
       </div>
     </>
   );

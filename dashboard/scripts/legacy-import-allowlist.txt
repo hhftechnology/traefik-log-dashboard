@@ -3,16 +3,9 @@
 # lives under src/components/ui/. This list only shrinks: the owner packet
 # removes its rows when it replaces the import.
 #
-# T18.1: charts on recharts 3 (chart.tsx and its importers).
 # T18.3: the map engine and its controls (map.tsx, place-autocomplete.tsx and
 #        the legacy files only they still reach).
-src/components/charts/BarChart.tsx @/components/ui/chart T18.1
-src/components/charts/PieChart.tsx @/components/ui/chart T18.1
 src/components/dashboard/cards/InteractiveGeoMap.tsx @/components/ui/map T18.3
-src/components/dashboard/cards/ResponseTimeGauge.tsx @/components/ui/chart T18.1
-src/components/dashboard/cards/StatusCodeChart.tsx @/components/ui/chart T18.1
-src/components/dashboard/sections/ClientsSection.tsx @/components/ui/chart T18.1
-src/components/dashboard/sections/SystemSection.tsx @/components/ui/chart T18.1
 src/components/ui/button-group.tsx - T18.3 legacy file
 src/components/ui/button-group.tsx @/components/ui/separator T18.3
 src/components/ui/button-group.tsx @radix-ui/react-slot T18.3
@@ -20,7 +13,6 @@ src/components/ui/button-group.tsx class-variance-authority T18.3
 src/components/ui/button.tsx - T18.3 legacy file
 src/components/ui/button.tsx @radix-ui/react-slot T18.3
 src/components/ui/button.tsx class-variance-authority T18.3
-src/components/ui/chart.tsx - T18.1 legacy file
 src/components/ui/command.tsx - T18.3 legacy file
 src/components/ui/command.tsx @/components/ui/dialog T18.3
 src/components/ui/command.tsx @radix-ui/react-dialog T18.3
