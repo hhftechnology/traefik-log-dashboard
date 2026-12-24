@@ -42,6 +42,10 @@ type Config struct {
 	// Feature flags
 	DemoMode         bool
 	SystemMonitoring bool
+	// FileMode reads AccessLogPath (and ErrorLogPath when ErrorLogSet) from
+	// disk instead of asking the agent. --file turns it on.
+	FileMode    bool
+	ErrorLogSet bool
 }
 
 // Load creates a new Config with values from environment or defaults
@@ -59,6 +63,9 @@ func Load() (*Config, error) {
 		DemoMode:          parseBool(env.GetEnv("DEMO_MODE", "false")),
 		SystemMonitoring:  parseBool(env.GetEnv("SYSTEM_MONITORING", "true")),
 	}
+
+	// File mode reads the error log only when ERROR_LOG_PATH names one.
+	cfg.ErrorLogSet = os.Getenv("ERROR_LOG_PATH") != ""
 
 	if v := env.GetEnv("REQUEST_TIMEOUT", ""); v != "" {
 		d, err := time.ParseDuration(v)

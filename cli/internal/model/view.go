@@ -2,11 +2,13 @@ package model
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/logs"
+	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/logs/period"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/ui/dashboard"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/ui/styles"
 )
@@ -15,6 +17,11 @@ import (
 func (m Model) View() string {
 	if m.quitting {
 		return "Goodbye!\n"
+	}
+	// Until the terminal reports its size there is nothing to lay out: data
+	// can arrive first, and the cards can't be drawn zero wide.
+	if m.width <= 0 || m.height <= 0 {
+		return "Traefik Log Dashboard CLI\n"
 	}
 
 	var content string
@@ -79,6 +86,12 @@ func (m Model) renderHeader() string {
 		"  ",
 		statusText,
 	)
+	// The period shows once one is chosen with p; every record, the
+	// default, needs no label.
+	if m.period != 0 {
+		headerLeft = lipgloss.JoinHorizontal(lipgloss.Left, headerLeft, "  ",
+			styles.MutedStyle.Render("Period: "+period.Presets[m.period].Name))
+	}
 
 	headerRight := lastUpdate
 
@@ -144,13 +157,21 @@ func (m Model) renderAccessLogs() string {
 			style = styles.SelectedStyle
 		}
 
+		// A record with no status or no duration shows a dash, not 0.
+		status, duration := strconv.Itoa(log.DownstreamStatus), fmt.Sprintf("%dms", log.Duration/1000000)
+		if log.StatusMissing {
+			status = "-"
+		}
+		if log.DurationMissing {
+			duration = "-"
+		}
 		line := fmt.Sprintf(
-			"%s %s %s %d %dms",
+			"%s %s %s %s %s",
 			log.RequestMethod,
 			truncate(log.RequestPath, 40),
 			log.ClientHost,
-			log.DownstreamStatus,
-			log.Duration/1000000,
+			status,
+			duration,
 		)
 
 		sb.WriteString(style.Render(line))
@@ -219,43 +240,30 @@ func max(a, b int) int {
 	return b
 }
 
-func formatErrorLogLine(logEntry logs.TraefikLog, width int) string {
+// formatErrorLogLine renders one of Traefik's own log records: time, level,
+// the component that logged it and the message, fitted to width.
+func formatErrorLogLine(rec logs.ErrorRecord, width int) string {
 	timestamp := "??:??:??"
-	if t, ok := parseTimestamp(logEntry.StartUTC); ok {
-		timestamp = t.Format("15:04:05")
-	} else if t, ok := parseTimestamp(logEntry.StartLocal); ok {
+	if t, ok := parseTimestamp(rec.Time); ok {
 		timestamp = t.Format("15:04:05")
 	}
 
-	status := logEntry.DownstreamStatus
-	if status <= 0 {
-		status = logEntry.OriginStatus
+	level := strings.ToUpper(rec.Level)
+	if level == "" {
+		level = "UNKNOWN"
 	}
 
-	method := logEntry.RequestMethod
-	if method == "" {
-		method = "-"
+	message := strings.Join(strings.Fields(rec.Message), " ")
+	if rec.Source != "" {
+		message = rec.Source + ": " + message
 	}
 
-	path := logEntry.RequestPath
-	if path == "" {
-		path = "/"
+	prefix := fmt.Sprintf("%s %-7s ", timestamp, level)
+	messageWidth := width - len(prefix) - 4
+	if messageWidth < 10 {
+		messageWidth = 10
 	}
-
-	client := logEntry.ClientHost
-	if client == "" {
-		client = "-"
-	}
-
-	prefix := fmt.Sprintf("%s %3d %-7s ", timestamp, status, method)
-	suffix := fmt.Sprintf(" -> %s", client)
-	pathWidth := width - len(prefix) - len(suffix) - 4
-	if pathWidth < 10 {
-		pathWidth = 10
-	}
-	path = truncate(path, pathWidth)
-
-	return prefix + path + suffix
+	return prefix + truncate(message, messageWidth)
 }
 
 func parseTimestamp(raw string) (time.Time, bool) {

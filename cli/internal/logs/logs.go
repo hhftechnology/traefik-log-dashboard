@@ -2,9 +2,7 @@ package logs
 
 import (
 	"context"
-	"encoding/json"
 	"net/url"
-	"strconv"
 )
 
 // Getter fetches one agent route. agentclient.Client implements it: it
@@ -45,6 +43,23 @@ type TraefikLog struct {
 	EntryPointName        string `json:"entryPointName"`
 	RequestReferer        string `json:"request_Referer"`
 	RequestUserAgent      string `json:"request_User_Agent"`
+
+	// ID is the record's identity from the agent (the contract's
+	// AccessLogRecord id); empty for demo and file records.
+	ID string `json:"-"`
+	// DurationMissing and StatusMissing mark a record that carries no
+	// duration or no status, so neither is counted or shown as 0.
+	DurationMissing bool `json:"-"`
+	StatusMissing   bool `json:"-"`
+}
+
+// ErrorRecord is one of Traefik's own log records (the contract's
+// ErrorLogRecord): when, how severe, what and which component.
+type ErrorRecord struct {
+	Time    string // RFC 3339
+	Level   string // debug, info, warn, error, fatal, panic or unknown
+	Message string
+	Source  string // "" when unknown
 }
 
 // SystemStats represents system resource statistics
@@ -75,52 +90,4 @@ type DiskStats struct {
 	Used        uint64  `json:"used"`
 	Free        uint64  `json:"free"`
 	UsedPercent float64 `json:"usedPercent"`
-}
-
-// FetchAccessLogs fetches access logs from the agent. The provided context
-// controls cancellation and deadline propagation for the underlying request.
-func FetchAccessLogs(ctx context.Context, agent Getter, maxLogs int) ([]TraefikLog, error) {
-	return fetchLogs(ctx, agent, "/api/logs/access", maxLogs)
-}
-
-// FetchErrorLogs fetches error logs from the agent. The provided context
-// controls cancellation and deadline propagation for the underlying request.
-func FetchErrorLogs(ctx context.Context, agent Getter, maxLogs int) ([]TraefikLog, error) {
-	return fetchLogs(ctx, agent, "/api/logs/error", maxLogs)
-}
-
-func fetchLogs(ctx context.Context, agent Getter, path string, maxLogs int) ([]TraefikLog, error) {
-	body, err := agent.Get(ctx, path, url.Values{"lines": {strconv.Itoa(maxLogs)}})
-	if err != nil {
-		return nil, err
-	}
-
-	var result struct {
-		Logs []TraefikLog `json:"logs"`
-	}
-	if err := json.Unmarshal(body, &result); err != nil {
-		return nil, err
-	}
-
-	// Logs are already parsed by the backend
-	var logs []TraefikLog
-	logs = append(logs, result.Logs...)
-	return logs, nil
-}
-
-// FetchSystemStats fetches system statistics from the agent. The provided
-// context controls cancellation and deadline propagation for the underlying
-// request.
-func FetchSystemStats(ctx context.Context, agent Getter) (*SystemStats, error) {
-	body, err := agent.Get(ctx, "/api/system/resources", nil)
-	if err != nil {
-		return nil, err
-	}
-
-	var stats SystemStats
-	if err := json.Unmarshal(body, &stats); err != nil {
-		return nil, err
-	}
-
-	return &stats, nil
 }

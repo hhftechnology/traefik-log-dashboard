@@ -47,11 +47,11 @@ func RenderSystemStats(stats *SystemStats, width int) string {
 	var b strings.Builder
 
 	// Header
-	b.WriteString(styles.CardTitleStyle.Width(cardWidth).Render("💻 System Resources"))
+	b.WriteString(styles.CardTitleStyle.Copy().Width(cardWidth).Render("💻 System Resources"))
 	b.WriteString("\n")
 
 	if stats == nil {
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 			styles.MutedStyle.Render("System stats unavailable"),
 		))
 		return b.String()
@@ -60,9 +60,9 @@ func RenderSystemStats(stats *SystemStats, width int) string {
 	// CPU Usage
 	cpuLine := renderResourceLine("CPU", stats.CPU.UsagePercent, contentWidth)
 	cpuDetail := fmt.Sprintf("    %d cores", stats.CPU.Cores)
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(cpuLine))
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(cpuLine))
 	b.WriteString("\n")
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 		styles.MutedStyle.Render(cpuDetail),
 	))
 	b.WriteString("\n")
@@ -74,9 +74,9 @@ func RenderSystemStats(stats *SystemStats, width int) string {
 		formatBytes(stats.Memory.Used),
 		formatBytes(stats.Memory.Total),
 	)
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(memLine))
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(memLine))
 	b.WriteString("\n")
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 		styles.MutedStyle.Render(memDetail),
 	))
 	b.WriteString("\n")
@@ -88,9 +88,9 @@ func RenderSystemStats(stats *SystemStats, width int) string {
 		formatBytes(stats.Disk.Used),
 		formatBytes(stats.Disk.Total),
 	)
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(diskLine))
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(diskLine))
 	b.WriteString("\n")
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 		styles.MutedStyle.Render(diskDetail),
 	))
 	b.WriteString("\n")
@@ -160,11 +160,11 @@ func RenderSystemHealth(stats *SystemStats, width int) string {
 	var b strings.Builder
 
 	// Header
-	b.WriteString(styles.CardTitleStyle.Width(cardWidth).Render("🏥 System Health"))
+	b.WriteString(styles.CardTitleStyle.Copy().Width(cardWidth).Render("🏥 System Health"))
 	b.WriteString("\n")
 
 	if stats == nil {
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 			styles.MutedStyle.Render("Health check unavailable"),
 		))
 		return b.String()
@@ -191,7 +191,7 @@ func RenderSystemHealth(stats *SystemStats, width int) string {
 		statusStyle = styles.ErrorStyle
 	}
 
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 		statusStyle.Render(statusLine),
 	))
 	b.WriteString("\n")
@@ -208,7 +208,7 @@ func RenderSystemHealth(stats *SystemStats, width int) string {
 		diskStatus,
 	)
 
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 		styles.MutedStyle.Render(details),
 	))
 	b.WriteString("\n")
@@ -217,12 +217,12 @@ func RenderSystemHealth(stats *SystemStats, width int) string {
 	if healthScore < 80 {
 		recommendations := getHealthRecommendations(stats)
 		if len(recommendations) > 0 {
-			b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+			b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 				styles.WarningStyle.Render("⚠ Recommendations:"),
 			))
 			b.WriteString("\n")
 			for _, rec := range recommendations {
-				b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+				b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 					styles.MutedStyle.Render("  • " + rec),
 				))
 				b.WriteString("\n")
