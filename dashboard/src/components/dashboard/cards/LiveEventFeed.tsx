@@ -7,6 +7,8 @@ import { Badge } from '@/yads/components/Badge';
 import { httpMethodHue, httpStatusHue } from '@/utils/status-badge';
 import { Table } from '@/yads/components/Table';
 import type { TraefikLog } from '@/utils/types';
+import { useTimeFormat } from '@/hooks/useTimeFormat';
+import { logRowKey, logTimeText } from '@/utils/utils/log-utils';
 
 interface LiveEventFeedProps {
   logs: TraefikLog[];
@@ -14,18 +16,6 @@ interface LiveEventFeedProps {
 }
 
 
-
-function formatTime(dateStr: string): string {
-  try {
-    return new Date(dateStr).toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
-  } catch {
-    return dateStr;
-  }
-}
 
 function formatDuration(ns: number): string {
   if (!ns || ns === 0) return '-';
@@ -37,6 +27,7 @@ function formatDuration(ns: number): string {
 
 function LiveEventFeed({ logs, maxItems = 10 }: LiveEventFeedProps) {
   const recentLogs = logs.slice(0, maxItems);
+  const { formatTime } = useTimeFormat();
 
   return (
     <Card className="hover:shadow-md transition-shadow">
@@ -74,9 +65,9 @@ function LiveEventFeed({ logs, maxItems = 10 }: LiveEventFeedProps) {
             </Table.Header>
             <Table.Body>
               {recentLogs.map((log, idx) => (
-                <Table.Row key={`${log.StartLocal || log.StartUTC}-${idx}`} className="text-xs">
+                <Table.Row key={logRowKey(log, idx)} className="text-xs">
                   <Table.Cell className="text-muted-foreground tabular-nums py-2">
-                    {formatTime(log.StartLocal || log.StartUTC)}
+                    {logTimeText(formatTime, log)}
                   </Table.Cell>
                   <Table.Cell className="py-2">
                     <Badge color={httpMethodHue(log.RequestMethod)} className="text-[10px] px-1.5 py-0">

@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { AlertCircle, Clock } from 'lucide-react';
 import { type ColumnDef } from '@tanstack/react-table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
@@ -8,8 +8,13 @@ import { Badge } from '@/yads/components/Badge';
 import { httpMethodHue, httpStatusHue, variantHue } from '@/utils/status-badge';
 import { DataTable } from '@/components/dashboard/cards/DataTable';
 import LogDetailSheet from '@/components/dashboard/cards/LogDetailSheet';
+import StreamStatusBar from '@/components/dashboard/cards/StreamStatusBar';
 import { TraefikLog, ErrorLog } from '@/utils/types';
-import { formatNumber } from '@/utils/utils';
+import { useTimeFormat } from '@/hooks/useTimeFormat';
+import { useOptionalLogContext } from '@/utils/contexts/LogContext';
+import { formatTime as formatTimeWith, NO_TIME } from '@/utils/time-format';
+import { hourCycleFor } from '@/utils/stores/preferences-store';
+import { logTimeText, UNKNOWN_TIME } from '@/utils/utils/log-utils';
 
 interface LogsSectionProps {
   logs: TraefikLog[];
@@ -26,23 +31,23 @@ function formatDuration(ns: number): string {
   return `${(ns / 1000000000).toFixed(2)}s`;
 }
 
-function formatTime(dateStr: string): string {
-  try {
-    return new Date(dateStr).toLocaleTimeString();
-  } catch {
-    return dateStr;
-  }
+type TimeText = (value: string) => string;
+
+/** Sorts by the time itself; a missing or unreadable time sorts as the oldest. */
+function timeValue(row: TraefikLog): number {
+  const ms = new Date(row.StartUTC || row.StartLocal).getTime();
+  return Number.isNaN(ms) ? -Infinity : ms;
 }
 
-const columns: ColumnDef<TraefikLog, unknown>[] = [
+const columnsFor = (formatTime: TimeText): ColumnDef<TraefikLog, unknown>[] => [
   {
-    accessorFn: (row) => row.StartLocal || row.StartUTC,
+    accessorFn: timeValue,
     id: 'time',
     header: 'Time',
     size: 90,
-    cell: ({ getValue }) => (
+    cell: ({ row }) => (
       <span className="text-xs text-muted-foreground tabular-nums">
-        {formatTime(getValue() as string)}
+        {logTimeText(formatTime, row.original)}
       </span>
     ),
   },
@@ -170,6 +175,14 @@ const defaultHiddenColumns = {
 
 function LogsSection({ logs, errors }: LogsSectionProps) {
   const [selectedLog, setSelectedLog] = useState<TraefikLog | null>(null);
+  const stream = useOptionalLogContext();
+  const { choice } = useTimeFormat();
+  const formatTime = useMemo<TimeText>(() => (value) => formatTimeWith(value, { hourCycle: hourCycleFor(choice) }), [choice]);
+  const columns = useMemo(() => columnsFor(formatTime), [formatTime]);
+  const errorTime = (value: string) => {
+    const text = formatTime(value);
+    return text === NO_TIME ? UNKNOWN_TIME : text;
+  };
 
   return (
     <div className="space-y-6">
@@ -201,7 +214,7 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
                       </Badge>
                       <span className="text-[10px] text-muted-foreground flex items-center gap-1">
                         <Clock className="h-2.5 w-2.5" />
-                        {formatTime(error.timestamp)}
+                        {errorTime(error.timestamp)}
                       </span>
                     </div>
                     <p className="text-xs font-mono text-foreground truncate">{error.message}</p>
@@ -218,19 +231,10 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <div className="flex items-center gap-3">
             <CardTitle className="text-sm font-semibold uppercase tracking-wide">Recent Logs</CardTitle>
-            <Badge color="neutral" className="text-xs tabular-nums">
-              {formatNumber(logs.length)} entries
-            </Badge>
-            <div className="flex items-center gap-1.5">
-              <div className="relative">
-                <div className="w-2 h-2 bg-success rounded-full" />
-                <div className="absolute inset-0 w-2 h-2 bg-success rounded-full animate-ping opacity-75" />
-              </div>
-              <span className="text-xs font-medium text-success">Live</span>
-            </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
+          <StreamStatusBar stream={stream} shown={logs.length} />
           <DataTable
             columns={columns}
             data={logs}
