@@ -48,12 +48,15 @@ export function DashboardHeader({
   const { formatTime } = useTimeFormat();
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-surface-border px-4">
-      <h1 className="truncate text-base font-semibold text-content-emphasized">{title}</h1>
+    <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-surface-border px-4 py-2">
+      <h1 className="min-w-16 truncate text-base font-semibold text-content-emphasized">{title}</h1>
 
-      <div className="ml-auto flex items-center gap-2">
+      {/* The controls wrap onto a second line on narrow screens rather than
+          run past the edge, so the agent picker, theme and account menu stay
+          reachable at any width. */}
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {showControls && (
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             {/* Connection Status */}
             <div className="flex items-center gap-2">
               {connected ? (
@@ -78,7 +81,7 @@ export function DashboardHeader({
 
             {/* Logs Count */}
             {logsCount !== undefined && logsCount > 0 && (
-              <Badge color="neutral" className="hidden sm:flex">
+              <Badge color="neutral" className="hidden 2xl:flex">
                 {logsCount.toLocaleString()} logs
               </Badge>
             )}
@@ -91,7 +94,7 @@ export function DashboardHeader({
 
             {/* Last Update */}
             {lastUpdate && (
-              <span className="text-xs text-content-subtle hidden lg:flex items-center gap-1">
+              <span className="text-xs text-content-subtle hidden 2xl:flex items-center gap-1">
                 <RefreshCw className="h-3 w-3" />
                 {formatTime(lastUpdate)}
               </span>
@@ -106,7 +109,7 @@ export function DashboardHeader({
                 aria-label="Load recent"
                 title="Load recent logs (reset position and fetch tail)"
               >
-                <span className="hidden lg:inline">Load recent</span>
+                <span className="hidden 2xl:inline">Load recent</span>
               </Button>
             )}
 
@@ -130,23 +133,21 @@ export function DashboardHeader({
                 aria-label={hideInternalTraffic ? 'Internal Hidden' : 'Hide Internal'}
                 title={hideInternalTraffic ? 'Showing only non-internal traffic' : 'Hide dashboard and agent internal traffic'}
               >
-                <span className="hidden lg:inline">
+                <span className="hidden 2xl:inline">
                   {hideInternalTraffic ? 'Internal Hidden' : 'Hide Internal'}
                 </span>
               </Button>
             )}
 
             <Divider orientation="vertical" />
-          </>
+          </div>
         )}
 
-        {/* Agent Selector */}
-        <AgentSelector />
-
-        {/* Theme Toggle */}
-        <ThemeControl theme={resolvedTheme} onThemeChange={setTheme} />
-
-        <AccountMenu />
+        <div className="flex shrink-0 items-center gap-2">
+          <AgentSelector />
+          <ThemeControl theme={resolvedTheme} onThemeChange={setTheme} />
+          <AccountMenu />
+        </div>
       </div>
     </header>
   );
