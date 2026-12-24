@@ -107,7 +107,7 @@ app.get('*', (_req, res) => {
         res.sendFile(indexPath);
     }
     else {
-        res.status(404).send('Dashboard not built. Run npm run build first.');
+        res.status(404).send('Dashboard not built. Run pnpm run build first.');
     }
 });
 // --- Start ---
