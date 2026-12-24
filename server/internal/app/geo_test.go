@@ -63,9 +63,9 @@ func TestStartSendsNoGeoIPRequest(t *testing.T) {
 		t.Errorf("request at start: %s", r.URL.Path)
 	}))
 	t.Cleanup(srv.Close)
-	const key = "tld-test-key-5ECRET-0002"
+	const canary = "tld-test-canary-0002" // stands in for an API key
 	keyFile := filepath.Join(t.TempDir(), "ip2location.key")
-	if err := os.WriteFile(keyFile, []byte(key+" "+key+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(keyFile, []byte(canary+" "+canary+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
@@ -85,7 +85,7 @@ func TestStartSendsNoGeoIPRequest(t *testing.T) {
 	if len(st.Providers) != 2 || !strings.HasPrefix(st.Providers[0].Name, "ipwhois@") || !strings.HasPrefix(st.Providers[1].Name, "internetdata@") {
 		t.Fatalf("providers = %+v, want ipwhois and internetdata (the key file has two words)", st.Providers)
 	}
-	if strings.Contains(logs.String(), key) || !strings.Contains(logs.String(), "key file could not be read") {
+	if strings.Contains(logs.String(), canary) || !strings.Contains(logs.String(), "key file could not be read") {
 		t.Fatalf("logs = %s", logs.String())
 	}
 }

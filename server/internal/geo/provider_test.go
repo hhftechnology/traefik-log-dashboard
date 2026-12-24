@@ -341,13 +341,13 @@ func TestAllProvidersInCooldownReturnsFast(t *testing.T) {
 // never appears in logs, status or errors, even when the provider echoes
 // it back.
 func TestIP2LocationKeyNeverShown(t *testing.T) {
-	const key = "tld-test-key-5ECRET-0001"
-	s := newStub(t, reply{status: 401, body: `{"error":{"error_code":10001,"error_message":"Invalid key ` + key + `"}}`},
-		reply{status: 500, body: key}, reply{status: 200, body: key})
+	const canary = "tld-test-canary-0001" // stands in for an API key
+	s := newStub(t, reply{status: 401, body: `{"error":{"error_code":10001,"error_message":"Invalid key ` + canary + `"}}`},
+		reply{status: 500, body: canary}, reply{status: 200, body: canary})
 	var logs bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	clock := newClock()
-	c := chain(clock, log, provider(t, geo.KindIP2Location, s.srv.URL, key))
+	c := chain(clock, log, provider(t, geo.KindIP2Location, s.srv.URL, canary))
 	var out []string
 	for range 3 {
 		_, _, err := c.Lookup(context.Background(), publicV4)
@@ -356,11 +356,11 @@ func TestIP2LocationKeyNeverShown(t *testing.T) {
 	}
 	out = append(out, fmt.Sprintf("%+v %#v", c.Status(), c.Status()), logs.String())
 	for _, o := range out {
-		if strings.Contains(o, key) {
+		if strings.Contains(o, canary) {
 			t.Fatalf("the key leaked: %s", o)
 		}
 	}
-	if s.count.Load() != 3 || s.requests[0].URL.Query().Get("key") != key || s.requests[0].URL.Query().Get("ip") != publicV4.String() {
+	if s.count.Load() != 3 || s.requests[0].URL.Query().Get("key") != canary || s.requests[0].URL.Query().Get("ip") != publicV4.String() {
 		t.Fatalf("keyed requests = %d %v", s.count.Load(), s.requests[0].URL.Query().Has("key"))
 	}
 	// Keyless mode sends no key parameter at all.
