@@ -1,64 +1,59 @@
+// The selected agent's host resources from the v1 system operation
+// (getAgentSystem), read every 15 seconds while the tab is visible. The
+// states the system section shows come from here: loading, the answer
+// (which may say monitoring is disabled, #183), or a typed error (denied,
+// agent unreachable).
 import { useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
-import { apiClient } from '@/utils/api-client';
-import { useTabVisibility } from './useTabVisibility';
-import { SystemStatsResponse } from '@/utils/types';
+import { api, ApiError, type Schemas } from '@/api/client';
 import { useAgents } from '@/utils/contexts/AgentContext';
+import { useTabVisibility } from './useTabVisibility';
 
-export function useSystemStats(demoMode: boolean) {
-  const [systemStats, setSystemStats] = useState<SystemStatsResponse | undefined>(undefined);
+export type AgentSystem = Schemas['AgentSystem'];
+
+export interface SystemStatsState {
+  agentId: string | null;
+  data: AgentSystem | null;
+  error: ApiError | null;
+  loading: boolean;
+}
+
+export const SYSTEM_REFRESH_MS = 15_000;
+
+export function useSystemStats(demoMode: boolean): SystemStatsState {
   const { selectedAgent } = useAgents();
-  
-  // REDUNDANCY FIX: Use shared visibility hook
+  const agentId = demoMode ? null : (selectedAgent?.id ?? null);
   const isTabVisible = useTabVisibility();
+  const [state, setState] = useState<SystemStatsState>({ agentId: null, data: null, error: null, loading: false });
 
-  // eslint-disable-next-line no-restricted-syntax
+  // eslint-disable-next-line no-restricted-syntax -- polls per agent and stops when the tab is hidden
   useEffect(() => {
-    let isMounted = true;
-    const abortController = new AbortController();
+    if (!agentId || !isTabVisible) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
-    async function fetchSystemStats() {
-      // PERFORMANCE FIX: Don't fetch when demo mode or tab not visible
-      if (demoMode || !isTabVisible) return;
-      if (!selectedAgent?.id) {
-        setSystemStats(undefined);
-        return;
-      }
-
+    const read = async () => {
       try {
-        const data = await apiClient.getSystemResources({
-          agentId: selectedAgent.id,
-          signal: abortController.signal,
+        const data = await api<AgentSystem>('GET', `/agents/${encodeURIComponent(agentId)}/system`, undefined, {
+          signal: controller.signal,
         });
-        if (!isMounted) return;
-
-        // Treat disabled monitoring as a non-error terminal state
-        if (data && typeof data === 'object' && 'status' in data && (data as { status?: string }).status === 'disabled') {
-          setSystemStats(data);
-          return;
-        }
-
-        setSystemStats(data);
+        setState({ agentId, data, error: null, loading: false });
       } catch (error) {
-        // Don't log abort errors as they're expected
-        if (error instanceof Error && error.name === 'AbortError') {
-          return;
-        }
-        if (isMounted) {
-          console.error('Failed to fetch system stats:', error);
-        }
+        if (controller.signal.aborted) return;
+        const apiError = error instanceof ApiError ? error : new ApiError(0, null);
+        setState((previous) => ({ agentId, data: previous.agentId === agentId ? previous.data : null, error: apiError, loading: false }));
+        // Denied and unknown agents do not change by asking again.
+        if (apiError.status === 401 || apiError.status === 403 || apiError.status === 404) return;
       }
-    }
-
-    fetchSystemStats();
-    // PERFORMANCE FIX: Increased from 5s to 15s to reduce CPU load
-    const interval = setInterval(fetchSystemStats, 15000);
-
-    return () => {
-      isMounted = false;
-      abortController.abort();
-      clearInterval(interval);
+      if (!controller.signal.aborted) timer = setTimeout(read, SYSTEM_REFRESH_MS);
     };
-  }, [demoMode, isTabVisible, selectedAgent?.id]);
 
-  return systemStats;
+    void read();
+    return () => {
+      controller.abort();
+      if (timer) clearTimeout(timer);
+    };
+  }, [agentId, isTabVisible]);
+
+  // Another agent's answer is never shown for this one.
+  return state.agentId === agentId ? state : { agentId, data: null, error: null, loading: agentId !== null };
 }
