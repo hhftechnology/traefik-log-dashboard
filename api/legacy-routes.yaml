@@ -1412,6 +1412,8 @@ routes:
       durable outbox replaces it (T13.2, T13.3); the in-browser alert engine
       (localStorage rules) is retired with it.
     decision: B3 (provisional)
+    match: manual
+    manual_reason: Removed from the agent's route table by T13.3; TestAgentNotifyRouteRemoved checks it answers 404. The dashboard server sends notifications itself (POST /api/v1/notifications/destinations/{destinationId}/test and the delivery outbox).
 
 # Routes the v3 documentation names that no v3 code declares. They are not
 # routes, so they get no entry above; each points at its v1 operation.
