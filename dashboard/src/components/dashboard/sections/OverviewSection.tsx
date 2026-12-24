@@ -1,113 +1,185 @@
 'use client';
 
+// Overview: totals, error rate, latency, bytes and active services for the
+// selected range, read from the server's summaries (#188, #223). A figure
+// the server doesn't know is shown as missing, never as zero, and a range
+// that isn't fully summarized carries an "Incomplete" marker.
 import { memo, useMemo } from 'react';
-import { Activity, Clock, Server, TrendingUp } from 'lucide-react';
+import { Activity, AlertTriangle, Clock, HardDrive, Server } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
-import { DashboardMetrics } from '@/utils/types';
-import { formatNumber } from '@/utils/utils';
+import type { TraefikLog } from '@/utils/types';
+import { formatBytes, formatNumber } from '@/utils/utils';
 import TimeSeriesChart from '@/components/charts/TimeSeriesChart';
 import KpiCard from '@/components/dashboard/cards/KpiCard';
 import StatusCodeChart from '@/components/dashboard/cards/StatusCodeChart';
 import ResponseTimeGauge from '@/components/dashboard/cards/ResponseTimeGauge';
-import ActiveSignals from '@/components/dashboard/cards/ActiveSignals';
+import ActiveSignals, { deriveSignals } from '@/components/dashboard/cards/ActiveSignals';
+import HealthBar from '@/components/dashboard/cards/HealthBar';
 import LiveEventFeed from '@/components/dashboard/cards/LiveEventFeed';
+import TimeRangeControl from '@/components/dashboard/TimeRangeControl';
+import SummaryStatus from '@/components/dashboard/SummaryStatus';
+import type { SummaryData, SummarySectionProps } from '@/hooks/useSummaries';
+import { distinctLabel, topN } from '@/utils/top-n';
+import { errorRate, requestRate, statusGroups } from '@/utils/summary-figures';
 
-interface OverviewSectionProps {
-  metrics: DashboardMetrics;
+interface OverviewSectionProps extends SummarySectionProps {
+  /** Records from the live stream, for the live feed only; never counted. */
+  liveLogs?: TraefikLog[];
 }
 
-function OverviewSection({ metrics }: OverviewSectionProps) {
-  const total = metrics.statusCodes.status2xx + metrics.statusCodes.status3xx +
-                metrics.statusCodes.status4xx + metrics.statusCodes.status5xx;
-  const successRate = total > 0 ? ((metrics.statusCodes.status2xx + metrics.statusCodes.status3xx) / total) * 100 : 0;
+function ms(value: number | null): string {
+  return value === null ? '—' : `${Math.round(value)} ms`;
+}
 
-  const sparklineData = useMemo(() =>
-    metrics.timeline.map(p => p.value),
-    [metrics.timeline]
+function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData; topItemsLimit: number; liveLogs: TraefikLog[] }) {
+  const { overview, traffic } = data;
+  const incomplete = overview.interval.complete && traffic.interval.complete ? undefined : ('incomplete' as const);
+  const total = overview.requests.total;
+  const rate = requestRate(data);
+  const errors = errorRate(data);
+  const groups = statusGroups(data);
+  const services = topN(traffic.top.services, topItemsLimit);
+  const signals = useMemo(() => deriveSignals(data), [data]);
+
+  // A bucket with no summary stays null: the chart leaves a gap instead of
+  // drawing a drop to zero.
+  const timeline = useMemo(
+    () => traffic.series.map((bucket) => ({ timestamp: bucket.start, value: bucket.requests })),
+    [traffic.series],
   );
+  const sparkline = timeline.every((p) => p.value !== null) ? timeline.map((p) => p.value as number) : undefined;
+  const unsummarized = traffic.series.filter((bucket) => !bucket.complete).length;
 
-  const responseTimeColor = metrics.responseTime.average < 200 ? 'success' as const
-    : metrics.responseTime.average < 500 ? 'warning' as const
-    : 'destructive' as const;
-
-  const successColor = successRate >= 95 ? 'success' as const
-    : successRate >= 90 ? 'warning' as const
+  const errorColor = errors === null ? 'default' as const : errors < 5 ? 'success' as const : errors < 10 ? 'warning' as const : 'destructive' as const;
+  const latencyColor = overview.latency.p95Ms === null ? 'default' as const
+    : overview.latency.p95Ms < 200 ? 'success' as const
+    : overview.latency.p95Ms < 500 ? 'warning' as const
     : 'destructive' as const;
 
   return (
-    <div className="space-y-6">
-      {/* KPI Cards with sparklines */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <KpiCard
-          title="Total Requests"
-          value={formatNumber(metrics.requests.total)}
-          description={`${metrics.requests.perSecond.toFixed(2)} req/s`}
-          trend={metrics.requests.change}
-          sparklineData={sparklineData}
+          title="Requests"
+          value={total === null ? 'No data' : formatNumber(total)}
+          description={total === null ? 'No summaries cover this range yet' : rate === null ? undefined : `${rate.toFixed(2)} req/s`}
+          sparklineData={sparkline}
           icon={Activity}
           colorVariant="info"
+          marker={incomplete}
         />
         <KpiCard
-          title="Response Time"
-          value={metrics.responseTime.samples > 0 ? `${metrics.responseTime.average.toFixed(0)}ms` : 'N/A'}
-          description={metrics.responseTime.samples > 0
-            ? `P99: ${metrics.responseTime.p99.toFixed(0)}ms`
-            : 'Duration unavailable for current log mix'}
-          trend={metrics.responseTime.change}
+          title="Error rate"
+          value={errors === null ? (total === 0 ? '0%' : 'No data') : `${errors.toFixed(1)}%`}
+          description={
+            overview.requests.errors4xx === null || overview.requests.errors5xx === null
+              ? 'Not known for this range'
+              : `4xx ${formatNumber(overview.requests.errors4xx)} · 5xx ${formatNumber(overview.requests.errors5xx)}`
+          }
+          icon={AlertTriangle}
+          colorVariant={errorColor}
+          marker={incomplete}
+        />
+        <KpiCard
+          title="Latency p95"
+          value={ms(overview.latency.p95Ms)}
+          description={
+            overview.latency.p50Ms === null ? 'No requests with a duration' : `p50 ${ms(overview.latency.p50Ms)} · p99 ${ms(overview.latency.p99Ms)}`
+          }
           icon={Clock}
-          colorVariant={responseTimeColor}
+          colorVariant={latencyColor}
+          marker={incomplete}
         />
         <KpiCard
-          title="Success Rate"
-          value={`${successRate.toFixed(1)}%`}
-          description={`${formatNumber(metrics.statusCodes.status2xx + metrics.statusCodes.status3xx)} successful`}
-          icon={TrendingUp}
-          colorVariant={successColor}
+          title="Bytes sent"
+          value={traffic.totals.sizeBytes === null ? 'Unknown' : formatBytes(traffic.totals.sizeBytes)}
+          description="Response bytes in this range"
+          icon={HardDrive}
+          marker={incomplete}
         />
         <KpiCard
-          title="Active Services"
-          value={metrics.backends.length.toString()}
-          description="Services with traffic"
+          title="Active services"
+          value={distinctLabel(services.distinct)}
+          description="Services with traffic in this range"
           icon={Server}
-          colorVariant="default"
+          marker={services.distinct.exact ? incomplete : 'estimate'}
         />
       </div>
 
-      {/* Timeline Chart + Active Signals */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="hover:shadow-md transition-shadow lg:col-span-2">
+        <Card className="hover:shadow-md transition-shadow lg:col-span-2" role="group" aria-label="Request timeline">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wide">
-              Request Timeline
-            </CardTitle>
+            <CardTitle className="text-sm font-semibold uppercase tracking-wide">Request Timeline</CardTitle>
           </CardHeader>
           <CardContent>
-            <TimeSeriesChart data={metrics.timeline} />
+            <TimeSeriesChart data={timeline} />
+            {unsummarized > 0 && (
+              <p className="pt-2 text-xs text-muted-foreground">
+                {unsummarized} of {traffic.series.length} intervals aren’t fully summarized; gaps have no data, not zero requests.
+              </p>
+            )}
           </CardContent>
         </Card>
-        <ActiveSignals errors={metrics.errors} backends={metrics.backends} />
+        <ActiveSignals signals={signals} />
       </div>
 
-      {/* Status Code Donut + Response Time Gauges */}
+      <HealthBar
+        label="Agents"
+        shareLabel="online"
+        emptyText="No agents selected."
+        segments={[
+          { label: 'Online', count: overview.agents.online, color: 'var(--success)', variant: 'success' },
+          { label: 'Offline', count: overview.agents.offline, color: 'var(--destructive)', variant: 'destructive' },
+          { label: 'Not checked', count: overview.agents.unknown, color: 'var(--muted-foreground)', variant: 'neutral' },
+        ]}
+      />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <StatusCodeChart
-          status2xx={metrics.statusCodes.status2xx}
-          status3xx={metrics.statusCodes.status3xx}
-          status4xx={metrics.statusCodes.status4xx}
-          status5xx={metrics.statusCodes.status5xx}
-          errorRate={metrics.statusCodes.errorRate}
-        />
+        {groups ? (
+          <StatusCodeChart
+            status2xx={groups.status2xx}
+            status3xx={groups.status3xx}
+            status4xx={groups.status4xx}
+            status5xx={groups.status5xx}
+            errorRate={errors ?? 0}
+          />
+        ) : (
+          <Card role="group" aria-label="Status codes">
+            <CardContent className="py-12 text-center text-sm text-muted-foreground">No status codes summarized for this range yet.</CardContent>
+          </Card>
+        )}
         <ResponseTimeGauge
-          average={metrics.responseTime.average}
-          p95={metrics.responseTime.p95}
-          p99={metrics.responseTime.p99}
-          samples={metrics.responseTime.samples}
+          average={overview.latency.averageMs ?? 0}
+          p95={overview.latency.p95Ms ?? 0}
+          p99={overview.latency.p99Ms ?? 0}
+          samples={overview.latency.averageMs === null ? 0 : (total ?? 0)}
         />
       </div>
 
-      {/* Live Event Feed */}
-      <LiveEventFeed logs={metrics.logs} maxItems={12} />
-    </div>
+      {liveLogs.length > 0 && <LiveEventFeed logs={liveLogs} maxItems={12} />}
+    </>
+  );
+}
+
+function OverviewSection({ summary, range, onRangeChange, topItemsLimit, liveLogs = [] }: OverviewSectionProps) {
+  const { data, loading, error, reload } = summary;
+  return (
+    <section className="space-y-6" aria-labelledby="overview-heading">
+      <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <h2 id="overview-heading" className="text-base font-semibold">Overview</h2>
+        <TimeRangeControl
+          value={range}
+          onChange={onRangeChange}
+          interval={data?.overview.interval ?? null}
+          sizeBytes={data ? data.traffic.totals.sizeBytes : undefined}
+        />
+      </header>
+      {data ? (
+        <OverviewFigures data={data} topItemsLimit={topItemsLimit} liveLogs={liveLogs} />
+      ) : (
+        <SummaryStatus loading={loading} error={error} onRetry={reload} />
+      )}
+    </section>
   );
 }
 
