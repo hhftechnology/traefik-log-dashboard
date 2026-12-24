@@ -4,14 +4,16 @@
 // the previous user's agents, records, counts or settings.
 //
 // The theme choice and the YADS preferences stay: they are this browser's,
-// not the account's.
+// not the account's. Display preferences stay too: they are kept per user
+// id, so the next user gets their own.
 import { agentStore } from './agent-store';
 import { logStore } from './log-store';
 import { clearAllLogCaches } from './log-persistence';
 import { THEME_STORAGE_KEY } from './theme-store';
+import { PREFERENCES_STORAGE_KEY } from './preferences-store';
 
 /** Browser storage keys that belong to the browser, not to a user. */
-const KEEP_KEYS = new Set([THEME_STORAGE_KEY]);
+const KEEP_KEYS = new Set([THEME_STORAGE_KEY, PREFERENCES_STORAGE_KEY]);
 
 function isAppKey(key: string): boolean {
   return key.startsWith('tld') || key.startsWith('traefik-');

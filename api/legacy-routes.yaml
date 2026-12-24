@@ -1460,16 +1460,19 @@ not_calls:
   - file: dashboard/src/api/client.ts
     literal: /api/v1:param
     why: the v1 client's URL builder (base path + /api/v1 + operation path); the operations it calls are v1 contract operations, not legacy routes
-  - file: dashboard/src/utils/contexts/ConfigContext.tsx
+  - file: dashboard/src/utils/config/runtime-config.ts
+    literal: /api/v1
+    why: default internal-noise path prefix list (DASHBOARD_INTERNAL_NOISE_PATH_PREFIXES, the dashboard's own defaults), used to hide the dashboard's own traffic
+  - file: dashboard/src/utils/config/runtime-config.ts
     literal: /api/system/resources
-    why: default internal-noise path prefix list (DASHBOARD_INTERNAL_NOISE_PATH_PREFIXES), used to hide the dashboard's own traffic
-  - file: dashboard/src/utils/contexts/ConfigContext.tsx
+    why: internal-noise path prefix
+  - file: dashboard/src/utils/config/runtime-config.ts
     literal: /api/logs/status
     why: internal-noise path prefix
-  - file: dashboard/src/utils/contexts/ConfigContext.tsx
+  - file: dashboard/src/utils/config/runtime-config.ts
     literal: /api/location
     why: internal-noise path prefix
-  - file: dashboard/src/utils/contexts/ConfigContext.tsx
+  - file: dashboard/src/utils/config/runtime-config.ts
     literal: /api/dashboard/agents/check-status
     why: internal-noise path prefix
 
