@@ -201,6 +201,17 @@ func (h *Handler) HandleStreamLogs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// The live boundary is fixed before the stream answers, so every
+	// record written after a client sees the answer is live, not lost
+	// behind a boundary taken a moment later.
+	var plan *tailPlan
+	if len(resume) == 0 {
+		tailN := utils.GetQueryParamIntBounded(r, "tail", h.config.HistoryTailRecords, 0, logs.MaxHistoryTailRecords)
+		plan = s.planTail(paths, tailN)
+		defer plan.close()
+		resume = plan.resume
+	}
+
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
@@ -219,10 +230,9 @@ func (h *Handler) HandleStreamLogs(w http.ResponseWriter, r *http.Request) {
 		s.event("gap", "", gapEventV1{Reason: "cursor_expired"})
 	}
 	var tail []tailDone
-	if len(resume) == 0 {
-		tailN := utils.GetQueryParamIntBounded(r, "tail", h.config.HistoryTailRecords, 0, logs.MaxHistoryTailRecords)
+	if plan != nil {
 		var err error
-		if resume, tail, err = s.sendTail(ctx, paths, tailN); err != nil {
+		if tail, err = s.sendTail(ctx, plan); err != nil {
 			if s.writeErr == nil && ctx.Err() == nil {
 				s.fail(err)
 			}
@@ -436,30 +446,42 @@ func (s *streamSession) logLine(src logs.RecordSource, l logs.Line, historical b
 	})
 }
 
-// sendTail records each file's live boundary, then sends the records before
-// it as historical. Every historical frame carries the cursor of the
-// boundaries, so a client that reconnects mid-tail never gets an old record
-// again as a live one. It returns where live reading starts.
-func (s *streamSession) sendTail(ctx context.Context, paths []string, n int) ([]logs.ResumePoint, []tailDone, error) {
-	var windows []*logs.TailWindow
-	defer func() {
-		for _, w := range windows {
-			_ = w.Close()
-		}
-	}()
-	var resume []logs.ResumePoint
-	for _, p := range paths {
-		win, err := logs.PlanTail(p, n, 0)
+// tailPlan is each followed file's live boundary, taken before the stream
+// answers, with the history before it.
+type tailPlan struct {
+	windows []*logs.TailWindow
+	resume  []logs.ResumePoint
+}
+
+func (p *tailPlan) close() {
+	for _, w := range p.windows {
+		_ = w.Close()
+	}
+}
+
+// planTail records each file's live boundary and plans up to n records
+// before it. Live reading starts at the boundaries.
+func (s *streamSession) planTail(paths []string, n int) *tailPlan {
+	p := &tailPlan{}
+	for _, path := range paths {
+		win, err := logs.PlanTail(path, n, 0)
 		if err != nil {
 			continue // missing now: followed from its start once it appears
 		}
-		windows = append(windows, win)
-		resume = append(resume, logs.ResumePoint{Source: win.Source, Offset: win.Boundary})
+		p.windows = append(p.windows, win)
+		p.resume = append(p.resume, logs.ResumePoint{Source: win.Source, Offset: win.Boundary})
 		s.setPosition(win.Source, win.Boundary)
 	}
+	return p
+}
+
+// sendTail sends the records before each boundary as historical. Every
+// historical frame carries the cursor of the boundaries, so a client that
+// reconnects mid-tail never gets an old record again as a live one.
+func (s *streamSession) sendTail(ctx context.Context, p *tailPlan) ([]tailDone, error) {
 	id := s.cursor()
-	done := make([]tailDone, len(windows))
-	for i, win := range windows {
+	done := make([]tailDone, len(p.windows))
+	for i, win := range p.windows {
 		done[i] = tailDone{source: win.Source, boundary: win.Boundary}
 		err := win.Each(func(l logs.Line) error {
 			if err := ctx.Err(); err != nil {
@@ -470,10 +492,10 @@ func (s *streamSession) sendTail(ctx context.Context, paths []string, n int) ([]
 			return s.writeErr
 		})
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 	}
-	return resume, done, nil
+	return done, nil
 }
 
 // batch sends one follower batch, then a checkpoint after it. A durable

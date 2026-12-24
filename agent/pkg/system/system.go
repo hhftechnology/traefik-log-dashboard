@@ -53,7 +53,9 @@ type DiskStats struct {
 	UsedPercent float64 `json:"used_percent"`
 }
 
-func MeasureSystem() (SystemInfo, error) {
+// MeasureSystem measures the host for the v3 resources route. The disk
+// block is the filesystem of diskPath ("/" when empty).
+func MeasureSystem(diskPath string) (SystemInfo, error) {
 	uptime, err := getUptime()
 	if err != nil {
 		logger.Log.Printf("Warning: Could not get uptime: %v", err)
@@ -70,7 +72,7 @@ func MeasureSystem() (SystemInfo, error) {
 		return SystemInfo{}, fmt.Errorf("failed to get memory stats: %w", err)
 	}
 
-	diskStats, err := getDiskStats()
+	diskStats, err := getDiskStats(diskPath)
 	if err != nil {
 		return SystemInfo{}, fmt.Errorf("failed to get disk stats: %w", err)
 	}
@@ -331,26 +333,21 @@ func getMemoryStats() (MemoryStats, error) {
 	}, nil
 }
 
-// Updated to report only root (/) filesystem usage for consistent "Disk Usage" metric
-func getDiskStats() (DiskStats, error) {
-	usage, err := disk.Usage("/")
-	if err != nil {
-		logger.Log.Printf("Error getting root disk usage: %v", err)
-		return DiskStats{}, fmt.Errorf("failed to get root disk usage: %w", err)
+// getDiskStats measures the filesystem that holds path. v3 always measured
+// "/", which in a container is the container's own layer, not the disk the
+// logs are on (#99).
+func getDiskStats(path string) (DiskStats, error) {
+	if path == "" {
+		path = "/"
 	}
-
-	// Calculate used percentage
+	usage, err := disk.Usage(path)
+	if err != nil {
+		return DiskStats{}, fmt.Errorf("failed to get disk usage: %w", err)
+	}
 	usedPercent := 0.0
 	if usage.Total > 0 {
 		usedPercent = (float64(usage.Used) / float64(usage.Total)) * 100.0
 	}
-
-	logger.Log.Printf("Root disk stats: total=%.2f GB, used=%.2f GB, free=%.2f GB, percent=%.1f%%",
-		float64(usage.Total)/1024/1024/1024,
-		float64(usage.Used)/1024/1024/1024,
-		float64(usage.Free)/1024/1024/1024,
-		usedPercent)
-
 	return DiskStats{
 		Total:       usage.Total,
 		Used:        usage.Used,

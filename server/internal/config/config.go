@@ -190,6 +190,7 @@ type Config struct {
 	store               StoreSettings
 	retention           RetentionSettings
 	archive             ArchiveSettings
+	geoip               GeoIPSettings
 	ui                  UISettings
 	warnings            []string
 }
@@ -242,6 +243,23 @@ const (
 
 // Archive is the raw archive configuration the environment fixes.
 func (c Config) Archive() ArchiveSettings { return c.archive }
+
+// GeoIPSettings say where client locations come from.
+type GeoIPSettings struct {
+	// Enabled turns location lookups on (DASHBOARD_GEOIP_ENABLED, v3
+	// GEOIP_LOOKUP_ENABLED); on by default, as in v3.
+	Enabled bool
+	// LocalDBPath is a local, read-only MMDB file (DASHBOARD_GEOIP_LOCAL_DB_PATH,
+	// v3 GEOIP_LOCAL_DB_PATH); "" means none. A missing or bad file is
+	// reported by the GeoIP status and never stops the start.
+	LocalDBPath string
+	// ReloadInterval is how often the file is checked for a replacement
+	// (DASHBOARD_GEOIP_RELOAD_INTERVAL), one minute by default.
+	ReloadInterval time.Duration
+}
+
+// GeoIP is the location lookup configuration.
+func (c Config) GeoIP() GeoIPSettings { return c.geoip }
 
 // ListenAddr is the host:port the server binds, ":3000" by default.
 func (c Config) ListenAddr() string { return c.listenAddr }
@@ -959,6 +977,11 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		store:               l.storeSettings(),
 		retention:           l.retention(),
 		archive:             l.archive(),
+		geoip: GeoIPSettings{
+			Enabled:        l.boolean(true, "DASHBOARD_GEOIP_ENABLED", "GEOIP_LOOKUP_ENABLED"),
+			LocalDBPath:    l.str("", "DASHBOARD_GEOIP_LOCAL_DB_PATH", "GEOIP_LOCAL_DB_PATH"),
+			ReloadInterval: l.duration(time.Minute, 10*time.Second, 24*time.Hour, "DASHBOARD_GEOIP_RELOAD_INTERVAL"),
+		},
 		ui: UISettings{
 			BasePath:                     base,
 			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),

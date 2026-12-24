@@ -25,13 +25,19 @@ import (
 
 // registerRoutes sets the scope each route needs. A credential with only
 // read can't open a stream or reach the host's system data.
+//
+// The v1 routes are the ones the dashboard calls (T11.5); each is a typed
+// operation, not a passthrough. The v3 routes stay for v3 dashboards until
+// the Express server is retired (T24.4). v3's /stream and /resources aliases
+// had no caller and are gone (B3, provisional).
 func registerRoutes(mux *http.ServeMux, chain middleware.Middleware, handler *routes.Handler, authenticator *auth.Authenticator) {
 	read := func(h http.HandlerFunc) http.HandlerFunc { return authenticator.Require(auth.ScopeRead, h) }
 	stream := func(h http.HandlerFunc) http.HandlerFunc { return authenticator.Require(auth.ScopeStream, h) }
 	system := func(h http.HandlerFunc) http.HandlerFunc { return authenticator.Require(auth.ScopeSystem, h) }
 
-	// Health check endpoint (no auth required; T11.3 owns health).
-	mux.HandleFunc("/api/logs/status", middleware.Apply(chain, handler.HandleStatus))
+	// v3 status: anyone gets {"status":"ok"}; a credential with the system
+	// scope also gets the paths and counters.
+	mux.HandleFunc("/api/logs/status", middleware.Apply(chain, authenticator.Optional(handler.HandleStatus)))
 
 	// Log reads.
 	mux.HandleFunc("/api/logs/access", middleware.Apply(chain, read(handler.HandleAccessLogs)))
@@ -43,16 +49,21 @@ func registerRoutes(mux *http.ServeMux, chain middleware.Middleware, handler *ro
 	// v1 log stream with a historical tail and typed events (T06.3, T10.5).
 	// Only the dashboard calls it.
 	mux.HandleFunc("/api/v1/logs/stream", middleware.Apply(chain, stream(handler.HandleStreamLogs)))
-	// Legacy aliases kept for backwards compatibility with older clients.
-	mux.HandleFunc("/stream", middleware.Apply(chain, stream(handler.HandleStreamAccessLogs)))
 
 	// System endpoints.
 	mux.HandleFunc("/api/system/logs", middleware.Apply(chain, system(handler.HandleSystemLogs)))
 	mux.HandleFunc("/api/system/resources", middleware.Apply(chain, system(handler.HandleSystemResources)))
-	// Legacy aliases kept for backwards compatibility with older clients.
-	mux.HandleFunc("/resources", middleware.Apply(chain, system(handler.HandleSystemResources)))
 	// Notification proxy: browsers can't POST to Discord/Telegram directly.
+	// Retired with server-side delivery (T13.3).
 	mux.HandleFunc("/api/notify", middleware.Apply(chain, system(handler.HandleNotify)))
+
+	// v1 operations the dashboard forwards to (T11.5).
+	mux.HandleFunc("GET /api/v1/status", middleware.Apply(chain, authenticator.RequireAny(handler.HandleV1Status)))
+	mux.HandleFunc("GET /api/v1/system", middleware.Apply(chain, system(handler.HandleV1System)))
+	mux.HandleFunc("GET /api/v1/logs/access", middleware.Apply(chain, read(handler.HandleV1AccessLogs)))
+	mux.HandleFunc("GET /api/v1/logs/error", middleware.Apply(chain, read(handler.HandleV1ErrorLogs)))
+	mux.HandleFunc("GET /api/v1/log-files", middleware.Apply(chain, system(handler.HandleV1LogFiles)))
+	mux.HandleFunc("GET /api/v1/log-files/{fileName}", middleware.Apply(chain, read(handler.HandleV1LogFile)))
 }
 
 // healthLivePath is the agent's liveness route: no token, outside the rate

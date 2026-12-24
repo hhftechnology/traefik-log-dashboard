@@ -69,6 +69,13 @@ IP-location inference can be set up quickly, utilising <a href="https://www.maxm
 
 By default, system monitoring is disabled. To enable it, set the `TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING` environment variable to `true`, or with the `--system-monitoring` command line argument.
 
+Disk usage is measured for the paths in `TRAEFIK_LOG_DASHBOARD_DISK_PATHS`
+(comma-separated absolute paths, at most 16). By default these are the access
+log directory and the agent's state directory: in a container `/` is the
+container's own layer, not the disk the logs are on. Each path is reported
+with the mount it is on. With monitoring off the report still answers `200`,
+with `monitoring: "disabled"` and no values.
+
 ### Authentication
 
 The agent needs a credential: without one it does not start. Since v4 an
@@ -89,9 +96,9 @@ empty `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN` no longer turns authentication off.
   cli         read                <...>
   ```
 
-  Scopes: `read` (access and error logs, single lines), `stream` (the log
-  streams, which the dashboard uses) and `system` (system logs and resources,
-  the notification relay). Give the CLI its own `read` credential so it can
+  Scopes: `read` (access and error logs, single files), `stream` (the log
+  streams, which the dashboard uses) and `system` (the file list, system
+  resources, the notification relay, and host paths in the status). Give the CLI its own `read` credential so it can
   be revoked alone.
 - `TRAEFIK_LOG_DASHBOARD_AUTH_DISABLED=true` runs without authentication on
   purpose, with a warning at every start. It can't be combined with a token.
@@ -101,7 +108,26 @@ Callers send the secret in `Authorization: Bearer <secret>` or in
 proxy in front of the agent; a Basic header is never taken as an agent
 credential. Two different secrets in the two headers are refused. Refusals
 are JSON: `{"error": "unauthorized" | "forbidden" | "token_conflict",
-"message": "..."}`. `/api/logs/status` needs no credential.
+"message": "..."}`. `/api/logs/status` needs no credential, but without one
+holding the `system` scope it answers only `{"status":"ok"}`.
+
+### Routes the dashboard calls
+
+The v4 dashboard reads an agent only through these routes, each a typed
+operation with its own scope; it never passes a path through.
+
+| Route | Scope | What it serves |
+| --- | --- | --- |
+| `GET /api/v1/status` | any | status, each source's state; paths and parser counters with `system` |
+| `GET /api/v1/logs/stream` | stream | the log stream |
+| `GET /api/v1/logs/access` | read | access records, newest first, by cursor |
+| `GET /api/v1/logs/error` | read | Traefik's own log, newest first, by cursor |
+| `GET /api/v1/log-files` | system | log file names, sizes and times |
+| `GET /api/v1/log-files/{fileName}` | read | records of one listed file |
+| `GET /api/v1/system` | system | CPU, memory and the disk paths |
+
+v3's `/stream` and `/resources` aliases are gone; the v3 routes under
+`/api/logs` and `/api/system` stay for v3 dashboards.
 
 ### Behind a reverse proxy
 

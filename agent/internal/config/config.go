@@ -48,6 +48,11 @@ type Config struct {
 	// System monitoring
 	SystemMonitoring bool
 	MonitorInterval  int
+	// DiskPaths are the paths whose filesystems the system report measures
+	// (TRAEFIK_LOG_DASHBOARD_DISK_PATHS, comma-separated absolute paths).
+	// Empty means the default: the access log directory and StateDir (#99;
+	// v3 measured "/", which in a container is not the host's log disk).
+	DiskPaths []string
 
 	// Log parsing
 	LogFormat string
@@ -149,6 +154,7 @@ func Load() *Config {
 		TrustedProxies:          trusted,
 		SystemMonitoring:        getEnvBool("TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING", true),
 		MonitorInterval:         getEnvInt("TRAEFIK_LOG_DASHBOARD_MONITOR_INTERVAL", 2000),
+		DiskPaths:               logs.SplitPaths(os.Getenv(DiskPathsVar)),
 		LogFormat:               getEnv("TRAEFIK_LOG_DASHBOARD_LOG_FORMAT", "json"),
 		StreamBatchLines:        getEnvInt("TRAEFIK_LOG_DASHBOARD_STREAM_BATCH_LINES", 400),
 		StreamFlushIntervalMS:   getEnvInt("TRAEFIK_LOG_DASHBOARD_STREAM_FLUSH_INTERVAL_MS", 500),
@@ -252,6 +258,46 @@ func getEnvIntChecked(key string, defaultValue int, invalid *[]string) int {
 // comma-separated list.
 func (c *Config) AccessPaths() []string { return logs.SplitPaths(c.AccessPath) }
 
+// ErrorPaths returns the error log files and directories of ErrorPath.
+func (c *Config) ErrorPaths() []string { return logs.SplitPaths(c.ErrorPath) }
+
+// DiskPathsVar names the disk paths setting.
+const DiskPathsVar = "TRAEFIK_LOG_DASHBOARD_DISK_PATHS"
+
+// MaxDiskPaths bounds how many disk paths the system report measures.
+const MaxDiskPaths = 16
+
+// ReportDiskPaths returns the paths the system report measures: DiskPaths
+// when set, else the directory of the first access log path and the state
+// directory, without duplicates.
+func (c *Config) ReportDiskPaths() []string {
+	if len(c.DiskPaths) > 0 {
+		return c.DiskPaths
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(p string) {
+		if p == "" {
+			return
+		}
+		p = filepath.Clean(p)
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	if paths := c.AccessPaths(); len(paths) > 0 {
+		first := paths[0]
+		if fi, err := os.Stat(first); err == nil && fi.IsDir() {
+			add(first)
+		} else {
+			add(filepath.Dir(first))
+		}
+	}
+	add(c.StateDir)
+	return out
+}
+
 // getEnvDuration reads a Go duration such as "1s" or "250ms". A value that
 // does not parse is recorded so Validate can reject it.
 func getEnvDuration(key string, defaultValue time.Duration, invalid *[]string) time.Duration {
@@ -292,6 +338,14 @@ func (c *Config) Validate() error {
 	}
 	if v := os.Getenv("TRAEFIK_LOG_DASHBOARD_STATE_DIR"); v != "" && !filepath.IsAbs(v) {
 		return fmt.Errorf("TRAEFIK_LOG_DASHBOARD_STATE_DIR must be an absolute path, got %q", v)
+	}
+	if len(c.DiskPaths) > MaxDiskPaths {
+		return fmt.Errorf("%s lists %d paths, at most %d are measured", DiskPathsVar, len(c.DiskPaths), MaxDiskPaths)
+	}
+	for _, p := range c.DiskPaths {
+		if !filepath.IsAbs(p) {
+			return fmt.Errorf("%s must list absolute paths, got %q", DiskPathsVar, p)
+		}
 	}
 	if len(c.invalid) > 0 {
 		switch c.invalid[0] {
