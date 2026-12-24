@@ -15,6 +15,7 @@ import (
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/alerts"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/apitime"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/delivery"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -39,11 +40,14 @@ const codeAlertRunInProgress = "alert_run_in_progress"
 // codeCursorExpired answers a cursor whose rule was deleted.
 const codeCursorExpired = "cursor_expired"
 
-// AlertsService is what the alert operations need: the store and the
-// scheduler that measures rules.
+// AlertsService is what the alert operations need: the store, the
+// scheduler that measures rules and the channels that send notifications.
 type AlertsService struct {
 	Store     store.Store
 	Scheduler *alerts.Scheduler
+	// Channels seals destination secrets and sends test messages; nil
+	// leaves the destination operations answering 503.
+	Channels *delivery.Channels
 	// Now returns the current time; nil means time.Now.
 	Now func() time.Time
 }

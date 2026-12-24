@@ -67,6 +67,7 @@ warning.
 | `GET /api/v1/agents/{agentId}/archive/records`, `GET /api/v1/agents/{agentId}/archive/records/export` | search and export of the opt-in raw archive, by grant only; see "Raw archive" |
 | `GET` and `PATCH /api/v1/settings/archive`, `DELETE /api/v1/settings/archive/records?confirm=purge` | the raw archive's settings, state and purge, administrators only; see "Raw archive" |
 | `GET` and `POST /api/v1/alerts/rules`, `GET`, `PATCH` and `DELETE /api/v1/alerts/rules/{ruleId}`, `POST /api/v1/alerts/rules/{ruleId}/test`, `POST /api/v1/alerts/runs`, `GET /api/v1/alerts/runs/{runId}` | alert rules, a rule's test and manual runs; see "Alerts" |
+| `GET` and `POST /api/v1/notifications/destinations`, `GET`, `PATCH` and `DELETE /api/v1/notifications/destinations/{destinationId}`, `POST /api/v1/notifications/destinations/test`, `POST /api/v1/notifications/destinations/{destinationId}/test` | Discord, Telegram and webhook destinations with write-only secrets, and test messages; see "Destinations" |
 | `GET /api/v1/geography/status`, `POST /api/v1/geography/lookup` | the GeoIP database's state, and locations for up to 100 addresses; see "GeoIP" |
 | `GET /api/v1/audit-events` | the audit log, administrators only; see "Audit log" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
@@ -138,7 +139,8 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_GEOIP_CACHE_MAX_ENTRIES` | `GEOIP_LOOKUP_CACHE_MAX_ENTRIES` | `10000` | `100` to `200000`; most addresses cached, the oldest going first |
 | `DASHBOARD_AUDIT_RETENTION` | none | `365d` | `1d` to `3650d`; how long audit events are kept; see "Audit log" |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
-| `DASHBOARD_SECRET_KEY_FILE` | none | `secret.key` in the state directory, generated | absolute path of a file holding the key that encrypts authenticator secrets: base64 of 32 random bytes; see "Authenticator codes" |
+| `DASHBOARD_SECRET_KEY_FILE` | none | `secret.key` in the state directory, generated | absolute path of a file holding the key that encrypts authenticator secrets and notification destination secrets: base64 of 32 random bytes; see "Authenticator codes" |
+| `ALERT_ALLOW_PRIVATE_WEBHOOKS` | none | `false` | `true` lets notifications reach private and local addresses and plain `http` URLs; see "Destinations" |
 | `DASHBOARD_SESSION_IDLE_TIMEOUT` | none | `12h` | 5m to 30 days, at most `DASHBOARD_SESSION_MAX_AGE`; a session not used this long ends |
 | `DASHBOARD_SESSION_MAX_AGE` | none | `720h` (30 days) | 1h to 8760h; a session ends this long after sign-in |
 | `DASHBOARD_COOKIE_SECURE` | none | `auto` | `auto` (Secure over HTTPS, seen on the connection or in `X-Forwarded-Proto`), `always`, `never` |
@@ -719,8 +721,56 @@ notification reaches a destination at most once:
 
 Every attempt is kept with its outcome, a status class and an error with
 URLs and tokens removed; no destination URL, token or payload is kept with
-an attempt or logged. The Discord, Telegram and webhook senders come with
-the channel packet; until then notifications wait in the outbox.
+an attempt or logged.
+
+### Destinations
+
+Notifications go to Discord webhooks, Telegram bots and generic webhooks
+with the request bodies v3 sent, byte for byte: Discord gets an embed from
+`Traefik Log Dashboard` with mentions turned off, Telegram gets
+`*title*` and the message in Markdown with link previews off, and a
+generic webhook gets `title`, `message`, `timestamp` and `metadata` (the
+rule, agent, window and metrics). The message is v3's, written by the
+server; its time is in UTC. A request gets 10 s.
+
+- A destination's webhook URL or bot token is write-only. It is encrypted
+  at rest with AES-256-GCM under the server's secret key (the one
+  `DASHBOARD_SECRET_KEY_FILE` names, or `secret.key` in the state
+  directory), bound to the destination, and never returned: the API shows
+  whether one is set and a redacted target such as
+  `https://discord.com/…/****`. A change that leaves it out keeps it.
+  Without the key, destinations can't be saved and sends wait; while a
+  stored secret is under another key, the optional `destination_secrets`
+  readiness check fails.
+- A webhook URL must be `https://`, with a host and no user name. A
+  Telegram destination takes a bot token and a chat ID; messages go to the
+  bot API's `sendMessage` with the chat in the query.
+- Every connection is checked against the address it really reaches, for
+  each address the host resolves to at that moment, so a name that
+  resolved to a public address when it was saved and to a private one
+  later is still refused. Loopback, private, link-local, unique-local,
+  multicast, unspecified and reserved addresses (`0.0.0.0/8`,
+  `100.64.0.0/10`, `192.0.0.0/24`, `198.18.0.0/15`, `240.0.0.0/4` and the
+  NAT64 prefixes) are refused unless `ALERT_ALLOW_PRIVATE_WEBHOOKS=true`,
+  which also allows `http`. The setting shows as the
+  `alert_private_webhooks_allowed` readiness check. Redirects are never
+  followed, and no proxy from the environment is used.
+- 2xx is delivered; 408, 429, 5xx, timeouts and network errors are tried
+  again, honoring `Retry-After`; a redirect or another 4xx fails at once.
+  A generic webhook gets the outbox item's `Idempotency-Key` header, but a
+  send cut off midway is not sent again, since nothing says the receiver
+  honors it.
+- `POST /api/v1/notifications/destinations/test` (an unsaved destination)
+  and `POST /api/v1/notifications/destinations/{destinationId}/test` send
+  v3's test message through the same checks, need `notifications:write`,
+  are limited to 5 at once and then one every 12 s per user, and store
+  nothing. A failed test answers `200` with `ok: false`, the receiver's
+  status, and an error of `delivery_refused`, `delivery_unreachable`,
+  `delivery_blocked`, `gateway_timeout` or `delivery_unusable`.
+- Slack destinations are not taken yet (`422` on `type`).
+
+The agent's `/api/notify` relay, which sent to any URL a caller gave it, is
+removed.
 
 ## Agent registry
 
@@ -860,6 +910,7 @@ started at the end of the log, the cursor resumes after the whole batch.
 | Database setup and syncing agents from the environment | store, and "Agent registry" |
 | Alerting schema and scheduler | evaluated on the server from summaries, see "Alerts" |
 | `ALERTS_API_KEY` | retired; a set value logs a warning. Changing alerts needs a signed-in user or an API token with `alerts:write` |
+| `ALERT_ALLOW_PRIVATE_WEBHOOKS` | kept, and now enforced on every connection instead of on the URL's text; see "Destinations" |
 | `ALERT_SCHEDULER_INTERVAL_MS`, `ALERT_FETCH_LINES` | retired; a set value logs a warning. Each window is evaluated as it closes, from summaries, never from a log tail |
 | `GEOIP_LOCAL_DB_PATH`, `GEOIP_LOOKUP_ENABLED` | ported, see "GeoIP" |
 | `GEOIP_LOOKUP_CACHE_TTL_MS`, `GEOIP_UNKNOWN_CACHE_TTL_MS`, `GEOIP_LOOKUP_CACHE_MAX_ENTRIES` | ported, see "GeoIP" |

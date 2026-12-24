@@ -29,6 +29,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agents"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/app"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/delivery"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/ingest"
@@ -158,15 +159,20 @@ func run() int {
 		// Summaries older than the retention are pruned in short batches.
 		a.StartPruning(s)
 		a.UseAgents(s)
+		key := loadSecretKey(ctx, cfg.SecretKeyFile(), st.Dir, s, a.RegisterReadiness, log)
 		// Alert rules are evaluated on the server from the summaries, with
 		// or without a browser open; one process at a time holds the lease.
-		a.StartAlerts(s)
+		// The secret key seals notification destination secrets.
+		var secrets delivery.Secrets
+		if key != nil {
+			secrets = key
+		}
+		a.StartAlerts(s, secrets)
 		// The agent operations the dashboard forwards (T11.5) read each
 		// agent's address and token from the registry.
 		a.UseAgentOps(s.Agents())
 		// Audit events older than the retention are pruned too.
 		a.StartAuditLog(s)
-		key := loadSecretKey(ctx, cfg.SecretKeyFile(), st.Dir, s, a.RegisterReadiness, log)
 		accounts, err := identity.NewService(identity.ServiceOptions{
 			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log, Key: key,
 			AgentKnown:    agentKnown(cfg, s),
@@ -197,16 +203,18 @@ func run() int {
 }
 
 // loadSecretKey loads the key that encrypts authenticator secrets and
-// registers the "secret_key" readiness check. With no key file configured
-// the key is generated in the state directory, but only while no secret
-// is stored: a new key would leave stored secrets unreadable. A key that
+// notification destination secrets, and registers the "secret_key"
+// readiness check. With no key file configured the key is generated in
+// the state directory, but only while no secret of either kind is stored:
+// a new key would leave stored secrets unreadable. A key that
 // can't be loaded leaves second factors failing closed, never skipped,
 // and readiness says so. The log never holds the key or its path's
 // contents.
 func loadSecretKey(ctx context.Context, file, stateDir string, s store.Store, register func(string, httpapi.CheckFunc), log *slog.Logger) *identity.SecretKey {
 	stored, err := s.SecondFactors().SecretsNotUnder(ctx, "")
+	sealed, derr := s.Destinations().SecretsNotUnder(ctx, "")
 	key, kerr := identity.LoadSecretKey(identity.SecretKeySource{
-		File: file, StateDir: stateDir, MayGenerate: err == nil && stored == 0,
+		File: file, StateDir: stateDir, MayGenerate: err == nil && derr == nil && stored == 0 && sealed == 0,
 	})
 	if kerr != nil {
 		log.Error("secret key for authenticator codes is not loaded", "err", kerr, "configured_file", file != "")
