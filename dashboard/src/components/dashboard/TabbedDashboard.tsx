@@ -10,6 +10,8 @@ import { useAgentStatus } from '@/hooks/useAgentStatus';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 import { calculateMetrics, getEmptyMetrics } from '@/utils/utils/metric-calculator';
 import { sortLogsByTime } from '@/utils/utils/log-utils';
+import { DEFAULT_RANGE, useSummaries, type SummaryRange } from '@/hooks/useSummaries';
+import { fetchDemoSummaries } from '@/utils/demo-summaries';
 import {
   LayoutDashboard,
   Route,
@@ -86,7 +88,20 @@ export default function TabbedDashboard({
     trendWindowMinutes: config.parserTrendWindowMinutes,
   });
 
-  // Memoize sorted logs
+  // Overview and traffic read the server's summaries for a time range, so
+  // their totals don't depend on how many records the browser holds. The
+  // demo page has no session and reads made-up summaries instead.
+  const [range, setRange] = useState<SummaryRange>(DEFAULT_RANGE);
+  const summary = useSummaries({
+    agentId,
+    range,
+    fetcher: demoMode ? fetchDemoSummaries : undefined,
+    refreshMs: Math.max(config.refreshIntervalMs, 15_000),
+  });
+  const topItemsLimit = Math.max(3, config.trafficTopItemsLimit || 10);
+
+  // Records for the sections that still read the browser's records
+  // (clients, geography, logs) and for the live feed.
   const sortedLogs = useMemo(() => {
     return sortLogsByTime(logs, config.maxLogsDisplay);
   }, [logs]);
@@ -140,13 +155,19 @@ export default function TabbedDashboard({
 
         <Tabs.Panel value="overview" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
-            <OverviewSection metrics={metrics} />
+            <OverviewSection
+              summary={summary}
+              range={range}
+              onRangeChange={setRange}
+              topItemsLimit={topItemsLimit}
+              liveLogs={metrics.logs}
+            />
           </Suspense>
         </Tabs.Panel>
 
         <Tabs.Panel value="traffic" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
-            <TrafficSection metrics={metrics} />
+            <TrafficSection summary={summary} range={range} onRangeChange={setRange} topItemsLimit={topItemsLimit} />
           </Suspense>
         </Tabs.Panel>
 
