@@ -81,6 +81,8 @@ type siteOptions struct {
 	agentHealth func(t *testing.T, s store.Store) httpapi.AgentHealthSource
 	// alerts serves the alert operations from the site's store.
 	alerts bool
+	// agentOps, when set, serves the forwarded agent operations (T11.5).
+	agentOps func(t *testing.T, s store.Store) httpapi.AgentOpsSource
 	// trusted lists the trusted proxies; forwardedUser names the
 	// forwarded user header (both T09.8).
 	trusted       string
@@ -88,6 +90,8 @@ type siteOptions struct {
 	// agent, when set, serves the log stream of agent-1 from it with the
 	// site's accounts.
 	agent *agentclient.Client
+	// geography, when set, serves the GeoIP status and lookups.
+	geography httpapi.GeographySource
 }
 
 // site is a dashboard with a completed setup, served by the real API.
@@ -180,6 +184,10 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 			Summaries: &analytics.Service{Summaries: s.Summaries(), Gaps: s.Ingest().Gaps}}}
 		alertsProvider = func() *httpapi.AlertsService { return svc }
 	}
+	var ops httpapi.AgentOpsSource
+	if o.agentOps != nil {
+		ops = o.agentOps(t, s)
+	}
 	changes := policy.NewChanges()
 	var sh httpapi.StreamHandler
 	if o.agent != nil {
@@ -196,8 +204,9 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		Logger: log, MaxBodyBytes: 1 << 20, Setup: setup, UI: config.UISettings{BasePath: o.basePath},
 		Auth: svc, Accounts: func() *identity.Service { return svc },
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: changes,
-		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health,
+		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health, AgentOps: ops,
 		Archive: archiveProvider, Audit: o.audit, Alerts: alertsProvider, Stream: sh, TrustedProxies: trusted,
+		Geography: o.geography,
 		Agents: func() *agents.Service {
 			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
 		},

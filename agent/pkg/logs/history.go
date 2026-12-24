@@ -67,6 +67,13 @@ func PlanTail(path string, n, maxLine int) (*TailWindow, error) {
 	return w, nil
 }
 
+// SourceOf returns the device and inode of a file, the generation-free part
+// of its RecordSource. Both are zero where the platform has none.
+func SourceOf(fi os.FileInfo) RecordSource {
+	k := keyOf(fi)
+	return RecordSource{Device: k.dev, Inode: k.ino}
+}
+
 // Each calls fn for every complete line of the window, oldest first. Memory
 // stays at one line buffer whatever the window's size.
 func (w *TailWindow) Each(fn func(Line) error) error {
