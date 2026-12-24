@@ -98,7 +98,7 @@ describe('TimeSeriesChart', () => {
   it('shows a placeholder while loading and a banner on error', async () => {
     const loading = await render(chart({ rows: [], loading: true }));
     await expect.element(loading.getByTestId('chart-loading')).toBeInTheDocument();
-    loading.unmount();
+    await loading.unmount();
     const failed = await render(chart({ error: 'The server did not answer.' }));
     await expect.element(failed.getByText('The server did not answer.')).toBeVisible();
   });
@@ -165,7 +165,7 @@ describe('TimeSeriesChart', () => {
       for (let i = 0; i < 20; i += 1) {
         const screen = await render(chart());
         await plotted(screen.container);
-        screen.unmount();
+        await screen.unmount();
         const used = memory();
         if (used !== undefined) heap.push(used);
       }
@@ -188,6 +188,11 @@ describe('TimeSeriesChart', () => {
     const fill = (n: number): SeriesRowBase[] =>
       grid.map((row, i) => (i < n ? { ...row, state: 'complete' as const, ...Object.fromEntries(keys.map((k, s) => [k, 50 + ((i * (s + 3)) % 40)])) } : { ...row, ...Object.fromEntries(keys.map((k) => [k, null])) }));
 
+    // A bare root, outside the test library's act() wrapper, so each update
+    // commits the way it does in the app. React's act environment is off for
+    // this test only; otherwise every update logs an act() warning.
+    const actEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT;
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
     const host = document.createElement('div');
     host.style.width = '960px';
     document.body.append(host);
@@ -200,14 +205,24 @@ describe('TimeSeriesChart', () => {
     const firstRender = performance.now() - first;
 
     const times: number[] = [];
-    for (let n = 1; n <= 600; n += 1) {
-      const data = fill(n);
-      const before = performance.now();
-      flushSync(() => root.render(element(data)));
-      times.push(performance.now() - before);
+    const deadline = performance.now() + 120_000;
+    try {
+      for (let n = 1; n <= 600 && performance.now() < deadline; n += 1) {
+        const data = fill(n);
+        const before = performance.now();
+        flushSync(() => root.render(element(data)));
+        times.push(performance.now() - before);
+        // Let the browser and the test runner breathe between updates, as a
+        // real stream would; this wait is not part of the measured time.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    } finally {
+      root.unmount();
+      host.remove();
+      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = actEnvironment;
     }
-    root.unmount();
-    host.remove();
+    // All 600 updates must fit in two minutes; a slower engine fails here.
+    expect(times).toHaveLength(600);
 
     const sorted = [...times].sort((a, b) => a - b);
     const pct = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
