@@ -1,55 +1,28 @@
-'use client';
-
-import React from 'react';
-import {
-  Area,
-  AreaChart,
-} from 'recharts';
-import { ChartContainer } from '@/components/ui/chart';
-import type { ChartConfig } from '@/components/ui/chart';
+// A sparkline on the YADS Spark: no axes, no tooltip, no animation. A null
+// value is a gap in the line, never a drop to zero. Fewer than two values
+// draw nothing, since a single point shows no trend. Decorative unless given
+// a label: the figure beside it already carries the number.
+import { memo, useMemo } from 'react';
+import { Spark } from '@/yads/components/Spark';
+import { categorical } from '@/yads/components/Chart';
 
 interface SparklineProps {
-  data: number[];
+  data: readonly (number | null)[];
+  /** A chart color token; the first categorical color when omitted. */
   color?: string;
   height?: number;
+  /** Accessible name; leave it out when the sparkline repeats a figure shown as text. */
+  label?: string;
 }
 
-function Sparkline({ data, color = 'var(--primary)', height = 50 }: SparklineProps) {
-  const chartConfig = {
-    value: {
-      label: 'Value',
-      color,
-    },
-  } satisfies ChartConfig;
-
-  const chartData = data.map((value, index) => ({
-    index,
-    value,
-  }));
-
-  if (chartData.length < 2) return null;
-
-  return (
-    <ChartContainer config={chartConfig} className="w-full" style={{ height }}>
-      <AreaChart data={chartData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
-        <defs>
-          <linearGradient id={`spark-${color.replace(/[^a-z0-9]/gi, '')}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="var(--color-value)" stopOpacity={0.2} />
-            <stop offset="95%" stopColor="var(--color-value)" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <Area
-          type="monotone"
-          dataKey="value"
-          stroke="var(--color-value)"
-          strokeWidth={2}
-          fill={`url(#spark-${color.replace(/[^a-z0-9]/gi, '')})`}
-          dot={false}
-          isAnimationActive={false}
-        />
-      </AreaChart>
-    </ChartContainer>
+function Sparkline({ data, color = categorical(0), height = 50, label }: SparklineProps) {
+  const rows = useMemo(() => data.map((value, index) => ({ index, value })), [data]);
+  if (data.filter((value) => value !== null).length < 2) return null;
+  return label ? (
+    <Spark data={rows} dataKey="value" type="line" color={color} height={height} label={label} />
+  ) : (
+    <Spark data={rows} dataKey="value" type="line" color={color} height={height} decorative />
   );
 }
 
-export default React.memo(Sparkline);
+export default memo(Sparkline);
