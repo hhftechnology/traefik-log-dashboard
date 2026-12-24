@@ -4,7 +4,25 @@ export interface FilterCondition {
   id: string;
   name: string;
   enabled: boolean;
-  type: 'ip' | 'status' | 'user-agent' | 'custom' | 'country' | 'city';
+  /**
+   * What the condition looks at. Typed conditions read a fixed field:
+   * ip (an address or CIDR range, IPv4 or IPv6), status (a code or a class
+   * such as 4xx), response-time (milliseconds), service, router, path,
+   * user-agent, country (ISO code), and missing-route (no router or no
+   * service, value unused). custom and city read `field`.
+   */
+  type:
+    | 'ip'
+    | 'status'
+    | 'user-agent'
+    | 'custom'
+    | 'country'
+    | 'city'
+    | 'response-time'
+    | 'missing-route'
+    | 'service'
+    | 'router'
+    | 'path';
   operator: 'equals' | 'contains' | 'starts_with' | 'ends_with' | 'regex' | 'not_equals' | 'greater_than' | 'less_than';
   field: string;
   value: string;
@@ -32,6 +50,8 @@ export interface FilterSettings {
   excludePaths: string[];
   hideInternalTraffic: boolean;
   internalIPRanges: string[];
+  /** Service names whose requests are hidden everywhere (#60). */
+  hiddenServices: string[];
 }
 
 export const defaultFilterSettings: FilterSettings = {
@@ -52,4 +72,5 @@ export const defaultFilterSettings: FilterSettings = {
   excludePaths: [],
   hideInternalTraffic: false,
   internalIPRanges: [],
+  hiddenServices: [],
 };
