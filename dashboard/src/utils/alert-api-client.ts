@@ -1,5 +1,5 @@
 import { AlertRule, NotificationHistory, Webhook } from './types/alerting';
-import { withBasePath } from './utils/base-url';
+import { withBasePath } from './base-path';
 
 interface AlertStats {
   total: number;

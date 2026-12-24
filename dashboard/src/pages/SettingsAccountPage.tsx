@@ -3,12 +3,16 @@ import { PasswordSection } from '@/components/account/PasswordSection';
 import { SessionsSection } from '@/components/account/SessionsSection';
 import { TokensSection } from '@/components/account/TokensSection';
 import { TotpSection } from '@/components/account/TotpSection';
+import { DisplaySection } from '@/components/account/DisplaySection';
 import { useSession } from '@/hooks/useSession';
+import { useTimeFormat } from '@/hooks/useTimeFormat';
 
 const ROLE_NAMES: Record<string, string> = { admin: 'Administrator', operator: 'Operator', viewer: 'Viewer' };
 
 export default function SettingsAccountPage() {
   const { user, can } = useSession();
+  // Re-renders the page, and the times in every section, when the time format changes.
+  useTimeFormat();
   if (!user) return null;
   return (
     <DashboardShell title="Account">
@@ -23,6 +27,7 @@ export default function SettingsAccountPage() {
         <TotpSection />
         <SessionsSection />
         <TokensSection permissions={user.permissions} canWrite={can('account:write')} />
+        <DisplaySection />
       </div>
     </DashboardShell>
   );
