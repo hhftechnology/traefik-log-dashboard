@@ -16,18 +16,18 @@ describe('HealthBar', () => {
   it('shows counts and the share of the first segment', async () => {
     const screen = await render(<HealthBar label="Agents" shareLabel="online" segments={segments(3, 1, 0)} />);
     const card = screen.getByRole('group', { name: 'Agents' });
-    await expect.element(card).toHaveTextContent('75% online');
-    await expect.element(card).toHaveTextContent('3 Online');
-    await expect.element(card).toHaveTextContent('1 Offline');
-    await expect.element(card).toHaveTextContent('0 Not checked');
+    await expect.element(card).toMatchTextContent('75% online');
+    await expect.element(card).toMatchTextContent('3 Online');
+    await expect.element(card).toMatchTextContent('1 Offline');
+    await expect.element(card).toMatchTextContent('0 Not checked');
   });
 
   it('shows nothing known as unknown, not 100%', async () => {
     const screen = await render(<HealthBar label="Response mix" segments={segments(null, null, null)} />);
     const card = screen.getByRole('group', { name: 'Response mix' });
-    await expect.element(card).toHaveTextContent('Not known for this range yet.');
-    await expect.element(card).toHaveTextContent('— Online');
-    await expect.element(card).not.toHaveTextContent('100%');
+    await expect.element(card).toMatchTextContent('Not known for this range yet.');
+    await expect.element(card).toMatchTextContent('— Online');
+    await expect.element(card).not.toMatchTextContent('100%');
   });
 
   it('shows an empty range with its own text', async () => {

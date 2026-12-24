@@ -36,12 +36,12 @@ describe('TrafficSection', () => {
     const screen = await renderTraffic(state({ data }));
     const card = servicesCard(screen);
 
-    await expect.element(card.getByTestId('ranking-summary')).toHaveTextContent(`${total.toLocaleString('en-US')} requests · 17 services`);
+    await expect.element(card.getByTestId('ranking-summary')).toMatchTextContent(`${total.toLocaleString('en-US')} requests · 17 services`);
     const rows = card.getByRole('listitem').elements();
     expect(rows).toHaveLength(11); // 10 services and Other
     const other = card.getByTestId('ranking-other');
-    await expect.element(other).toHaveTextContent('Other (7 services)');
-    await expect.element(other).toHaveTextContent(sum(10, 17).toLocaleString('en-US'));
+    await expect.element(other).toMatchTextContent('Other (7 services)');
+    await expect.element(other).toMatchTextContent(sum(10, 17).toLocaleString('en-US'));
 
     const shown = rows.slice(0, 10).map((row) => Number(row.textContent!.replace(/^.*@docker/, '').replace(/,/g, '')));
     expect(shown.reduce((a, b) => a + b, 0) + sum(10, 17)).toBe(total);
@@ -51,25 +51,25 @@ describe('TrafficSection', () => {
     const data = summaryData({ services: 17 });
     const screen = await renderTraffic(state({ data }), 5);
     const card = servicesCard(screen);
-    await expect.element(card.getByTestId('ranking-summary')).toHaveTextContent('11,560 requests · 17 services');
+    await expect.element(card.getByTestId('ranking-summary')).toMatchTextContent('11,560 requests · 17 services');
     expect(card.getByRole('listitem').elements()).toHaveLength(6);
-    await expect.element(card.getByTestId('ranking-other')).toHaveTextContent('Other (12 services)');
-    await expect.element(card.getByTestId('ranking-other')).toHaveTextContent(sum(5, 17).toLocaleString('en-US'));
+    await expect.element(card.getByTestId('ranking-other')).toMatchTextContent('Other (12 services)');
+    await expect.element(card.getByTestId('ranking-other')).toMatchTextContent(sum(5, 17).toLocaleString('en-US'));
   });
 
   it('says "at least" when the server cut the list', async () => {
     const screen = await renderTraffic(state({ data: summaryData({ services: 120, cap: 100 }) }));
     const card = servicesCard(screen);
-    await expect.element(card.getByTestId('ranking-summary')).toHaveTextContent('100+ services');
-    await expect.element(card.getByTestId('ranking-other')).toHaveTextContent('Other (90+ services)');
+    await expect.element(card.getByTestId('ranking-summary')).toMatchTextContent('100+ services');
+    await expect.element(card.getByTestId('ranking-other')).toMatchTextContent('Other (90+ services)');
   });
 
   it('shows the response mix from the exact 4xx and 5xx totals', async () => {
     const data = summaryData();
     const screen = await renderTraffic(state({ data }));
     const mix = screen.getByRole('group', { name: 'Response mix' });
-    await expect.element(mix).toHaveTextContent(`${data.traffic.totals.errors5xx!.toLocaleString()} 5xx`);
-    await expect.element(mix).toHaveTextContent('% successful');
+    await expect.element(mix).toMatchTextContent(`${data.traffic.totals.errors5xx!.toLocaleString()} 5xx`);
+    await expect.element(mix).toMatchTextContent('% successful');
   });
 
   it('shows loading before anything arrives', async () => {
@@ -96,8 +96,8 @@ describe('TrafficSection', () => {
     const screen = await renderTraffic(state({ data: summaryData({ missing: true }) }));
     const card = servicesCard(screen);
     await expect.element(card.getByText('Not known for this range yet')).toBeVisible();
-    await expect.element(card.getByTestId('ranking-summary')).toHaveTextContent('Total not known');
-    await expect.element(screen.getByRole('group', { name: 'Response mix' })).toHaveTextContent('Not known for this range yet.');
+    await expect.element(card.getByTestId('ranking-summary')).toMatchTextContent('Total not known');
+    await expect.element(screen.getByRole('group', { name: 'Response mix' })).toMatchTextContent('Not known for this range yet.');
   });
 
   it('shows an empty range as empty', async () => {

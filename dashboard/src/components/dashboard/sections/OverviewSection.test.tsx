@@ -27,50 +27,50 @@ describe('OverviewSection', () => {
   it('shows the server totals and 17 active services', async () => {
     const data = summaryData({ services: 17 });
     const screen = await renderOverview(state({ data }));
-    await expect.element(kpi(screen, 'Requests')).toHaveTextContent('11,560');
-    await expect.element(kpi(screen, 'Active services')).toHaveTextContent('17');
-    await expect.element(kpi(screen, 'Error rate')).toHaveTextContent('4.5%');
-    await expect.element(kpi(screen, 'Latency p95')).toHaveTextContent('180 ms');
-    await expect.element(kpi(screen, 'Latency p95')).toHaveTextContent('p50 38 ms · p99 420 ms');
-    await expect.element(kpi(screen, 'Bytes sent')).toHaveTextContent('70 MB');
+    await expect.element(kpi(screen, 'Requests')).toMatchTextContent('11,560');
+    await expect.element(kpi(screen, 'Active services')).toMatchTextContent('17');
+    await expect.element(kpi(screen, 'Error rate')).toMatchTextContent('4.5%');
+    await expect.element(kpi(screen, 'Latency p95')).toMatchTextContent('180 ms');
+    await expect.element(kpi(screen, 'Latency p95')).toMatchTextContent('p50 38 ms · p99 420 ms');
+    await expect.element(kpi(screen, 'Bytes sent')).toMatchTextContent('70 MB');
     await expect.element(screen.getByText('Incomplete', { exact: true })).not.toBeInTheDocument();
   });
 
   it('shows the range and the bytes sent in the header (#19)', async () => {
     const screen = await renderOverview(state({ data: summaryData() }));
     const header = screen.getByTestId('time-range');
-    await expect.element(header).toHaveTextContent('70 MB sent');
-    await expect.element(header).toHaveTextContent('from minute summaries');
-    await expect.element(header).toHaveTextContent(' to ');
+    await expect.element(header).toMatchTextContent('70 MB sent');
+    await expect.element(header).toMatchTextContent('from minute summaries');
+    await expect.element(header).toMatchTextContent(' to ');
   });
 
   it('marks an incomplete range and leaves unsummarized intervals as gaps', async () => {
     const screen = await renderOverview(state({ data: summaryData({ complete: false }) }));
-    await expect.element(kpi(screen, 'Requests')).toHaveTextContent('Incomplete');
+    await expect.element(kpi(screen, 'Requests')).toMatchTextContent('Incomplete');
     await expect.element(screen.getByText(/1 of 4 intervals aren’t fully summarized/)).toBeVisible();
   });
 
   it('shows missing figures as missing, never as zero', async () => {
     const screen = await renderOverview(state({ data: summaryData({ missing: true }) }));
-    await expect.element(kpi(screen, 'Requests')).toHaveTextContent('No data');
-    await expect.element(kpi(screen, 'Requests')).toHaveTextContent('No summaries cover this range yet');
-    await expect.element(kpi(screen, 'Error rate')).toHaveTextContent('No data');
-    await expect.element(kpi(screen, 'Latency p95')).toHaveTextContent('—');
-    await expect.element(kpi(screen, 'Bytes sent')).toHaveTextContent('Unknown');
+    await expect.element(kpi(screen, 'Requests')).toMatchTextContent('No data');
+    await expect.element(kpi(screen, 'Requests')).toMatchTextContent('No summaries cover this range yet');
+    await expect.element(kpi(screen, 'Error rate')).toMatchTextContent('No data');
+    await expect.element(kpi(screen, 'Latency p95')).toMatchTextContent('—');
+    await expect.element(kpi(screen, 'Bytes sent')).toMatchTextContent('Unknown');
     await expect.element(screen.getByText('No status codes summarized for this range yet.')).toBeVisible();
   });
 
   it('shows an empty range as zero requests', async () => {
     const screen = await renderOverview(state({ data: summaryData({ services: 0 }) }));
-    await expect.element(kpi(screen, 'Requests')).toHaveTextContent('0');
-    await expect.element(kpi(screen, 'Error rate')).toHaveTextContent('0%');
-    await expect.element(kpi(screen, 'Active services')).toHaveTextContent('0');
+    await expect.element(kpi(screen, 'Requests')).toMatchTextContent('0');
+    await expect.element(kpi(screen, 'Error rate')).toMatchTextContent('0%');
+    await expect.element(kpi(screen, 'Active services')).toMatchTextContent('0');
   });
 
   it('shows agent status and signals from the summaries', async () => {
     const screen = await renderOverview(state({ data: summaryData() }));
-    await expect.element(screen.getByRole('group', { name: 'Agents' })).toHaveTextContent('1 Offline');
-    await expect.element(screen.getByRole('group', { name: 'Active signals' })).toHaveTextContent('1 of 2 agents offline');
+    await expect.element(screen.getByRole('group', { name: 'Agents' })).toMatchTextContent('1 Offline');
+    await expect.element(screen.getByRole('group', { name: 'Active signals' })).toMatchTextContent('1 of 2 agents offline');
   });
 
   it('shows loading, then an error with a way to try again', async () => {

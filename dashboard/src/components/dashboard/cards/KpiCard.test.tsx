@@ -11,8 +11,8 @@ describe('KpiCard', () => {
   it('shows a populated figure and its description', async () => {
     const screen = await render(<KpiCard title="Requests" value="11,560" description="3.21 req/s" icon={Activity} sparklineData={[1, 3, 2, 4]} />);
     const card = screen.getByRole('group', { name: 'Requests' });
-    await expect.element(card).toHaveTextContent('11,560');
-    await expect.element(card).toHaveTextContent('3.21 req/s');
+    await expect.element(card).toMatchTextContent('11,560');
+    await expect.element(card).toMatchTextContent('3.21 req/s');
     await expect.element(card.getByText('Incomplete')).not.toBeInTheDocument();
   });
 

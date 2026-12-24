@@ -38,12 +38,14 @@ describe('ActiveSignals', () => {
   it('lists signals with their severity for screen readers', async () => {
     const screen = await render(<ActiveSignals signals={deriveSignals(summaryData())} />);
     const card = screen.getByRole('group', { name: 'Active signals' });
-    await expect.element(card.getByRole('listitem')).toHaveTextContent('Critical: 1 of 2 agents offline');
+    await expect.element(card.getByRole('listitem')).toMatchTextContent('Critical: 1 of 2 agents offline');
   });
 
   it.each(['light', 'dark'] as const)('keeps signal titles readable in the %s theme', async (theme) => {
     setTheme(theme);
     const screen = await render(<ActiveSignals signals={deriveSignals(summaryData())} />);
-    expect(textContrast(screen.getByText('1 of 2 agents offline').element())).toBeGreaterThanOrEqual(4.5);
+    const title = screen.getByRole('listitem').element().querySelector('p')!;
+    expect(title.textContent).toContain('1 of 2 agents offline');
+    expect(textContrast(title)).toBeGreaterThanOrEqual(4.5);
   });
 });

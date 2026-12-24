@@ -15,9 +15,9 @@ describe('TimeRangeControl', () => {
   it('shows the presets and the covered range with bytes sent', async () => {
     const screen = await render(<TimeRangeControl value={DEFAULT_RANGE} onChange={vi.fn()} interval={interval} sizeBytes={73_400_320} />);
     await expect.element(screen.getByRole('radio', { name: '1 hour' })).toHaveAttribute('aria-checked', 'true');
-    const line = screen.getByText(/from minute summaries/);
-    await expect.element(line).toHaveTextContent(`${formatRangeEnd(interval.from)} to ${formatRangeEnd(interval.to)}`);
-    await expect.element(line).toHaveTextContent('70 MB sent');
+    const line = screen.getByTestId('time-range');
+    await expect.element(line).toMatchTextContent(`${formatRangeEnd(interval.from)} to ${formatRangeEnd(interval.to)}`);
+    await expect.element(line).toMatchTextContent('70 MB sent');
   });
 
   it('says when it is still reading and when bytes are unknown', async () => {
@@ -52,7 +52,7 @@ describe('TimeRangeControl', () => {
     await userEvent.fill(from, '2026-01-02T10:00');
     await userEvent.fill(to, '2026-01-02T09:00');
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    await expect.element(screen.getByRole('alert')).toHaveTextContent('The start must be before the end.');
+    await expect.element(screen.getByRole('alert')).toMatchTextContent('The start must be before the end.');
     expect(onChange).not.toHaveBeenCalled();
 
     await userEvent.fill(to, '2026-01-02T11:00');
