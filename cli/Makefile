@@ -8,7 +8,8 @@ BUILD_DIR=bin
 VERSION?=1.0.0
 COMMIT=$(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 BUILD_TIME=$(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
-LDFLAGS=-ldflags "-X main.Version=$(VERSION) -X main.Commit=$(COMMIT) -X main.BuildTime=$(BUILD_TIME)"
+BUILDINFO=github.com/hhftechnology/traefik-log-dashboard/cli/internal/buildinfo
+LDFLAGS=-ldflags "-X $(BUILDINFO).Version=$(VERSION) -X $(BUILDINFO).Commit=$(COMMIT) -X $(BUILDINFO).BuildTime=$(BUILD_TIME)"
 
 # Default target
 .PHONY: all

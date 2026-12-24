@@ -3,22 +3,14 @@ package logs
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
-	"time"
+	"net/url"
+	"strconv"
 )
 
-// defaultClient is the package-level shared HTTP client. Using a single
-// client with a configured transport allows connection reuse (keep-alive),
-// which avoids the overhead of a new TCP handshake per request.
-var defaultClient = &http.Client{
-	Timeout: 10 * time.Second,
-	Transport: &http.Transport{
-		MaxIdleConns:        10,
-		MaxIdleConnsPerHost: 5,
-		IdleConnTimeout:     30 * time.Second,
-	},
+// Getter fetches one agent route. agentclient.Client implements it: it
+// holds the agent address and credentials and bounds each request.
+type Getter interface {
+	Get(ctx context.Context, path string, query url.Values) ([]byte, error)
 }
 
 // TraefikLog represents a single Traefik access log entry
@@ -87,115 +79,46 @@ type DiskStats struct {
 
 // FetchAccessLogs fetches access logs from the agent. The provided context
 // controls cancellation and deadline propagation for the underlying request.
-func FetchAccessLogs(ctx context.Context, agentURL, authToken string, maxLogs int) ([]TraefikLog, error) {
-	url := fmt.Sprintf("%s/api/logs/access?lines=%d", agentURL, maxLogs)
+func FetchAccessLogs(ctx context.Context, agent Getter, maxLogs int) ([]TraefikLog, error) {
+	return fetchLogs(ctx, agent, "/api/logs/access", maxLogs)
+}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+// FetchErrorLogs fetches error logs from the agent. The provided context
+// controls cancellation and deadline propagation for the underlying request.
+func FetchErrorLogs(ctx context.Context, agent Getter, maxLogs int) ([]TraefikLog, error) {
+	return fetchLogs(ctx, agent, "/api/logs/error", maxLogs)
+}
+
+func fetchLogs(ctx context.Context, agent Getter, path string, maxLogs int) ([]TraefikLog, error) {
+	body, err := agent.Get(ctx, path, url.Values{"lines": {strconv.Itoa(maxLogs)}})
 	if err != nil {
 		return nil, err
-	}
-
-	if authToken != "" {
-		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", authToken))
-	}
-
-	resp, err := defaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("agent returned status %d: %s", resp.StatusCode, body)
 	}
 
 	var result struct {
 		Logs []TraefikLog `json:"logs"`
 	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := json.Unmarshal(body, &result); err != nil {
 		return nil, err
 	}
 
 	// Logs are already parsed by the backend
 	var logs []TraefikLog
-	for _, log := range result.Logs {
-		logs = append(logs, log)
-	}
-
-	return logs, nil
-}
-
-// FetchErrorLogs fetches error logs from the agent. The provided context
-// controls cancellation and deadline propagation for the underlying request.
-func FetchErrorLogs(ctx context.Context, agentURL, authToken string, maxLogs int) ([]TraefikLog, error) {
-	url := fmt.Sprintf("%s/api/logs/error?lines=%d", agentURL, maxLogs)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if authToken != "" {
-		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", authToken))
-	}
-
-	resp, err := defaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("agent returned status %d: %s", resp.StatusCode, body)
-	}
-
-	var result struct {
-		Logs []TraefikLog `json:"logs"`
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, err
-	}
-
-	var logs []TraefikLog
-	for _, log := range result.Logs {
-		logs = append(logs, log)
-	}
-
+	logs = append(logs, result.Logs...)
 	return logs, nil
 }
 
 // FetchSystemStats fetches system statistics from the agent. The provided
 // context controls cancellation and deadline propagation for the underlying
 // request.
-func FetchSystemStats(ctx context.Context, agentURL, authToken string) (*SystemStats, error) {
-	url := fmt.Sprintf("%s/api/system/resources", agentURL)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+func FetchSystemStats(ctx context.Context, agent Getter) (*SystemStats, error) {
+	body, err := agent.Get(ctx, "/api/system/resources", nil)
 	if err != nil {
 		return nil, err
-	}
-
-	if authToken != "" {
-		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", authToken))
-	}
-
-	resp, err := defaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("agent returned status %d: %s", resp.StatusCode, body)
 	}
 
 	var stats SystemStats
-	if err := json.NewDecoder(resp.Body).Decode(&stats); err != nil {
+	if err := json.Unmarshal(body, &stats); err != nil {
 		return nil, err
 	}
 
