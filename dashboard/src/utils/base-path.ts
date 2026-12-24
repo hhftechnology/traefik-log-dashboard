@@ -1,7 +1,8 @@
-// The path the app is served under, from the runtime config the dashboard
-// server writes (DASHBOARD_BASE_PATH) or VITE_BASE_PATH at build time.
-// Normalized to '' for the root or '/segment[/segment]' with no trailing
-// slash, so `${basePath()}/api/v1` and the router's basepath agree.
+// The one base-path helper for the router, the API clients and asset links.
+// The path the app is served under comes from the runtime config the
+// dashboard server writes (DASHBOARD_BASE_PATH), or VITE_BASE_PATH at build
+// time. Normalized to '' for the root or '/segment[/segment]' with no
+// trailing slash, so `${basePath()}/api/v1` and the router's basepath agree.
 import { getRuntimeConfig } from '@/utils/config/runtime-config';
 
 export function normalizeBasePath(raw: string | undefined | null): string {
@@ -13,6 +14,18 @@ export function normalizeBasePath(raw: string | undefined | null): string {
 
 export function basePath(): string {
   return normalizeBasePath(getRuntimeConfig().basePath);
+}
+
+/**
+ * An app-absolute path (with any query) under the base path. A path that
+ * already starts with the base path is left as it is.
+ */
+export function withBasePath(path: string, base: string = basePath()): string {
+  const absolute = path.startsWith('/') ? path : `/${path}`;
+  if (!base) return absolute;
+  const pathname = absolute.split(/[?#]/)[0];
+  if (pathname === base || pathname.startsWith(`${base}/`)) return absolute;
+  return `${base}${absolute}`;
 }
 
 /** The router's basepath: '/' at the root. */

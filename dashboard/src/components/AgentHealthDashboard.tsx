@@ -15,6 +15,7 @@ import { agentHost, describeHealth, type HealthTone } from '@/utils/agent-health
 import type { AgentLoadState } from '@/utils/stores/agent-store';
 import type { Agent, ApiAgentHealth, ApiHealthReady } from '@/utils/types/agent';
 import { formatWhen } from './account/format';
+import { useTimeFormat } from '@/hooks/useTimeFormat';
 
 export interface AgentHealthDashboardProps {
   agents: Agent[];
@@ -75,6 +76,7 @@ export default function AgentHealthDashboard({
   onRefresh,
   onCheckNow,
 }: AgentHealthDashboardProps) {
+  const { formatTime } = useTimeFormat();
   if (state === 'denied') {
     return <Banner type="warning" title="You don’t have permission to see agents." />;
   }
@@ -139,7 +141,7 @@ export default function AgentHealthDashboard({
         <Checkbox
           name="agentAutoRefresh"
           label="Refresh every 5 minutes"
-          description={lastRefreshAt ? `Last refreshed ${new Date(lastRefreshAt).toLocaleTimeString()}.` : undefined}
+          description={lastRefreshAt ? `Last refreshed ${formatTime(lastRefreshAt)}.` : undefined}
           checked={autoRefresh}
           onCheckedChange={(checked: boolean) => onAutoRefreshChange(checked)}
         />

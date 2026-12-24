@@ -4,6 +4,7 @@ import {
   createRoute,
   createRouter,
   Navigate,
+  notFound,
   Outlet,
   redirect,
   useRouterState,
@@ -25,6 +26,7 @@ import { RouteError } from '@/components/layout/RouteError';
 import { useSession } from '@/hooks/useSession';
 import { sessionStore } from '@/utils/stores/session-store';
 import { routerBasePath, safeNext } from '@/utils/base-path';
+import { getRuntimeConfig } from '@/utils/config/runtime-config';
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -36,11 +38,35 @@ const rootRoute = createRootRoute({
 });
 
 // Public pages: the landing page, the demo, sign-in and first-admin setup.
-const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage });
 
+// With skipIntroPage on, the landing page sends the user straight to where
+// they would end up, in one redirect: the dashboard when signed in, sign-in
+// (returning to the dashboard) when not, setup on a new install. The check
+// runs before the page renders, so the intro never flashes. If the session
+// cannot be read, the dashboard route shows that state itself.
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  beforeLoad: async () => {
+    if (!getRuntimeConfig().skipIntroPage) return;
+    const session = await sessionStore().ensure();
+    if (session.status === 'setup-required') throw redirect({ to: '/setup', replace: true });
+    if (session.status === 'signed-out') {
+      throw redirect({ to: '/sign-in', search: { next: '/dashboard' }, replace: true });
+    }
+    throw redirect({ to: '/dashboard', replace: true });
+  },
+  component: HomePage,
+});
+
+// With showDemoPage off the demo does not exist: the route answers not-found
+// before anything renders, and every link to it is hidden.
 const dashboardDemoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/dashboard/demo',
+  beforeLoad: () => {
+    if (!getRuntimeConfig().showDemoPage) throw notFound();
+  },
   component: DemoDashboardPage,
 });
 
