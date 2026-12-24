@@ -1,11 +1,16 @@
 package app
 
 import (
+	"bytes"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // TestMissingGeoIPFileDoesNotStopStart: a GEOIP_LOCAL_DB_PATH that names
@@ -44,5 +49,43 @@ func TestGeoIPOffSkipsTheFile(t *testing.T) {
 	a.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/health/ready", nil))
 	if strings.Contains(rec.Body.String(), "geoip") {
 		t.Fatalf("ready = %s", rec.Body)
+	}
+}
+
+// TestStartSendsNoGeoIPRequest: configured providers are not asked at
+// start (v3 looked up 8.8.8.8 at boot); only real lookups reach them.
+// A key file that cannot be used turns its provider off without showing
+// the key.
+func TestStartSendsNoGeoIPRequest(t *testing.T) {
+	var requests atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		t.Errorf("request at start: %s", r.URL.Path)
+	}))
+	t.Cleanup(srv.Close)
+	const key = "tld-test-key-5ECRET-0002"
+	keyFile := filepath.Join(t.TempDir(), "ip2location.key")
+	if err := os.WriteFile(keyFile, []byte(key+" "+key+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	a, err := New(loadWith(t, map[string]string{
+		"DASHBOARD_GEOIP_PROVIDERS":            "ipwhois=" + srv.URL + ",internetdata=" + srv.URL + ",ip2location=" + srv.URL,
+		"DASHBOARD_GEOIP_IP2LOCATION_KEY_FILE": keyFile,
+	}), slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(a.stopWork)
+	time.Sleep(200 * time.Millisecond)
+	if n := requests.Load(); n != 0 {
+		t.Fatalf("%d provider requests at start", n)
+	}
+	st := a.geo.Status()
+	if len(st.Providers) != 2 || !strings.HasPrefix(st.Providers[0].Name, "ipwhois@") || !strings.HasPrefix(st.Providers[1].Name, "internetdata@") {
+		t.Fatalf("providers = %+v, want ipwhois and internetdata (the key file has two words)", st.Providers)
+	}
+	if strings.Contains(logs.String(), key) || !strings.Contains(logs.String(), "key file could not be read") {
+		t.Fatalf("logs = %s", logs.String())
 	}
 }

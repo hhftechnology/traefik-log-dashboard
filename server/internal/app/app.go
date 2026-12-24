@@ -6,10 +6,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
@@ -169,12 +171,19 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 // newGeo loads the local GeoIP database, if one is set and lookups are
 // on. A missing or bad file never stops the start: it is reported by the
 // GeoIP status and by an optional "geoip" readiness check, without its
-// path. Its Run, started by New, picks up a replaced file.
+// path. Its Run, started by New, picks up a replaced file. Remote
+// providers are asked only when configured, and never at start.
 func newGeo(s config.GeoIPSettings, log *slog.Logger, readiness *httpapi.Readiness) *geo.Resolver {
 	if !s.Enabled {
 		return geo.New(geo.Options{Logger: log})
 	}
-	r := geo.New(geo.Options{Path: s.LocalDBPath, ReloadInterval: s.ReloadInterval, Logger: log})
+	o := geo.Options{Path: s.LocalDBPath, ReloadInterval: s.ReloadInterval, Logger: log,
+		MaxRemoteLookups: s.MaxRemoteLookups, Workers: s.LookupConcurrency}
+	if ps := geoProviders(s.Providers, log); len(ps) > 0 {
+		o.Remote = geo.NewChain(geo.ChainOptions{Providers: ps, Timeout: s.LookupTimeout,
+			Concurrency: s.LookupConcurrency, Logger: log})
+	}
+	r := geo.New(o)
 	if s.LocalDBPath != "" {
 		readiness.Register("geoip", false, func(context.Context) error {
 			st := r.Status()
@@ -188,6 +197,54 @@ func newGeo(s config.GeoIPSettings, log *slog.Logger, readiness *httpapi.Readine
 		})
 	}
 	return r
+}
+
+// geoProviders builds the configured providers. A key file that cannot be
+// read leaves its provider out, with a warning that names the file but
+// never shows its contents; the start goes on.
+func geoProviders(settings []config.GeoIPProvider, log *slog.Logger) []geo.Provider {
+	client := geo.NewClient()
+	var ps []geo.Provider
+	for _, p := range settings {
+		spec := geo.Spec{Kind: geo.Kind(p.Kind), BaseURL: p.BaseURL}
+		if p.KeyFile != "" {
+			key, err := readKeyFile(p.KeyFile)
+			if err != nil {
+				log.Warn("the GeoIP provider is off: its key file could not be read", "provider", p.Kind,
+					"path", p.KeyFile, "reason", err.Error())
+				continue
+			}
+			spec.Key = key
+		}
+		prov, err := geo.NewProvider(spec, client)
+		if err != nil { // config.Load has already checked it
+			log.Warn("the GeoIP provider is off", "provider", p.Kind, "reason", err.Error())
+			continue
+		}
+		ps = append(ps, prov)
+		log.Info("GeoIP provider on", "provider", prov.Name(), "keyed", spec.Key != "")
+	}
+	return ps
+}
+
+// readKeyFile reads an API key: one line of at most 1 KiB.
+func readKeyFile(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", errors.Unwrap(err)
+	}
+	defer func() { _ = f.Close() }()
+	b, err := io.ReadAll(io.LimitReader(f, 1025))
+	key := strings.TrimSpace(string(b))
+	switch {
+	case err != nil:
+		return "", errors.New("read failed")
+	case len(b) > 1024:
+		return "", errors.New("the file is over 1 KiB")
+	case key == "" || strings.ContainsAny(key, " \t\r\n"):
+		return "", errors.New("want one key on one line")
+	}
+	return key, nil
 }
 
 // newWeb prepares the web app handler and its runtime-config.js.

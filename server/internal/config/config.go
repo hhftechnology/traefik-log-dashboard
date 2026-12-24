@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/geo"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
 )
 
@@ -257,10 +258,40 @@ type GeoIPSettings struct {
 	// ReloadInterval is how often the file is checked for a replacement
 	// (DASHBOARD_GEOIP_RELOAD_INTERVAL), one minute by default.
 	ReloadInterval time.Duration
+	// Providers are the remote providers asked, in order, for public
+	// addresses the local file does not know (DASHBOARD_GEOIP_PROVIDERS,
+	// v3 GEOIP_PROVIDER_URLS and GEOIP_PROVIDER_BASE_URL). None unless
+	// configured: unlike v3, ipwho.is is not asked by default.
+	Providers []GeoIPProvider
+	// LookupTimeout bounds one provider request (DASHBOARD_GEOIP_LOOKUP_TIMEOUT,
+	// v3 GEOIP_LOOKUP_TIMEOUT_MS), 3.5s by default.
+	LookupTimeout time.Duration
+	// LookupConcurrency bounds provider requests in flight
+	// (DASHBOARD_GEOIP_LOOKUP_CONCURRENCY, v3 GEOIP_LOOKUP_CONCURRENCY).
+	LookupConcurrency int
+	// MaxRemoteLookups caps provider lookups per batch
+	// (DASHBOARD_GEOIP_LOOKUP_MAX_IPS, v3 GEOIP_LOOKUP_MAX_IPS).
+	MaxRemoteLookups int
+}
+
+// GeoIPProvider is one configured remote provider.
+type GeoIPProvider struct {
+	// Kind is ipwhois, internetdata or ip2location.
+	Kind string
+	// BaseURL is its address; "" means the provider's own.
+	BaseURL string
+	// KeyFile holds IP2Location's API key (DASHBOARD_GEOIP_IP2LOCATION_KEY_FILE);
+	// "" is its keyless mode. The key itself is never read from the
+	// environment.
+	KeyFile string
 }
 
 // GeoIP is the location lookup configuration.
-func (c Config) GeoIP() GeoIPSettings { return c.geoip }
+func (c Config) GeoIP() GeoIPSettings {
+	g := c.geoip
+	g.Providers = slices.Clone(g.Providers)
+	return g
+}
 
 // Audit log retention (DASHBOARD_AUDIT_RETENTION): how long audit events
 // are kept, from one day to ten years.
@@ -740,6 +771,79 @@ func validAppRedirect(r string) bool {
 	return false
 }
 
+func (l *loader) geoip() GeoIPSettings {
+	g := GeoIPSettings{
+		Enabled:           l.boolean(true, "DASHBOARD_GEOIP_ENABLED", "GEOIP_LOOKUP_ENABLED"),
+		LocalDBPath:       l.str("", "DASHBOARD_GEOIP_LOCAL_DB_PATH", "GEOIP_LOCAL_DB_PATH"),
+		ReloadInterval:    l.duration(time.Minute, 10*time.Second, 24*time.Hour, "DASHBOARD_GEOIP_RELOAD_INTERVAL"),
+		LookupTimeout:     geo.DefaultLookupTimeout,
+		LookupConcurrency: int(l.integer(geo.DefaultConcurrency, 1, 64, "DASHBOARD_GEOIP_LOOKUP_CONCURRENCY", "GEOIP_LOOKUP_CONCURRENCY")),
+		MaxRemoteLookups:  int(l.integer(geo.DefaultMaxRemoteLookups, 1, 2000, "DASHBOARD_GEOIP_LOOKUP_MAX_IPS", "GEOIP_LOOKUP_MAX_IPS")),
+		Providers:         l.geoipProviders(),
+	}
+	if _, _, ok := l.lookup("DASHBOARD_GEOIP_LOOKUP_TIMEOUT"); ok {
+		g.LookupTimeout = l.duration(g.LookupTimeout, 250*time.Millisecond, 15*time.Second, "DASHBOARD_GEOIP_LOOKUP_TIMEOUT")
+	} else {
+		g.LookupTimeout = time.Duration(l.integer(3500, 250, 15000, "GEOIP_LOOKUP_TIMEOUT_MS")) * time.Millisecond
+	}
+	if v, from, ok := l.lookup("DASHBOARD_GEOIP_IP2LOCATION_KEY_FILE"); ok {
+		used := false
+		for i := range g.Providers {
+			if g.Providers[i].Kind == string(geo.KindIP2Location) {
+				g.Providers[i].KeyFile, used = filepath.Clean(v), true
+			}
+		}
+		switch {
+		case !filepath.IsAbs(v):
+			l.fail(from, v, "want an absolute path to a file holding the IP2Location key")
+		case !used:
+			l.fail(from, v, "add ip2location to DASHBOARD_GEOIP_PROVIDERS to use a key")
+		}
+	}
+	return g
+}
+
+// geoipProviders reads DASHBOARD_GEOIP_PROVIDERS: kinds in the order to
+// ask them, each optionally with its address (kind=https://host), or
+// "none". Without it, v3's GEOIP_PROVIDER_URLS or GEOIP_PROVIDER_BASE_URL
+// still name providers, each read by the adapter its host needs. With
+// none of them set, no provider is asked.
+func (l *loader) geoipProviders() []GeoIPProvider {
+	var out []GeoIPProvider
+	add := func(from, item string, p GeoIPProvider) {
+		if _, err := geo.NewProvider(geo.Spec{Kind: geo.Kind(p.Kind), BaseURL: p.BaseURL}, nil); err != nil {
+			l.fail(from, item, "%s", err)
+			return
+		}
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	if v, from, ok := l.lookup("DASHBOARD_GEOIP_PROVIDERS"); ok {
+		if strings.EqualFold(v, "none") {
+			return nil
+		}
+		for _, item := range l.list(nil, "DASHBOARD_GEOIP_PROVIDERS") {
+			kind, base, _ := strings.Cut(item, "=")
+			add(from, item, GeoIPProvider{Kind: strings.ToLower(strings.TrimSpace(kind)), BaseURL: strings.TrimSpace(base)})
+		}
+		return out
+	}
+	_, from, _ := l.lookup("GEOIP_PROVIDER_URLS", "GEOIP_PROVIDER_BASE_URL")
+	for _, item := range l.list(nil, "GEOIP_PROVIDER_URLS", "GEOIP_PROVIDER_BASE_URL") {
+		kind := geo.KindIPWhoIs
+		if u, err := url.Parse(item); err == nil {
+			for k, def := range geo.DefaultBaseURL {
+				if d, _ := url.Parse(def); d != nil && strings.EqualFold(u.Hostname(), d.Hostname()) {
+					kind = k
+				}
+			}
+		}
+		add(from, item, GeoIPProvider{Kind: string(kind), BaseURL: item})
+	}
+	return out
+}
+
 // setupTokenFile reads DASHBOARD_SETUP_TOKEN_FILE, an absolute path. The
 // token itself is never accepted from the environment.
 func (l *loader) setupTokenFile() string {
@@ -996,12 +1100,8 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		store:               l.storeSettings(),
 		retention:           l.retention(),
 		archive:             l.archive(),
-		geoip: GeoIPSettings{
-			Enabled:        l.boolean(true, "DASHBOARD_GEOIP_ENABLED", "GEOIP_LOOKUP_ENABLED"),
-			LocalDBPath:    l.str("", "DASHBOARD_GEOIP_LOCAL_DB_PATH", "GEOIP_LOCAL_DB_PATH"),
-			ReloadInterval: l.duration(time.Minute, 10*time.Second, 24*time.Hour, "DASHBOARD_GEOIP_RELOAD_INTERVAL"),
-		},
-		auditRetention: l.auditRetention(),
+		geoip:               l.geoip(),
+		auditRetention:      l.auditRetention(),
 		ui: UISettings{
 			BasePath:                     base,
 			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),

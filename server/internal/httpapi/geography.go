@@ -27,9 +27,10 @@ const maxLookupAddresses = 100
 // maxDatabaseName is the contract's GeographyStatus.database maxLength.
 const maxDatabaseName = 128
 
-// GeographySource locates client addresses (package geo).
+// GeographySource locates client addresses (package geo). LookupAll
+// bounds the remote work of one request.
 type GeographySource interface {
-	Lookup(ctx context.Context, ip netip.Addr) (geo.Location, geo.Source, error)
+	LookupAll(ctx context.Context, ips []netip.Addr) []geo.Answer
 	Status() geo.Status
 }
 
@@ -97,6 +98,7 @@ func (h geographyHandlers) LookupGeography(w http.ResponseWriter, r *http.Reques
 		Latitude    nullable.Nullable[float32]         `json:"latitude"`
 		Longitude   nullable.Nullable[float32]         `json:"longitude"`
 	}, len(ips))
+	answers := h.src.LookupAll(r.Context(), ips)
 	for i, ip := range ips {
 		item := &res.Items[i]
 		// The address is echoed as sent; normalizing it is T14.3's.
@@ -110,7 +112,7 @@ func (h geographyHandlers) LookupGeography(w http.ResponseWriter, r *http.Reques
 			item.Kind = gen.GeoLookupResultItemsKindPrivate
 			continue
 		}
-		loc, src, err := h.src.Lookup(r.Context(), ip)
+		loc, src, err := answers[i].Location, answers[i].Source, answers[i].Err
 		if err != nil {
 			h.log.DebugContext(r.Context(), "GeoIP lookup failed", "request_id", RequestIDFrom(r.Context()), "error", err)
 		}
