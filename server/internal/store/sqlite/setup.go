@@ -41,6 +41,8 @@ func (x setup) Complete(ctx context.Context, in store.NewAdmin) (store.User, err
 	now := x.s.now().Truncate(time.Microsecond)
 	u := store.User{ID: store.NewID("usr_"), Username: in.Username, Role: store.RoleAdmin,
 		CreatedAt: now, UpdatedAt: now, PasswordChangedAt: now}
+	// Audit events of this write name the new user.
+	store.FillAuditTarget(ctx, u.ID)
 	err := x.s.write(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO users (id, username, password_hash, role, disabled, created_at,
 			updated_at, password_changed_at) VALUES (?, ?, ?, ?, 0, ?, ?, ?)`,

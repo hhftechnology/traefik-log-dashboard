@@ -22,6 +22,7 @@ type Request struct {
 	Path          string
 	Query         string
 	Authorization string
+	Token         string // X-Agent-Token
 }
 
 // Agent is a running synthetic agent.
@@ -72,6 +73,7 @@ func (a *Agent) serve(body []byte) http.HandlerFunc {
 			Path:          r.URL.Path,
 			Query:         r.URL.RawQuery,
 			Authorization: r.Header.Get("Authorization"),
+			Token:         r.Header.Get("X-Agent-Token"),
 		})
 		a.mu.Unlock()
 

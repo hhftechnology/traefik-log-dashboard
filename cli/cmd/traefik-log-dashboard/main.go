@@ -1,50 +1,87 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/agentclient"
+	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/buildinfo"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/model"
 	"github.com/joho/godotenv"
 )
 
-// Version, Commit and BuildTime are set by the release build with
-// -ldflags -X; a plain go build leaves the defaults.
-var (
-	Version   = "dev"
-	Commit    = "unknown"
-	BuildTime = "unknown"
+// Exit statuses.
+const (
+	exitOK = 0
+	// exitConfig: the configuration or a secret file can't be used.
+	exitConfig = 1
+	// exitAgent: the agent refuses this CLI, for its version or its token.
+	exitAgent = 2
 )
 
 func main() {
 	// Load .env file if exists
 	_ = godotenv.Load()
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, runProgram))
+}
+
+// say writes one message; a failed write to stdout or stderr has nowhere
+// else to go.
+func say(w io.Writer, format string, args ...any) {
+	_, _ = fmt.Fprintf(w, format, args...)
+}
+
+// runProgram runs the terminal UI and returns its last model.
+func runProgram(m model.Model) (model.Model, error) {
+	p := tea.NewProgram(
+		m,
+		tea.WithAltScreen(),
+		tea.WithMouseCellMotion(),
+	)
+	final, err := p.Run()
+	if fm, ok := final.(model.Model); ok {
+		return fm, err
+	}
+	return m, err
+}
+
+// run is main without the process: it returns the exit status. runTUI
+// runs the terminal UI.
+func run(args []string, stdout, stderr io.Writer, runTUI func(model.Model) (model.Model, error)) int {
+	// CLI flags. An empty string flag means "not provided", so we only
+	// override the environment when the user actually passed a value. The
+	// token has no flag, so it never appears in argv or shell history.
+	fs := flag.NewFlagSet("traefik-log-dashboard", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	url := fs.String("url", "", "Agent URL (overrides AGENT_URL env)")
+	demo := fs.Bool("demo", false, "Start in demo mode")
+	file := fs.String("file", "", "Read logs from file path")
+	tokenFile := fs.String("token-file", "", "File holding the agent token (overrides AGENT_TOKEN_FILE env)")
+	showVersion := fs.Bool("version", false, "Print the version and exit")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return exitOK
+		}
+		return exitConfig
+	}
+
+	if *showVersion {
+		say(stdout, "traefik-log-dashboard %s (commit %s, built %s)\n", buildinfo.Version, buildinfo.Commit, buildinfo.BuildTime)
+		return exitOK
+	}
 
 	// Load configuration from environment variables / defaults.
 	cfg, err := config.Load()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error loading configuration: %v\n", err)
-		os.Exit(1)
+		say(stderr, "Error loading configuration: %v\n", err)
+		return exitConfig
 	}
-
-	// CLI flags. Flags are parsed after config.Load() so they take
-	// precedence over environment variables. An empty string flag means
-	// "not provided", so we only override when the user actually passed a
-	// value.
-	url := flag.String("url", "", "Agent URL (overrides AGENT_URL env)")
-	demo := flag.Bool("demo", false, "Start in demo mode")
-	file := flag.String("file", "", "Read logs from file path")
-	showVersion := flag.Bool("version", false, "Print the version and exit")
-	flag.Parse()
-
-	if *showVersion {
-		fmt.Printf("traefik-log-dashboard %s (commit %s, built %s)\n", Version, Commit, BuildTime)
-		return
-	}
-
 	if *url != "" {
 		cfg.AgentURL = *url
 	}
@@ -54,27 +91,51 @@ func main() {
 	if *file != "" {
 		cfg.AccessLogPath = *file
 	}
+	if *tokenFile != "" {
+		cfg.TokenFile = *tokenFile
+	}
 
 	// Re-validate after flag overrides so we catch an invalid combination
 	// early (e.g., the user wiped AgentURL with an empty --url="").
 	if err := cfg.Validate(); err != nil {
-		fmt.Fprintf(os.Stderr, "Invalid configuration: %v\n", err)
-		os.Exit(1)
+		say(stderr, "Invalid configuration: %v\n", err)
+		return exitConfig
+	}
+	if err := cfg.ReadSecrets(); err != nil {
+		say(stderr, "Invalid configuration: %v\n", err)
+		return exitConfig
+	}
+	agent, err := agentclient.New(model.AgentOptions(cfg))
+	if err != nil {
+		say(stderr, "Invalid configuration: %v\n", err)
+		return exitConfig
 	}
 
-	// Create initial model
-	m := model.NewModel(cfg)
+	m := model.New(cfg, agent)
 
-	// Create program
-	p := tea.NewProgram(
-		m,
-		tea.WithAltScreen(),
-		tea.WithMouseCellMotion(),
-	)
-
-	// Run the program
-	if _, err := p.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error running program: %v\n", err)
-		os.Exit(1)
+	// Check the agent before the UI starts. An agent that refuses this CLI
+	// stops it here; one that can't be reached yet is checked again on
+	// the first fetch, and r retries.
+	if !cfg.DemoMode {
+		_, err := agent.Handshake(context.Background(), buildinfo.Version)
+		var ie *agentclient.IncompatibleError
+		switch {
+		case errors.As(err, &ie) || errors.Is(err, agentclient.ErrCredentialRejected):
+			say(stderr, "traefik-log-dashboard: %v\n", err)
+			return exitAgent
+		case err != nil:
+			m = m.WithPendingHandshake(err)
+		}
 	}
+
+	final, err := runTUI(m)
+	if err != nil {
+		say(stderr, "Error running program: %v\n", err)
+		return exitConfig
+	}
+	if err := final.Fatal(); err != nil {
+		say(stderr, "traefik-log-dashboard: %v\n", err)
+		return exitAgent
+	}
+	return exitOK
 }

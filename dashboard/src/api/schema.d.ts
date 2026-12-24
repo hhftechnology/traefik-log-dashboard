@@ -432,6 +432,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audit events
+         * @description Sensitive account, credential and permission changes and refused sign-ins, newest first: who did what, to what, when and with what outcome. Events never hold a password, token, code, header or request body. They are kept for DASHBOARD_AUDIT_RETENTION (365 days by default) and never changed.
+         */
+        get: operations["listAuditEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/agent-selection": {
         parameters: {
             query?: never;
@@ -2001,6 +2021,97 @@ export interface components {
         /** @description A page of users. */
         UserPage: {
             items: components["schemas"]["User"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * @description What an audit event records.
+         * @enum {string}
+         */
+        AuditAction: "agent.created" | "agent.deleted" | "agent.exported" | "agent.imported" | "agent.updated" | "archive.export" | "archive.purge" | "archive.settings.update" | "auth.login.failed" | "auth.login.succeeded" | "auth.logout" | "auth.oidc.linked" | "auth.oidc.login.failed" | "auth.oidc.login.succeeded" | "auth.password_changed" | "auth.recovery_code.used" | "auth.recovery_codes.regenerated" | "auth.totp.disabled" | "auth.totp.enrolled" | "auth.totp.reset" | "grant.added" | "grant.removed" | "session.revoked" | "settings.changed" | "setup.completed" | "token.created" | "token.revoked" | "user.created" | "user.deleted" | "user.disabled" | "user.enabled" | "user.password_reset" | "user.role_changed";
+        /**
+         * @description The kind of thing an audit event is about.
+         * @enum {string}
+         */
+        AuditTargetKind: "user" | "session" | "token" | "settings" | "agent";
+        /** @description One audited change or refused sign-in. details holds only the fields its action records, never a secret. */
+        AuditEvent: {
+            id: components["schemas"]["Id"];
+            at: components["schemas"]["Timestamp"];
+            /**
+             * @description Who acted: a signed-in user, a user through an API token, whoever held the setup token, or a caller the server does not know.
+             * @enum {string}
+             */
+            actorKind: "user" | "api_token" | "setup_token" | "anonymous";
+            /** @description The acting user; null for setup and unknown callers. */
+            actorId: string | null;
+            action: components["schemas"]["AuditAction"];
+            /** @description The kind of target, one of AuditTargetKind; null when the action has none. */
+            targetKind: string | null;
+            /** @description The user, session, token, setting or agent; null when unknown. */
+            targetId: string | null;
+            /** @enum {string} */
+            outcome: "success" | "failure";
+            /** @description The request that made the change. */
+            requestId: string | null;
+            /** @description The caller's network (a /24 or /48), never the full address. */
+            ipPrefix: string | null;
+            details: components["schemas"]["AuditDetails"];
+        };
+        /** @description The fields an action records. Each action sets only its own. */
+        AuditDetails: {
+            role?: components["schemas"]["Role"];
+            oldRole?: components["schemas"]["Role"];
+            /** @enum {string} */
+            method?: "password" | "totp" | "recovery_code" | "oidc";
+            /** @enum {string} */
+            reason?: "credentials" | "second_factor" | "access_denied" | "not_linked" | "link_conflict" | "sign_in_failed";
+            /** @enum {string} */
+            client?: "web" | "mobile";
+            /** @enum {string} */
+            scope?: "one" | "others" | "all";
+            userId?: components["schemas"]["Id"];
+            permissions?: components["schemas"]["Permission"][];
+            scopes?: components["schemas"]["Permission"][];
+            agentIds?: components["schemas"]["Id"][];
+            allAgents?: boolean;
+            expiresInDays?: number;
+            fields?: string[];
+            /** @description Refused sign-ins left out before this one because they came too fast. */
+            suppressed?: number;
+            /**
+             * @description An archive export's format (csv, ndjson) or an agent import's (v4, v3-browser).
+             * @enum {string}
+             */
+            format?: "csv" | "ndjson" | "v4" | "v3-browser";
+            /** @description Records an archive export held, or agents an agent export listed. */
+            records?: number;
+            /** @description The export stopped at its cap. */
+            truncated?: boolean;
+            /** @description Names of the filters an export used, never their values. */
+            filters?: string[];
+            /** @description The export held query strings. */
+            queryStrings?: boolean;
+            /** @description A new agent was given a token (never the token itself). */
+            tokenSet?: boolean;
+            /** @description A new agent starts disabled. */
+            disabled?: boolean;
+            /** @description The change came from a bulk call. */
+            bulk?: boolean;
+            /** @description Agents an import created. */
+            created?: number;
+            /** @description Agents an import replaced. */
+            updated?: number;
+            /** @description Import entries not created. */
+            skipped?: number;
+            /**
+             * @description What an import did with an address already registered.
+             * @enum {string}
+             */
+            onConflict?: "skip" | "replace";
+        };
+        /** @description A page of audit events, newest first. */
+        AuditEventPage: {
+            items: components["schemas"]["AuditEvent"][];
             nextCursor: components["schemas"]["NextCursor"];
         };
         RoleList: {
@@ -4343,6 +4454,52 @@ export interface operations {
                     "application/json": components["schemas"]["RoleList"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                /** @description `nextCursor` from the previous page. Omit it for the first page. A cursor from another agent or resource is rejected with cursor_invalid; an expired one with cursor_expired. */
+                cursor?: components["parameters"]["CursorQuery"];
+                /** @description Items per page. Defaults to 100; values above 1000 are rejected with validation_failed. */
+                limit?: components["parameters"]["LimitQuery"];
+                /** @description Only events by this user. */
+                actorId?: components["schemas"]["Id"];
+                /** @description Only events of this action. */
+                action?: components["schemas"]["AuditAction"];
+                /** @description Only events about this kind of target. */
+                targetKind?: components["schemas"]["AuditTargetKind"];
+                /** @description Only events about this target. */
+                targetId?: components["schemas"]["Id"];
+                /** @description Only events at or after this time. */
+                from?: components["schemas"]["Timestamp"];
+                /** @description Only events before this time. */
+                to?: components["schemas"]["Timestamp"];
+            };
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of audit events. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];

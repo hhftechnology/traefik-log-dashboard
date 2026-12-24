@@ -1,9 +1,11 @@
 package model
 
 import (
+	"errors"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/agentclient"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/logs"
 )
 
@@ -16,9 +18,17 @@ type dataMsg struct {
 	errorLogs   []logs.TraefikLog
 	metrics     *logs.Metrics
 	systemStats *logs.SystemStats
+
+	handshakeDone bool // the pending handshake passed
+	systemDenied  bool // the token lacks the system scope
 }
 
 type errMsg struct {
+	err error
+}
+
+// incompatibleMsg reports an agent this CLI can't work with.
+type incompatibleMsg struct {
 	err error
 }
 
@@ -34,13 +44,28 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleKeyPress(msg)
 
 	case tickMsg:
-		// Auto-refresh data
+		// Auto-refresh data. Polling stops for good once the token is
+		// refused, and a fetch still in flight is not doubled.
+		if m.rejected || m.fatal != nil {
+			return m, nil
+		}
+		if m.polling {
+			return m, m.tick()
+		}
+		m.polling = true
 		return m, tea.Batch(
 			m.fetchData(),
 			m.tick(),
 		)
 
 	case dataMsg:
+		m.polling = false
+		if msg.handshakeDone {
+			m.handshakePending = false
+		}
+		if msg.systemDenied {
+			m.systemDenied = true
+		}
 		m.accessLogs = msg.accessLogs
 		m.errorLogs = msg.errorLogs
 		m.metrics = msg.metrics
@@ -51,9 +76,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case errMsg:
+		m.polling = false
 		m.err = msg.err
 		m.loading = false
+		if errors.Is(msg.err, agentclient.ErrCredentialRejected) {
+			m.rejected = true
+		}
 		return m, nil
+
+	case incompatibleMsg:
+		m.polling = false
+		m.fatal = msg.err
+		m.quitting = true
+		m.cancel()
+		return m, tea.Quit
 	}
 
 	return m, nil
@@ -64,11 +100,17 @@ func (m Model) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "q", "ctrl+c":
 		m.quitting = true
+		m.cancel()
 		return m, tea.Quit
 
 	case "r":
-		// Refresh data
+		// Refresh data, unless a fetch is in flight or the token was
+		// refused.
+		if m.rejected || m.polling {
+			return m, nil
+		}
 		m.loading = true
+		m.polling = true
 		return m, m.fetchData()
 
 	case "tab":
@@ -133,7 +175,11 @@ func (m Model) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.metrics = logs.CalculateMetrics(m.accessLogs)
 			return m, nil
 		}
+		if m.rejected || m.polling {
+			return m, nil
+		}
 		m.loading = true
+		m.polling = true
 		return m, m.fetchData()
 	}
 

@@ -295,7 +295,20 @@ func (s *Store) tryWrite(ctx context.Context, fn func(*sql.Tx) error) error {
 		_ = tx.Rollback()
 		return err
 	}
-	return tx.Commit()
+	pending, audited := store.PendingAuditFrom(ctx)
+	if audited {
+		if err := s.insertAudit(ctx, tx, pending); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if audited {
+		pending.Done()
+	}
+	return nil
 }
 
 // SQLite result codes this package acts on.

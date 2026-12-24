@@ -101,8 +101,12 @@ func (m Model) renderHeader() string {
 // renderDashboard renders the dashboard view
 func (m Model) renderDashboard() string {
 	if m.err != nil {
+		next := "Press 'r' to retry"
+		if m.rejected {
+			next = "Press 'q' to quit"
+		}
 		return styles.ErrorStyle.Render(
-			fmt.Sprintf("Error: %v\n\nPress 'r' to retry", m.err),
+			fmt.Sprintf("Error: %v\n\n%s", m.err, next),
 		)
 	}
 

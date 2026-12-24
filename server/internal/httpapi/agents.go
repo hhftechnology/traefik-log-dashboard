@@ -396,7 +396,7 @@ func (h agentHandlers) ImportAgents(w http.ResponseWriter, r *http.Request, _ ge
 			invalidField(w, r, http.StatusUnprocessableEntity, "onConflict", "onConflict must be skip or replace.")
 			return
 		}
-		o.Replace = *body.OnConflict == gen.Replace
+		o.Replace = *body.OnConflict == gen.AgentImportRequestOnConflictReplace
 	}
 	if body.DryRun != nil {
 		o.DryRun = *body.DryRun

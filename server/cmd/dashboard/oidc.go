@@ -39,6 +39,6 @@ func newOIDC(cfg config.Config, s store.Store, accounts *identity.Service, log *
 			RedirectURL: o.CallbackURL(), PostLogoutURL: o.PublicURL + "/", BasePath: cfg.UI().BasePath,
 			MobileRedirects: o.MobileRedirects,
 		},
-		Store: s.OIDC(), Users: s.Users(), Sessions: accounts.Sessions, Logger: log,
+		Store: s.OIDC(), Users: s.Users(), Sessions: accounts.Sessions, Logger: log, Audit: accounts.Audit,
 	})
 }
