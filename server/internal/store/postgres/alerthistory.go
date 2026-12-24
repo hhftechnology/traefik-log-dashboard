@@ -41,6 +41,10 @@ func historyWhere(args *sqlArgs, agents []string, from, to time.Time) (where []s
 	return where, true
 }
 
+// historyStatusLateral joins each event e to its history status s.status.
+const historyStatusLateral = `CROSS JOIN LATERAL (SELECT ` + store.HistoryStatusSQL + ` AS status
+	FROM delivery_outbox o WHERE o.event_id = e.id) AS s`
+
 func whereSQL(where []string) string {
 	if len(where) == 0 {
 		return ""
@@ -68,14 +72,16 @@ func (x alertHistory) List(ctx context.Context, q store.AlertHistoryQuery) ([]st
 		at := args.add(c.CreatedAt.UTC())
 		where = append(where, `(e.created_at < `+at+` OR (e.created_at = `+at+` AND e.id < `+args.add(c.ID)+`))`)
 	}
+	// The status comes from a lateral aggregate over the event's own items,
+	// so the list walks the events in index order and stops after a page;
+	// EXISTS subqueries were planned as hashes over every item instead.
 	query := `SELECT e.id, COALESCE(e.rule_id, ''), e.rule_name, e.agent_id, e.kind, e.window_start_ms, e.window_end_ms,
-		e.complete, e.payload, e.created_at, e.origin_rule_id, ` + store.HistoryStatusSQL + ` AS status
-		FROM alert_events e LEFT JOIN delivery_outbox o ON o.event_id = e.id` + whereSQL(where) + `
-		GROUP BY e.id`
+		e.complete, e.payload, e.created_at, e.origin_rule_id, s.status
+		FROM alert_events e ` + historyStatusLateral
 	if q.Status != "" {
-		query += ` HAVING ` + store.HistoryStatusSQL + ` = ` + args.add(q.Status)
+		where = append(where, `s.status = `+args.add(q.Status))
 	}
-	query += ` ORDER BY e.created_at DESC, e.id DESC LIMIT ` + args.add(q.Limit)
+	query += whereSQL(where) + ` ORDER BY e.created_at DESC, e.id DESC LIMIT ` + args.add(q.Limit)
 	rows, err := x.s.pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, mapErr(err)
@@ -154,19 +160,17 @@ func (x alertHistory) Stats(ctx context.Context, q store.AlertHistoryStatsQuery)
 	var args sqlArgs
 	inRange, recent := `1`, `0`
 	if !q.From.IsZero() {
-		inRange = `MAX(CASE WHEN e.created_at >= ` + args.add(q.From.UTC()) + ` THEN 1 ELSE 0 END)`
+		inRange = `CASE WHEN e.created_at >= ` + args.add(q.From.UTC()) + ` THEN 1 ELSE 0 END`
 	}
 	if !q.Since.IsZero() {
-		recent = `MAX(CASE WHEN e.created_at >= ` + args.add(q.Since.UTC()) + ` THEN 1 ELSE 0 END)`
+		recent = `CASE WHEN e.created_at >= ` + args.add(q.Since.UTC()) + ` THEN 1 ELSE 0 END`
 	}
 	where, ok := historyWhere(&args, q.AgentIDs, lower, q.To)
 	if !ok {
 		return st, nil
 	}
-	rows, err := x.s.pool.Query(ctx, `SELECT status, SUM(in_range)::bigint, SUM(recent)::bigint FROM (
-		SELECT `+store.HistoryStatusSQL+` AS status, `+inRange+` AS in_range, `+recent+` AS recent
-		FROM alert_events e LEFT JOIN delivery_outbox o ON o.event_id = e.id`+whereSQL(where)+`
-		GROUP BY e.id) AS h GROUP BY status`, args...)
+	rows, err := x.s.pool.Query(ctx, `SELECT s.status, SUM(`+inRange+`)::bigint, SUM(`+recent+`)::bigint
+		FROM alert_events e `+historyStatusLateral+whereSQL(where)+` GROUP BY s.status`, args...)
 	if err != nil {
 		return st, mapErr(err)
 	}

@@ -66,14 +66,13 @@ func (x alertHistory) List(ctx context.Context, q store.AlertHistoryQuery) ([]st
 		args = append(args, at, at, c.ID)
 	}
 	query := `SELECT e.id, COALESCE(e.rule_id, ''), e.rule_name, e.agent_id, e.kind, e.window_start_ms, e.window_end_ms,
-		e.complete, e.payload, e.created_at, e.origin_rule_id, ` + store.HistoryStatusSQL + ` AS status
-		FROM alert_events e LEFT JOIN delivery_outbox o ON o.event_id = e.id` + whereSQL(where) + `
-		GROUP BY e.id`
+		e.complete, e.payload, e.created_at, e.origin_rule_id, ` + store.HistoryStatusRowSQL + ` AS status
+		FROM alert_events e`
 	if q.Status != "" {
-		query += ` HAVING status = ?`
+		where = append(where, `(`+store.HistoryStatusRowSQL+`) = ?`)
 		args = append(args, q.Status)
 	}
-	query += ` ORDER BY e.created_at DESC, e.id DESC LIMIT ?`
+	query += whereSQL(where) + ` ORDER BY e.created_at DESC, e.id DESC LIMIT ?`
 	args = append(args, q.Limit)
 	rows, err := x.s.r.QueryContext(ctx, query, args...)
 	if err != nil {

@@ -30,6 +30,17 @@ const HistoryStatusSQL = `CASE
 	WHEN SUM(CASE WHEN o.state = 'succeeded' THEN 1 ELSE 0 END) > 0 THEN 'delivered'
 	ELSE 'skipped' END`
 
+// HistoryStatusRowSQL is the same status for one event e, from its items,
+// without grouping, so a list can walk the events in index order and stop
+// after a page. Both engines run it.
+const HistoryStatusRowSQL = `CASE
+	WHEN EXISTS (SELECT 1 FROM delivery_outbox o WHERE o.event_id = e.id
+		AND o.state IN ('pending', 'in_flight', 'failed_retryable')) THEN 'pending'
+	WHEN EXISTS (SELECT 1 FROM delivery_outbox o WHERE o.event_id = e.id AND o.state = 'uncertain') THEN 'uncertain'
+	WHEN EXISTS (SELECT 1 FROM delivery_outbox o WHERE o.event_id = e.id AND o.state = 'failed_permanent') THEN 'failed'
+	WHEN EXISTS (SELECT 1 FROM delivery_outbox o WHERE o.event_id = e.id AND o.state = 'succeeded') THEN 'delivered'
+	ELSE 'skipped' END`
+
 // HistoryCursor is the position after which the next page starts: the
 // last event's creation time and ID.
 type HistoryCursor struct {
