@@ -68,6 +68,7 @@ warning.
 | `GET` and `PATCH /api/v1/settings/archive`, `DELETE /api/v1/settings/archive/records?confirm=purge` | the raw archive's settings, state and purge, administrators only; see "Raw archive" |
 | `GET` and `POST /api/v1/alerts/rules`, `GET`, `PATCH` and `DELETE /api/v1/alerts/rules/{ruleId}`, `POST /api/v1/alerts/rules/{ruleId}/test`, `POST /api/v1/alerts/runs`, `GET /api/v1/alerts/runs/{runId}` | alert rules, a rule's test and manual runs; see "Alerts" |
 | `GET` and `POST /api/v1/notifications/destinations`, `GET`, `PATCH` and `DELETE /api/v1/notifications/destinations/{destinationId}`, `POST /api/v1/notifications/destinations/test`, `POST /api/v1/notifications/destinations/{destinationId}/test` | Discord, Telegram and webhook destinations with write-only secrets, and test messages; see "Destinations" |
+| `GET /api/v1/geography/status`, `POST /api/v1/geography/lookup` | the GeoIP database's state, and locations for up to 100 addresses; see "GeoIP" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
@@ -128,6 +129,9 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_ARCHIVE_ENABLED` | none | unset (off) | `true` or `false`; fixes whether the raw archive records requests |
 | `DASHBOARD_ARCHIVE_MAX_AGE` | none | unset (`3d`) | `1h` to `7d`; fixes how long archived requests are kept |
 | `DASHBOARD_ARCHIVE_MAX_BYTES` | none | unset (`1GiB`) | `16MiB` to `1TiB` (bytes, or with `KiB`, `MiB`, `GiB` or `TiB`); fixes the archive's byte budget |
+| `DASHBOARD_GEOIP_ENABLED` | `GEOIP_LOOKUP_ENABLED` | `true` | boolean; turns location lookups on |
+| `DASHBOARD_GEOIP_LOCAL_DB_PATH` | `GEOIP_LOCAL_DB_PATH` | none | path of a local MMDB file, read only; see "GeoIP" |
+| `DASHBOARD_GEOIP_RELOAD_INTERVAL` | none | `1m` | `10s` to `24h`; how often the file is checked for a replacement |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
 | `DASHBOARD_SECRET_KEY_FILE` | none | `secret.key` in the state directory, generated | absolute path of a file holding the key that encrypts authenticator secrets and notification destination secrets: base64 of 32 random bytes; see "Authenticator codes" |
 | `ALERT_ALLOW_PRIVATE_WEBHOOKS` | none | `false` | `true` lets notifications reach private and local addresses and plain `http` URLs; see "Destinations" |
@@ -868,8 +872,37 @@ started at the end of the log, the cursor resumes after the whole batch.
 | `ALERTS_API_KEY` | retired; a set value logs a warning. Changing alerts needs a signed-in user or an API token with `alerts:write` |
 | `ALERT_ALLOW_PRIVATE_WEBHOOKS` | kept, and now enforced on every connection instead of on the URL's text; see "Destinations" |
 | `ALERT_SCHEDULER_INTERVAL_MS`, `ALERT_FETCH_LINES` | retired; a set value logs a warning. Each window is evaluated as it closes, from summaries, never from a log tail |
+| `GEOIP_LOCAL_DB_PATH`, `GEOIP_LOOKUP_ENABLED` | ported, see "GeoIP" |
+| `GEOIP_PROVIDER_*`, `GEOIP_LOOKUP_TIMEOUT_MS`, `GEOIP_LOOKUP_MAX_IPS`, `GEOIP_LOOKUP_CONCURRENCY`, `GEOIP_*_CACHE_*` | not read yet; remote providers and caching come in later changes |
 | `runtime-config.js` and static files | served by the Go server, see "Web app" below |
 | API routes | added operation by operation against `api/openapi.yaml` |
+
+## GeoIP
+
+The dashboard locates client addresses from a local MMDB file named by
+`DASHBOARD_GEOIP_LOCAL_DB_PATH` (or v3's `GEOIP_LOCAL_DB_PATH`). An
+address the file knows is answered from it alone, with no network call.
+
+- **Files**: MaxMind GeoIP2 and GeoLite2 City or Country files, and other
+  files in that layout such as DB-IP's, give the country, city and
+  coordinates. IPinfo Lite files (`database_type` containing `ipinfo`)
+  give the country only. Country codes are upper-case ISO 3166-1 alpha-2;
+  a city or coordinates the file does not know are `null`, never `0`.
+- **Read only**: the file is read into memory, at most 512 MiB, and is never
+  written, renamed or removed, so a read-only mount works.
+- **Updates**: every `DASHBOARD_GEOIP_RELOAD_INTERVAL` (one minute) the
+  dashboard checks whether the file changed and loads the new copy while
+  lookups go on. Replace the file by writing a new one beside it and
+  renaming it over the old one, as `geoipupdate` does. A replacement that
+  can't be read keeps the last good copy in use.
+- **Problems never stop the start**: a missing, unreadable, invalid or
+  oversized file leaves `GET /api/v1/geography/status` at
+  `available: false`, and the optional `geoip` readiness check says why.
+  Neither names the file's path; the server log does.
+- **Lookups**: `POST /api/v1/geography/lookup` takes 1 to 100 addresses and
+  answers each, in order, as `public` with what the file knows, `private`
+  for loopback, private and link-local ranges, which are never looked up,
+  or `unknown`. Both operations need `geography:read`.
 
 ## Web app
 

@@ -94,6 +94,8 @@ type siteOptions struct {
 	// agent, when set, serves the log stream of agent-1 from it with the
 	// site's accounts.
 	agent *agentclient.Client
+	// geography, when set, serves the GeoIP status and lookups.
+	geography httpapi.GeographySource
 }
 
 // site is a dashboard with a completed setup, served by the real API.
@@ -215,6 +217,7 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: changes,
 		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health, AgentOps: ops,
 		Archive: archiveProvider, Audit: o.audit, Alerts: alertsProvider, Stream: sh, TrustedProxies: trusted,
+		Geography: o.geography,
 		Agents: func() *agents.Service {
 			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
 		},
