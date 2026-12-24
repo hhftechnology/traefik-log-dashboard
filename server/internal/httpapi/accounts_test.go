@@ -23,6 +23,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/analytics"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/archive"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/delivery"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
@@ -79,8 +80,11 @@ type siteOptions struct {
 	audit   httpapi.AuditFunc
 	// agentHealth, when set, serves the agent health operations.
 	agentHealth func(t *testing.T, s store.Store) httpapi.AgentHealthSource
-	// alerts serves the alert operations from the site's store.
-	alerts bool
+	// alerts serves the alert operations and notification destinations
+	// from the site's store; allowPrivateHooks lets test messages reach
+	// private addresses, such as a local receiver.
+	alerts            bool
+	allowPrivateHooks bool
 	// agentOps, when set, serves the forwarded agent operations (T11.5).
 	agentOps func(t *testing.T, s store.Store) httpapi.AgentOpsSource
 	// trusted lists the trusted proxies; forwardedUser names the
@@ -103,6 +107,8 @@ type site struct {
 	store store.Store
 	// archive is the raw archive when siteOptions.archive is set.
 	archive *archive.Service
+	// channels sends notifications when siteOptions.alerts is set.
+	channels *delivery.Channels
 }
 
 // newSite opens a state directory and SQLite store the way the dashboard
@@ -179,9 +185,14 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		health = o.agentHealth(t, s)
 	}
 	var alertsProvider httpapi.AlertsProvider
+	var channels *delivery.Channels
 	if o.alerts {
+		channels = &delivery.Channels{Guard: &delivery.Guard{AllowPrivate: o.allowPrivateHooks}, Key: key}
 		svc := &httpapi.AlertsService{Store: s, Scheduler: &alerts.Scheduler{Store: s,
-			Summaries: &analytics.Service{Summaries: s.Summaries(), Gaps: s.Ingest().Gaps}}}
+			Summaries: &analytics.Service{Summaries: s.Summaries(), Gaps: s.Ingest().Gaps}}, Channels: channels}
+		if o.clock != nil {
+			svc.Now = o.clock.now
+		}
 		alertsProvider = func() *httpapi.AlertsService { return svc }
 	}
 	var ops httpapi.AgentOpsSource
@@ -212,7 +223,8 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		},
 		AuditLog: func() store.Audit { return s.Audit() },
 	})
-	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token)), store: s, archive: arch}
+	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token)), store: s, archive: arch,
+		channels: channels}
 	w := x.do(t, http.MethodPost, "/api/v1/setup", map[string]string{
 		"setupToken": x.setup, "username": adminName, "password": adminPassword,
 	}, nil)
