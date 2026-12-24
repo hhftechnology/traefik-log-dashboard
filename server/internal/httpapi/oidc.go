@@ -7,6 +7,7 @@ import (
 
 	"github.com/oapi-codegen/nullable"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
@@ -194,7 +195,8 @@ func (h oidcHandlers) signOut(w http.ResponseWriter, r *http.Request) {
 			out.RedirectUrl = nullable.NewNullableWithValue(u)
 		}
 	}
-	if err := svc.Sessions.Revoke(r.Context(), p.ID, p.SessionID); err != nil && !errors.Is(err, store.ErrNotFound) {
+	ctx := audit.Attach(r.Context(), audit.Entry{Action: audit.Logout, TargetID: p.SessionID})
+	if err := svc.Sessions.Revoke(ctx, p.ID, p.SessionID); err != nil && !errors.Is(err, store.ErrNotFound) {
 		h.accounts().storeFailure(w, r, "sign-out", err)
 		return
 	}

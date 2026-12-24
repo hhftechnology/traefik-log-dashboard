@@ -192,6 +192,7 @@ type Config struct {
 	retention           RetentionSettings
 	archive             ArchiveSettings
 	geoip               GeoIPSettings
+	auditRetention      time.Duration
 	ui                  UISettings
 	warnings            []string
 }
@@ -261,6 +262,16 @@ type GeoIPSettings struct {
 
 // GeoIP is the location lookup configuration.
 func (c Config) GeoIP() GeoIPSettings { return c.geoip }
+
+// Audit log retention (DASHBOARD_AUDIT_RETENTION): how long audit events
+// are kept, from one day to ten years.
+var (
+	DefaultAuditRetention = 365 * 24 * time.Hour
+	AuditRetentionBounds  = [2]time.Duration{24 * time.Hour, 3650 * 24 * time.Hour}
+)
+
+// AuditRetention is how long audit events are kept.
+func (c Config) AuditRetention() time.Duration { return c.auditRetention }
 
 // ListenAddr is the host:port the server binds, ":3000" by default.
 func (c Config) ListenAddr() string { return c.listenAddr }
@@ -563,6 +574,14 @@ func parseBytes(v string) (int64, error) {
 		return 0, errors.New("not a size")
 	}
 	return n * mult, nil
+}
+
+// auditRetention reads DASHBOARD_AUDIT_RETENTION, such as 365d.
+func (l *loader) auditRetention() time.Duration {
+	if d, ok := l.retentionValue("DASHBOARD_AUDIT_RETENTION", AuditRetentionBounds); ok {
+		return d
+	}
+	return DefaultAuditRetention
 }
 
 func (l *loader) list(def []string, names ...string) []string {
@@ -990,6 +1009,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 			LocalDBPath:    l.str("", "DASHBOARD_GEOIP_LOCAL_DB_PATH", "GEOIP_LOCAL_DB_PATH"),
 			ReloadInterval: l.duration(time.Minute, 10*time.Second, 24*time.Hour, "DASHBOARD_GEOIP_RELOAD_INTERVAL"),
 		},
+		auditRetention: l.auditRetention(),
 		ui: UISettings{
 			BasePath:                     base,
 			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),

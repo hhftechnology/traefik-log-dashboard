@@ -17,6 +17,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"go.yaml.in/yaml/v4"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/streamcheck"
@@ -198,12 +199,27 @@ func TestAgentTokenNeverReturned(t *testing.T) {
 	if strings.Contains(x.logs.String(), agentToken) || strings.Contains(x.logs.String(), newAgentToken) {
 		t.Fatal("a token reached the log")
 	}
-	// Changes, imports and exports are audited (in the log until the audit
-	// log exists), with field names and never values.
-	for _, action := range []string{"agent.created", "agent.updated", "agent.imported", "agent.exported"} {
-		if !strings.Contains(x.logs.String(), action) {
-			t.Fatalf("%s not audited", action)
+	// Changes, imports and exports are written to the audit log, with
+	// field names and counts and never values.
+	want := map[audit.Action]string{
+		audit.AgentCreated:   `{"token_set":true}`,
+		audit.AgentUpdated:   `"fields":["name","token"]`,
+		audit.AgentsImported: `{"format":"v4","skipped":1,"on_conflict":"skip"}`,
+		audit.AgentsExported: `{"records":1}`,
+	}
+	for action, detail := range want {
+		ev := x.events(t, action)
+		if len(ev) == 0 || !strings.Contains(string(ev[len(ev)-1].Details), detail) {
+			t.Fatalf("%s audit events = %+v, want details with %s", action, ev, detail)
 		}
+		for _, e := range ev {
+			if strings.Contains(string(e.Details), "synthetic") || e.ActorID == "" {
+				t.Fatalf("%s audit event = %+v", action, e)
+			}
+		}
+	}
+	if bulk := x.events(t, audit.AgentUpdated); !strings.Contains(string(bulk[0].Details), `"bulk":true`) {
+		t.Fatalf("bulk change audit event = %+v", bulk[0])
 	}
 	// The token is kept and can be removed; tokenSet follows.
 	if tok := mustOK[string](t)(x.store.Agents().Credential(context.Background(), a.Id)); tok != newAgentToken {

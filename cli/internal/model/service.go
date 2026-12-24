@@ -9,17 +9,15 @@ import (
 
 // LogService handles log fetching and processing
 type LogService struct {
-	agentURL  string
-	authToken string
-	demoMode  bool
+	agent    logs.Getter
+	demoMode bool
 }
 
 // NewLogService creates a new LogService
-func NewLogService(agentURL, authToken string, demoMode bool) *LogService {
+func NewLogService(agent logs.Getter, demoMode bool) *LogService {
 	return &LogService{
-		agentURL:  agentURL,
-		authToken: authToken,
-		demoMode:  demoMode,
+		agent:    agent,
+		demoMode: demoMode,
 	}
 }
 
@@ -29,7 +27,7 @@ func (s *LogService) FetchAccessLogs(maxLogs int) ([]logs.TraefikLog, error) {
 		return logs.GenerateDemoLogs(maxLogs), nil
 	}
 
-	accessLogs, err := logs.FetchAccessLogs(context.Background(), s.agentURL, s.authToken, maxLogs)
+	accessLogs, err := logs.FetchAccessLogs(context.Background(), s.agent, maxLogs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch access logs: %w", err)
 	}
@@ -43,7 +41,7 @@ func (s *LogService) FetchErrorLogs(maxLogs int) ([]logs.TraefikLog, error) {
 		return generateDemoErrorLogs(maxLogs), nil
 	}
 
-	errorLogs, err := logs.FetchErrorLogs(context.Background(), s.agentURL, s.authToken, maxLogs)
+	errorLogs, err := logs.FetchErrorLogs(context.Background(), s.agent, maxLogs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch error logs: %w", err)
 	}
@@ -57,7 +55,7 @@ func (s *LogService) FetchSystemStats() (*logs.SystemStats, error) {
 		return generateDemoSystemStats(), nil
 	}
 
-	stats, err := logs.FetchSystemStats(context.Background(), s.agentURL, s.authToken)
+	stats, err := logs.FetchSystemStats(context.Background(), s.agent)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch system stats: %w", err)
 	}

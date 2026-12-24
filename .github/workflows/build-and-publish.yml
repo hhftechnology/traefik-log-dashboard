@@ -222,11 +222,12 @@ jobs:
           CGO_ENABLED: '0'
           VERSION: v${{ needs.prepare.outputs.version }}
           BUILD_TIME: ${{ needs.prepare.outputs.build_time }}
+          BUILDINFO: github.com/hhftechnology/traefik-log-dashboard/cli/internal/buildinfo
         run: |
           name="traefik-log-dashboard-cli-${VERSION}-${GOOS}-${GOARCH}${GOARM:+v$GOARM}${SUFFIX}"
           mkdir -p ../dist
           go build -trimpath \
-            -ldflags="-s -w -X main.Version=${VERSION} -X main.Commit=${GITHUB_SHA::7} -X main.BuildTime=${BUILD_TIME}" \
+            -ldflags="-s -w -X ${BUILDINFO}.Version=${VERSION} -X ${BUILDINFO}.Commit=${GITHUB_SHA::7} -X ${BUILDINFO}.BuildTime=${BUILD_TIME}" \
             -o "../dist/${name}" ./cmd/traefik-log-dashboard
           cd ../dist
           sha256sum "${name}" > "${name}.sha256"

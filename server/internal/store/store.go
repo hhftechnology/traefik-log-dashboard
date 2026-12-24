@@ -74,13 +74,13 @@ type Store interface {
 	Summaries() Summaries
 	// Archive is the opt-in raw archive (T12.4).
 	Archive() Archive
+	// Audit is the append-only audit log.
+	Audit() Audit
 	// Engine names the engine, such as "sqlite".
 	Engine() string
 	// Ping reports whether the store can serve requests.
 	Ping(ctx context.Context) error
 	Close() error
-	// contract extension point: audit (T09) adds its own interface
-	// here.
 }
 
 // AgentSource says who manages an agent.

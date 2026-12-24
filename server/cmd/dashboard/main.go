@@ -171,6 +171,8 @@ func run() int {
 		// The agent operations the dashboard forwards (T11.5) read each
 		// agent's address and token from the registry.
 		a.UseAgentOps(s.Agents())
+		// Audit events older than the retention are pruned too.
+		a.StartAuditLog(s)
 		accounts, err := identity.NewService(identity.ServiceOptions{
 			Store: s, Session: sessionOptions(cfg), Hasher: hasher, Logger: log, Key: key,
 			AgentKnown:    agentKnown(cfg, s),

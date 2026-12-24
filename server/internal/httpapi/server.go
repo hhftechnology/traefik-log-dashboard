@@ -124,8 +124,9 @@ type Options struct {
 	// Archive serves archive search, export and settings; nil leaves them
 	// at 501.
 	Archive ArchiveProvider
-	// Audit records settings changes, purges and exports; nil writes them
-	// to Logger.
+	// Audit records archive settings changes, purges and exports and
+	// agent changes, imports and exports; nil writes them to AuditLog, or
+	// to Logger without one.
 	Audit AuditFunc
 	// AgentHealth serves each agent's last health check and the check-now
 	// operation; nil leaves them at 501.
@@ -143,6 +144,8 @@ type Options struct {
 	// TrustedProxies are the peers whose X-Forwarded-For names the client
 	// for rate limits and session records; the zero value trusts none.
 	TrustedProxies proxyheaders.Trusted
+	// AuditLog serves the audit log; nil leaves it at 501.
+	AuditLog AuditProvider
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -227,7 +230,7 @@ func NewHandler(o Options) http.Handler {
 	if o.Agents != nil {
 		audit := o.Audit
 		if audit == nil {
-			audit = logAudit(o.Logger)
+			audit = storeAudit(o.AuditLog, o.Logger)
 		}
 		for route, h := range (agentHandlers{svc: o.Agents, log: o.Logger, audit: audit}).routes() {
 			direct[route] = h
@@ -236,7 +239,7 @@ func NewHandler(o Options) http.Handler {
 	if o.Archive != nil {
 		audit := o.Audit
 		if audit == nil {
-			audit = logAudit(o.Logger)
+			audit = storeAudit(o.AuditLog, o.Logger)
 		}
 		for route, h := range (archiveHandlers{svc: o.Archive, log: o.Logger, audit: audit}).routes() {
 			direct[route] = h
@@ -262,6 +265,11 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.AgentOps != nil {
 		for route, h := range (agentOpsHandlers{src: o.AgentOps, log: o.Logger, key: newOpsCursorKey()}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.AuditLog != nil {
+		for route, h := range (auditHandlers{src: o.AuditLog, log: o.Logger}).routes() {
 			direct[route] = h
 		}
 	}

@@ -221,6 +221,7 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		Agents: func() *agents.Service {
 			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
 		},
+		AuditLog: func() store.Audit { return s.Audit() },
 	})
 	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token)), store: s, archive: arch,
 		channels: channels}

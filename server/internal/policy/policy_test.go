@@ -19,7 +19,7 @@ var finalTable = map[string][]string{
 	policy.Operator: {"account:read", "account:write", "agents:read", "alerts:read", "alerts:write",
 		"geography:read", "logs:read", "metrics:read", "notifications:read", "system:read"},
 	policy.Admin: {"account:read", "account:write", "agents:read", "agents:write", "alerts:read",
-		"alerts:write", "geography:read", "log-files:read", "logs:read", "metrics:read", "notifications:read",
+		"alerts:write", "audit:read", "geography:read", "log-files:read", "logs:read", "metrics:read", "notifications:read",
 		"notifications:write", "settings:read", "settings:write", "system:read", "users:read", "users:write"},
 }
 
@@ -65,7 +65,7 @@ func TestPermissionNamesMatchContract(t *testing.T) {
 		policy.AccountRead, policy.AccountWrite, policy.UsersRead, policy.UsersWrite, policy.AgentsRead,
 		policy.AgentsWrite, policy.LogsRead, policy.LogsReadSensitive, policy.LogsExport, policy.LogFilesRead,
 		policy.MetricsRead, policy.GeographyRead, policy.AlertsRead, policy.AlertsWrite, policy.NotificationsRead,
-		policy.NotificationsWrite, policy.SettingsRead, policy.SettingsWrite, policy.SystemRead,
+		policy.NotificationsWrite, policy.SettingsRead, policy.SettingsWrite, policy.SystemRead, policy.AuditRead,
 	}
 	slices.Sort(consts)
 	if got := policy.AllPermissions(); !slices.Equal(got, consts) {

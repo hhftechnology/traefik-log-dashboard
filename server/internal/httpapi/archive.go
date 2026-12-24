@@ -46,8 +46,9 @@ type AuditEvent struct {
 	Detail map[string]any
 }
 
-// AuditFunc records an audited action. Until the audit log (T09.7) is at
-// base, the default writes it to the server log.
+// AuditFunc records an audited action of the archive or agent handlers.
+// The default writes it to the audit log, and to the server log when it
+// can't be stored there.
 type AuditFunc func(ctx context.Context, e AuditEvent)
 
 // logAudit writes audit events to the server log.
