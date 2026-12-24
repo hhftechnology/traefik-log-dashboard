@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -61,6 +62,10 @@ func (h geographyHandlers) GetGeographyStatus(w http.ResponseWriter, _ *http.Req
 		BuiltAt:            nullable.NewNullNullable[gen.Timestamp](),
 		MaxLookupAddresses: gen.N100,
 	}
+	body.Cache.Entries = int64(st.Cache.Entries)
+	body.Cache.MaxEntries = int64(st.Cache.MaxEntries)
+	body.Cache.Hits = clampInt64(st.Cache.Hits)
+	body.Cache.Misses = clampInt64(st.Cache.Misses)
 	if st.Loaded && st.DatabaseType != "" {
 		body.Database = nullable.NewNullableWithValue(cutTo(st.DatabaseType, maxDatabaseName))
 	}
@@ -101,8 +106,9 @@ func (h geographyHandlers) LookupGeography(w http.ResponseWriter, r *http.Reques
 	answers := h.src.LookupAll(r.Context(), ips)
 	for i, ip := range ips {
 		item := &res.Items[i]
-		// The address is echoed as sent; normalizing it is T14.3's.
-		item.Address = req.Addresses[i]
+		// The address comes back in its canonical form (RFC 5952,
+		// IPv4-mapped addresses as IPv4), the same form the web app uses.
+		item.Address = ip.String()
 		item.Kind = gen.GeoLookupResultItemsKindUnknown
 		item.City = nullable.NewNullNullable[string]()
 		item.CountryCode = nullable.NewNullNullable[gen.CountryCode]()
@@ -115,6 +121,10 @@ func (h geographyHandlers) LookupGeography(w http.ResponseWriter, r *http.Reques
 		loc, src, err := answers[i].Location, answers[i].Source, answers[i].Err
 		if err != nil {
 			h.log.DebugContext(r.Context(), "GeoIP lookup failed", "request_id", RequestIDFrom(r.Context()), "error", err)
+		}
+		if src == geo.SourcePrivate { // a configured internal range (#207)
+			item.Kind = gen.GeoLookupResultItemsKindPrivate
+			continue
 		}
 		if src == geo.SourceNone || loc.CountryCode == "" {
 			continue
@@ -146,11 +156,18 @@ func parseAddress(s string) (netip.Addr, bool) {
 			return netip.Addr{}, false
 		}
 	}
+	// The contract takes the bare address only, so no port or zone: the
+	// result is what geo.Normalize gives for the same text.
 	ip, err := netip.ParseAddr(s)
 	if err != nil {
 		return netip.Addr{}, false
 	}
 	return ip.Unmap(), true
+}
+
+// clampInt64 keeps a counter inside the contract's int64.
+func clampInt64(n uint64) int64 {
+	return int64(min(n, math.MaxInt64))
 }
 
 // cutTo shortens s to at most n characters.

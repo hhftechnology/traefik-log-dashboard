@@ -92,3 +92,23 @@ const VARIANT_TONE: Record<LegacyBadgeVariant, StatusTone> = {
 export function variantHue(variant: LegacyBadgeVariant): BadgeHue {
   return TONE_HUE[VARIANT_TONE[variant]];
 }
+
+/**
+ * Fill for a chart mark that carries a status: a status-class bar, a meter.
+ * The same tones as the badge hues above, as the theme's status colors, which
+ * follow light and dark. Text beside the mark never takes this color.
+ */
+export const TONE_FILL: Record<StatusTone, string> = {
+  neutral: 'var(--muted-foreground)',
+  info: 'var(--info)',
+  success: 'var(--success)',
+  warning: 'var(--warning)',
+  danger: 'var(--destructive)',
+};
+
+/** Tone for a usage percentage, the same steps as usageHue. */
+export function usageTone(percentage: number): StatusTone {
+  if (percentage < 50) return 'success';
+  if (percentage < 75) return 'warning';
+  return 'danger';
+}

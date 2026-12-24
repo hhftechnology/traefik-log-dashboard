@@ -69,7 +69,7 @@ func TestLocalMMDBHitMakesNoExternalCall(t *testing.T) {
 		t.Fatalf("a miss made %d remote requests, want 1", n)
 	}
 	// Private addresses go nowhere, even when the file has them.
-	if _, src, _ := r.Lookup(context.Background(), netip.MustParseAddr("10.1.2.3")); src != geo.SourceNone || requests.Load() != 1 {
+	if _, src, _ := r.Lookup(context.Background(), netip.MustParseAddr("10.1.2.3")); src != geo.SourcePrivate || requests.Load() != 1 {
 		t.Fatalf("private address = %q, %d remote requests", src, requests.Load())
 	}
 }
@@ -115,9 +115,9 @@ func TestLocalLookup(t *testing.T) {
 		{"no city", "198.51.100.200", geo.SourceLocal, "GB", "", true, 51.5, -0.12},
 		{"IPv4 miss", "203.0.113.9", geo.SourceNone, "", "", false, 0, 0},
 		{"IPv6 miss", "2001:db9::1", geo.SourceNone, "", "", false, 0, 0},
-		{"private", "10.0.0.1", geo.SourceNone, "", "", false, 0, 0},
-		{"loopback", "::1", geo.SourceNone, "", "", false, 0, 0},
-		{"link-local", "fe80::1", geo.SourceNone, "", "", false, 0, 0},
+		{"private", "10.0.0.1", geo.SourcePrivate, "", "", false, 0, 0},
+		{"loopback", "::1", geo.SourcePrivate, "", "", false, 0, 0},
+		{"link-local", "fe80::1", geo.SourcePrivate, "", "", false, 0, 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

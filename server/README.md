@@ -138,6 +138,10 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_GEOIP_LOOKUP_TIMEOUT` | `GEOIP_LOOKUP_TIMEOUT_MS` (milliseconds) | `3.5s` | `250ms` to `15s`; one provider request |
 | `DASHBOARD_GEOIP_LOOKUP_CONCURRENCY` | `GEOIP_LOOKUP_CONCURRENCY` | `10` | `1` to `64`; provider requests in flight |
 | `DASHBOARD_GEOIP_LOOKUP_MAX_IPS` | `GEOIP_LOOKUP_MAX_IPS` | `256` | `1` to `2000`; addresses one batch may send to providers |
+| `DASHBOARD_GEOIP_INTERNAL_CIDRS` | `GEOIP_INTERNAL_CIDRS` | none | comma-separated prefixes or addresses, such as `198.51.100.0/24`; treated as private and never looked up |
+| `DASHBOARD_GEOIP_CACHE_TTL` | `GEOIP_LOOKUP_CACHE_TTL_MS` (milliseconds) | `1h` | `1s` to `24h`; how long a found place is kept |
+| `DASHBOARD_GEOIP_UNKNOWN_CACHE_TTL` | `GEOIP_UNKNOWN_CACHE_TTL_MS` (milliseconds) | `5m` | `1s` to `24h`; how long an address no source knows is kept before it is asked again |
+| `DASHBOARD_GEOIP_CACHE_MAX_ENTRIES` | `GEOIP_LOOKUP_CACHE_MAX_ENTRIES` | `10000` | `100` to `200000`; most addresses cached, the oldest going first |
 | `DASHBOARD_AUDIT_RETENTION` | none | `365d` | `1d` to `3650d`; how long audit events are kept; see "Audit log" |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
 | `DASHBOARD_SECRET_KEY_FILE` | none | `secret.key` in the state directory, generated | absolute path of a file holding the key that encrypts authenticator secrets and notification destination secrets: base64 of 32 random bytes; see "Authenticator codes" |
@@ -915,7 +919,7 @@ started at the end of the log, the cursor resumes after the whole batch.
 | `ALERT_SCHEDULER_INTERVAL_MS`, `ALERT_FETCH_LINES` | retired; a set value logs a warning. Each window is evaluated as it closes, from summaries, never from a log tail |
 | `GEOIP_LOCAL_DB_PATH`, `GEOIP_LOOKUP_ENABLED` | ported, see "GeoIP" |
 | `GEOIP_PROVIDER_URLS`, `GEOIP_PROVIDER_BASE_URL`, `GEOIP_LOOKUP_TIMEOUT_MS`, `GEOIP_LOOKUP_MAX_IPS`, `GEOIP_LOOKUP_CONCURRENCY` | ported, see "GeoIP". Unlike v3, ipwho.is is not asked unless named |
-| `GEOIP_*_CACHE_*` | not read yet; caching comes in a later change |
+| `GEOIP_LOOKUP_CACHE_TTL_MS`, `GEOIP_UNKNOWN_CACHE_TTL_MS`, `GEOIP_LOOKUP_CACHE_MAX_ENTRIES` | ported, see "GeoIP" |
 | `runtime-config.js` and static files | served by the Go server, see "Web app" below |
 | API routes | added operation by operation against `api/openapi.yaml` |
 
@@ -942,9 +946,24 @@ address the file knows is answered from it alone, with no network call.
   `available: false`, and the optional `geoip` readiness check says why.
   Neither names the file's path; the server log does.
 - **Lookups**: `POST /api/v1/geography/lookup` takes 1 to 100 addresses and
-  answers each, in order, as `public` with what the file knows, `private`
-  for loopback, private and link-local ranges, which are never looked up,
-  or `unknown`. Both operations need `geography:read`.
+  answers each, in order and in its canonical form (RFC 5952 for IPv6, an
+  IPv4-mapped address as IPv4), as `public` with what the file knows,
+  `private` for loopback, private (RFC 1918), link-local, CGNAT
+  (`100.64.0.0/10`), unique local (`fc00::/7`) and
+  `DASHBOARD_GEOIP_INTERNAL_CIDRS` addresses, which are never looked up, or
+  `unknown`. Both operations need `geography:read`.
+- **Addresses**: a client address is read once, the same way on the server
+  and in the web app: a bare IPv6 address keeps every group (#232), a port
+  is dropped only after an IPv4 address or a bracketed IPv6 address, and an
+  IPv6 zone is dropped. Host names, `unknown` and anything else that is not
+  an address are never looked up. `api/testdata/geo/addresses.json` lists
+  the cases both sides are tested against.
+- **Cache**: answers are cached for `DASHBOARD_GEOIP_CACHE_TTL` (one hour),
+  and an address no source knows for `DASHBOARD_GEOIP_UNKNOWN_CACHE_TTL`
+  (five minutes), so it is not asked again on every refresh (#232). Callers
+  that miss the same address at once share one lookup, the cache holds at
+  most `DASHBOARD_GEOIP_CACHE_MAX_ENTRIES` addresses, and loading a new file
+  empties it. The status gives its size, hits and misses.
 
 ### Remote providers
 
@@ -967,7 +986,10 @@ that order for public addresses the local file does not know:
   timeout, a network error or an unreadable answer, pause a provider for
   five minutes; the next provider is asked instead. When every provider is
   paused, lookups answer `unknown` at once.
-- **Never sent**: private, loopback and link-local addresses. The key is
+- **Never sent**: private, loopback, link-local, CGNAT, unique local and
+  `DASHBOARD_GEOIP_INTERNAL_CIDRS` addresses. An address a provider did not
+  know is not sent again until `DASHBOARD_GEOIP_UNKNOWN_CACHE_TTL` passes,
+  and one batch's repeats of an address make one request. The key is
   never written to logs or errors; a key file that can't be read turns its
   provider off with a warning.
 - **v3 settings**: without `DASHBOARD_GEOIP_PROVIDERS`, the URLs in
