@@ -110,17 +110,22 @@ export function parseIPPattern(raw: string): IPPattern | null {
   return { bytes: network, bits, canonical };
 }
 
+function bytesMatch(bytes: number[] | null, pattern: IPPattern | null): boolean {
+  if (!pattern || !bytes || bytes.length !== pattern.bytes.length) return false;
+  const whole = pattern.bits >> 3;
+  for (let i = 0; i < whole; i++) {
+    if (bytes[i] !== pattern.bytes[i]) return false;
+  }
+  const rest = pattern.bits & 7;
+  if (rest === 0) return true;
+  const mask = (0xff << (8 - rest)) & 0xff;
+  return (bytes[whole] & mask) === (pattern.bytes[whole] & mask);
+}
+
 /** Whether a client address (any logged form) is the pattern's address or inside its range. */
 export function matchesIPPattern(address: string, pattern: IPPattern | null): boolean {
-  if (!pattern) return false;
   const canonical = normalizeIP(address ?? '');
-  const bytes = canonical ? bytesOf(canonical) : null;
-  if (!bytes || bytes.length !== pattern.bytes.length) return false;
-  for (let bit = 0; bit < pattern.bits; bit++) {
-    const mask = 0x80 >> (bit & 7);
-    if ((bytes[bit >> 3] & mask) !== (pattern.bytes[bit >> 3] & mask)) return false;
-  }
-  return true;
+  return bytesMatch(canonical ? bytesOf(canonical) : null, pattern);
 }
 
 export function matchesAnyIPPattern(address: string, patterns: string[]): boolean {
@@ -226,7 +231,16 @@ function compareText(fieldValue: string, operator: FilterCondition['operator'], 
 
 interface MatchContext {
   clientIP: string;
+  /** Bytes of clientIP, or null when it is not an address. */
+  clientBytes: number[] | null;
   env: FilterEnvironment;
+  /** Address patterns parsed once per applyFilters call. */
+  patterns: Map<string, IPPattern | null>;
+}
+
+function patternOf(ctx: MatchContext, value: string): IPPattern | null {
+  if (!ctx.patterns.has(value)) ctx.patterns.set(value, parseIPPattern(value));
+  return ctx.patterns.get(value) ?? null;
 }
 
 /** Whether a record matches a condition. A disabled condition matches nothing. */
@@ -236,7 +250,7 @@ function matchesCondition(log: TraefikLog, condition: FilterCondition, ctx: Matc
   switch (condition.type) {
     case 'ip': {
       if (condition.operator === 'equals' || condition.operator === 'not_equals') {
-        const inside = matchesIPPattern(ctx.clientIP, parseIPPattern(value));
+        const inside = bytesMatch(ctx.clientBytes, patternOf(ctx, value));
         return condition.operator === 'equals' ? inside : !inside;
       }
       return compareText(ctx.clientIP.toLowerCase(), condition.operator, value.toLowerCase());
@@ -424,25 +438,43 @@ export function applyFilters(
   const includeFilters = settings.customConditions.filter((c) => c.enabled && c.mode === 'include');
   const excludeFilters = settings.customConditions.filter((c) => c.enabled && (!c.mode || c.mode === 'exclude'));
 
+  const patterns = new Map<string, IPPattern | null>();
+  // Records share few client addresses, so each is read once per call.
+  const addressCache = new Map<string, { bytes: number[] | null; isPrivate: boolean | null }>();
+  const addressInfo = (ip: string) => {
+    let info = addressCache.get(ip);
+    if (!info) {
+      // clientIP is canonical when it is an address, so its bytes read directly.
+      info = { bytes: normalizeIP(ip) === ip ? bytesOf(ip) : null, isPrivate: null };
+      addressCache.set(ip, info);
+    }
+    return info;
+  };
+
   const out: TraefikLog[] = [];
   for (const original of logs) {
     const log = replaceClientIP(original, settings);
     const clientIP = clientIPOf(log, settings);
+    const info = addressInfo(clientIP);
+    const clientBytes = info.bytes;
 
     if (settings.hideInternalTraffic) {
       if (isInternalNoiseLog(log, internalRules)) continue;
-      if (internal.some((p) => matchesIPPattern(clientIP, p))) continue;
+      if (internal.some((p) => bytesMatch(clientBytes, p))) continue;
     }
-    if (excluded.some((p) => matchesIPPattern(clientIP, p))) continue;
+    if (excluded.some((p) => bytesMatch(clientBytes, p))) continue;
     if (settings.excludeUnknownIPs && (!clientIP || clientIP.toLowerCase() === 'unknown')) continue;
-    if (settings.excludePrivateIPs && isPrivateIP(clientIP)) continue;
+    if (settings.excludePrivateIPs) {
+      info.isPrivate ??= isPrivateIP(clientIP);
+      if (info.isPrivate) continue;
+    }
     if (settings.excludeUnknownRoutersServices && (isMissingName(log.RouterName) || isMissingName(log.ServiceName))) continue;
     if (hiddenServices.size > 0 && hiddenServices.has(normalizeForMatch(log.ServiceName || ''))) continue;
     if (settings.excludeStatusCodes.includes(log.DownstreamStatus)) continue;
     if (settings.excludeBots && isBot(log.RequestUserAgent || '')) continue;
     if (settings.excludePaths.some((path) => log.RequestPath && log.RequestPath.includes(path))) continue;
 
-    const ctx: MatchContext = { clientIP, env };
+    const ctx: MatchContext = { clientIP, clientBytes, env, patterns };
     if (includeFilters.length > 0 && !includeFilters.some((c) => matchesCondition(log, c, ctx))) continue;
     if (excludeFilters.some((c) => matchesCondition(log, c, ctx))) continue;
 
