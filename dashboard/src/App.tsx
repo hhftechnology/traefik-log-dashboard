@@ -27,6 +27,7 @@ import { useSession } from '@/hooks/useSession';
 import { sessionStore } from '@/utils/stores/session-store';
 import { routerBasePath, safeNext } from '@/utils/base-path';
 import { getRuntimeConfig } from '@/utils/config/runtime-config';
+import { LogProvider } from '@/utils/contexts/LogContext';
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -121,7 +122,17 @@ function SignedInLayout() {
   return <Outlet />;
 }
 
-const dashboardRoute = createRoute({ getParentRoute: () => signedInRoute, path: '/dashboard', component: DashboardPage });
+// The live log stream runs only while the dashboard is shown: leaving it
+// unmounts LogProvider, which closes the stream (T17.4).
+function DashboardWithLogs() {
+  return (
+    <LogProvider>
+      <DashboardPage />
+    </LogProvider>
+  );
+}
+
+const dashboardRoute = createRoute({ getParentRoute: () => signedInRoute, path: '/dashboard', component: DashboardWithLogs });
 const settingsRoute = createRoute({ getParentRoute: () => signedInRoute, path: '/settings', component: SettingsPage });
 const settingsAgentsRoute = createRoute({
   getParentRoute: () => signedInRoute,

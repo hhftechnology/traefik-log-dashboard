@@ -88,7 +88,8 @@ export default function TabbedDashboard({
 
   // Memoize sorted logs
   const sortedLogs = useMemo(() => {
-    return sortLogsByTime(logs, config.maxLogsDisplay);
+    // The log store already keeps only the user's row limit (T17.4).
+    return sortLogsByTime(logs);
   }, [logs]);
 
   // Calculate metrics
