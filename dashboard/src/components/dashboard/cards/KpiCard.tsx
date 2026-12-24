@@ -16,7 +16,17 @@ interface KpiCardProps {
   sparklineData?: number[];
   icon: LucideIcon;
   colorVariant?: 'default' | 'success' | 'warning' | 'destructive' | 'info';
+  /**
+   * Marks a figure the server flags: incomplete while part of the range isn't
+   * summarized yet, estimate when the figure is a bound or an approximation.
+   */
+  marker?: 'incomplete' | 'estimate';
 }
+
+const markerText = {
+  incomplete: { label: 'Incomplete', title: 'Part of this range isn\u2019t summarized yet, so this figure may still grow.' },
+  estimate: { label: 'Estimate', title: 'This figure is an estimate or a lower bound.' },
+};
 
 const variantStyles = {
   default: { text: 'text-foreground', bg: 'bg-muted', sparkColor: 'var(--primary)' },
@@ -34,14 +44,22 @@ function KpiCard({
   sparklineData,
   icon: Icon,
   colorVariant = 'default',
+  marker,
 }: KpiCardProps) {
   const styles = variantStyles[colorVariant];
 
   return (
-    <Card className="hover:shadow-md transition-shadow overflow-hidden">
+    <Card className="hover:shadow-md transition-shadow overflow-hidden" role="group" aria-label={title}>
       <CardContent className="p-4 pb-0">
         <div className="flex items-start justify-between mb-1">
-          <span className="text-sm font-medium text-muted-foreground">{title}</span>
+          <span className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+            {title}
+            {marker && (
+              <Badge color="amber" className="text-[10px] px-1.5 py-0" title={markerText[marker].title}>
+                {markerText[marker].label}
+              </Badge>
+            )}
+          </span>
           <div className={`p-1.5 rounded-md ${styles.bg}`}>
             <Icon className={`h-4 w-4 ${styles.text}`} />
           </div>

@@ -203,7 +203,8 @@ export interface UserAgentMetrics {
 
 export interface TimeSeriesPoint {
   timestamp: string;
-  value: number;
+  /** Null when nothing is known for the point; charts leave a gap. */
+  value: number | null;
   label?: string;
 }
 
