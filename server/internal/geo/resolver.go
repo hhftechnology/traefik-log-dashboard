@@ -5,9 +5,11 @@
 // A Resolver answers from a local, read-only MMDB file when one is
 // configured, with no network call for an address the file knows. Remote
 // providers (T14.2) plug in behind it as a Remote and are asked only for
-// public addresses the file does not know.
+// public addresses the file does not know. A Chain of Providers is such a
+// Remote: it is bounded, sends nothing unless providers are configured and
+// sends nothing at start.
 //
-// The package holds no HTTP client and no database driver.
+// The package holds no database driver.
 package geo
 
 import (
@@ -63,6 +65,9 @@ type Status struct {
 	// Error is why the file could not be loaded or reloaded; "" when the
 	// last attempt worked.
 	Error string
+	// Providers are the remote providers' counters, in order; none when
+	// no provider is configured.
+	Providers []ProviderStatus
 }
 
 // DefaultReloadInterval is how often Run looks for a replaced file.
@@ -70,6 +75,14 @@ const DefaultReloadInterval = time.Minute
 
 // DefaultMaxFileBytes is the largest file the resolver reads into memory.
 const DefaultMaxFileBytes = 512 << 20
+
+// DefaultMaxRemoteLookups is the remote lookups one batch may make (v3
+// GEOIP_LOOKUP_MAX_IPS).
+const DefaultMaxRemoteLookups = 256
+
+// BatchTimeout bounds the remote work of one LookupAll; addresses not
+// answered by then stay unknown.
+const BatchTimeout = 15 * time.Second
 
 // Options configure a Resolver.
 type Options struct {
@@ -81,8 +94,15 @@ type Options struct {
 	// MaxFileBytes caps the file's size; 0 means DefaultMaxFileBytes.
 	MaxFileBytes int64
 	// Remote is asked for public addresses the local file does not know;
-	// nil asks nobody.
+	// nil asks nobody. When it has a Status() []ProviderStatus method, its
+	// counters appear in Status.
 	Remote Remote
+	// MaxRemoteLookups caps how many addresses of one LookupAll batch go to
+	// the Remote; the rest are unknown. 0 means DefaultMaxRemoteLookups.
+	MaxRemoteLookups int
+	// Workers is how many remote lookups of one batch run at once; 0 means
+	// DefaultConcurrency.
+	Workers int
 	// Logger receives load and reload messages, which name the path.
 	Logger *slog.Logger
 }
@@ -93,6 +113,8 @@ type Resolver struct {
 	interval time.Duration
 	maxBytes int64
 	remote   Remote
+	maxRem   int
+	workers  int
 	log      *slog.Logger
 
 	db atomic.Pointer[database]
@@ -110,6 +132,8 @@ func New(o Options) *Resolver {
 		interval: o.ReloadInterval,
 		maxBytes: o.MaxFileBytes,
 		remote:   o.Remote,
+		maxRem:   cmpInt(o.MaxRemoteLookups, DefaultMaxRemoteLookups),
+		workers:  cmpInt(o.Workers, DefaultConcurrency),
 		log:      o.Logger,
 	}
 	if r.interval <= 0 {
@@ -153,6 +177,70 @@ func (r *Resolver) Lookup(ctx context.Context, ip netip.Addr) (Location, Source,
 	return Location{}, SourceNone, localErr
 }
 
+// Answer is one address's result in a batch.
+type Answer struct {
+	Location Location
+	Source   Source
+	Err      error
+}
+
+// LookupAll locates a batch, in order. The local file answers what it
+// can; at most MaxRemoteLookups of the other public addresses go to the
+// Remote, Workers at a time, and the rest stay unknown.
+func (r *Resolver) LookupAll(ctx context.Context, ips []netip.Addr) []Answer {
+	out := make([]Answer, len(ips))
+	var pending []int
+	for i, ip := range ips {
+		ip = ip.Unmap()
+		if !ip.IsValid() || Private(ip) {
+			continue
+		}
+		if db := r.db.Load(); db != nil {
+			loc, found, err := db.lookup(ip)
+			if found {
+				out[i] = Answer{Location: loc, Source: SourceLocal}
+				continue
+			}
+			out[i].Err = err
+		}
+		if r.remote != nil && len(pending) < r.maxRem {
+			pending = append(pending, i)
+		}
+	}
+	if len(pending) == 0 {
+		return out
+	}
+	ctx, cancel := context.WithTimeout(ctx, BatchTimeout)
+	defer cancel()
+	work := make(chan int)
+	var wg sync.WaitGroup
+	for range min(r.workers, len(pending)) {
+		wg.Go(func() {
+			for i := range work {
+				loc, found, err := r.remote.Lookup(ctx, ips[i].Unmap())
+				if found {
+					out[i] = Answer{Location: loc, Source: SourceRemote}
+				} else {
+					out[i].Err = errors.Join(out[i].Err, err)
+				}
+			}
+		})
+	}
+	for _, i := range pending {
+		work <- i
+	}
+	close(work)
+	wg.Wait()
+	return out
+}
+
+func cmpInt(a, b int) int {
+	if a > 0 {
+		return a
+	}
+	return b
+}
+
 // Private reports whether ip has no location: loopback, private,
 // link-local, unspecified and multicast addresses.
 func Private(ip netip.Addr) bool {
@@ -164,8 +252,14 @@ func Private(ip netip.Addr) bool {
 // Status returns the resolver's state.
 func (r *Resolver) Status() Status {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.status
+	st := r.status
+	r.mu.Unlock()
+	if s, ok := r.remote.(interface{ Status() []ProviderStatus }); ok {
+		if ps := s.Status(); len(ps) > 0 {
+			st.Providers = ps
+		}
+	}
+	return st
 }
 
 // Reload reads the file again when it changed since the last load, or was
