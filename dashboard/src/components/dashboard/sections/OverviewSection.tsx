@@ -20,7 +20,8 @@ import TimeRangeControl from '@/components/dashboard/TimeRangeControl';
 import SummaryStatus from '@/components/dashboard/SummaryStatus';
 import type { SummaryData, SummarySectionProps } from '@/hooks/useSummaries';
 import { distinctLabel, topN } from '@/utils/top-n';
-import { errorRate, requestRate, statusGroups } from '@/utils/summary-figures';
+import { errorRate, requestRate, statusBreakdown } from '@/utils/summary-figures';
+import { latencyTone } from '@/utils/latency';
 import { alignSeries } from '@/utils/series';
 
 interface OverviewSectionProps extends SummarySectionProps {
@@ -44,7 +45,7 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
   const total = overview.requests.total;
   const rate = requestRate(data);
   const errors = errorRate(data);
-  const groups = statusGroups(data);
+  const statuses = statusBreakdown(data);
   const services = topN(traffic.top.services, topItemsLimit);
   const signals = useMemo(() => deriveSignals(data), [data]);
 
@@ -64,9 +65,11 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
   const unsummarized = timeline.filter((row) => row.state !== 'complete').length;
 
   const errorColor = errors === null ? 'default' as const : errors < 5 ? 'success' as const : errors < 10 ? 'warning' as const : 'destructive' as const;
-  const latencyColor = overview.latency.p95Ms === null ? 'default' as const
-    : overview.latency.p95Ms < 200 ? 'success' as const
-    : overview.latency.p95Ms < 500 ? 'warning' as const
+  // The same thresholds as the response-time meters (utils/latency.ts).
+  const p95Tone = overview.latency.p95Ms === null ? null : latencyTone(overview.latency.p95Ms);
+  const latencyColor = p95Tone === null ? 'default' as const
+    : p95Tone === 'success' ? 'success' as const
+    : p95Tone === 'warning' ? 'warning' as const
     : 'destructive' as const;
 
   return (
@@ -151,25 +154,14 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {groups ? (
-          <StatusCodeChart
-            status2xx={groups.status2xx}
-            status3xx={groups.status3xx}
-            status4xx={groups.status4xx}
-            status5xx={groups.status5xx}
-            errorRate={errors ?? 0}
-          />
+        {statuses ? (
+          <StatusCodeChart breakdown={statuses} errorRate={errors} />
         ) : (
           <Card role="group" aria-label="Status codes">
             <CardContent className="py-12 text-center text-sm text-muted-foreground">No status codes summarized for this range yet.</CardContent>
           </Card>
         )}
-        <ResponseTimeGauge
-          average={overview.latency.averageMs ?? 0}
-          p95={overview.latency.p95Ms ?? 0}
-          p99={overview.latency.p99Ms ?? 0}
-          samples={overview.latency.averageMs === null ? 0 : (total ?? 0)}
-        />
+        <ResponseTimeGauge latency={overview.latency} />
       </div>
 
       {liveLogs.length > 0 && <LiveEventFeed logs={liveLogs} maxItems={12} />}
