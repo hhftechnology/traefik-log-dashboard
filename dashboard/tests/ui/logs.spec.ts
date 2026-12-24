@@ -154,27 +154,10 @@ test('sign-out clears the signed-in user’s cached records', async ({ page }) =
 
   await test.step('sign out', async () => {
     const account = page.getByRole('button', { name: /^Account:/ });
-    const where = await account.evaluate((el) => {
-      const box = el.getBoundingClientRect();
-      const chain: string[] = [];
-      for (let node: HTMLElement | null = el.parentElement; node; node = node.parentElement) {
-        const style = getComputedStyle(node);
-        if (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1 || style.overflow !== 'visible') {
-          chain.push(
-            `${node.tagName}.${String(node.className).slice(0, 40)} ov=${style.overflowX}/${style.overflowY} ` +
-              `sw=${node.scrollWidth} cw=${node.clientWidth} sh=${node.scrollHeight} ch=${node.clientHeight} st=${node.scrollTop} sl=${node.scrollLeft}`,
-          );
-        }
-      }
-      return {
-        box: [box.x, box.y, box.width, box.height].map(Math.round),
-        view: [innerWidth, innerHeight, scrollX, scrollY],
-        doc: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
-        chain,
-      };
-    });
-    const inView = where.box[0] >= 0 && where.box[1] >= 0 && where.box[0] < where.view[0] && where.box[1] < where.view[1];
-    expect(inView, JSON.stringify(where)).toBe(true);
+    // Every header control is shown here; the account menu must still fit.
+    const box = await account.boundingBox();
+    const view = page.viewportSize();
+    expect(box && view && box.x >= 0 && box.x + box.width <= view.width, JSON.stringify({ box, view })).toBe(true);
     await account.click({ timeout: 10_000 });
     await page.getByRole('menuitem', { name: 'Sign out' }).click({ timeout: 10_000 });
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
