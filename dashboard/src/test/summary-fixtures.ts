@@ -78,7 +78,7 @@ export function summaryData({ services = 17, cap = 100, complete = true, missing
         services: { items: listed, otherRequests },
         routers: list(['web@docker', 'api@docker', 'admin@file']),
         hosts: list(['shop.example.test', 'api.example.test']),
-        paths: list(['/', '/api/v1/orders', '/login', '/static/app.js']),
+        paths: list(['/', '/store/orders', '/login', '/static/app.js']),
         statuses: {
           items: [
             { key: '200', requests: Math.max(0, total - errors4xx - errors5xx - redirects) },

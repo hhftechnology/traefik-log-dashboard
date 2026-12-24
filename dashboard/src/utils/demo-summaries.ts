@@ -7,7 +7,7 @@ import type { Overview, SummaryFetcher, TrafficMetrics } from '@/hooks/useSummar
 const WIDTHS_MS = [60_000, 300_000, 900_000, 3_600_000, 86_400_000];
 const SERVICES = Array.from({ length: 17 }, (_, i) => `demo-svc-${String(i + 1).padStart(2, '0')}@docker`);
 const ROUTERS = ['web-secure@docker', 'api@docker', 'auth@docker', 'static@file', 'admin@file', 'metrics@internal'];
-const PATHS = ['/', '/api/v1/orders', '/api/v1/users', '/login', '/static/app.js', '/health', '/api/v1/cart', '/search'];
+const PATHS = ['/', '/store/orders', '/account/users', '/login', '/static/app.js', '/health', '/store/cart', '/search'];
 const HOSTS = ['shop.example.test', 'api.example.test', 'admin.example.test'];
 const STATUSES: [string, number][] = [['200', 0.82], ['304', 0.06], ['301', 0.02], ['404', 0.05], ['401', 0.02], ['500', 0.02], ['503', 0.01]];
 

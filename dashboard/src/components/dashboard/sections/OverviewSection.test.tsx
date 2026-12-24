@@ -24,7 +24,7 @@ function kpi(screen: Awaited<ReturnType<typeof render>>, title: string) {
 }
 
 describe('OverviewSection', () => {
-  it('shows the server totals and 17 active services (#188)', async () => {
+  it('shows the server totals and 17 active services', async () => {
     const data = summaryData({ services: 17 });
     const screen = await renderOverview(state({ data }));
     await expect.element(kpi(screen, 'Requests')).toHaveTextContent('11,560');
@@ -91,7 +91,7 @@ describe('OverviewSection', () => {
     await expect.element(screen.getByRole('group', { name: 'Requests' })).not.toBeInTheDocument();
   });
 
-  it('changes the range from the header (#187)', async () => {
+  it('changes the range from the header', async () => {
     const onRangeChange = vi.fn();
     const screen = await renderOverview(state({ data: summaryData() }), onRangeChange);
     await userEvent.click(screen.getByRole('radio', { name: '24 hours' }));

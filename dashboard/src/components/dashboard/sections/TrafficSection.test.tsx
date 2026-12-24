@@ -30,7 +30,7 @@ function servicesCard(screen: Awaited<ReturnType<typeof render>>) {
 }
 
 describe('TrafficSection', () => {
-  it('lists the top 10 of 17 services and an Other row that closes the total (#188)', async () => {
+  it('lists the top 10 of 17 services and an Other row that closes the total', async () => {
     const data = summaryData({ services: 17 });
     const total = data.traffic.totals.requests!;
     const screen = await renderTraffic(state({ data }));
