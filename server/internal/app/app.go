@@ -174,7 +174,10 @@ func newGeo(s config.GeoIPSettings, log *slog.Logger, readiness *httpapi.Readine
 	if !s.Enabled {
 		return geo.New(geo.Options{Logger: log})
 	}
-	r := geo.New(geo.Options{Path: s.LocalDBPath, ReloadInterval: s.ReloadInterval, Logger: log})
+	r := geo.New(geo.Options{
+		Path: s.LocalDBPath, ReloadInterval: s.ReloadInterval, Logger: log, Internal: s.InternalRanges,
+		CacheTTL: s.CacheTTL, UnknownCacheTTL: s.UnknownCacheTTL, CacheMaxEntries: s.CacheMaxEntries,
+	})
 	if s.LocalDBPath != "" {
 		readiness.Register("geoip", false, func(context.Context) error {
 			st := r.Status()

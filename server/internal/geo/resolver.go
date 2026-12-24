@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -39,6 +40,10 @@ const (
 	SourceNone   Source = ""
 	SourceLocal  Source = "local"
 	SourceRemote Source = "remote"
+	// SourcePrivate means the address is private, loopback, link-local,
+	// CGNAT, ULA or in a configured internal range: it has no place and was
+	// never looked up.
+	SourcePrivate Source = "private"
 )
 
 // Remote locates addresses the local file does not know (T14.2). found is
@@ -63,6 +68,8 @@ type Status struct {
 	// Error is why the file could not be loaded or reloaded; "" when the
 	// last attempt worked.
 	Error string
+	// Cache is the lookup cache's size and counters.
+	Cache CacheStats
 }
 
 // DefaultReloadInterval is how often Run looks for a replaced file.
@@ -85,6 +92,14 @@ type Options struct {
 	Remote Remote
 	// Logger receives load and reload messages, which name the path.
 	Logger *slog.Logger
+	// Internal are extra ranges treated as private: never looked up
+	// anywhere (#207).
+	Internal []netip.Prefix
+	// CacheTTL keeps found places, UnknownCacheTTL unknown ones and
+	// CacheMaxEntries caps the cache; 0 takes the default.
+	CacheTTL        time.Duration
+	UnknownCacheTTL time.Duration
+	CacheMaxEntries int
 }
 
 // Resolver locates addresses. It is safe for concurrent use.
@@ -94,6 +109,8 @@ type Resolver struct {
 	maxBytes int64
 	remote   Remote
 	log      *slog.Logger
+	internal []netip.Prefix
+	cache    *Cache
 
 	db atomic.Pointer[database]
 
@@ -111,6 +128,8 @@ func New(o Options) *Resolver {
 		maxBytes: o.MaxFileBytes,
 		remote:   o.Remote,
 		log:      o.Logger,
+		internal: slices.Clone(o.Internal),
+		cache:    NewCache(o.CacheTTL, o.UnknownCacheTTL, o.CacheMaxEntries),
 	}
 	if r.interval <= 0 {
 		r.interval = DefaultReloadInterval
@@ -126,15 +145,35 @@ func New(o Options) *Resolver {
 	return r
 }
 
-// Lookup locates ip. Private, loopback, link-local and other non-public
-// addresses are never looked up anywhere. A public address the local file
-// knows is answered from it alone; otherwise the Remote, if any, is asked.
-// An address nobody knows returns SourceNone and no error.
+// Lookup locates ip. Only public addresses are looked up: private,
+// loopback, link-local, CGNAT, ULA and configured internal addresses
+// return SourcePrivate and reach no database or provider. A public address
+// the local file knows is answered from it alone; otherwise the Remote, if
+// any, is asked. Answers are cached, unknown ones for a shorter time, so an
+// address nobody knows is not asked again on every refresh (#232). An
+// address nobody knows returns SourceNone and no error.
 func (r *Resolver) Lookup(ctx context.Context, ip netip.Addr) (Location, Source, error) {
-	ip = ip.Unmap()
-	if !ip.IsValid() || Private(ip) {
+	ip = ip.Unmap().WithZone("")
+	switch r.Classify(ip) {
+	case ClassPublic:
+	case ClassInvalid:
 		return Location{}, SourceNone, nil
+	default:
+		return Location{}, SourcePrivate, nil
 	}
+	return r.cache.Do(ctx, ip, func(ctx context.Context) (Location, Source, error) {
+		return r.lookup(ctx, ip)
+	})
+}
+
+// Classify says what kind of address ip is, with the configured internal
+// ranges.
+func (r *Resolver) Classify(ip netip.Addr) Class {
+	return Classify(ip, r.internal)
+}
+
+// lookup asks the local file, then the Remote, for a public address.
+func (r *Resolver) lookup(ctx context.Context, ip netip.Addr) (Location, Source, error) {
 	var localErr error
 	if db := r.db.Load(); db != nil {
 		loc, found, err := db.lookup(ip)
@@ -153,19 +192,20 @@ func (r *Resolver) Lookup(ctx context.Context, ip netip.Addr) (Location, Source,
 	return Location{}, SourceNone, localErr
 }
 
-// Private reports whether ip has no location: loopback, private,
-// link-local, unspecified and multicast addresses.
+// Private reports whether ip has no location: every class but public,
+// without configured ranges. Invalid addresses are not private.
 func Private(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-		ip.IsInterfaceLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()
+	c := Classify(ip, nil)
+	return c != ClassPublic && c != ClassInvalid
 }
 
 // Status returns the resolver's state.
 func (r *Resolver) Status() Status {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.status
+	st := r.status
+	r.mu.Unlock()
+	st.Cache = r.cache.Stats()
+	return st
 }
 
 // Reload reads the file again when it changed since the last load, or was
@@ -195,6 +235,8 @@ func (r *Resolver) Reload() {
 	// Lookups that hold the previous copy finish with it; it is freed
 	// once the last of them returns.
 	r.db.Store(db)
+	// Answers from the old copy, unknown ones included, may now differ.
+	r.cache.Clear()
 	r.status.Loaded = true
 	r.status.DatabaseType = db.typ
 	r.status.BuiltAt = db.built

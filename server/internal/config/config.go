@@ -17,6 +17,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -24,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/geo"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
 )
 
@@ -257,10 +259,28 @@ type GeoIPSettings struct {
 	// ReloadInterval is how often the file is checked for a replacement
 	// (DASHBOARD_GEOIP_RELOAD_INTERVAL), one minute by default.
 	ReloadInterval time.Duration
+	// InternalRanges are extra prefixes kept off every lookup, as private
+	// addresses are (DASHBOARD_GEOIP_INTERNAL_CIDRS, also
+	// GEOIP_INTERNAL_CIDRS; #207).
+	InternalRanges []netip.Prefix
+	// CacheTTL keeps found places (DASHBOARD_GEOIP_CACHE_TTL, v3
+	// GEOIP_LOOKUP_CACHE_TTL_MS), one hour by default.
+	CacheTTL time.Duration
+	// UnknownCacheTTL keeps addresses no source knows
+	// (DASHBOARD_GEOIP_UNKNOWN_CACHE_TTL, v3 GEOIP_UNKNOWN_CACHE_TTL_MS),
+	// five minutes by default (#232).
+	UnknownCacheTTL time.Duration
+	// CacheMaxEntries caps the cache (DASHBOARD_GEOIP_CACHE_MAX_ENTRIES, v3
+	// GEOIP_LOOKUP_CACHE_MAX_ENTRIES), 10,000 by default.
+	CacheMaxEntries int
 }
 
 // GeoIP is the location lookup configuration.
-func (c Config) GeoIP() GeoIPSettings { return c.geoip }
+func (c Config) GeoIP() GeoIPSettings {
+	g := c.geoip
+	g.InternalRanges = slices.Clone(g.InternalRanges)
+	return g
+}
 
 // Audit log retention (DASHBOARD_AUDIT_RETENTION): how long audit events
 // are kept, from one day to ten years.
@@ -462,6 +482,29 @@ func (l *loader) duration(def, lo, hi time.Duration, names ...string) time.Durat
 		return def
 	}
 	return d
+}
+
+// geoCacheTTL reads a GeoIP cache lifetime from 1s to 24h: the v4 name as
+// a duration such as 5m, or else the v3 name in milliseconds.
+func (l *loader) geoCacheTTL(def time.Duration, v4, v3ms string) time.Duration {
+	if _, _, ok := l.lookup(v4); ok {
+		return l.duration(def, time.Second, 24*time.Hour, v4)
+	}
+	return time.Duration(l.integer(def.Milliseconds(), 1000, 86_400_000, v3ms)) * time.Millisecond
+}
+
+// internalRanges reads a comma-separated list of prefixes.
+func (l *loader) internalRanges(names ...string) []netip.Prefix {
+	v, from, ok := l.lookup(names...)
+	if !ok {
+		return nil
+	}
+	p, err := geo.ParseInternalRanges(v)
+	if err != nil {
+		l.fail(from, v, "%v", err)
+		return nil
+	}
+	return p
 }
 
 // retentionValue reads a retention variable: a Go duration such as 36h,
@@ -997,9 +1040,14 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		retention:           l.retention(),
 		archive:             l.archive(),
 		geoip: GeoIPSettings{
-			Enabled:        l.boolean(true, "DASHBOARD_GEOIP_ENABLED", "GEOIP_LOOKUP_ENABLED"),
-			LocalDBPath:    l.str("", "DASHBOARD_GEOIP_LOCAL_DB_PATH", "GEOIP_LOCAL_DB_PATH"),
-			ReloadInterval: l.duration(time.Minute, 10*time.Second, 24*time.Hour, "DASHBOARD_GEOIP_RELOAD_INTERVAL"),
+			Enabled:         l.boolean(true, "DASHBOARD_GEOIP_ENABLED", "GEOIP_LOOKUP_ENABLED"),
+			LocalDBPath:     l.str("", "DASHBOARD_GEOIP_LOCAL_DB_PATH", "GEOIP_LOCAL_DB_PATH"),
+			ReloadInterval:  l.duration(time.Minute, 10*time.Second, 24*time.Hour, "DASHBOARD_GEOIP_RELOAD_INTERVAL"),
+			InternalRanges:  l.internalRanges("DASHBOARD_GEOIP_INTERNAL_CIDRS", "GEOIP_INTERNAL_CIDRS"),
+			CacheTTL:        l.geoCacheTTL(geo.DefaultCacheTTL, "DASHBOARD_GEOIP_CACHE_TTL", "GEOIP_LOOKUP_CACHE_TTL_MS"),
+			UnknownCacheTTL: l.geoCacheTTL(geo.DefaultUnknownCacheTTL, "DASHBOARD_GEOIP_UNKNOWN_CACHE_TTL", "GEOIP_UNKNOWN_CACHE_TTL_MS"),
+			CacheMaxEntries: int(l.integer(geo.DefaultCacheMaxEntries, 100, 200_000,
+				"DASHBOARD_GEOIP_CACHE_MAX_ENTRIES", "GEOIP_LOOKUP_CACHE_MAX_ENTRIES")),
 		},
 		auditRetention: l.auditRetention(),
 		ui: UISettings{
