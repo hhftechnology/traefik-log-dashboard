@@ -53,9 +53,8 @@ func registerRoutes(mux *http.ServeMux, chain middleware.Middleware, handler *ro
 	// System endpoints.
 	mux.HandleFunc("/api/system/logs", middleware.Apply(chain, system(handler.HandleSystemLogs)))
 	mux.HandleFunc("/api/system/resources", middleware.Apply(chain, system(handler.HandleSystemResources)))
-	// Notification proxy: browsers can't POST to Discord/Telegram directly.
-	// Retired with server-side delivery (T13.3).
-	mux.HandleFunc("/api/notify", middleware.Apply(chain, system(handler.HandleNotify)))
+	// The v3 notification relay (/api/notify) is retired (decision B3):
+	// the dashboard server sends alert notifications itself (T13.3).
 
 	// v1 operations the dashboard forwards to (T11.5).
 	mux.HandleFunc("GET /api/v1/status", middleware.Apply(chain, authenticator.RequireAny(handler.HandleV1Status)))
