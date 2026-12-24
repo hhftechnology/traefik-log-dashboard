@@ -20,13 +20,14 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = 'https://github.com/nathan-sanders/yet-another-design-system';
 // The primitives T16.4 maps the legacy components onto, plus the theme and
-// the lib helpers. Chart items need recharts 3 and come with T18.1.
+// the lib helpers. T18.1 adds the chart parts (Chart) and Spark, which need
+// recharts 3.
 const ROOTS = [
   'theme', 'lib-cn', 'lib-focus', 'lib-layers', 'lib-platform', 'lib-presence', 'lib-viewport',
   'alert-dialog', 'app-shell', 'badge', 'banner', 'breadcrumbs', 'button', 'card', 'combobox',
   'content-block', 'dialog', 'divider', 'drawer', 'field', 'icon', 'input', 'menu', 'nav', 'panel',
   'progress-bar', 'segmented-control', 'select', 'skeleton', 'table', 'tabs', 'text-area',
-  'theme-control', 'toast', 'tooltip',
+  'theme-control', 'toast', 'tooltip', 'chart', 'spark',
 ];
 
 const dashboardRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

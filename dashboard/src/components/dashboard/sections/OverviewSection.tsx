@@ -6,7 +6,7 @@
 // that isn't fully summarized carries an "Incomplete" marker.
 import { memo, useMemo } from 'react';
 import { Activity, AlertTriangle, Clock, HardDrive, Server } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Card, CardContent } from '@/components/layout/SectionCard';
 import type { TraefikLog } from '@/utils/types';
 import { formatBytes, formatNumber } from '@/utils/utils';
 import TimeSeriesChart from '@/components/charts/TimeSeriesChart';
@@ -21,11 +21,18 @@ import SummaryStatus from '@/components/dashboard/SummaryStatus';
 import type { SummaryData, SummarySectionProps } from '@/hooks/useSummaries';
 import { distinctLabel, topN } from '@/utils/top-n';
 import { errorRate, requestRate, statusGroups } from '@/utils/summary-figures';
+import { alignSeries } from '@/utils/series';
 
 interface OverviewSectionProps extends SummarySectionProps {
   /** Records from the live stream, for the live feed only; never counted. */
   liveLogs?: TraefikLog[];
 }
+
+const TIMELINE_KEYS = ['requests', 'errors'] as const;
+const TIMELINE_SERIES = [
+  { key: 'requests', label: 'Requests' },
+  { key: 'errors', label: 'Errors (4xx and 5xx)' },
+];
 
 function ms(value: number | null): string {
   return value === null ? '—' : `${Math.round(value)} ms`;
@@ -41,14 +48,20 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
   const services = topN(traffic.top.services, topItemsLimit);
   const signals = useMemo(() => deriveSignals(data), [data]);
 
-  // A bucket with no summary stays null: the chart leaves a gap instead of
-  // drawing a drop to zero.
+  // One row per bucket of the range: a bucket with no summary, sent or not,
+  // stays null, so the chart, its table and the sparkline leave a gap instead
+  // of drawing a drop to zero.
   const timeline = useMemo(
-    () => traffic.series.map((bucket) => ({ timestamp: bucket.start, value: bucket.requests })),
-    [traffic.series],
+    () =>
+      alignSeries(traffic.series, TIMELINE_KEYS, {
+        from: traffic.interval.from,
+        to: traffic.interval.to,
+        stepMs: traffic.bucketMs,
+      }),
+    [traffic.series, traffic.interval.from, traffic.interval.to, traffic.bucketMs],
   );
-  const sparkline = timeline.every((p) => p.value !== null) ? timeline.map((p) => p.value as number) : undefined;
-  const unsummarized = traffic.series.filter((bucket) => !bucket.complete).length;
+  const sparkline = useMemo(() => timeline.map((row) => row.requests), [timeline]);
+  const unsummarized = timeline.filter((row) => row.state !== 'complete').length;
 
   const errorColor = errors === null ? 'default' as const : errors < 5 ? 'success' as const : errors < 10 ? 'warning' as const : 'destructive' as const;
   const latencyColor = overview.latency.p95Ms === null ? 'default' as const
@@ -107,19 +120,22 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="hover:shadow-md transition-shadow lg:col-span-2" role="group" aria-label="Request timeline">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wide">Request Timeline</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <TimeSeriesChart data={timeline} />
-            {unsummarized > 0 && (
-              <p className="pt-2 text-xs text-muted-foreground">
-                {unsummarized} of {traffic.series.length} intervals aren’t fully summarized; gaps have no data, not zero requests.
+        <TimeSeriesChart
+          className="lg:col-span-2"
+          title="Request timeline"
+          label="Requests and errors per interval in the selected range"
+          rows={timeline}
+          series={TIMELINE_SERIES}
+          unit="requests"
+          resetKey={`${traffic.interval.from}|${traffic.interval.to}|${traffic.bucketMs}`}
+          footnote={
+            unsummarized > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {unsummarized} of {timeline.length} intervals aren’t fully summarized; gaps have no data, not zero requests.
               </p>
-            )}
-          </CardContent>
-        </Card>
+            )
+          }
+        />
         <ActiveSignals signals={signals} />
       </div>
 
