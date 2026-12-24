@@ -1,11 +1,11 @@
 {
-  "description": "List alert history: a limit above 1000 is rejected.",
+  "description": "List alert history: a limit above 500 is rejected.",
   "requestValid": false,
   "request": {
     "method": "GET",
     "path": "/api/v1/alerts/history",
     "query": {
-      "limit": 5000,
+      "limit": 501,
       "agentId": [
         "agt_01",
         "agt_02"
@@ -21,7 +21,7 @@
     "status": 400,
     "body": {
       "error": "validation_failed",
-      "message": "limit must be at most 1000.",
+      "message": "limit must be 1 to 500.",
       "requestId": "req-fixture-0001"
     }
   }
