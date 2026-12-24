@@ -450,7 +450,19 @@ func (s *Store) writeRetrying(ctx context.Context, fn func(pgx.Tx) error) error 
 			case <-time.After(time.Duration(10<<attempt) * time.Millisecond):
 			}
 		}
-		err = pgx.BeginFunc(ctx, s.pool, fn)
+		pending, audited := store.PendingAuditFrom(ctx)
+		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			if err := fn(tx); err != nil {
+				return err
+			}
+			if audited {
+				return s.insertAudit(ctx, tx, pending)
+			}
+			return nil
+		})
+		if err == nil && audited {
+			pending.Done()
+		}
 		if !retryable(err) {
 			return err
 		}

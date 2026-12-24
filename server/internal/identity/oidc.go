@@ -19,6 +19,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
@@ -141,6 +142,8 @@ type OIDCOptions struct {
 	// RetryMin and RetryMax bound the wait between discovery attempts;
 	// zero means 1 second and 5 minutes.
 	RetryMin, RetryMax time.Duration
+	// Audit records refused sign-ins; nil records none.
+	Audit *audit.Recorder
 }
 
 // OIDC signs users in through an OpenID Connect provider, in the browser
@@ -477,6 +480,8 @@ func (x *OIDC) Finish(ctx context.Context, cb Callback) (Finished, error) {
 	out, err := x.finish(ctx, cb, pending)
 	if err != nil {
 		x.o.Logger.InfoContext(ctx, "OpenID Connect sign-in refused", "reason", OIDCErrorCode(err), "client", cb.Client)
+		x.o.Audit.Failure(ctx, audit.Entry{Action: audit.OIDCLoginFailed, Actor: &audit.Actor{Kind: audit.ActorAnonymous},
+			TargetID: pending.LinkUserID, Details: audit.Details{Reason: OIDCErrorCode(err), Client: clientKind(pending)}})
 		return Finished{Redirect: failRedirect(pending, OIDCErrorCode(err))}, err
 	}
 	return out, nil
@@ -521,7 +526,9 @@ func (x *OIDC) finish(ctx context.Context, cb Callback, pending store.OIDCPendin
 		out.UserID = u.ID
 		return out, err
 	}
-	secret, s, err := x.o.Sessions.Issue(ctx, u.ID, session.Meta{IPPrefix: cb.Client, UserAgent: cb.UserAgent})
+	issue := audit.Attach(ctx, audit.Entry{Action: audit.OIDCLoginSucceeded, Actor: audit.User(u.ID), TargetID: u.ID,
+		Details: audit.Details{Client: "web"}})
+	secret, s, err := x.o.Sessions.Issue(issue, u.ID, session.Meta{IPPrefix: cb.Client, UserAgent: cb.UserAgent})
 	if err != nil {
 		return Finished{}, err
 	}
@@ -638,7 +645,9 @@ func (x *OIDC) account(ctx context.Context, c idClaims) (store.User, error) {
 		return store.User{}, fmt.Errorf("%w: the user is disabled", ErrOIDCFailed)
 	}
 	if role := x.mappedRole(c.Groups); role != "" && role != u.Role {
-		updated, err := x.o.Users.Update(ctx, u.ID, store.UserPatch{Role: &role})
+		change := audit.Attach(ctx, audit.Entry{Action: audit.UserRoleChanged, Actor: audit.User(u.ID), TargetID: u.ID,
+			Details: audit.Details{Role: role, OldRole: u.Role, Method: "oidc"}})
+		updated, err := x.o.Users.Update(change, u.ID, store.UserPatch{Role: &role})
 		if errors.Is(err, store.ErrConflict) {
 			// The groups would demote the last enabled administrator.
 			x.o.Logger.WarnContext(ctx, "OpenID Connect groups would remove the last administrator; sign-in refused", "user_id", u.ID)
@@ -671,7 +680,9 @@ func (x *OIDC) create(ctx context.Context, c idClaims) (store.User, error) {
 		if attempt > 0 {
 			name = cutRunes(base, MaxUsernameLen-9) + "-" + randomPassword()[:8]
 		}
-		u, err := x.o.Store.CreateUserWithIdentity(ctx, store.NewUser{Username: name, DisplayName: display, Role: role,
+		created := audit.Attach(ctx, audit.Entry{Action: audit.UserCreated, Actor: &audit.Actor{Kind: audit.ActorAnonymous},
+			Details: audit.Details{Role: role, Method: "oidc"}})
+		u, err := x.o.Store.CreateUserWithIdentity(created, store.NewUser{Username: name, DisplayName: display, Role: role,
 			PasswordHash: noLocalPassword}, c.Issuer, c.Subject)
 		if errors.Is(err, store.ErrConflict) {
 			// A taken username, or a concurrent sign-in that bound the
@@ -688,6 +699,14 @@ func (x *OIDC) create(ctx context.Context, c idClaims) (store.User, error) {
 		return u, nil
 	}
 	return store.User{}, fmt.Errorf("%w: no free username", ErrOIDCFailed)
+}
+
+// clientKind names the client a sign-in was for, for the audit log.
+func clientKind(p store.OIDCPending) string {
+	if p.ClientKind == store.OIDCClientMobile {
+		return "mobile"
+	}
+	return "web"
 }
 
 // usernameFrom picks a username for a new user.
@@ -720,7 +739,8 @@ func (x *OIDC) link(ctx context.Context, pending store.OIDCPending, c idClaims) 
 	case !errors.Is(err, store.ErrNotFound):
 		return Finished{}, err
 	}
-	if _, err := x.o.Store.Link(ctx, pending.LinkUserID, c.Issuer, c.Subject); err != nil {
+	link := audit.Attach(ctx, audit.Entry{Action: audit.OIDCLinked, Actor: audit.User(pending.LinkUserID), TargetID: pending.LinkUserID})
+	if _, err := x.o.Store.Link(link, pending.LinkUserID, c.Issuer, c.Subject); err != nil {
 		if errors.Is(err, store.ErrConflict) {
 			return Finished{}, ErrOIDCLinkConflict
 		}
@@ -815,7 +835,9 @@ func (x *OIDC) Exchange(ctx context.Context, in AppExchange) (SignedIn, error) {
 	if err != nil {
 		return SignedIn{}, err
 	}
-	secret, s, err := x.o.Sessions.Issue(ctx, u.ID, session.Meta{IPPrefix: in.Client, UserAgent: in.UserAgent,
+	issue := audit.Attach(ctx, audit.Entry{Action: audit.OIDCLoginSucceeded, Actor: audit.User(u.ID), TargetID: u.ID,
+		Details: audit.Details{Client: "mobile"}})
+	secret, s, err := x.o.Sessions.Issue(issue, u.ID, session.Meta{IPPrefix: in.Client, UserAgent: in.UserAgent,
 		Kind: store.SessionDevice, DeviceLabel: name})
 	if err != nil {
 		return SignedIn{}, err

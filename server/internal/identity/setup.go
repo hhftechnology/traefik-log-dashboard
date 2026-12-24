@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
 
@@ -209,6 +210,8 @@ func (s *Setup) Complete(ctx context.Context, a Attempt) (store.User, error) {
 	if err != nil {
 		return store.User{}, fmt.Errorf("identity: hash password: %w", err)
 	}
+	// The new administrator's ID is the target; the store fills it in.
+	ctx = audit.Attach(ctx, audit.Entry{Action: audit.SetupCompleted, Actor: &audit.Actor{Kind: audit.ActorSetup}})
 	u, err := s.o.Store.Complete(ctx, store.NewAdmin{Username: a.Username, PasswordHash: hash})
 	if errors.Is(err, store.ErrConflict) {
 		s.markDone()

@@ -17,6 +17,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/apitime"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/auth"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/identity"
@@ -270,7 +271,8 @@ func (h accountHandlers) signOut(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := svc.Sessions.Revoke(r.Context(), p.ID, p.SessionID)
+	ctx := audit.Attach(r.Context(), audit.Entry{Action: audit.Logout, TargetID: p.SessionID})
+	err := svc.Sessions.Revoke(ctx, p.ID, p.SessionID)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		h.storeFailure(w, r, "sign-out", err)
 		return
@@ -310,7 +312,9 @@ func (h accountHandlers) revokeSession(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := svc.Sessions.Revoke(r.Context(), p.ID, r.PathValue("sessionId"))
+	ctx := audit.Attach(r.Context(), audit.Entry{Action: audit.SessionRevoked, TargetID: r.PathValue("sessionId"),
+		Details: audit.Details{UserID: p.ID, Scope: "one"}})
+	err := svc.Sessions.Revoke(ctx, p.ID, r.PathValue("sessionId"))
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, r, http.StatusNotFound, codeNotFound, "No such session of yours.", nil)
@@ -475,7 +479,8 @@ func (h accountHandlers) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 	// A new user has no agents and no grants; only what the body asks
 	// for is added.
-	if err := svc.Access.Set(r.Context(), u.ID, access, callerID(r), time.Now()); err != nil {
+	grants := audit.Attach(r.Context(), accessEntries(u.ID, store.UserAccess{}, access)...)
+	if err := svc.Access.Set(grants, u.ID, access, callerID(r), time.Now()); err != nil {
 		// Without its access the user is not what was asked for: remove it.
 		_ = svc.Accounts.Delete(r.Context(), u.ID)
 		h.storeFailure(w, r, "set user access", err)
@@ -570,8 +575,10 @@ func (h accountHandlers) updateUser(w http.ResponseWriter, r *http.Request) {
 	access, err := svc.Access.Get(r.Context(), id)
 	if err == nil && changesAccess {
 		// Fields the body leaves out keep their value.
+		old := access
 		access, _ = accessFromBody(access, body.AgentAccess, body.Grants)
-		err = svc.Access.Set(r.Context(), id, access, callerID(r), time.Now())
+		grants := audit.Attach(r.Context(), accessEntries(id, old, access)...)
+		err = svc.Access.Set(grants, id, access, callerID(r), time.Now())
 	}
 	switch {
 	case err == nil:

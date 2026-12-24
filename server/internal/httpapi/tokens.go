@@ -8,6 +8,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/apitime"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -142,7 +143,8 @@ func (h accountHandlers) revokeOtherSessions(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	if _, err := svc.Sessions.RevokeOthers(r.Context(), p.ID, p.SessionID); err != nil {
+	ctx := audit.Attach(r.Context(), audit.Entry{Action: audit.SessionRevoked, Details: audit.Details{UserID: p.ID, Scope: "others"}})
+	if _, err := svc.Sessions.RevokeOthers(ctx, p.ID, p.SessionID); err != nil {
 		h.storeFailure(w, r, "revoke sessions", err)
 		return
 	}
@@ -182,7 +184,9 @@ func (h accountHandlers) revokeUserSession(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	userID := r.PathValue("userId")
-	err := svc.Sessions.Revoke(r.Context(), userID, r.PathValue("sessionId"))
+	ctx := audit.Attach(r.Context(), audit.Entry{Action: audit.SessionRevoked, TargetID: r.PathValue("sessionId"),
+		Details: audit.Details{UserID: userID, Scope: "one"}})
+	err := svc.Sessions.Revoke(ctx, userID, r.PathValue("sessionId"))
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, r, http.StatusNotFound, codeNotFound, "No such session of that user.", nil)

@@ -10,6 +10,8 @@ import (
 	"runtime/debug"
 	"strings"
 	"time"
+
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/audit"
 )
 
 // RequestIDHeader carries the request ID in both directions.
@@ -70,7 +72,11 @@ func withRequestID(next http.Handler) http.Handler {
 			id = newRequestID()
 		}
 		w.Header().Set(RequestIDHeader, id)
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, id)))
+		ctx := context.WithValue(r.Context(), ctxKey{}, id)
+		// Audit entries recorded while serving the request keep its ID
+		// and the caller's network, never the full address.
+		ctx = audit.WithRequest(ctx, id, clientPrefix(r))
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

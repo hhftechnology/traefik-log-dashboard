@@ -140,16 +140,16 @@ func (e AgentImportRequestFormat) Valid() bool {
 
 // Defines values for AgentImportRequestOnConflict.
 const (
-	Replace AgentImportRequestOnConflict = "replace"
-	Skip    AgentImportRequestOnConflict = "skip"
+	AgentImportRequestOnConflictReplace AgentImportRequestOnConflict = "replace"
+	AgentImportRequestOnConflictSkip    AgentImportRequestOnConflict = "skip"
 )
 
 // Valid indicates whether the value is a known member of the AgentImportRequestOnConflict enum.
 func (e AgentImportRequestOnConflict) Valid() bool {
 	switch e {
-	case Replace:
+	case AgentImportRequestOnConflictReplace:
 		return true
-	case Skip:
+	case AgentImportRequestOnConflictSkip:
 		return true
 	default:
 		return false
@@ -699,6 +699,321 @@ func (e ArchiveStatus) Valid() bool {
 	}
 }
 
+// Defines values for AuditAction.
+const (
+	AuditActionAgentCreated                 AuditAction = "agent.created"
+	AuditActionAgentDeleted                 AuditAction = "agent.deleted"
+	AuditActionAgentExported                AuditAction = "agent.exported"
+	AuditActionAgentImported                AuditAction = "agent.imported"
+	AuditActionAgentUpdated                 AuditAction = "agent.updated"
+	AuditActionArchiveExport                AuditAction = "archive.export"
+	AuditActionArchivePurge                 AuditAction = "archive.purge"
+	AuditActionArchiveSettingsUpdate        AuditAction = "archive.settings.update"
+	AuditActionAuthLoginFailed              AuditAction = "auth.login.failed"
+	AuditActionAuthLoginSucceeded           AuditAction = "auth.login.succeeded"
+	AuditActionAuthLogout                   AuditAction = "auth.logout"
+	AuditActionAuthOidcLinked               AuditAction = "auth.oidc.linked"
+	AuditActionAuthOidcLoginFailed          AuditAction = "auth.oidc.login.failed"
+	AuditActionAuthOidcLoginSucceeded       AuditAction = "auth.oidc.login.succeeded"
+	AuditActionAuthPasswordChanged          AuditAction = "auth.password_changed"
+	AuditActionAuthRecoveryCodeUsed         AuditAction = "auth.recovery_code.used"
+	AuditActionAuthRecoveryCodesRegenerated AuditAction = "auth.recovery_codes.regenerated"
+	AuditActionAuthTotpDisabled             AuditAction = "auth.totp.disabled"
+	AuditActionAuthTotpEnrolled             AuditAction = "auth.totp.enrolled"
+	AuditActionAuthTotpReset                AuditAction = "auth.totp.reset"
+	AuditActionGrantAdded                   AuditAction = "grant.added"
+	AuditActionGrantRemoved                 AuditAction = "grant.removed"
+	AuditActionSessionRevoked               AuditAction = "session.revoked"
+	AuditActionSettingsChanged              AuditAction = "settings.changed"
+	AuditActionSetupCompleted               AuditAction = "setup.completed"
+	AuditActionTokenCreated                 AuditAction = "token.created"
+	AuditActionTokenRevoked                 AuditAction = "token.revoked"
+	AuditActionUserCreated                  AuditAction = "user.created"
+	AuditActionUserDeleted                  AuditAction = "user.deleted"
+	AuditActionUserDisabled                 AuditAction = "user.disabled"
+	AuditActionUserEnabled                  AuditAction = "user.enabled"
+	AuditActionUserPasswordReset            AuditAction = "user.password_reset"
+	AuditActionUserRoleChanged              AuditAction = "user.role_changed"
+)
+
+// Valid indicates whether the value is a known member of the AuditAction enum.
+func (e AuditAction) Valid() bool {
+	switch e {
+	case AuditActionAgentCreated:
+		return true
+	case AuditActionAgentDeleted:
+		return true
+	case AuditActionAgentExported:
+		return true
+	case AuditActionAgentImported:
+		return true
+	case AuditActionAgentUpdated:
+		return true
+	case AuditActionArchiveExport:
+		return true
+	case AuditActionArchivePurge:
+		return true
+	case AuditActionArchiveSettingsUpdate:
+		return true
+	case AuditActionAuthLoginFailed:
+		return true
+	case AuditActionAuthLoginSucceeded:
+		return true
+	case AuditActionAuthLogout:
+		return true
+	case AuditActionAuthOidcLinked:
+		return true
+	case AuditActionAuthOidcLoginFailed:
+		return true
+	case AuditActionAuthOidcLoginSucceeded:
+		return true
+	case AuditActionAuthPasswordChanged:
+		return true
+	case AuditActionAuthRecoveryCodeUsed:
+		return true
+	case AuditActionAuthRecoveryCodesRegenerated:
+		return true
+	case AuditActionAuthTotpDisabled:
+		return true
+	case AuditActionAuthTotpEnrolled:
+		return true
+	case AuditActionAuthTotpReset:
+		return true
+	case AuditActionGrantAdded:
+		return true
+	case AuditActionGrantRemoved:
+		return true
+	case AuditActionSessionRevoked:
+		return true
+	case AuditActionSettingsChanged:
+		return true
+	case AuditActionSetupCompleted:
+		return true
+	case AuditActionTokenCreated:
+		return true
+	case AuditActionTokenRevoked:
+		return true
+	case AuditActionUserCreated:
+		return true
+	case AuditActionUserDeleted:
+		return true
+	case AuditActionUserDisabled:
+		return true
+	case AuditActionUserEnabled:
+		return true
+	case AuditActionUserPasswordReset:
+		return true
+	case AuditActionUserRoleChanged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditDetailsClient.
+const (
+	AuditDetailsClientMobile AuditDetailsClient = "mobile"
+	AuditDetailsClientWeb    AuditDetailsClient = "web"
+)
+
+// Valid indicates whether the value is a known member of the AuditDetailsClient enum.
+func (e AuditDetailsClient) Valid() bool {
+	switch e {
+	case AuditDetailsClientMobile:
+		return true
+	case AuditDetailsClientWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditDetailsFormat.
+const (
+	AuditDetailsFormatCsv       AuditDetailsFormat = "csv"
+	AuditDetailsFormatNdjson    AuditDetailsFormat = "ndjson"
+	AuditDetailsFormatV3Browser AuditDetailsFormat = "v3-browser"
+	AuditDetailsFormatV4        AuditDetailsFormat = "v4"
+)
+
+// Valid indicates whether the value is a known member of the AuditDetailsFormat enum.
+func (e AuditDetailsFormat) Valid() bool {
+	switch e {
+	case AuditDetailsFormatCsv:
+		return true
+	case AuditDetailsFormatNdjson:
+		return true
+	case AuditDetailsFormatV3Browser:
+		return true
+	case AuditDetailsFormatV4:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditDetailsMethod.
+const (
+	AuditDetailsMethodOidc         AuditDetailsMethod = "oidc"
+	AuditDetailsMethodPassword     AuditDetailsMethod = "password"
+	AuditDetailsMethodRecoveryCode AuditDetailsMethod = "recovery_code"
+	AuditDetailsMethodTotp         AuditDetailsMethod = "totp"
+)
+
+// Valid indicates whether the value is a known member of the AuditDetailsMethod enum.
+func (e AuditDetailsMethod) Valid() bool {
+	switch e {
+	case AuditDetailsMethodOidc:
+		return true
+	case AuditDetailsMethodPassword:
+		return true
+	case AuditDetailsMethodRecoveryCode:
+		return true
+	case AuditDetailsMethodTotp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditDetailsOnConflict.
+const (
+	AuditDetailsOnConflictReplace AuditDetailsOnConflict = "replace"
+	AuditDetailsOnConflictSkip    AuditDetailsOnConflict = "skip"
+)
+
+// Valid indicates whether the value is a known member of the AuditDetailsOnConflict enum.
+func (e AuditDetailsOnConflict) Valid() bool {
+	switch e {
+	case AuditDetailsOnConflictReplace:
+		return true
+	case AuditDetailsOnConflictSkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditDetailsReason.
+const (
+	AccessDenied AuditDetailsReason = "access_denied"
+	Credentials  AuditDetailsReason = "credentials"
+	LinkConflict AuditDetailsReason = "link_conflict"
+	NotLinked    AuditDetailsReason = "not_linked"
+	SecondFactor AuditDetailsReason = "second_factor"
+	SignInFailed AuditDetailsReason = "sign_in_failed"
+)
+
+// Valid indicates whether the value is a known member of the AuditDetailsReason enum.
+func (e AuditDetailsReason) Valid() bool {
+	switch e {
+	case AccessDenied:
+		return true
+	case Credentials:
+		return true
+	case LinkConflict:
+		return true
+	case NotLinked:
+		return true
+	case SecondFactor:
+		return true
+	case SignInFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditDetailsScope.
+const (
+	AuditDetailsScopeAll    AuditDetailsScope = "all"
+	AuditDetailsScopeOne    AuditDetailsScope = "one"
+	AuditDetailsScopeOthers AuditDetailsScope = "others"
+)
+
+// Valid indicates whether the value is a known member of the AuditDetailsScope enum.
+func (e AuditDetailsScope) Valid() bool {
+	switch e {
+	case AuditDetailsScopeAll:
+		return true
+	case AuditDetailsScopeOne:
+		return true
+	case AuditDetailsScopeOthers:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditEventActorKind.
+const (
+	AuditEventActorKindAnonymous  AuditEventActorKind = "anonymous"
+	AuditEventActorKindApiToken   AuditEventActorKind = "api_token"
+	AuditEventActorKindSetupToken AuditEventActorKind = "setup_token"
+	AuditEventActorKindUser       AuditEventActorKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the AuditEventActorKind enum.
+func (e AuditEventActorKind) Valid() bool {
+	switch e {
+	case AuditEventActorKindAnonymous:
+		return true
+	case AuditEventActorKindApiToken:
+		return true
+	case AuditEventActorKindSetupToken:
+		return true
+	case AuditEventActorKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditEventOutcome.
+const (
+	Failure AuditEventOutcome = "failure"
+	Success AuditEventOutcome = "success"
+)
+
+// Valid indicates whether the value is a known member of the AuditEventOutcome enum.
+func (e AuditEventOutcome) Valid() bool {
+	switch e {
+	case Failure:
+		return true
+	case Success:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditTargetKind.
+const (
+	AuditTargetKindAgent    AuditTargetKind = "agent"
+	AuditTargetKindSession  AuditTargetKind = "session"
+	AuditTargetKindSettings AuditTargetKind = "settings"
+	AuditTargetKindToken    AuditTargetKind = "token"
+	AuditTargetKindUser     AuditTargetKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the AuditTargetKind enum.
+func (e AuditTargetKind) Valid() bool {
+	switch e {
+	case AuditTargetKindAgent:
+		return true
+	case AuditTargetKindSession:
+		return true
+	case AuditTargetKindSettings:
+		return true
+	case AuditTargetKindToken:
+		return true
+	case AuditTargetKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClientSettingsAppearanceDensity.
 const (
 	Comfortable ClientSettingsAppearanceDensity = "comfortable"
@@ -1025,16 +1340,16 @@ func (e SettingsUpdateMigrationDismissed) Valid() bool {
 
 // Defines values for SignInChallengeMethods.
 const (
-	RecoveryCode SignInChallengeMethods = "recoveryCode"
-	Totp         SignInChallengeMethods = "totp"
+	SignInChallengeMethodsRecoveryCode SignInChallengeMethods = "recoveryCode"
+	SignInChallengeMethodsTotp         SignInChallengeMethods = "totp"
 )
 
 // Valid indicates whether the value is a known member of the SignInChallengeMethods enum.
 func (e SignInChallengeMethods) Valid() bool {
 	switch e {
-	case RecoveryCode:
+	case SignInChallengeMethodsRecoveryCode:
 		return true
-	case Totp:
+	case SignInChallengeMethodsTotp:
 		return true
 	default:
 		return false
@@ -2531,6 +2846,146 @@ type ArchiveState struct {
 
 // ArchiveStatus What the archive is doing: off (not recording), recording, full (at its byte budget until cleanup frees room; new records are dropped), low_disk (free space is at the reserve kept for the dashboard's own state; new records are dropped) or failing (records could not be written; analytics go on).
 type ArchiveStatus string
+
+// AuditAction What an audit event records.
+type AuditAction string
+
+// AuditDetails The fields an action records. Each action sets only its own.
+type AuditDetails struct {
+	AgentIds  *[]Id `json:"agentIds,omitempty"`
+	AllAgents *bool `json:"allAgents,omitempty"`
+
+	// Bulk The change came from a bulk call.
+	Bulk   *bool               `json:"bulk,omitempty"`
+	Client *AuditDetailsClient `json:"client,omitempty"`
+
+	// Created Agents an import created.
+	Created *int `json:"created,omitempty"`
+
+	// Disabled A new agent starts disabled.
+	Disabled      *bool     `json:"disabled,omitempty"`
+	ExpiresInDays *int      `json:"expiresInDays,omitempty"`
+	Fields        *[]string `json:"fields,omitempty"`
+
+	// Filters Names of the filters an export used, never their values.
+	Filters *[]string `json:"filters,omitempty"`
+
+	// Format An archive export's format (csv, ndjson) or an agent import's (v4, v3-browser).
+	Format *AuditDetailsFormat `json:"format,omitempty"`
+	Method *AuditDetailsMethod `json:"method,omitempty"`
+
+	// OldRole Role of a user. Each role holds the permissions x-permissions lists for it.
+	OldRole *Role `json:"oldRole,omitempty"`
+
+	// OnConflict What an import did with an address already registered.
+	OnConflict  *AuditDetailsOnConflict `json:"onConflict,omitempty"`
+	Permissions *[]Permission           `json:"permissions,omitempty"`
+
+	// QueryStrings The export held query strings.
+	QueryStrings *bool               `json:"queryStrings,omitempty"`
+	Reason       *AuditDetailsReason `json:"reason,omitempty"`
+
+	// Records Records an archive export held, or agents an agent export listed.
+	Records *int `json:"records,omitempty"`
+
+	// Role Role of a user. Each role holds the permissions x-permissions lists for it.
+	Role   *Role              `json:"role,omitempty"`
+	Scope  *AuditDetailsScope `json:"scope,omitempty"`
+	Scopes *[]Permission      `json:"scopes,omitempty"`
+
+	// Skipped Import entries not created.
+	Skipped *int `json:"skipped,omitempty"`
+
+	// Suppressed Refused sign-ins left out before this one because they came too fast.
+	Suppressed *int `json:"suppressed,omitempty"`
+
+	// TokenSet A new agent was given a token (never the token itself).
+	TokenSet *bool `json:"tokenSet,omitempty"`
+
+	// Truncated The export stopped at its cap.
+	Truncated *bool `json:"truncated,omitempty"`
+
+	// Updated Agents an import replaced.
+	Updated *int `json:"updated,omitempty"`
+
+	// UserId Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
+	//
+	// Examples: agt_01
+	UserId *Id `json:"userId,omitempty"`
+}
+
+// AuditDetailsClient defines model for AuditDetails.Client.
+type AuditDetailsClient string
+
+// AuditDetailsFormat An archive export's format (csv, ndjson) or an agent import's (v4, v3-browser).
+type AuditDetailsFormat string
+
+// AuditDetailsMethod defines model for AuditDetails.Method.
+type AuditDetailsMethod string
+
+// AuditDetailsOnConflict What an import did with an address already registered.
+type AuditDetailsOnConflict string
+
+// AuditDetailsReason defines model for AuditDetails.Reason.
+type AuditDetailsReason string
+
+// AuditDetailsScope defines model for AuditDetails.Scope.
+type AuditDetailsScope string
+
+// AuditEvent One audited change or refused sign-in. details holds only the fields its action records, never a secret.
+type AuditEvent struct {
+	// Action What an audit event records.
+	Action AuditAction `json:"action"`
+
+	// ActorId The acting user; null for setup and unknown callers.
+	ActorId nullable.Nullable[string] `json:"actorId"`
+
+	// ActorKind Who acted: a signed-in user, a user through an API token, whoever held the setup token, or a caller the server does not know.
+	ActorKind AuditEventActorKind `json:"actorKind"`
+
+	// At RFC 3339 time in UTC with millisecond precision.
+	//
+	// Examples: 2026-01-02T03:04:05.678Z
+	At Timestamp `json:"at"`
+
+	// Details The fields an action records. Each action sets only its own.
+	Details AuditDetails `json:"details"`
+
+	// Id Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
+	//
+	// Examples: agt_01
+	Id Id `json:"id"`
+
+	// IpPrefix The caller's network (a /24 or /48), never the full address.
+	IpPrefix nullable.Nullable[string] `json:"ipPrefix"`
+	Outcome  AuditEventOutcome         `json:"outcome"`
+
+	// RequestId The request that made the change.
+	RequestId nullable.Nullable[string] `json:"requestId"`
+
+	// TargetId The user, session, token, setting or agent; null when unknown.
+	TargetId nullable.Nullable[string] `json:"targetId"`
+
+	// TargetKind The kind of target, one of AuditTargetKind; null when the action has none.
+	TargetKind nullable.Nullable[string] `json:"targetKind"`
+}
+
+// AuditEventActorKind Who acted: a signed-in user, a user through an API token, whoever held the setup token, or a caller the server does not know.
+type AuditEventActorKind string
+
+// AuditEventOutcome defines model for AuditEvent.Outcome.
+type AuditEventOutcome string
+
+// AuditEventPage A page of audit events, newest first.
+type AuditEventPage struct {
+	Items []AuditEvent `json:"items"`
+
+	// NextCursor Cursor of the next page; null on the last page.
+	NextCursor nullable.Nullable[NextCursor] `json:"nextCursor"`
+}
+
+// AuditTargetKind The kind of thing an audit event is about.
+type AuditTargetKind string
 
 // AuthMethods defines model for AuthMethods.
 type AuthMethods struct {
@@ -4239,6 +4694,36 @@ type GetAlertRunParams struct {
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
 
+// ListAuditEventsParams defines parameters for ListAuditEvents.
+type ListAuditEventsParams struct {
+	// Cursor `nextCursor` from the previous page. Omit it for the first page. A cursor from another agent or resource is rejected with cursor_invalid; an expired one with cursor_expired.
+	Cursor *CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Items per page. Defaults to 100; values above 1000 are rejected with validation_failed.
+	Limit *LimitQuery `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// ActorId Only events by this user.
+	ActorId *Id `form:"actorId,omitempty" json:"actorId,omitempty"`
+
+	// Action Only events of this action.
+	Action *AuditAction `form:"action,omitempty" json:"action,omitempty"`
+
+	// TargetKind Only events about this kind of target.
+	TargetKind *AuditTargetKind `form:"targetKind,omitempty" json:"targetKind,omitempty"`
+
+	// TargetId Only events about this target.
+	TargetId *Id `form:"targetId,omitempty" json:"targetId,omitempty"`
+
+	// From Only events at or after this time.
+	From *Timestamp `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Only events before this time.
+	To *Timestamp `form:"to,omitempty" json:"to,omitempty"`
+
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
 // GetAuthMethodsParams defines parameters for GetAuthMethods.
 type GetAuthMethodsParams struct {
 	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
@@ -4892,6 +5377,9 @@ type ServerInterface interface {
 	// GetAlertRun Get an alert run
 	// (GET /alerts/runs/{runId})
 	GetAlertRun(w http.ResponseWriter, r *http.Request, runId RunIdPath, params GetAlertRunParams)
+	// ListAuditEvents List audit events
+	// (GET /audit-events)
+	ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams)
 	// GetAuthMethods Sign-in methods
 	// (GET /auth/methods)
 	GetAuthMethods(w http.ResponseWriter, r *http.Request, params GetAuthMethodsParams)
@@ -7304,6 +7792,151 @@ func (siw *ServerInterfaceWrapper) GetAlertRun(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAlertRun(w, r, runId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAuditEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListAuditEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAuditEventsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "actorId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actorId", r.URL.Query(), &params.ActorId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actorId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actorId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "targetKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "targetKind", r.URL.Query(), &params.TargetKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "targetKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "targetId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "targetId", r.URL.Query(), &params.TargetId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "targetId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "targetId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAuditEvents(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10559,6 +11192,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/users/{userId}/sessions", wrapper.ListUserSessions)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/users/{userId}/sessions/{sessionId}", wrapper.RevokeUserSession)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/roles", wrapper.ListRoles)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit-events", wrapper.ListAuditEvents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/agent-selection", wrapper.GetAgentSelection)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/agent-selection", wrapper.PutAgentSelection)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/password", wrapper.ChangeOwnPassword)
@@ -16329,6 +16963,154 @@ func (response GetAlertRun429JSONResponse) VisitGetAlertRunResponse(w http.Respo
 type GetAlertRun500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response GetAlertRun500JSONResponse) VisitGetAlertRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuditEventsRequestObject struct {
+	Params ListAuditEventsParams
+}
+
+type ListAuditEventsResponseObject interface {
+	VisitListAuditEventsResponse(w http.ResponseWriter) error
+}
+
+type ListAuditEvents200ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type ListAuditEvents200JSONResponse struct {
+	Body    AuditEventPage
+	Headers ListAuditEvents200ResponseHeaders
+}
+
+func (response ListAuditEvents200JSONResponse) VisitListAuditEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuditEvents400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListAuditEvents400JSONResponse) VisitListAuditEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuditEvents401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListAuditEvents401JSONResponse) VisitListAuditEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuditEvents403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response ListAuditEvents403JSONResponse) VisitListAuditEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuditEvents429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ListAuditEvents429JSONResponse) VisitListAuditEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAuditEvents500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ListAuditEvents500JSONResponse) VisitListAuditEventsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -25819,6 +26601,9 @@ type StrictServerInterface interface {
 	// GetAlertRun Get an alert run
 	// (GET /alerts/runs/{runId})
 	GetAlertRun(ctx context.Context, request GetAlertRunRequestObject) (GetAlertRunResponseObject, error)
+	// ListAuditEvents List audit events
+	// (GET /audit-events)
+	ListAuditEvents(ctx context.Context, request ListAuditEventsRequestObject) (ListAuditEventsResponseObject, error)
 	// GetAuthMethods Sign-in methods
 	// (GET /auth/methods)
 	GetAuthMethods(ctx context.Context, request GetAuthMethodsRequestObject) (GetAuthMethodsResponseObject, error)
@@ -26893,6 +27678,32 @@ func (sh *strictHandler) GetAlertRun(w http.ResponseWriter, r *http.Request, run
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAlertRunResponseObject); ok {
 		if err := validResponse.VisitGetAlertRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAuditEvents operation middleware
+func (sh *strictHandler) ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams) {
+	var request ListAuditEventsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAuditEvents(ctx, request.(ListAuditEventsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAuditEvents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAuditEventsResponseObject); ok {
+		if err := validResponse.VisitListAuditEventsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

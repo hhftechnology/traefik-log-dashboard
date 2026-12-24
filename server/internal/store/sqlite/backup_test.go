@@ -57,8 +57,9 @@ func TestRestoreOlderSchemaMigratesForward(t *testing.T) {
 		// code may already need columns a newer migration adds.
 		db := raw(t, st.Dir)
 		agentID = "agent-001"
-		if _, err := db.ExecContext(ctx, `INSERT INTO agents (id, name, url, source, location, number)
-			VALUES (?, 'edge', 'http://edge:5000', 'user', 'on-site', 1)`, agentID); err != nil {
+		if _, err := db.ExecContext(ctx, `INSERT INTO agents (id, name, url, source, location, number, created_at, updated_at)
+			VALUES (?, 'edge', 'http://edge:5000', 'user', 'on-site', 1,
+			'2026-01-02T03:04:05.000000Z', '2026-01-02T03:04:05.000000Z')`, agentID); err != nil {
 			t.Fatal(err)
 		}
 		// From schema 12 on, a registration keeps its times; the store
