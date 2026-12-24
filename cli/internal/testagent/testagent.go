@@ -1,5 +1,6 @@
-// Package testagent serves a synthetic v3 agent API over httptest so CLI
-// tests can run without a real agent. It records every request it receives.
+// Package testagent serves a synthetic v4 agent API (the v1 operations the
+// CLI reads) over httptest so CLI tests can run without a real agent. It
+// records every request it receives.
 package testagent
 
 import (
@@ -11,10 +12,10 @@ import (
 
 // Fixtures holds the JSON bodies the agent answers with.
 type Fixtures struct {
-	Access []byte // GET /api/logs/access
-	Error  []byte // GET /api/logs/error
-	System []byte // GET /api/system/resources
-	Status []byte // GET /api/logs/status
+	Access []byte // GET /api/v1/logs/access (an AccessLogPage)
+	Error  []byte // GET /api/v1/logs/error (an ErrorLogPage)
+	System []byte // GET /api/v1/system
+	Status []byte // GET /api/v1/status
 }
 
 // Request is one recorded request.
@@ -40,15 +41,15 @@ type Agent struct {
 func New(f Fixtures) *Agent {
 	a := &Agent{fixtures: f}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/logs/access", a.serve(f.Access))
-	mux.HandleFunc("/api/logs/error", a.serve(f.Error))
-	mux.HandleFunc("/api/system/resources", a.serve(f.System))
-	mux.HandleFunc("/api/logs/status", a.serve(f.Status))
+	mux.HandleFunc("GET /api/v1/logs/access", a.serve(f.Access))
+	mux.HandleFunc("GET /api/v1/logs/error", a.serve(f.Error))
+	mux.HandleFunc("GET /api/v1/system", a.serve(f.System))
+	mux.HandleFunc("GET /api/v1/status", a.serve(f.Status))
 	a.Server = httptest.NewServer(mux)
 	return a
 }
 
-// SetUnauthorized makes every later request answer 401 with the body the v3
+// SetUnauthorized makes every later request answer 401 with the body the
 // agent sends for a revoked or wrong token.
 func (a *Agent) SetUnauthorized(on bool) { a.unauthorized.Store(on) }
 
@@ -78,9 +79,9 @@ func (a *Agent) serve(body []byte) http.HandlerFunc {
 		a.mu.Unlock()
 
 		if a.unauthorized.Load() {
-			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)
-			_, _ = w.Write([]byte("unauthorized: invalid token\n"))
+			_, _ = w.Write([]byte(`{"error":{"code":"unauthorized","message":"The token is missing or not valid."}}` + "\n"))
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")

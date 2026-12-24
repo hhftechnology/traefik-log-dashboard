@@ -24,11 +24,11 @@ func RenderErrors(errorLogs []logs.TraefikLog, width int) string {
 	// Header with error count
 	errorCount := len(errorLogs)
 	headerText := fmt.Sprintf("⚠️  Recent Errors (%d)", errorCount)
-	b.WriteString(styles.CardTitleStyle.Width(cardWidth).Render(headerText))
+	b.WriteString(styles.CardTitleStyle.Copy().Width(cardWidth).Render(headerText))
 	b.WriteString("\n")
 
 	if errorCount == 0 {
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 			styles.SuccessStyle.Render("✓ No errors detected"),
 		))
 		return b.String()
@@ -95,7 +95,7 @@ func RenderErrors(errorLogs []logs.TraefikLog, width int) string {
 			styles.MutedStyle.Render(client),
 		)
 
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(errorLine))
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(errorLine))
 		b.WriteString("\n")
 
 		// Add router/service info if available
@@ -105,7 +105,7 @@ func RenderErrors(errorLogs []logs.TraefikLog, width int) string {
 				truncateString(log.RouterName, 20),
 				truncateString(log.ServiceName, 20),
 			)
-			b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+			b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 				styles.MutedStyle.Render(detailLine),
 			))
 			b.WriteString("\n")
@@ -116,7 +116,7 @@ func RenderErrors(errorLogs []logs.TraefikLog, width int) string {
 		footer := styles.MutedStyle.Render(
 			fmt.Sprintf("... and %d more errors", errorCount-displayCount),
 		)
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(footer))
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(footer))
 		b.WriteString("\n")
 	}
 
@@ -133,7 +133,7 @@ func RenderErrorSummary(metrics *logs.Metrics, width int) string {
 	var b strings.Builder
 
 	// Header
-	b.WriteString(styles.CardTitleStyle.Width(cardWidth).Render("📊 Error Summary"))
+	b.WriteString(styles.CardTitleStyle.Copy().Width(cardWidth).Render("📊 Error Summary"))
 	b.WriteString("\n")
 
 	// Calculate error counts
@@ -142,7 +142,7 @@ func RenderErrorSummary(metrics *logs.Metrics, width int) string {
 	totalErrors := total4xx + total5xx
 
 	if totalErrors == 0 {
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 			styles.SuccessStyle.Render("✓ No errors in current period"),
 		))
 		return b.String()
@@ -160,7 +160,7 @@ func RenderErrorSummary(metrics *logs.Metrics, width int) string {
 		errorRateStyle = styles.SuccessStyle
 	}
 
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 		errorRateStyle.Render(errorRateText),
 	))
 	b.WriteString("\n")
@@ -178,7 +178,7 @@ func RenderErrorSummary(metrics *logs.Metrics, width int) string {
 	}
 	bar4xx := renderColoredBar(pct4xx, barWidth, styles.WarningStyle)
 	line4xx := fmt.Sprintf("4xx: %6d  %s", total4xx, bar4xx)
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(line4xx))
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(line4xx))
 	b.WriteString("\n")
 
 	// 5xx errors
@@ -188,7 +188,7 @@ func RenderErrorSummary(metrics *logs.Metrics, width int) string {
 	}
 	bar5xx := renderColoredBar(pct5xx, barWidth, styles.ErrorStyle)
 	line5xx := fmt.Sprintf("5xx: %6d  %s", total5xx, bar5xx)
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(line5xx))
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(line5xx))
 	b.WriteString("\n")
 
 	return b.String()

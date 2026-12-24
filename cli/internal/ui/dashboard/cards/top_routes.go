@@ -52,6 +52,9 @@ func RenderTopRoutes(routes []logs.RouteMetric, width int) string {
 
 // truncate truncates a string to maxLen
 func truncate(s string, maxLen int) string {
+	if maxLen <= 0 {
+		return ""
+	}
 	if len(s) <= maxLen {
 		return s
 	}
