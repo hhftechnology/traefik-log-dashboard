@@ -61,7 +61,7 @@ func run(args []string, stdout, stderr io.Writer, runTUI func(model.Model) (mode
 	fs.SetOutput(stderr)
 	url := fs.String("url", "", "Agent URL (overrides AGENT_URL env)")
 	demo := fs.Bool("demo", false, "Start in demo mode")
-	file := fs.String("file", "", "Read logs from file path")
+	file := fs.String("file", "", "Read the access log from this file instead of the agent (and ERROR_LOG_PATH when set)")
 	tokenFile := fs.String("token-file", "", "File holding the agent token (overrides AGENT_TOKEN_FILE env)")
 	showVersion := fs.Bool("version", false, "Print the version and exit")
 	if err := fs.Parse(args); err != nil {
@@ -90,6 +90,7 @@ func run(args []string, stdout, stderr io.Writer, runTUI func(model.Model) (mode
 	}
 	if *file != "" {
 		cfg.AccessLogPath = *file
+		cfg.FileMode = true
 	}
 	if *tokenFile != "" {
 		cfg.TokenFile = *tokenFile
@@ -115,8 +116,9 @@ func run(args []string, stdout, stderr io.Writer, runTUI func(model.Model) (mode
 
 	// Check the agent before the UI starts. An agent that refuses this CLI
 	// stops it here; one that can't be reached yet is checked again on
-	// the first fetch, and r retries.
-	if !cfg.DemoMode {
+	// the first fetch, and r retries. Demo and file modes never contact
+	// the agent.
+	if !cfg.DemoMode && !cfg.FileMode {
 		_, err := agent.Handshake(context.Background(), buildinfo.Version)
 		var ie *agentclient.IncompatibleError
 		switch {

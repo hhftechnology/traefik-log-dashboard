@@ -70,8 +70,11 @@ func CalculateMetrics(logs []TraefikLog) *Metrics {
 			metrics.Status5xx++
 		}
 
-		// Collect durations (convert ns to ms)
-		durations = append(durations, float64(log.Duration)/1000000)
+		// Collect durations (convert ns to ms). A record with no
+		// duration is left out of the averages, not counted as 0.
+		if !log.DurationMissing {
+			durations = append(durations, float64(log.Duration)/1000000)
+		}
 	}
 
 	// Calculate error rate
@@ -129,20 +132,17 @@ func parseTimestamp(s string) time.Time {
 // calculateTopRoutes calculates top routes by request count
 func calculateTopRoutes(logs []TraefikLog, limit int) []RouteMetric {
 	routeMap := make(map[string]*RouteMetric)
+	timed := make(map[string]int)
 
 	for _, log := range logs {
 		key := log.RequestMethod + " " + log.RequestPath
-		if rm, exists := routeMap[key]; exists {
-			rm.Count++
-			rm.AvgDuration = (rm.AvgDuration*float64(rm.Count-1) + float64(log.Duration)/1000000) / float64(rm.Count)
-		} else {
-			routeMap[key] = &RouteMetric{
-				Path:        log.RequestPath,
-				Method:      log.RequestMethod,
-				Count:       1,
-				AvgDuration: float64(log.Duration) / 1000000,
-			}
+		rm, exists := routeMap[key]
+		if !exists {
+			rm = &RouteMetric{Path: log.RequestPath, Method: log.RequestMethod}
+			routeMap[key] = rm
 		}
+		rm.Count++
+		rm.AvgDuration = runningAverage(rm.AvgDuration, timed, key, log)
 	}
 
 	routes := make([]RouteMetric, 0, len(routeMap))
@@ -164,6 +164,7 @@ func calculateTopRoutes(logs []TraefikLog, limit int) []RouteMetric {
 // calculateTopServices calculates top services by request count
 func calculateTopServices(logs []TraefikLog, limit int) []ServiceMetric {
 	serviceMap := make(map[string]*ServiceMetric)
+	timed := make(map[string]int)
 
 	for _, log := range logs {
 		if log.ServiceName == "" {
@@ -172,7 +173,7 @@ func calculateTopServices(logs []TraefikLog, limit int) []ServiceMetric {
 
 		if sm, exists := serviceMap[log.ServiceName]; exists {
 			sm.Count++
-			sm.AvgDuration = (sm.AvgDuration*float64(sm.Count-1) + float64(log.Duration)/1000000) / float64(sm.Count)
+			sm.AvgDuration = runningAverage(sm.AvgDuration, timed, log.ServiceName, log)
 			if log.DownstreamStatus >= 400 {
 				sm.ErrorRate = (sm.ErrorRate*float64(sm.Count-1) + 1) / float64(sm.Count)
 			}
@@ -184,7 +185,7 @@ func calculateTopServices(logs []TraefikLog, limit int) []ServiceMetric {
 			serviceMap[log.ServiceName] = &ServiceMetric{
 				Name:        log.ServiceName,
 				Count:       1,
-				AvgDuration: float64(log.Duration) / 1000000,
+				AvgDuration: runningAverage(0, timed, log.ServiceName, log),
 				ErrorRate:   errorRate * 100,
 			}
 		}
@@ -209,22 +210,20 @@ func calculateTopServices(logs []TraefikLog, limit int) []ServiceMetric {
 // calculateTopRouters calculates top routers by request count
 func calculateTopRouters(logs []TraefikLog, limit int) []RouterMetric {
 	routerMap := make(map[string]*RouterMetric)
+	timed := make(map[string]int)
 
 	for _, log := range logs {
 		if log.RouterName == "" {
 			continue
 		}
 
-		if rm, exists := routerMap[log.RouterName]; exists {
-			rm.Count++
-			rm.AvgDuration = (rm.AvgDuration*float64(rm.Count-1) + float64(log.Duration)/1000000) / float64(rm.Count)
-		} else {
-			routerMap[log.RouterName] = &RouterMetric{
-				Name:        log.RouterName,
-				Count:       1,
-				AvgDuration: float64(log.Duration) / 1000000,
-			}
+		rm, exists := routerMap[log.RouterName]
+		if !exists {
+			rm = &RouterMetric{Name: log.RouterName}
+			routerMap[log.RouterName] = rm
 		}
+		rm.Count++
+		rm.AvgDuration = runningAverage(rm.AvgDuration, timed, log.RouterName, log)
 	}
 
 	routers := make([]RouterMetric, 0, len(routerMap))
@@ -241,6 +240,18 @@ func calculateTopRouters(logs []TraefikLog, limit int) []RouterMetric {
 	}
 
 	return routers
+}
+
+// runningAverage adds log's duration in ms to avg, the average of the
+// timed[key] durations seen so far for key, and returns the new average. A
+// record with no duration leaves it as it is.
+func runningAverage(avg float64, timed map[string]int, key string, log TraefikLog) float64 {
+	if log.DurationMissing {
+		return avg
+	}
+	timed[key]++
+	n := float64(timed[key])
+	return (avg*(n-1) + float64(log.Duration)/1000000) / n
 }
 
 // average calculates the average of a slice of float64

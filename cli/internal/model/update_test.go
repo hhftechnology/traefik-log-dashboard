@@ -7,6 +7,7 @@ package model
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -35,6 +36,7 @@ func pointAt(t *testing.T, m Model, url string) Model {
 		t.Fatal(err)
 	}
 	m.agent = agent
+	m.service = NewService(m.cfg, agent)
 	return m
 }
 
@@ -253,10 +255,11 @@ func TestKeyNavigation(t *testing.T) {
 	})
 }
 
-// TestLiveFetchAgainstTestAgent covers F-CLI-035..037: request paths and the
-// lines query (MAX_LOGS for access, a fixed 100 for errors). Since T15.2 the
-// token goes in X-Agent-Token, not as a bearer token. The CLI never calls
-// /api/logs/status.
+// TestLiveFetchAgainstTestAgent covers F-CLI-035..037 on the v1 contract
+// (T15.3): the agent's v1 operations, a page limit of MAX_LOGS for access
+// records and 100 for error records, no lower time limit by default. Since
+// T15.2 the token goes in X-Agent-Token, not as a bearer token. The CLI
+// never calls a v3 route.
 func TestLiveFetchAgainstTestAgent(t *testing.T) {
 	agent := newTestAgent(t)
 	cfg := testConfig(agent.URL)
@@ -270,10 +273,11 @@ func TestLiveFetchAgainstTestAgent(t *testing.T) {
 	if len(msg.accessLogs) != 102 || len(msg.errorLogs) != 5 || msg.systemStats == nil || msg.metrics.TotalRequests != 102 {
 		t.Errorf("data: %d access, %d error, system %v", len(msg.accessLogs), len(msg.errorLogs), msg.systemStats != nil)
 	}
+	const allTime = "from=1970-01-01T00%3A00%3A00.000Z"
 	want := []testagent.Request{
-		{Path: "/api/logs/access", Query: "lines=250", Token: "synthetic-test-token"},
-		{Path: "/api/logs/error", Query: "lines=100", Token: "synthetic-test-token"},
-		{Path: "/api/system/resources", Query: "", Token: "synthetic-test-token"},
+		{Path: "/api/v1/logs/access", Query: allTime + "&limit=250", Token: "synthetic-test-token"},
+		{Path: "/api/v1/logs/error", Query: allTime + "&limit=100", Token: "synthetic-test-token"},
+		{Path: "/api/v1/system", Query: "", Token: "synthetic-test-token"},
 	}
 	assertRequests(t, agent.Requests(), want)
 
@@ -287,8 +291,8 @@ func TestLiveFetchAgainstTestAgent(t *testing.T) {
 			t.Fatalf("fetch: data %v, system %v", ok, msg.systemStats != nil)
 		}
 		assertRequests(t, agent.Requests(), []testagent.Request{
-			{Path: "/api/logs/access", Query: "lines=1000"},
-			{Path: "/api/logs/error", Query: "lines=100"},
+			{Path: "/api/v1/logs/access", Query: allTime + "&limit=1000"},
+			{Path: "/api/v1/logs/error", Query: allTime + "&limit=100"},
 		})
 	})
 }
@@ -423,12 +427,12 @@ func TestQuitCancelsRequests(t *testing.T) {
 func TestSystemScopeDenied(t *testing.T) {
 	var systemCalls int
 	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/system/resources" {
+		if r.URL.Path == "/api/v1/system" {
 			systemCalls++
 			http.Error(w, "forbidden: missing scope system", http.StatusForbidden)
 			return
 		}
-		_, _ = w.Write([]byte(`{"logs":[]}`))
+		_, _ = w.Write([]byte(`{"items":[],"nextCursor":null}`))
 	}))
 	defer agent.Close()
 	m := NewModel(testConfig(agent.URL))
@@ -454,7 +458,7 @@ func TestPendingHandshake(t *testing.T) {
 		mux.HandleFunc("/api/v1/status", func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(`{"version":"9.0.0","apiVersion":"` + apiVersion + `"}`))
 		})
-		mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"logs":[]}`)) })
+		mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"items":[],"nextCursor":null}`)) })
 		s := httptest.NewServer(mux)
 		t.Cleanup(s.Close)
 		return s
@@ -480,11 +484,13 @@ func TestPendingHandshake(t *testing.T) {
 	}
 }
 
-// TestDemoFlagStillCallsAgent pins a v3 defect (F-CLI-002, F-CLI-041):
-// --demo sets cfg.DemoMode, but fetchData ignores it and calls the agent, so
-// demo data appears only after pressing d. T15.3 flips this test.
-func TestDemoFlagStillCallsAgent(t *testing.T) {
+// TestDemoFlagUsesDemoData covers F-CLI-002 and F-CLI-041 (the v3 defect
+// that T15.1 pinned): with --demo no request reaches the agent, the first
+// fetch shows demo data, and an agent that refuses every token changes
+// nothing.
+func TestDemoFlagUsesDemoData(t *testing.T) {
 	agent := newTestAgent(t)
+	agent.SetUnauthorized(true)
 	cfg := testConfig(agent.URL)
 	cfg.DemoMode = true
 	m := NewModel(cfg)
@@ -492,46 +498,71 @@ func TestDemoFlagStillCallsAgent(t *testing.T) {
 	if cmds := batchCmds(t, m.Init()); len(cmds) != 2 {
 		t.Fatalf("Init: %d commands, want fetch and tick", len(cmds))
 	}
-	msg, ok := fetch(t, m).(dataMsg)
-	if !ok {
-		t.Fatal("fetch did not return data")
+	for i := 0; i < 3; i++ {
+		msg, ok := fetch(t, m).(dataMsg)
+		if !ok {
+			t.Fatalf("fetch %d did not return data", i)
+		}
+		if len(msg.accessLogs) == 0 || msg.accessLogs[0].RequestHost != "example.com" {
+			t.Fatalf("fetch %d: access logs are not demo data", i)
+		}
+		if len(msg.errorLogs) == 0 || msg.systemStats == nil {
+			t.Errorf("fetch %d: demo error logs or system stats missing", i)
+		}
+		m, _ = step(t, m, msg)
 	}
-	if len(agent.Requests()) != 3 {
-		t.Errorf("demo mode made %d agent requests, v3 makes 3", len(agent.Requests()))
+	if n := len(agent.Requests()); n != 0 {
+		t.Errorf("demo mode made %d agent requests, want none", n)
 	}
-	if msg.accessLogs[0].RequestHost != "app.example.test" {
-		t.Errorf("demo mode returned %q logs, v3 returns the agent's", msg.accessLogs[0].RequestHost)
-	}
-
-	agent.SetUnauthorized(true)
-	if _, ok := fetch(t, m).(errMsg); !ok {
-		t.Error("demo mode hid an agent error; v3 shows it")
+	if m.err != nil {
+		t.Errorf("demo mode shows an error: %v", m.err)
 	}
 }
 
-// TestFileFlagIsIgnored pins a v3 defect (F-CLI-003, F-CLI-041): --file sets
-// cfg.AccessLogPath, but nothing reads it; the data still comes from the
-// agent. T15.3 flips this test.
-func TestFileFlagIsIgnored(t *testing.T) {
+// TestFileFlagReadsLocalFile covers F-CLI-003, F-CLI-041 and F-CLI-046 (the
+// v3 defect that T15.1 pinned): --file reads the access log from disk, read
+// only, at most MAX_LOGS lines from its end, and never calls the agent.
+func TestFileFlagReadsLocalFile(t *testing.T) {
 	agent := newTestAgent(t)
-	path := filepath.Join(t.TempDir(), "access.log")
-	line := `{"ClientHost":"192.0.2.99","DownstreamStatus":200,"RequestMethod":"GET","RequestPath":"/from-file","StartUTC":"2026-01-15T12:00:00Z"}` + "\n"
-	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "access.log")
+	var b strings.Builder
+	for i := 1; i <= 30; i++ {
+		fmt.Fprintf(&b, `{"ClientHost":"192.0.2.99","DownstreamStatus":200,"Duration":%d,"RequestMethod":"GET","RequestPath":"/from-file/%d","StartUTC":"2026-01-15T12:00:%02dZ"}`+"\n", i*1_000_000, i, i)
+	}
+	if err := os.WriteFile(path, []byte(b.String()), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(path)
+	if err != nil {
 		t.Fatal(err)
 	}
 	cfg := testConfig(agent.URL)
 	cfg.AccessLogPath = path
+	cfg.FileMode = true
+	cfg.MaxLogs = 20
 	msg, ok := fetch(t, NewModel(cfg)).(dataMsg)
 	if !ok {
-		t.Fatal("fetch did not return data")
+		t.Fatalf("fetch did not return data")
 	}
-	for _, l := range msg.accessLogs {
-		if l.RequestPath == "/from-file" {
-			t.Fatal("log file was read; v3 ignores it")
-		}
+	if len(msg.accessLogs) != 20 {
+		t.Fatalf("got %d records, want the last 20 of 30", len(msg.accessLogs))
 	}
-	if len(msg.accessLogs) != 102 || len(agent.Requests()) != 3 {
-		t.Errorf("got %d logs from %d agent requests, v3 uses the agent", len(msg.accessLogs), len(agent.Requests()))
+	if first, last := msg.accessLogs[0].RequestPath, msg.accessLogs[19].RequestPath; first != "/from-file/11" || last != "/from-file/30" {
+		t.Errorf("records %s .. %s, want /from-file/11 .. /from-file/30 (oldest first)", first, last)
+	}
+	if msg.metrics.TotalRequests != 20 {
+		t.Errorf("requests card total %d, want 20", msg.metrics.TotalRequests)
+	}
+	if n := len(agent.Requests()); n != 0 {
+		t.Errorf("file mode made %d agent requests, want none", n)
+	}
+	after, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Size() != before.Size() || !after.ModTime().Equal(before.ModTime()) {
+		t.Error("file mode changed the log file")
 	}
 }
 

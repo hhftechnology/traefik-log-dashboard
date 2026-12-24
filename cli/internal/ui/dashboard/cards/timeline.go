@@ -21,11 +21,11 @@ func RenderTimeline(logEntries []logs.TraefikLog, metrics *logs.Metrics, width i
 	var b strings.Builder
 
 	// Header
-	b.WriteString(styles.CardTitleStyle.Width(cardWidth).Render("📈 Request Timeline"))
+	b.WriteString(styles.CardTitleStyle.Copy().Width(cardWidth).Render("📈 Request Timeline"))
 	b.WriteString("\n")
 
 	if len(logEntries) == 0 {
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 			styles.MutedStyle.Render("No timeline data available"),
 		))
 		return b.String()
@@ -35,7 +35,7 @@ func RenderTimeline(logEntries []logs.TraefikLog, metrics *logs.Metrics, width i
 	buckets := groupByTimeBucket(logEntries, 5*time.Minute)
 
 	if len(buckets) == 0 {
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 			styles.MutedStyle.Render("Insufficient data for timeline"),
 		))
 		return b.String()
@@ -60,7 +60,7 @@ func RenderTimeline(logEntries []logs.TraefikLog, metrics *logs.Metrics, width i
 	}
 
 	sparkline := renderSparkline(buckets, sparkWidth, maxCount)
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(sparkline))
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(sparkline))
 	b.WriteString("\n")
 
 	// Timeline stats
@@ -71,7 +71,7 @@ func RenderTimeline(logEntries []logs.TraefikLog, metrics *logs.Metrics, width i
 		formatNumber(calculateAverage(buckets)),
 		metrics.RequestsPerSec,
 	)
-	b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+	b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 		styles.MutedStyle.Render(statsLine),
 	))
 	b.WriteString("\n")
@@ -88,7 +88,7 @@ func RenderTimeline(logEntries []logs.TraefikLog, metrics *logs.Metrics, width i
 			lastTime.Format("15:04"),
 			formatTimeDuration(duration),
 		)
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 			styles.MutedStyle.Render(timeRange),
 		))
 		b.WriteString("\n")
@@ -253,7 +253,7 @@ func RenderRequestDistribution(buckets []TimeBucket, width int) string {
 	var b strings.Builder
 
 	// Header
-	b.WriteString(styles.CardTitleStyle.Width(cardWidth).Render("📊 Request Distribution"))
+	b.WriteString(styles.CardTitleStyle.Copy().Width(cardWidth).Render("📊 Request Distribution"))
 	b.WriteString("\n")
 
 	// Find max for scaling
@@ -265,7 +265,7 @@ func RenderRequestDistribution(buckets []TimeBucket, width int) string {
 	}
 
 	if maxCount == 0 {
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 			styles.MutedStyle.Render("No requests in period"),
 		))
 		return b.String()
@@ -290,7 +290,7 @@ func RenderRequestDistribution(buckets []TimeBucket, width int) string {
 		bar := renderProgressBar(percentage, barWidth, false)
 		line := fmt.Sprintf("%s  %4d  %s", timeLabel, bucket.Count, bar)
 
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(line))
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(line))
 		b.WriteString("\n")
 	}
 

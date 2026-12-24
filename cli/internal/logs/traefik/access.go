@@ -27,13 +27,42 @@ func ParseLog(logLine string) (*logs.TraefikLog, error) {
 	return parseCLFLog(logLine)
 }
 
-// parseJSONLog parses JSON format Traefik log
+// parseJSONLog parses JSON format Traefik log. A line with no Duration or
+// no DownstreamStatus is marked so, not read as 0.
 func parseJSONLog(logLine string) (*logs.TraefikLog, error) {
 	var log logs.TraefikLog
 	if err := json.Unmarshal([]byte(logLine), &log); err != nil {
 		return nil, err
 	}
+	var present struct {
+		Duration         *int64
+		DownstreamStatus *int
+	}
+	if err := json.Unmarshal([]byte(logLine), &present); err != nil {
+		return nil, err
+	}
+	log.DurationMissing = present.Duration == nil
+	log.StatusMissing = present.DownstreamStatus == nil
 	return &log, nil
+}
+
+// ReadAccessLog reads at most max records from the end of the access log
+// at path, oldest first. The file is opened read only; lines that are not
+// access records are skipped.
+func ReadAccessLog(path string, max int) ([]logs.TraefikLog, error) {
+	lines, err := tailLines(path, max)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]logs.TraefikLog, 0, len(lines))
+	for _, line := range lines {
+		rec, err := ParseLog(line)
+		if err != nil || rec == nil {
+			continue
+		}
+		out = append(out, *rec)
+	}
+	return out, nil
 }
 
 // parseCLFLog parses CLF (Common Log Format) Traefik log
