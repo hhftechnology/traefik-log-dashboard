@@ -288,7 +288,6 @@ func TestLegacyRouteAliases(t *testing.T) {
 		{name: "canonical resources path", path: "/api/system/resources"},
 		{name: "v1 stream path", path: "/api/v1/logs/stream"},
 		{name: "system logs path", path: "/api/system/logs"},
-		{name: "notification relay", path: "/api/notify"},
 		{name: "v1 system", path: "/api/v1/system"},
 		{name: "v1 log files", path: "/api/v1/log-files"},
 	}
@@ -334,6 +333,28 @@ func scopedGet(t *testing.T, mux http.Handler, path, secret string) *httptest.Re
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 	return w
+}
+
+// TestAgentNotifyRouteRemoved: the v3 notification relay, which sent to
+// any URL a caller supplied, is gone (decision B3); even a credential with
+// every scope gets 404 there, while the system routes it sat beside still
+// answer.
+func TestAgentNotifyRouteRemoved(t *testing.T) {
+	cfg := &config.Config{AccessPath: t.TempDir(), ErrorPath: t.TempDir(), RateLimitRPM: 1000}
+	mux := scopedMux(t, cfg)
+	for _, method := range []string{http.MethodPost, http.MethodGet} {
+		body := strings.NewReader(`{"type":"discord","url":"https://hooks.invalid/x","message":"m","title":"t"}`)
+		req := httptest.NewRequest(method, "/api/notify", body)
+		req.Header.Set(auth.TokenHeader, "synthetic-system-secret")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s /api/notify = %d, want 404", method, w.Code)
+		}
+	}
+	if w := scopedGet(t, mux, "/api/system/resources", "synthetic-system-secret"); w.Code != http.StatusOK {
+		t.Errorf("/api/system/resources = %d", w.Code)
+	}
 }
 
 // TestLegacyAliasesRetired: v3's /stream and /resources aliases had no
