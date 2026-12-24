@@ -88,13 +88,10 @@ func NewCache(ttl, unknownTTL time.Duration, maxEntries int) *Cache {
 func (c *Cache) Do(ctx context.Context, addr netip.Addr,
 	lookup func(context.Context) (Location, Source, error)) (Location, Source, error) {
 	c.mu.Lock()
-	if e, ok := c.entries[addr]; ok {
-		if c.now().Before(e.expires) {
-			c.mu.Unlock()
-			c.hits.Add(1)
-			return e.res.loc, e.res.src, e.res.err
-		}
-		c.remove(e)
+	if res, ok := c.fresh(addr); ok {
+		c.mu.Unlock()
+		c.hits.Add(1)
+		return res.loc, res.src, res.err
 	}
 	c.misses.Add(1)
 	for {
@@ -129,19 +126,57 @@ func (c *Cache) Do(ctx context.Context, addr netip.Addr,
 	if ctx.Err() != nil {
 		f.cancelled = true
 	} else {
-		ttl := c.ttl
-		if src == SourceNone || err != nil {
-			ttl = c.unknownTTL
-		}
-		c.store(addr, f.res, ttl)
+		c.store(addr, f.res)
 	}
 	c.mu.Unlock()
 	close(f.done)
 	return loc, src, err
 }
 
-// store keeps res for addr; c.mu is held.
-func (c *Cache) store(addr netip.Addr, res result, ttl time.Duration) {
+// get returns a fresh answer for addr and counts a hit; a miss is not
+// counted, since the caller goes on to put or Do.
+func (c *Cache) get(addr netip.Addr) (result, bool) {
+	c.mu.Lock()
+	res, ok := c.fresh(addr)
+	c.mu.Unlock()
+	if ok {
+		c.hits.Add(1)
+	}
+	return res, ok
+}
+
+// put keeps an answer found without Do and counts the miss.
+func (c *Cache) put(addr netip.Addr, res result) {
+	c.misses.Add(1)
+	c.mu.Lock()
+	c.store(addr, res)
+	c.mu.Unlock()
+}
+
+// fresh returns addr's entry when it has not expired, and drops it when it
+// has; c.mu is held.
+func (c *Cache) fresh(addr netip.Addr) (result, bool) {
+	e, ok := c.entries[addr]
+	if !ok {
+		return result{}, false
+	}
+	if c.now().Before(e.expires) {
+		return e.res, true
+	}
+	c.remove(e)
+	return result{}, false
+}
+
+// store keeps res for addr, a found place for the TTL and anything else for
+// the unknown TTL; c.mu is held.
+func (c *Cache) store(addr netip.Addr, res result) {
+	ttl := c.ttl
+	if res.src == SourceNone || res.err != nil {
+		ttl = c.unknownTTL
+	}
+	if old, ok := c.entries[addr]; ok {
+		c.remove(old)
+	}
 	for len(c.entries) >= c.max {
 		c.remove(c.order.Front().Value.(*cacheEntry))
 	}

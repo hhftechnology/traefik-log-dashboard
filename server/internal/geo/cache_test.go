@@ -264,3 +264,32 @@ func TestReloadClearsCache(t *testing.T) {
 		t.Fatalf("after Clear: %+v", c.Stats())
 	}
 }
+
+// TestLookupAllUsesCache: the batch path classifies and caches as Lookup
+// does. Unknown answers are kept, a repeated address makes one request,
+// and an address past the batch's remote budget is not cached, so a later
+// batch asks for it.
+func TestLookupAllUsesCache(t *testing.T) {
+	rem := &countingRemote{}
+	r, _ := newCountingResolver(rem, Options{MaxRemoteLookups: 3, Internal: []netip.Prefix{netip.MustParsePrefix("198.51.100.0/24")}})
+	a, b, c := netip.MustParseAddr("203.0.113.1"), netip.MustParseAddr("203.0.113.2"), netip.MustParseAddr("203.0.113.3")
+	batch := []netip.Addr{a, b, a, c, netip.MustParseAddr("10.0.0.1"), netip.MustParseAddr("198.51.100.9"), netip.MustParseAddr("::ffff:203.0.113.1")}
+	got := r.LookupAll(context.Background(), batch)
+	if got[4].Source != SourcePrivate || got[5].Source != SourcePrivate {
+		t.Fatalf("private answers = %+v %+v", got[4], got[5])
+	}
+	if n := rem.calls.Load(); n != 2 {
+		t.Fatalf("first batch made %d requests, want 2 (a once, b; c past the budget)", n)
+	}
+	_ = r.LookupAll(context.Background(), batch)
+	if n := rem.calls.Load(); n != 3 {
+		t.Fatalf("second batch made %d requests in all, want 3 (only c)", n)
+	}
+	_ = r.LookupAll(context.Background(), batch)
+	if n := rem.calls.Load(); n != 3 {
+		t.Fatalf("third batch made %d requests in all, want 3", n)
+	}
+	if st := r.Status().Cache; st.Entries != 3 {
+		t.Fatalf("cache = %+v, want 3 entries", st)
+	}
+}

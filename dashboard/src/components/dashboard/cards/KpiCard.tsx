@@ -13,7 +13,8 @@ interface KpiCardProps {
   value: string;
   description?: string;
   trend?: number;
-  sparklineData?: number[];
+  /** Values over the range, oldest first; null is a gap. */
+  sparklineData?: readonly (number | null)[];
   icon: LucideIcon;
   colorVariant?: 'default' | 'success' | 'warning' | 'destructive' | 'info';
   /**
@@ -29,11 +30,11 @@ const markerText = {
 };
 
 const variantStyles = {
-  default: { text: 'text-foreground', bg: 'bg-muted', sparkColor: 'var(--primary)' },
-  success: { text: 'text-success', bg: 'bg-success-muted', sparkColor: 'var(--success)' },
-  warning: { text: 'text-warning', bg: 'bg-warning-muted', sparkColor: 'var(--warning)' },
-  destructive: { text: 'text-destructive', bg: 'bg-destructive-muted', sparkColor: 'var(--destructive)' },
-  info: { text: 'text-info', bg: 'bg-info-muted', sparkColor: 'var(--info)' },
+  default: { text: 'text-foreground', bg: 'bg-muted' },
+  success: { text: 'text-success', bg: 'bg-success-muted' },
+  warning: { text: 'text-warning', bg: 'bg-warning-muted' },
+  destructive: { text: 'text-destructive', bg: 'bg-destructive-muted' },
+  info: { text: 'text-info', bg: 'bg-info-muted' },
 };
 
 function KpiCard({
@@ -82,7 +83,8 @@ function KpiCard({
       </CardContent>
       {sparklineData && sparklineData.length >= 2 && (
         <div className="px-0 -mb-1">
-          <SparklineChart data={sparklineData} color={styles.sparkColor} height={40} />
+          {/* Chart color, not the status color: the figure above carries the status. */}
+          <SparklineChart data={sparklineData} height={40} />
         </div>
       )}
     </Card>

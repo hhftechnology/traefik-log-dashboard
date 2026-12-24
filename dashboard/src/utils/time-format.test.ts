@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateTime, formatRange, formatTime, NO_TIME, type TimeFormatOptions } from './time-format';
+import { formatDateTime, formatRange, formatTick, formatTime, NO_TIME, type TimeFormatOptions } from './time-format';
 
 const utc = (iso: string) => new Date(iso);
 const h23 = (timeZone: string): TimeFormatOptions => ({ hourCycle: 'h23', timeZone, locale: 'en-US' });
@@ -71,5 +71,27 @@ describe('formatRange', () => {
 
   it('shows a dash when either end is missing', () => {
     expect(formatRange(null, '2026-06-01T22:30:00Z')).toBe(NO_TIME);
+  });
+});
+
+describe('formatTick', () => {
+  const at = '2026-01-02T13:05:30.000Z';
+  const utc = { locale: 'en-US', timeZone: 'UTC' } as const;
+
+  it('shows the time of day, without seconds, for a range up to a day', () => {
+    expect(formatTick(at, 3_600_000, { ...utc, hourCycle: 'h23' })).toBe('13:05');
+    expect(formatTick(at, 86_400_000, { ...utc, hourCycle: 'h12' })).toBe('01:05 PM');
+  });
+
+  it('adds the day for a range up to a week', () => {
+    expect(formatTick(at, 7 * 86_400_000, { ...utc, hourCycle: 'h23' })).toBe('Jan 2, 13:05');
+  });
+
+  it('shows the day alone beyond a week', () => {
+    expect(formatTick(at, 30 * 86_400_000, { ...utc, hourCycle: 'h23' })).toBe('Jan 2');
+  });
+
+  it('shows a missing time as missing', () => {
+    expect(formatTick(null, 3_600_000)).toBe(NO_TIME);
   });
 });
