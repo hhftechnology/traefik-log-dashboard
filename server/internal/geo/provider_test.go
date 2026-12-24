@@ -190,9 +190,9 @@ func TestNoProviderMeansNoOutboundRequest(t *testing.T) {
 		t.Fatalf("NewProviders(nil) = %v %v", ps, err)
 	}
 	r := geo.New(geo.Options{Remote: geo.NewChain(geo.ChainOptions{Providers: ps})})
-	for _, a := range []string{"203.0.113.7", "2001:db8::7", "10.0.0.1"} {
-		if _, src, err := r.Lookup(context.Background(), netip.MustParseAddr(a)); src != geo.SourceNone || err != nil {
-			t.Fatalf("%s = %q %v", a, src, err)
+	for a, want := range map[string]geo.Source{"203.0.113.7": geo.SourceNone, "2001:db8::7": geo.SourceNone, "10.0.0.1": geo.SourcePrivate} {
+		if _, src, err := r.Lookup(context.Background(), netip.MustParseAddr(a)); src != want || err != nil {
+			t.Fatalf("%s = %q %v, want %q", a, src, err, want)
 		}
 	}
 	if st := r.Status(); len(st.Providers) != 0 {

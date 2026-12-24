@@ -2546,6 +2546,29 @@ export interface components {
              * @constant
              */
             maxLookupAddresses: 100;
+            /** @description The lookup cache. Unknown places are kept for a shorter time, so an address no source knows is not looked up again on every refresh (#232). */
+            cache: {
+                /**
+                 * Format: int64
+                 * @description Addresses in the cache now.
+                 */
+                entries: number;
+                /**
+                 * Format: int64
+                 * @description Most addresses the cache keeps; the oldest goes first.
+                 */
+                maxEntries: number;
+                /**
+                 * Format: int64
+                 * @description Lookups answered from the cache since the server started.
+                 */
+                hits: number;
+                /**
+                 * Format: int64
+                 * @description Lookups the cache could not answer since the server started.
+                 */
+                misses: number;
+            };
         };
         GeoLookupRequest: {
             addresses: components["schemas"]["IpAddress"][];

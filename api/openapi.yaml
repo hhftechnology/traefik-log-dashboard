@@ -6216,6 +6216,7 @@ components:
       - database
       - builtAt
       - maxLookupAddresses
+      - cache
       properties:
         available:
           type: boolean
@@ -6235,6 +6236,36 @@ components:
           type: integer
           const: 100
           description: Most addresses one lookup takes.
+        cache:
+          type: object
+          description: The lookup cache. Unknown places are kept for a shorter time, so an address no source knows is not looked up again on every refresh (#232).
+          required:
+          - entries
+          - maxEntries
+          - hits
+          - misses
+          properties:
+            entries:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Addresses in the cache now.
+            maxEntries:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Most addresses the cache keeps; the oldest goes first.
+            hits:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Lookups answered from the cache since the server started.
+            misses:
+              type: integer
+              format: int64
+              minimum: 0
+              description: Lookups the cache could not answer since the server started.
+          additionalProperties: false
     GeoLookupRequest:
       type: object
       required:

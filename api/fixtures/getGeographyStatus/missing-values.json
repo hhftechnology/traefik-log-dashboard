@@ -13,7 +13,13 @@
       "available": true,
       "database": null,
       "builtAt": null,
-      "maxLookupAddresses": 100
+      "maxLookupAddresses": 100,
+      "cache": {
+        "entries": 0,
+        "maxEntries": 10000,
+        "hits": 0,
+        "misses": 0
+      }
     }
   }
 }
