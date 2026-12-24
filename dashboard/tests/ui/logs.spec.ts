@@ -277,7 +277,7 @@ test('archive search shows only with the permission, and pages with the serverâ€
   await expect(region.getByText('/orders/2')).toBeVisible();
   await expect(region.getByRole('button', { name: 'Load more' })).toHaveCount(0);
 
-  await region.getByLabel('Status').fill('5xx');
+  await region.getByRole('textbox', { name: 'Status' }).fill('5xx');
   await region.getByRole('button', { name: 'Search archive' }).click();
   await expect.poll(() => seen.at(-1)).toBe('status=5xx&limit=100');
 });

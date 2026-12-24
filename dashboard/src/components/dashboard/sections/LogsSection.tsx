@@ -190,6 +190,10 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
   const formatTime = useMemo<TimeText>(() => (value) => formatTimeWith(value, { hourCycle: hourCycleFor(choice) }), [choice]);
   const placesVersion = useSyncExternalStore(locationCache.subscribe, locationCache.getVersion, locationCache.getVersion);
   const columns = useMemo(() => columnsFor(formatTime, placesVersion), [formatTime, placesVersion]);
+  // The table caches each row's values until its data changes, so a new array
+  // when places arrive is what makes the country and city cells (and their
+  // sort) read the new places.
+  const tableData = useMemo(() => (placesVersion >= 0 ? logs.slice() : logs), [logs, placesVersion]);
 
   // Sort and column choice are the user's, kept in this browser (#96, D#20).
   const user = useSession().user;
@@ -270,7 +274,7 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
           <StreamStatusBar stream={stream} shown={logs.length} />
           <DataTable
             columns={columns}
-            data={logs}
+            data={tableData}
             searchKey="RequestPath"
             searchPlaceholder="Search by path, IP, service..."
             onRowClick={setSelectedLog}
