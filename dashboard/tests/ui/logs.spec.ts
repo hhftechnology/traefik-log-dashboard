@@ -169,7 +169,12 @@ test('sign-out clears the signed-in user’s cached records', async ({ page }) =
   });
 
   await test.step('sign out', async () => {
-    await page.getByRole('button', { name: /^Account:/ }).click({ timeout: 10_000 });
+    const account = page.getByRole('button', { name: /^Account:/ });
+    // Every header control is shown here; the account menu must still fit.
+    const box = await account.boundingBox();
+    const view = page.viewportSize();
+    expect(box && view && box.x >= 0 && box.x + box.width <= view.width, JSON.stringify({ box, view })).toBe(true);
+    await account.click({ timeout: 10_000 });
     await page.getByRole('menuitem', { name: 'Sign out' }).click({ timeout: 10_000 });
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   });
