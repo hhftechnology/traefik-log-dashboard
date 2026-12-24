@@ -221,13 +221,12 @@ describe('TimeSeriesChart', () => {
       host.remove();
       (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = actEnvironment;
     }
-    // All 600 updates must fit in two minutes; a slower engine fails here.
-    expect(times).toHaveLength(600);
-
     const sorted = [...times].sort((a, b) => a - b);
     const pct = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
     const result = { test: 'stream-6-series', updates: times.length, firstRenderMs: +firstRender.toFixed(1), p50Ms: +pct(50).toFixed(1), p95Ms: +pct(95).toFixed(1), maxMs: +sorted.at(-1)!.toFixed(1) };
     console.log(`CHART-BENCH ${JSON.stringify(result)}`);
+    // All 600 updates must fit in two minutes, and the p95 update stays under the 200 ms target.
+    expect(times).toHaveLength(600);
     expect(result.p95Ms).toBeLessThan(200);
   }, 180_000);
 });

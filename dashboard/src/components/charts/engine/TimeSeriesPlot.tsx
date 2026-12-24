@@ -5,8 +5,8 @@
 // zeros sit on the axis, and a bucket that isn't fully summarized gets a
 // hollow marker. No fetching, no totals and no animation in here: YADS charts
 // never animate (isAnimationActive is off on every mark and the tooltip).
-import { useId, useRef, type ReactElement } from 'react';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
+import { useId, useRef } from 'react';
+import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   ChartActiveRow,
   ChartContainer,
@@ -25,7 +25,7 @@ import {
   type ChartSeries,
 } from '@/yads/components/Chart';
 import { niceMax } from '@/yads/components/Chart/axes';
-import type { SeriesRowBase } from '@/utils/series';
+import { rowValue, type SeriesRowBase } from '@/utils/series';
 
 export interface TimeSeriesPlotProps {
   /** One row per bucket, from utils/series.ts. */
@@ -53,28 +53,19 @@ const formatValue = (value: unknown) => (typeof value === 'number' ? formatFullN
 
 const EDGE_WIDTH = 1.5;
 
-/** The hollow marker on a bucket that isn't fully summarized. Nothing on any other point. */
-function incompleteDot(color: string) {
-  return function Dot(props: { cx?: number; cy?: number; payload?: SeriesRowBase; value?: unknown; index?: number }): ReactElement<SVGElement> {
-    const { cx, cy, payload, index } = props;
-    if (payload?.state !== 'incomplete' || cx === undefined || cy === undefined || typeof props.value !== 'number' && !Array.isArray(props.value)) {
-      return <g key={`none-${index}`} />;
-    }
-    return (
-      <circle
-        key={`incomplete-${index}`}
-        data-incomplete="true"
-        cx={cx}
-        cy={cy}
-        r={3.5}
-        fill={surface}
-        stroke={color}
-        strokeWidth={1.5}
-        strokeDasharray="2 2"
-      />
-    );
-  };
+/**
+ * The hollow marker on a bucket that isn't fully summarized: one reference
+ * dot per such bucket and series, so the cost grows with the unfinished
+ * buckets (usually one), not with every point on the line.
+ */
+function IncompleteMarker(props: { cx?: number; cy?: number; stroke?: string }) {
+  const { cx, cy, stroke } = props;
+  if (cx === undefined || cy === undefined) return <g />;
+  return <circle data-incomplete="true" cx={cx} cy={cy} r={3.5} fill={surface} stroke={stroke} strokeWidth={1.5} strokeDasharray="2 2" />;
 }
+
+/** Above this many buckets the hidden screen-reader table is replaced by a pointer to the Table view. */
+export const HIDDEN_TABLE_MAX_ROWS = 120;
 
 function Plot({
   data,
@@ -140,10 +131,24 @@ function Plot({
           fillOpacity={1}
           connectNulls={false}
           isAnimationActive={false}
-          dot={incompleteDot(s.color)}
+          dot={false}
           activeDot={{ r: 4, fill: s.color, stroke: surface, strokeWidth: 2 }}
         />
       ))}
+      {series.flatMap((s) =>
+        data
+          .filter((row) => row.state === 'incomplete' && rowValue(row, s.key) !== null)
+          .map((row) => (
+            <ReferenceDot
+              key={`incomplete-${s.key}-${row.t}`}
+              x={row.t}
+              y={rowValue(row, s.key) as number}
+              stroke={s.color}
+              ifOverflow="hidden"
+              shape={IncompleteMarker}
+            />
+          )),
+      )}
     </AreaChart>
   );
 }
@@ -186,6 +191,18 @@ export function TimeSeriesPlot({
         formatY={formatValue}
         onRowActivate={activate}
         header={<ChartLegend type="horizontal" />}
+        table={
+          data.length > HIDDEN_TABLE_MAX_ROWS ? (
+            <table>
+              <caption>{label}</caption>
+              <tbody>
+                <tr>
+                  <td>{`${data.length} intervals: switch this chart to its Table view to read every value.`}</td>
+                </tr>
+              </tbody>
+            </table>
+          ) : undefined
+        }
       >
         <Plot
           data={data}
