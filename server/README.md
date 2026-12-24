@@ -132,6 +132,11 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_GEOIP_ENABLED` | `GEOIP_LOOKUP_ENABLED` | `true` | boolean; turns location lookups on |
 | `DASHBOARD_GEOIP_LOCAL_DB_PATH` | `GEOIP_LOCAL_DB_PATH` | none | path of a local MMDB file, read only; see "GeoIP" |
 | `DASHBOARD_GEOIP_RELOAD_INTERVAL` | none | `1m` | `10s` to `24h`; how often the file is checked for a replacement |
+| `DASHBOARD_GEOIP_PROVIDERS` | `GEOIP_PROVIDER_URLS`, `GEOIP_PROVIDER_BASE_URL` | none | remote providers asked in order, such as `ipwhois,internetdata`, each optionally `kind=https://host`, or `none`; see "GeoIP" |
+| `DASHBOARD_GEOIP_IP2LOCATION_KEY_FILE` | none | none (keyless) | absolute path of a file holding the IP2Location.io API key |
+| `DASHBOARD_GEOIP_LOOKUP_TIMEOUT` | `GEOIP_LOOKUP_TIMEOUT_MS` (milliseconds) | `3.5s` | `250ms` to `15s`; one provider request |
+| `DASHBOARD_GEOIP_LOOKUP_CONCURRENCY` | `GEOIP_LOOKUP_CONCURRENCY` | `10` | `1` to `64`; provider requests in flight |
+| `DASHBOARD_GEOIP_LOOKUP_MAX_IPS` | `GEOIP_LOOKUP_MAX_IPS` | `256` | `1` to `2000`; addresses one batch may send to providers |
 | `DASHBOARD_AUDIT_RETENTION` | none | `365d` | `1d` to `3650d`; how long audit events are kept; see "Audit log" |
 | `DASHBOARD_SETUP_TOKEN_FILE` | none | none | absolute path of a file holding the setup token (32 to 512 characters); see "First administrator" |
 | `DASHBOARD_SECRET_KEY_FILE` | none | `secret.key` in the state directory, generated | absolute path of a file holding the key that encrypts authenticator secrets: base64 of 32 random bytes; see "Authenticator codes" |
@@ -858,7 +863,8 @@ started at the end of the log, the cursor resumes after the whole batch.
 | `ALERTS_API_KEY` | retired; a set value logs a warning. Changing alerts needs a signed-in user or an API token with `alerts:write` |
 | `ALERT_SCHEDULER_INTERVAL_MS`, `ALERT_FETCH_LINES` | retired; a set value logs a warning. Each window is evaluated as it closes, from summaries, never from a log tail |
 | `GEOIP_LOCAL_DB_PATH`, `GEOIP_LOOKUP_ENABLED` | ported, see "GeoIP" |
-| `GEOIP_PROVIDER_*`, `GEOIP_LOOKUP_TIMEOUT_MS`, `GEOIP_LOOKUP_MAX_IPS`, `GEOIP_LOOKUP_CONCURRENCY`, `GEOIP_*_CACHE_*` | not read yet; remote providers and caching come in later changes |
+| `GEOIP_PROVIDER_URLS`, `GEOIP_PROVIDER_BASE_URL`, `GEOIP_LOOKUP_TIMEOUT_MS`, `GEOIP_LOOKUP_MAX_IPS`, `GEOIP_LOOKUP_CONCURRENCY` | ported, see "GeoIP". Unlike v3, ipwho.is is not asked unless named |
+| `GEOIP_*_CACHE_*` | not read yet; caching comes in a later change |
 | `runtime-config.js` and static files | served by the Go server, see "Web app" below |
 | API routes | added operation by operation against `api/openapi.yaml` |
 
@@ -888,6 +894,37 @@ address the file knows is answered from it alone, with no network call.
   answers each, in order, as `public` with what the file knows, `private`
   for loopback, private and link-local ranges, which are never looked up,
   or `unknown`. Both operations need `geography:read`.
+
+### Remote providers
+
+No remote provider is asked unless one is configured, and none is asked at
+start. When `DASHBOARD_GEOIP_PROVIDERS` names providers, they are asked in
+that order for public addresses the local file does not know:
+
+| Kind | Service | Answers |
+| --- | --- | --- |
+| `ipwhois` | `https://ipwho.is` (v3's default), or another address with ipwho.is or ip-api.com field names | country, city, coordinates |
+| `internetdata` | `https://api.internetdata.io` | mostly country only |
+| `ip2location` | `https://api.ip2location.io`, keyless or with `DASHBOARD_GEOIP_IP2LOCATION_KEY_FILE` | country, city, coordinates |
+
+- **Bounded**: one request per provider per address, no retries, a
+  `DASHBOARD_GEOIP_LOOKUP_TIMEOUT` per request, a 64 KiB answer limit, no
+  redirects, at most `DASHBOARD_GEOIP_LOOKUP_CONCURRENCY` requests in
+  flight, at most `DASHBOARD_GEOIP_LOOKUP_MAX_IPS` addresses per batch, and
+  15 seconds for a batch's remote work.
+- **Cooldown**: two failures in a row, the last a 403, a 429, a 5xx, a
+  timeout, a network error or an unreadable answer, pause a provider for
+  five minutes; the next provider is asked instead. When every provider is
+  paused, lookups answer `unknown` at once.
+- **Never sent**: private, loopback and link-local addresses. The key is
+  never written to logs or errors; a key file that can't be read turns its
+  provider off with a warning.
+- **v3 settings**: without `DASHBOARD_GEOIP_PROVIDERS`, the URLs in
+  `GEOIP_PROVIDER_URLS` (or `GEOIP_PROVIDER_BASE_URL`) are used, each read
+  by the adapter its host needs. Set `DASHBOARD_GEOIP_PROVIDERS=none` to
+  ask nobody.
+- Check each service's terms before you turn it on: each one receives the
+  client addresses it is asked about.
 
 ## Web app
 
