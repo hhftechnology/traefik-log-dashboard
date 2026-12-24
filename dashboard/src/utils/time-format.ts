@@ -22,7 +22,7 @@ export const NO_TIME = '—';
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
-function formatter(kind: 'time' | 'date' | 'datetime', o: TimeFormatOptions): Intl.DateTimeFormat {
+function formatter(kind: 'time' | 'date' | 'datetime' | 'daytime' | 'day', o: TimeFormatOptions): Intl.DateTimeFormat {
   const key = [kind, o.hourCycle ?? '', o.timeZone ?? '', o.locale ?? '', o.noSeconds ? 1 : 0].join('|');
   let f = formatters.get(key);
   if (!f) {
@@ -33,7 +33,15 @@ function formatter(kind: 'time' | 'date' | 'datetime', o: TimeFormatOptions): In
       ...(o.hourCycle ? { hourCycle: o.hourCycle } : {}),
     };
     const date: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
-    const parts = kind === 'time' ? time : kind === 'date' ? date : { ...date, ...time };
+    // Chart ticks: the day without the year ('day'), or with the time
+    // ('daytime'), where the full date would crowd the axis.
+    const day: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+    const parts =
+      kind === 'time' ? time
+      : kind === 'date' ? date
+      : kind === 'day' ? day
+      : kind === 'daytime' ? { ...day, ...time }
+      : { ...date, ...time };
     f = new Intl.DateTimeFormat(o.locale, { ...parts, timeZone: o.timeZone });
     formatters.set(key, f);
   }
@@ -73,4 +81,19 @@ export function formatRange(start: TimeInput, end: TimeInput, options: TimeForma
   const day = formatter('date', options);
   const sameDay = day.format(from) === day.format(to);
   return `${formatDateTime(from, options)} – ${sameDay ? formatTime(to, options) : formatDateTime(to, options)}`;
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * A chart's time label, as short as the range allows: the time of day for a
+ * range up to a day (25 hours, so a day when the clocks go back still counts),
+ * the day and time up to a week, the day alone beyond that. Never seconds. The 12- or 24-hour choice applies as everywhere else.
+ */
+export function formatTick(value: TimeInput, spanMs: number, options: TimeFormatOptions = {}): string {
+  const date = toDate(value);
+  if (!date) return NO_TIME;
+  const o = { ...options, noSeconds: true };
+  const kind = spanMs <= DAY_MS + 3_600_000 ? 'time' : spanMs <= 7 * DAY_MS ? 'daytime' : 'day';
+  return clean(formatter(kind, o).format(date));
 }
