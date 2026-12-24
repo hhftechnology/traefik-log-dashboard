@@ -13,11 +13,13 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 )
 
-// fakeGeo answers from a fixed table and counts lookups.
+// fakeGeo answers from a fixed table and counts lookups. Addresses in
+// internal are a configured internal range.
 type fakeGeo struct {
-	status  geo.Status
-	table   map[string]geo.Location
-	lookups int
+	status   geo.Status
+	table    map[string]geo.Location
+	internal map[string]bool
+	lookups  int
 }
 
 func (f *fakeGeo) Status() geo.Status { return f.status }
@@ -34,6 +36,9 @@ func (f *fakeGeo) LookupAll(ctx context.Context, ips []netip.Addr) []geo.Answer 
 
 func (f *fakeGeo) Lookup(_ context.Context, ip netip.Addr) (geo.Location, geo.Source, error) {
 	f.lookups++
+	if f.internal[ip.String()] {
+		return geo.Location{}, geo.SourcePrivate, nil
+	}
 	if loc, ok := f.table[ip.String()]; ok {
 		return loc, geo.SourceLocal, nil
 	}
@@ -45,7 +50,9 @@ func ptr(f float64) *float64 { return &f }
 func loadedGeo() *fakeGeo {
 	return &fakeGeo{
 		status: geo.Status{Configured: true, Loaded: true, DatabaseType: "GeoLite2-City",
-			BuiltAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)},
+			BuiltAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+			Cache:   geo.CacheStats{Entries: 3, MaxEntries: 10000, Hits: 12, Misses: 4}},
+		internal: map[string]bool{"198.51.100.23": true},
 		table: map[string]geo.Location{
 			"192.0.2.10":  {CountryCode: "DE", City: "Berlin", Latitude: ptr(52.52), Longitude: ptr(13.405)},
 			"2001:db8::1": {CountryCode: "FR"},
@@ -64,7 +71,8 @@ func TestGeographyStatus(t *testing.T) {
 	matchesSchema(t, "GeographyStatus", w.Body.Bytes())
 	st := decodeAs[gen.GeographyStatus](t, w)
 	if !st.Available || st.Database.MustGet() != "GeoLite2-City" || st.MaxLookupAddresses != 100 ||
-		!st.BuiltAt.MustGet().Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) {
+		!st.BuiltAt.MustGet().Equal(time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)) ||
+		st.Cache.Entries != 3 || st.Cache.MaxEntries != 10000 || st.Cache.Hits != 12 || st.Cache.Misses != 4 {
 		t.Fatalf("loaded status = %s", w.Body)
 	}
 
@@ -78,7 +86,7 @@ func TestGeographyStatus(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &raw); err != nil {
 		t.Fatal(err)
 	}
-	if len(raw) != 4 || raw["available"] != false || raw["database"] != nil || raw["builtAt"] != nil {
+	if len(raw) != 5 || raw["available"] != false || raw["database"] != nil || raw["builtAt"] != nil {
 		t.Fatalf("failed status = %s", w.Body)
 	}
 }
@@ -87,7 +95,9 @@ func TestGeographyLookup(t *testing.T) {
 	g := loadedGeo()
 	x := newSite(t, siteOptions{geography: g})
 	admin := x.signIn(t, adminName, adminPassword)
-	addrs := []string{"192.0.2.10", "2001:db8::1", "10.0.0.1", "::1", "203.0.113.9", "::ffff:192.0.2.10", "fe80::1"}
+	addrs := []string{"192.0.2.10", "2001:DB8::1", "10.0.0.1", "::1", "203.0.113.9", "::ffff:192.0.2.10", "fe80::1", "198.51.100.23", "100.64.0.1"}
+	// Addresses come back in their canonical form.
+	canonical := []string{"192.0.2.10", "2001:db8::1", "10.0.0.1", "::1", "203.0.113.9", "192.0.2.10", "fe80::1", "198.51.100.23", "100.64.0.1"}
 	w := x.expect(t, http.MethodPost, "/api/v1/geography/lookup", map[string]any{"addresses": addrs}, admin, http.StatusOK)
 	matchesSchema(t, "GeoLookupResult", w.Body.Bytes())
 	res := decodeAs[gen.GeoLookupResult](t, w)
@@ -105,19 +115,22 @@ func TestGeographyLookup(t *testing.T) {
 		{"unknown", "", "", false},
 		{"public", "DE", "Berlin", true},
 		{"private", "", "", false},
+		{"private", "", "", false}, // configured internal range (#207)
+		{"private", "", "", false}, // CGNAT
 	}
 	for i, it := range res.Items {
 		c := want[i]
 		country, _ := it.CountryCode.Get()
 		city, _ := it.City.Get()
-		if it.Address != addrs[i] || string(it.Kind) != c.kind || country != c.country || city != c.city ||
+		if it.Address != canonical[i] || string(it.Kind) != c.kind || country != c.country || city != c.city ||
 			it.Latitude.IsNull() == c.coords || it.Longitude.IsNull() == c.coords {
 			t.Errorf("item %d = %+v, want %+v", i, it, c)
 		}
 	}
-	// Private addresses are never looked up.
-	if g.lookups != 4 {
-		t.Fatalf("lookups = %d, want 4", g.lookups)
+	// Fixed private ranges never reach the source; the configured range
+	// is the source's to classify.
+	if g.lookups != 5 {
+		t.Fatalf("lookups = %d, want 5", g.lookups)
 	}
 
 	for name, c := range map[string]struct {

@@ -1,0 +1,77 @@
+{
+  "description": "Made-up services top list for one range: 17 services, 1,000 down to 360 requests, nothing left in otherRequests. Same counts as summary-fixtures.ts.",
+  "total": 11560,
+  "list": {
+    "items": [
+      {
+        "key": "svc-00@docker",
+        "requests": 1000
+      },
+      {
+        "key": "svc-01@docker",
+        "requests": 960
+      },
+      {
+        "key": "svc-02@docker",
+        "requests": 920
+      },
+      {
+        "key": "svc-03@docker",
+        "requests": 880
+      },
+      {
+        "key": "svc-04@docker",
+        "requests": 840
+      },
+      {
+        "key": "svc-05@docker",
+        "requests": 800
+      },
+      {
+        "key": "svc-06@docker",
+        "requests": 760
+      },
+      {
+        "key": "svc-07@docker",
+        "requests": 720
+      },
+      {
+        "key": "svc-08@docker",
+        "requests": 680
+      },
+      {
+        "key": "svc-09@docker",
+        "requests": 640
+      },
+      {
+        "key": "svc-10@docker",
+        "requests": 600
+      },
+      {
+        "key": "svc-11@docker",
+        "requests": 560
+      },
+      {
+        "key": "svc-12@docker",
+        "requests": 520
+      },
+      {
+        "key": "svc-13@docker",
+        "requests": 480
+      },
+      {
+        "key": "svc-14@docker",
+        "requests": 440
+      },
+      {
+        "key": "svc-15@docker",
+        "requests": 400
+      },
+      {
+        "key": "svc-16@docker",
+        "requests": 360
+      }
+    ],
+    "otherRequests": 0
+  }
+}

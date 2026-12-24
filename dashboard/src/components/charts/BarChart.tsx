@@ -1,92 +1,219 @@
-'use client';
+// Horizontal bars for a breakdown: one row per value, its label and count as
+// text, a thin bar on one shared baseline, and an "Other" row that carries
+// everything not listed, so the rows always add up to the whole (#188).
+//
+// The whole comes from the server (`total`), never from the bars, and every
+// share is a share of it. Each bar is a button: Tab reaches the list, the
+// arrow keys move between bars, Enter or Space selects one (again clears),
+// and onSelect hears it. A Chart | Table switch shows the same rows with
+// their shares and the total, and a text summary is linked to the chart.
+// Nothing animates.
+import { memo, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Table, type TableColumn } from '@/yads/components/Table';
+import { ChartSwatch, categorical, placeholder, formatFullNumber } from '@/yads/components/Chart';
+import ViewSwitch, { type ChartView } from './ViewSwitch';
 
-import React from 'react';
-import {
-  Bar,
-  BarChart as RechartsBarChart,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-} from 'recharts';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
-import type { ChartConfig } from '@/components/ui/chart';
+export interface BarDatum {
+  /** Stable identity, also what onSelect reports. */
+  key: string;
+  /** Shown text; the key when omitted. */
+  label?: string;
+  /** Null when the server doesn't know the count: shown as "—", no bar. */
+  value: number | null;
+  /** The bar's fill when the color means something (a status class); one hue otherwise. */
+  color?: string;
+}
 
-interface Dataset {
+export interface BarChartProps {
+  /** What the bars show, as a short phrase: the list's and the table's accessible name. */
   label: string;
-  data: number[];
-  backgroundColor?: string | string[];
-  borderColor?: string | string[];
-  borderWidth?: number;
+  rows: readonly BarDatum[];
+  /** Everything not in rows, from the server. Shown when not zero; null when unknown. */
+  other?: { label: string; value: number | null } | null;
+  /** The whole the rows and Other add up to, from the server; null when unknown. */
+  total: number | null;
+  /** What the values count, such as "requests". */
+  unit: string;
+  /** The first table column's heading, such as "Service". */
+  keyHeader?: string;
+  /** Rows are largest first (a ranking); false keeps their own order (status classes). */
+  ranked?: boolean;
+  /** Labels in the monospace face (paths). */
+  mono?: boolean;
+  /** The selected row key, when the parent owns the selection. */
+  selection?: string | null;
+  onSelect?: (key: string | null) => void;
+  /** Start on the table instead of the bars. */
+  defaultView?: ChartView;
+  /** Prefix for test ids: `<id>-other`, `<id>-chart-summary`, `<id>-table`. */
+  testId?: string;
 }
 
-interface BarChartProps {
-  labels: string[];
-  datasets: Dataset[];
-  height?: number;
+const NONE = '—';
+
+function share(value: number | null, total: number | null): string {
+  if (value === null || total === null || total <= 0) return NONE;
+  return `${((value / total) * 100).toFixed(1)}%`;
 }
 
-const defaultColors = [
-  'var(--primary)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-];
+function count(value: number | null): string {
+  return value === null ? NONE : formatFullNumber(value);
+}
 
-function BarChart({ labels, datasets, height = 300 }: BarChartProps) {
-  const chartData = labels.map((label, index) => {
-    const point: Record<string, string | number> = { name: label };
-    datasets.forEach(dataset => {
-      point[dataset.label] = dataset.data[index] || 0;
-    });
-    return point;
-  });
+interface TableRow {
+  key: string;
+  label: string;
+  value: number | null;
+  kind: 'row' | 'other' | 'total';
+}
 
-  const chartConfig = datasets.reduce<ChartConfig>((acc, dataset, idx) => {
-    const fill = Array.isArray(dataset.backgroundColor)
-      ? dataset.backgroundColor[0]
-      : dataset.backgroundColor || defaultColors[idx % defaultColors.length];
-    acc[dataset.label] = {
-      label: dataset.label,
-      color: fill,
-    };
-    return acc;
-  }, {});
+/** The chart's text summary: the largest value (or every class), Other and the whole. */
+function describeBars(
+  label: string,
+  rows: readonly BarDatum[],
+  other: BarChartProps['other'],
+  total: number | null,
+  unit: string,
+  ranked: boolean,
+): string {
+  const named = rows.map((r) => ({ name: (r.label ?? r.key) || '(none)', value: r.value }));
+  const parts: string[] = [];
+  if (named.length === 0) parts.push(`${label}: nothing listed.`);
+  else if (ranked) {
+    const top = named[0];
+    parts.push(`${label}: ${named.length} shown, largest first. Largest is ${top.name} with ${count(top.value)} ${unit} (${share(top.value, total)}).`);
+  } else {
+    parts.push(`${label}: ${named.map((n) => `${n.name} ${count(n.value)} (${share(n.value, total)})`).join(', ')}.`);
+  }
+  if (other && other.value !== 0) parts.push(`${other.label}: ${count(other.value)} ${unit}.`);
+  parts.push(total === null ? 'Total not known.' : `Total ${formatFullNumber(total)} ${unit}.`);
+  return parts.join(' ');
+}
+
+function BarChart({
+  label,
+  rows,
+  other = null,
+  total,
+  unit,
+  keyHeader = 'Name',
+  ranked = true,
+  mono = false,
+  selection,
+  onSelect,
+  defaultView = 'chart',
+  testId = 'bar',
+}: BarChartProps) {
+  const [view, setView] = useState<ChartView>(defaultView);
+  const [ownSelection, setOwnSelection] = useState<string | null>(null);
+  const summaryId = useId();
+  const listRef = useRef<HTMLOListElement>(null);
+  const selected = selection === undefined ? ownSelection : selection;
+
+  const otherRow = other !== null && other.value !== 0 ? other : null;
+  const max = Math.max(1, ...rows.map((r) => r.value ?? 0), otherRow?.value ?? 0);
+  const summary = useMemo(() => describeBars(label, rows, other, total, unit, ranked), [label, rows, other, total, unit, ranked]);
+  const colored = rows.some((r) => r.color);
+
+  const select = (key: string) => {
+    const next = selected === key ? null : key;
+    if (selection === undefined) setOwnSelection(next);
+    onSelect?.(next);
+  };
+
+  // Up and Down move between the bars, Home and End jump to the ends.
+  const onKeyDown = (event: KeyboardEvent<HTMLOListElement>) => {
+    const buttons = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('button[data-bar]') ?? []);
+    const at = buttons.findIndex((b) => b === document.activeElement);
+    if (at < 0) return;
+    const to =
+      event.key === 'ArrowDown' ? Math.min(buttons.length - 1, at + 1)
+      : event.key === 'ArrowUp' ? Math.max(0, at - 1)
+      : event.key === 'Home' ? 0
+      : event.key === 'End' ? buttons.length - 1
+      : -1;
+    if (to < 0) return;
+    event.preventDefault();
+    buttons[to].focus();
+  };
+
+  const tableRows: TableRow[] = [
+    ...rows.map((r): TableRow => ({ key: `row:${r.key}`, label: (r.label ?? r.key) || '(none)', value: r.value, kind: 'row' })),
+    ...(otherRow ? [{ key: 'other', label: otherRow.label, value: otherRow.value, kind: 'other' as const }] : []),
+    { key: 'total', label: 'Total', value: total, kind: 'total' },
+  ];
+  const columns: TableColumn<TableRow>[] = [
+    {
+      key: 'label',
+      header: keyHeader,
+      renderCell: (r) => (
+        <span className={r.kind === 'total' ? 'font-semibold' : mono && r.kind === 'row' ? 'font-mono text-xs' : undefined}>{r.label}</span>
+      ),
+    },
+    { key: 'value', header: `${unit[0].toUpperCase()}${unit.slice(1)}`, numeric: true, align: 'right', renderCell: (r) => count(r.value) },
+    { key: 'share', header: 'Share of total', numeric: true, align: 'right', renderCell: (r) => share(r.value, total) },
+  ];
 
   return (
-    <ChartContainer config={chartConfig} className="w-full" style={{ height }}>
-      <RechartsBarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-        <CartesianGrid
-          strokeDasharray="3 3"
-          vertical={false}
-        />
-        <XAxis
-          dataKey="name"
-          axisLine={false}
-          tickLine={false}
-          tickMargin={8}
-        />
-        <YAxis
-          axisLine={false}
-          tickLine={false}
-          tickMargin={8}
-          allowDecimals={false}
-        />
-        <ChartTooltip content={<ChartTooltipContent />} />
-        {datasets.length > 1 && (
-          <ChartLegend content={<ChartLegendContent />} />
-        )}
-        {datasets.map((dataset) => (
-          <Bar
-            key={dataset.label}
-            dataKey={dataset.label}
-            fill={`var(--color-${dataset.label})`}
-            radius={[4, 4, 0, 0]}
-          />
-        ))}
-      </RechartsBarChart>
-    </ChartContainer>
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <ViewSwitch label={label} value={view} onChange={setView} />
+      </div>
+      {view === 'table' ? (
+        <div className="max-h-96 overflow-auto" data-testid={`${testId}-table`}>
+          <Table label={label} columns={columns} data={tableRows} idKey="key" density="compact" />
+        </div>
+      ) : (
+        <ol ref={listRef} className="space-y-1" aria-label={label} aria-describedby={summaryId} onKeyDown={onKeyDown}>
+          {rows.map((row) => {
+            const name = (row.label ?? row.key) || '(none)';
+            const fill = row.color ?? categorical(0);
+            const pressed = selected === row.key;
+            return (
+              <li key={row.key}>
+                <button
+                  type="button"
+                  data-bar=""
+                  aria-pressed={pressed}
+                  title={`${name}: ${count(row.value)} ${unit} (${share(row.value, total)})`}
+                  onClick={() => select(row.key)}
+                  className={`w-full rounded-md px-2 py-1.5 text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-1 ${pressed ? 'bg-muted' : ''}`}
+                >
+                  <span className="flex items-center gap-2">
+                    {colored && <ChartSwatch color={fill} aria-hidden className="shrink-0" />}
+                    <span className={`flex-1 min-w-0 truncate ${mono ? 'font-mono text-xs' : 'text-sm font-medium'}`}>{name}</span>
+                    <span className="text-sm font-semibold tabular-nums shrink-0">{count(row.value)}</span>
+                  </span>
+                  <span className="mt-1 block h-1.5 w-full" aria-hidden>
+                    {row.value !== null && row.value > 0 && (
+                      <span className="block h-full rounded-r-[4px]" data-bar-fill="" style={{ width: `${(row.value / max) * 100}%`, backgroundColor: fill }} />
+                    )}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+          {otherRow && (
+            <li className="px-2 py-1.5 border-t border-dashed" data-testid={`${testId}-other`}>
+              <span className="flex items-center gap-2">
+                {colored && <ChartSwatch color={placeholder} aria-hidden className="shrink-0" />}
+                <span className="flex-1 min-w-0 text-sm text-muted-foreground">{otherRow.label}</span>
+                <span className="text-sm font-semibold tabular-nums shrink-0">{count(otherRow.value)}</span>
+              </span>
+              <span className="mt-1 block h-1.5 w-full" aria-hidden>
+                {otherRow.value !== null && otherRow.value > 0 && (
+                  <span className="block h-full rounded-r-[4px]" style={{ width: `${(otherRow.value / max) * 100}%`, backgroundColor: placeholder }} />
+                )}
+              </span>
+            </li>
+          )}
+        </ol>
+      )}
+      <p id={summaryId} className="text-xs text-content-subtle" data-testid={`${testId}-chart-summary`}>
+        {summary}
+      </p>
+    </div>
   );
 }
 
-export default React.memo(BarChart);
+export default memo(BarChart);
