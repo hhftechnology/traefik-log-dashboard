@@ -48,14 +48,15 @@ export function DashboardHeader({
   const { formatTime } = useTimeFormat();
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-surface-border px-4">
+    <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-surface-border px-4 py-2">
       <h1 className="min-w-16 truncate text-base font-semibold text-content-emphasized">{title}</h1>
 
-      {/* The stream's controls give way first, so the agent picker, theme and
-          account menu stay on screen at any width. */}
-      <div className="ml-auto flex min-w-0 items-center gap-2">
+      {/* The controls wrap onto a second line on narrow screens rather than
+          run past the edge, so the agent picker, theme and account menu stay
+          reachable at any width. */}
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {showControls && (
-          <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Connection Status */}
             <div className="flex items-center gap-2">
               {connected ? (
