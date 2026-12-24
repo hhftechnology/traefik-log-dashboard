@@ -25,6 +25,13 @@ interface DataTableProps<TData> {
   searchPlaceholder?: string;
   onRowClick?: (row: TData) => void;
   defaultColumnVisibility?: VisibilityState;
+  /** Controlled sort and column choice, for callers that keep them (per user). */
+  sorting?: SortingState;
+  onSortingChange?: (sorting: SortingState) => void;
+  columnVisibility?: VisibilityState;
+  onColumnVisibilityChange?: (visibility: VisibilityState) => void;
+  /** A stable row id, so React keeps rows across re-sorts and streaming. */
+  getRowId?: (row: TData, index: number) => string;
   virtualizeRows?: boolean;
   rowHeight?: number;
   maxHeight?: string;
@@ -37,23 +44,39 @@ export function DataTable<TData>({
   searchPlaceholder = 'Search...',
   onRowClick,
   defaultColumnVisibility,
+  sorting: sortingProp,
+  onSortingChange,
+  columnVisibility: visibilityProp,
+  onColumnVisibilityChange,
+  getRowId,
   virtualizeRows = false,
   rowHeight = 40,
   maxHeight = '500px',
 }: DataTableProps<TData>) {
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [ownSorting, setOwnSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(
+  const [ownVisibility, setOwnVisibility] = useState<VisibilityState>(
     defaultColumnVisibility || {}
   );
+  const sorting = sortingProp ?? ownSorting;
+  const columnVisibility = visibilityProp ?? ownVisibility;
 
   const table = useReactTable({
     data,
     columns,
+    getRowId,
     state: { sorting, globalFilter, columnVisibility },
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      const next = typeof updater === 'function' ? updater(sorting) : updater;
+      setOwnSorting(next);
+      onSortingChange?.(next);
+    },
     onGlobalFilterChange: setGlobalFilter,
-    onColumnVisibilityChange: setColumnVisibility,
+    onColumnVisibilityChange: (updater) => {
+      const next = typeof updater === 'function' ? updater(columnVisibility) : updater;
+      setOwnVisibility(next);
+      onColumnVisibilityChange?.(next);
+    },
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -114,21 +137,32 @@ export function DataTable<TData>({
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border overflow-hidden">
+      <div className="rounded-lg border overflow-hidden" role={virtualizeRows ? 'table' : undefined} aria-rowcount={virtualizeRows ? rows.length + 1 : undefined}>
         {virtualizeRows ? (
           <>
             {/* Virtualized table - div-based header to match div-based rows */}
-            <div className="border-b bg-muted/50">
+            <div className="border-b bg-muted/50" role="rowgroup">
               {table.getHeaderGroups().map((headerGroup) => (
-                <div key={headerGroup.id} className="flex items-center">
+                <div key={headerGroup.id} className="flex items-center" role="row">
                   {headerGroup.headers.map((header) => (
                     <div
                       key={header.id}
+                      role="columnheader"
+                      aria-sort={
+                        header.column.getIsSorted() === 'asc' ? 'ascending' : header.column.getIsSorted() === 'desc' ? 'descending' : undefined
+                      }
                       className={`px-2 h-10 flex items-center text-sm font-medium text-muted-foreground select-none ${
                         header.column.getCanSort() ? 'cursor-pointer hover:bg-muted/80 hover:text-foreground transition-colors' : ''
                       }`}
                       style={{ width: header.getSize() }}
                       onClick={header.column.getToggleSortingHandler()}
+                      onKeyDown={(event) => {
+                        if (header.column.getCanSort() && (event.key === 'Enter' || event.key === ' ')) {
+                          event.preventDefault();
+                          header.column.toggleSorting();
+                        }
+                      }}
+                      tabIndex={header.column.getCanSort() ? 0 : undefined}
                     >
                       <div className="flex items-center gap-1.5 overflow-hidden">
                         <span className="truncate">
@@ -155,6 +189,7 @@ export function DataTable<TData>({
             <div
               ref={parentRef}
               style={{ maxHeight, overflow: 'auto' }}
+              role="rowgroup"
             >
               <div style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative' }}>
                 {virtualizer.getVirtualItems().map((virtualRow) => {
@@ -162,6 +197,7 @@ export function DataTable<TData>({
                   return (
                     <div
                       key={row.id}
+                      role="row"
                       className={`absolute top-0 left-0 w-full flex items-center border-b transition-colors ${
                         onRowClick ? 'cursor-pointer hover:bg-muted/50' : 'hover:bg-muted/30'
                       }`}
@@ -174,6 +210,7 @@ export function DataTable<TData>({
                       {row.getVisibleCells().map((cell) => (
                         <div
                           key={cell.id}
+                          role="cell"
                           className="px-2 text-sm overflow-hidden"
                           style={{ width: cell.column.getSize() }}
                         >

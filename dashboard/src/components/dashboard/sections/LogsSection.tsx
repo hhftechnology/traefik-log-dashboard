@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react'; // eslint-disable-line no-restricted-syntax
 import { AlertCircle, Clock } from 'lucide-react';
 import { type ColumnDef } from '@tanstack/react-table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
@@ -9,12 +9,17 @@ import { httpMethodHue, httpStatusHue, variantHue } from '@/utils/status-badge';
 import { DataTable } from '@/components/dashboard/cards/DataTable';
 import LogDetailSheet from '@/components/dashboard/cards/LogDetailSheet';
 import StreamStatusBar from '@/components/dashboard/cards/StreamStatusBar';
+import ArchiveSearch from '@/components/dashboard/cards/ArchiveSearch';
 import { TraefikLog, ErrorLog } from '@/utils/types';
 import { useTimeFormat } from '@/hooks/useTimeFormat';
 import { useOptionalLogContext } from '@/utils/contexts/LogContext';
 import { formatTime as formatTimeWith, NO_TIME } from '@/utils/time-format';
 import { hourCycleFor } from '@/utils/stores/preferences-store';
-import { logTimeText, UNKNOWN_TIME } from '@/utils/utils/log-utils';
+import { hasPermission } from '@/utils/stores/session-store';
+import { tablePrefsStore } from '@/utils/stores/table-prefs-store';
+import { clientAddressOf, locationCache } from '@/utils/stores/location-cache';
+import { useSession } from '@/hooks/useSession';
+import { logTimeText, UNKNOWN_TIME, type StreamLog } from '@/utils/utils/log-utils';
 
 interface LogsSectionProps {
   logs: TraefikLog[];
@@ -39,7 +44,12 @@ function timeValue(row: TraefikLog): number {
   return Number.isNaN(ms) ? -Infinity : ms;
 }
 
-const columnsFor = (formatTime: TimeText): ColumnDef<TraefikLog, unknown>[] => [
+/** The server's place for a record's client, or the one a v3 record carried. */
+const placeOf = (row: TraefikLog) => locationCache.get(clientAddressOf(row.ClientHost, row.ClientAddr));
+
+// placesVersion is only there so the columns, and with them the country and
+// city sort, are rebuilt when new places arrive.
+const columnsFor = (formatTime: TimeText, placesVersion: number): ColumnDef<TraefikLog, unknown>[] => [
   {
     accessorFn: timeValue,
     id: 'time',
@@ -73,9 +83,11 @@ const columnsFor = (formatTime: TimeText): ColumnDef<TraefikLog, unknown>[] => [
   {
     accessorKey: 'RequestPath',
     header: 'Path',
-    size: 250,
+    size: 320,
+    // The whole path is in the cell, cut short only on screen: the hover title
+    // and screen readers get all of it (#98, #18).
     cell: ({ getValue }) => (
-      <span className="font-mono text-xs truncate block max-w-[240px]" title={getValue() as string}>
+      <span className="font-mono text-xs truncate block" title={getValue() as string}>
         {getValue() as string}
       </span>
     ),
@@ -123,22 +135,20 @@ const columnsFor = (formatTime: TimeText): ColumnDef<TraefikLog, unknown>[] => [
     ),
   },
   {
-    accessorKey: 'geoCountry',
+    accessorFn: (row) => (placesVersion >= 0 ? placeOf(row)?.countryCode || row.geoCountry || '' : ''),
+    id: 'geoCountry',
     header: 'Country',
-    size: 100,
+    size: 90,
     enableHiding: true,
-    cell: ({ getValue }) => (
-      <span className="text-xs">{(getValue() as string) || '-'}</span>
-    ),
+    cell: ({ getValue }) => <span className="text-xs">{(getValue() as string) || '-'}</span>,
   },
   {
-    accessorKey: 'geoCity',
+    accessorFn: (row) => (placesVersion >= 0 ? placeOf(row)?.city || row.geoCity || '' : ''),
+    id: 'geoCity',
     header: 'City',
-    size: 100,
+    size: 110,
     enableHiding: true,
-    cell: ({ getValue }) => (
-      <span className="text-xs">{(getValue() as string) || '-'}</span>
-    ),
+    cell: ({ getValue }) => <span className="text-xs truncate block" title={getValue() as string}>{(getValue() as string) || '-'}</span>,
   },
   {
     accessorKey: 'RequestHost',
@@ -165,7 +175,7 @@ const columnsFor = (formatTime: TimeText): ColumnDef<TraefikLog, unknown>[] => [
   },
 ];
 
-const defaultHiddenColumns = {
+const defaultHiddenColumns: Record<string, boolean> = {
   RouterName: false,
   geoCountry: false,
   geoCity: false,
@@ -178,7 +188,30 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
   const stream = useOptionalLogContext();
   const { choice } = useTimeFormat();
   const formatTime = useMemo<TimeText>(() => (value) => formatTimeWith(value, { hourCycle: hourCycleFor(choice) }), [choice]);
-  const columns = useMemo(() => columnsFor(formatTime), [formatTime]);
+  const placesVersion = useSyncExternalStore(locationCache.subscribe, locationCache.getVersion, locationCache.getVersion);
+  const columns = useMemo(() => columnsFor(formatTime, placesVersion), [formatTime, placesVersion]);
+
+  // Sort and column choice are the user's, kept in this browser (#96, D#20).
+  const user = useSession().user;
+  const prefsStore = tablePrefsStore();
+  useSyncExternalStore(prefsStore.subscribe, prefsStore.getVersion, prefsStore.getVersion);
+  const prefs = prefsStore.getLogPrefs(user?.id);
+  const sorting = prefs.sorting ?? [];
+  const columnVisibility = { ...defaultHiddenColumns, ...prefs.columns };
+  const canLocate = hasPermission(user, 'geography:read');
+  const placesShown = columnVisibility.geoCountry !== false || columnVisibility.geoCity !== false;
+
+  // Places are asked for only while a place column is shown, and only once per address.
+  // eslint-disable-next-line no-restricted-syntax -- follows the loaded records into the location cache
+  useEffect(() => {
+    if (!canLocate || !placesShown) return;
+    const addresses = new Set<string>();
+    for (const log of logs) {
+      const address = clientAddressOf(log.ClientHost, log.ClientAddr);
+      if (address) addresses.add(address);
+    }
+    void locationCache.ensure(addresses);
+  }, [logs, canLocate, placesShown]);
   const errorTime = (value: string) => {
     const text = formatTime(value);
     return text === NO_TIME ? UNKNOWN_TIME : text;
@@ -241,13 +274,27 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
             searchKey="RequestPath"
             searchPlaceholder="Search by path, IP, service..."
             onRowClick={setSelectedLog}
-            defaultColumnVisibility={defaultHiddenColumns}
+            getRowId={(row, index) => (row as Partial<StreamLog>).key ?? String(index)}
+            sorting={sorting}
+            onSortingChange={(next) => user && prefsStore.setLogPrefs(user.id, { sorting: next.map((s) => ({ id: s.id, desc: s.desc })) })}
+            columnVisibility={columnVisibility}
+            onColumnVisibilityChange={(next) => user && prefsStore.setLogPrefs(user.id, { columns: next })}
             virtualizeRows
             rowHeight={40}
             maxHeight="450px"
           />
         </CardContent>
       </Card>
+
+      {stream?.agentId &&
+        (hasPermission(user, 'logs:read-sensitive') ? (
+          <ArchiveSearch key={stream.agentId} agentId={stream.agentId} />
+        ) : (
+          <p className="text-sm text-muted-foreground" data-testid="archive-note">
+            Older requests exist only as summaries on Overview and Traffic. Searching raw archived requests needs the
+            logs:read-sensitive permission.
+          </p>
+        ))}
 
       <LogDetailSheet
         log={selectedLog}

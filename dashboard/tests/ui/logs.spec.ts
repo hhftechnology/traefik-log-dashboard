@@ -5,6 +5,7 @@
 // the user's cached records.
 import { expect, test, type Page } from '@playwright/test';
 import { mockSessions, viewerA, type FakeServer } from './support/auth';
+import type { MockOverride } from './support/api-mocks';
 import { mockLogStream, type FakeStreamOptions } from './support/log-stream';
 
 const viewer = { ...viewerA, agentAccess: { all: true, agentIds: [] } };
@@ -28,17 +29,32 @@ function agent(id: string, name: string) {
 const A = agent('agt_logs_a', 'Synthetic Logs A');
 const B = agent('agt_logs_b', 'Synthetic Logs B');
 
-async function open(page: Page, stream: FakeStreamOptions, rowLimit?: number) {
-  const server: FakeServer = { signedIn: viewer };
+interface OpenOptions {
+  user?: typeof viewer;
+  extra?: MockOverride[];
+  prefs?: Record<string, unknown>;
+}
+
+async function open(page: Page, stream: FakeStreamOptions, rowLimit?: number, options: OpenOptions = {}) {
+  const user = options.user ?? viewer;
+  const server: FakeServer = { signedIn: user };
   await mockSessions(page, server, [
     { method: 'GET', path: '/api/v1/agents', body: { items: [A, B], nextCursor: null } },
     { method: 'GET', path: '/api/v1/me/agent-selection', body: { agentIds: [A.id], updatedAt: '2026-01-02T03:04:05.678Z' } },
+    ...(options.extra ?? []),
   ]);
   const fake = await mockLogStream(page, stream);
-  if (rowLimit) {
+  const prefs = { ...(rowLimit ? { rowLimit } : {}), ...options.prefs };
+  if (Object.keys(prefs).length > 0) {
+    // Only on the first load, so a test can check what the app itself kept.
     await page.addInitScript(
-      ([key, value]) => localStorage.setItem(key, value),
-      ['tld-table-prefs', JSON.stringify({ users: { [viewer.id]: { logs: { rowLimit } } } })] as const,
+      ([key, value]) => {
+        if (!sessionStorage.getItem('tld-test-seeded')) {
+          localStorage.setItem(key, value);
+          sessionStorage.setItem('tld-test-seeded', '1');
+        }
+      },
+      ['tld-table-prefs', JSON.stringify({ users: { [user.id]: { logs: prefs } } })] as const,
     );
   }
   await page.goto('dashboard');
@@ -161,4 +177,126 @@ test('sign-out clears the signed-in user’s cached records', async ({ page }) =
   await test.step('nothing of the user’s is cached', async () => {
     expect((await cacheKeys()).filter((key) => key.startsWith('tld:'))).toEqual([]);
   });
+});
+
+test('sorting and the column choice are kept for the user across a reload (#96, D#20)', async ({ page }) => {
+  await open(page, { totals: { [A.id]: 5 }, records: { [A.id]: { 3: { downstreamStatus: 503 } } } });
+  await expect(counts(page)).toContainText('5 received');
+
+  const status = page.getByRole('columnheader', { name: 'Status' });
+  await status.click();
+  await expect(status).toHaveAttribute('aria-sort', /ascending|descending/);
+  const direction = await status.getAttribute('aria-sort');
+  await page.getByRole('button', { name: 'Columns' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Host' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('columnheader', { name: 'Host' })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('tab', { name: 'Logs' }).click();
+  await expect(status).toHaveAttribute('aria-sort', direction ?? '');
+  await expect(page.getByRole('columnheader', { name: 'Host' })).toBeVisible();
+});
+
+test('a long path is cut short on screen but kept whole for hover and screen readers (#98, #18)', async ({ page }) => {
+  const long = `/reports/${'segment/'.repeat(40)}end?page=2`;
+  await open(page, { totals: { [A.id]: 1 }, records: { [A.id]: { 1: { requestPath: long } } } });
+  const cell = page.getByTitle(long, { exact: true }).first();
+  await expect(cell).toBeVisible();
+  await expect(cell).toHaveText(long);
+});
+
+test('country and city come from the server’s lookup (#97)', async ({ page }) => {
+  await open(page, { totals: { [A.id]: 2 } }, undefined, {
+    user: { ...viewer, permissions: [...viewer.permissions, 'geography:read'] },
+    prefs: { columns: { geoCountry: true, geoCity: true } },
+    extra: [
+      {
+        method: 'POST',
+        path: '/api/v1/geography/lookup',
+        body: { items: [{ address: '203.0.113.10', kind: 'public', countryCode: 'FR', city: 'Paris', latitude: null, longitude: null }] },
+      },
+    ],
+  });
+  await expect(page.getByRole('columnheader', { name: 'Country' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'FR' }).first()).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Paris' }).first()).toBeVisible();
+});
+
+const archiveRecord = (id: string) => ({
+  id,
+  time: '2026-01-02T03:04:05.678Z',
+  clientIp: '203.0.113.0',
+  method: 'GET',
+  host: 'app.example.test',
+  path: `/orders/${id}`,
+  queryString: null,
+  status: 502,
+  durationMs: 125,
+  sizeBytes: 5120,
+  service: 'orders@docker',
+  router: 'orders@docker',
+  entryPoint: 'websecure',
+});
+
+test('archive search shows only with the permission, and pages with the server’s token', async ({ page }) => {
+  const seen: string[] = [];
+  await open(page, { totals: { [A.id]: 1 } }, undefined, {
+    user: { ...viewer, permissions: [...viewer.permissions, 'logs:read-sensitive'] },
+    extra: [
+      {
+        method: 'GET',
+        path: `/api/v1/agents/${A.id}/archive/records`,
+        respond: (request) => {
+          const query = new URL(request.url()).searchParams;
+          seen.push(query.toString());
+          const second = query.get('cursor') === 'tok_2';
+          return {
+            status: 200,
+            body: {
+              items: second ? [archiveRecord('2')] : [archiveRecord('1')],
+              nextCursor: second ? null : 'tok_2',
+              range: { oldest: '2026-01-01T12:00:00.000Z', newest: '2026-01-02T03:10:00.000Z' },
+              status: 'recording',
+            },
+          };
+        },
+      },
+    ],
+  });
+  const region = page.getByRole('region', { name: 'Search archived requests' });
+  await expect(region.getByText('/orders/1')).toBeVisible();
+  await expect(region.getByTestId('archive-range')).toContainText('The archive holds requests from');
+
+  await region.getByRole('button', { name: 'Load more' }).click();
+  await expect(region.getByText('/orders/2')).toBeVisible();
+  await expect(region.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+
+  await region.getByLabel('Status').fill('5xx');
+  await region.getByRole('button', { name: 'Search archive' }).click();
+  await expect.poll(() => seen.at(-1)).toBe('status=5xx&limit=100');
+});
+
+test('without the permission there is no archive search, only where past traffic is', async ({ page }) => {
+  const api = await open(page, { totals: { [A.id]: 1 } });
+  await expect(page.getByTestId('archive-note')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Search archived requests' })).toHaveCount(0);
+  expect(api.requests.length).toBeGreaterThan(0);
+});
+
+test('with the archive off the section says past requests exist only as summaries', async ({ page }) => {
+  await open(page, { totals: { [A.id]: 1 } }, undefined, {
+    user: { ...viewer, permissions: [...viewer.permissions, 'logs:read-sensitive'] },
+    extra: [
+      {
+        method: 'GET',
+        path: `/api/v1/agents/${A.id}/archive/records`,
+        body: { items: [], nextCursor: null, range: { oldest: null, newest: null }, status: 'off' },
+      },
+    ],
+  });
+  await expect(page.getByTestId('archive-range')).toHaveText(
+    'The raw archive is off, so past requests exist only as summaries on Overview and Traffic.',
+  );
+  await expect(page.getByRole('button', { name: 'Search archive' })).toHaveCount(0);
 });
