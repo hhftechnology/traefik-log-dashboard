@@ -33,3 +33,22 @@ func TestRetentionEnv(t *testing.T) {
 		}
 	}
 }
+
+// TestAuditRetentionEnv: the audit log keeps events 365 days unless
+// DASHBOARD_AUDIT_RETENTION says otherwise, from one day to ten years.
+func TestAuditRetentionEnv(t *testing.T) {
+	c, err := Load(env(nil))
+	if err != nil || c.AuditRetention() != 365*24*time.Hour {
+		t.Fatalf("unset = %v %v", c.AuditRetention(), err)
+	}
+	c, err = Load(env(map[string]string{"DASHBOARD_AUDIT_RETENTION": "90d"}))
+	if err != nil || c.AuditRetention() != 90*24*time.Hour {
+		t.Fatalf("90d = %v %v", c.AuditRetention(), err)
+	}
+	for _, v := range []string{"12h", "3651d", "forever"} {
+		if _, err := Load(env(map[string]string{"DASHBOARD_AUDIT_RETENTION": v})); err == nil ||
+			!strings.Contains(err.Error(), "DASHBOARD_AUDIT_RETENTION") {
+			t.Errorf("%s: %v, want an error naming the variable", v, err)
+		}
+	}
+}

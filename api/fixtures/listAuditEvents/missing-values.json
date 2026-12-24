@@ -1,0 +1,37 @@
+{
+  "description": "List audit events: an actor, target or request the server does not know is null.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/audit-events",
+    "query": {
+      "limit": 50
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "aud_1123456789abcdef",
+          "at": "2026-01-02T03:04:04.678Z",
+          "actorKind": "anonymous",
+          "actorId": null,
+          "action": "auth.login.failed",
+          "targetKind": "user",
+          "targetId": null,
+          "outcome": "failure",
+          "requestId": null,
+          "ipPrefix": "198.51.100.0/24",
+          "details": {
+            "reason": "credentials",
+            "suppressed": 3
+          }
+        }
+      ],
+      "nextCursor": null
+    }
+  }
+}

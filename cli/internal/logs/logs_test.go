@@ -7,7 +7,19 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/agentclient"
 )
+
+// agentAt returns a client for the test agent at url.
+func agentAt(t *testing.T, url, token string) Getter {
+	t.Helper()
+	c, err := agentclient.New(agentclient.Options{BaseURL: url, Token: token, MaxAttempts: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
 
 // accessResponse is the JSON envelope the agent returns for the access-logs
 // endpoint.
@@ -52,7 +64,7 @@ func TestFetchAccessLogs_Success(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := FetchAccessLogs(context.Background(), srv.URL, "", 100)
+	got, err := FetchAccessLogs(context.Background(), agentAt(t, srv.URL, ""), 100)
 	if err != nil {
 		t.Fatalf("FetchAccessLogs: unexpected error: %v", err)
 	}
@@ -76,14 +88,15 @@ func TestFetchAccessLogs_Success(t *testing.T) {
 	}
 }
 
-// TestFetchAccessLogs_AuthHeader verifies that the Bearer token is included in
-// the Authorization header sent to the agent.
+// TestFetchAccessLogs_AuthHeader verifies that the token is sent in the
+// X-Agent-Token header and Authorization is left to a proxy.
 func TestFetchAccessLogs_AuthHeader(t *testing.T) {
 	const token = "supersecret"
-	var gotHeader string
+	var gotHeader, gotAuthorization string
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotHeader = r.Header.Get("Authorization")
+		gotHeader = r.Header.Get(agentclient.TokenHeader)
+		gotAuthorization = r.Header.Get("Authorization")
 		resp := accessResponse{Logs: []TraefikLog{}}
 		w.Header().Set("Content-Type", "application/json")
 		if _, err := w.Write(mustMarshal(t, resp)); err != nil {
@@ -92,23 +105,22 @@ func TestFetchAccessLogs_AuthHeader(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := FetchAccessLogs(context.Background(), srv.URL, token, 10); err != nil {
+	if _, err := FetchAccessLogs(context.Background(), agentAt(t, srv.URL, token), 10); err != nil {
 		t.Fatalf("FetchAccessLogs: unexpected error: %v", err)
 	}
 
-	want := "Bearer " + token
-	if gotHeader != want {
-		t.Errorf("Authorization header: got %q, want %q", gotHeader, want)
+	if gotHeader != token || gotAuthorization != "" {
+		t.Errorf("%s header %q, Authorization %q: want the token and no Authorization", agentclient.TokenHeader, gotHeader, gotAuthorization)
 	}
 }
 
-// TestFetchAccessLogs_NoAuthHeader verifies that no Authorization header is
-// sent when the token is empty.
+// TestFetchAccessLogs_NoAuthHeader verifies that no token header and no
+// Authorization header are sent when the token is empty.
 func TestFetchAccessLogs_NoAuthHeader(t *testing.T) {
 	var gotHeader string
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotHeader = r.Header.Get("Authorization")
+		gotHeader = r.Header.Get("Authorization") + r.Header.Get(agentclient.TokenHeader)
 		resp := accessResponse{Logs: []TraefikLog{}}
 		w.Header().Set("Content-Type", "application/json")
 		if _, err := w.Write(mustMarshal(t, resp)); err != nil {
@@ -117,7 +129,7 @@ func TestFetchAccessLogs_NoAuthHeader(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := FetchAccessLogs(context.Background(), srv.URL, "", 10); err != nil {
+	if _, err := FetchAccessLogs(context.Background(), agentAt(t, srv.URL, ""), 10); err != nil {
 		t.Fatalf("FetchAccessLogs: unexpected error: %v", err)
 	}
 
@@ -134,7 +146,7 @@ func TestFetchAccessLogs_ServerError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := FetchAccessLogs(context.Background(), srv.URL, "", 100)
+	_, err := FetchAccessLogs(context.Background(), agentAt(t, srv.URL, ""), 100)
 	if err == nil {
 		t.Fatal("expected error for 500 response, got nil")
 	}
@@ -160,7 +172,7 @@ func TestFetchAccessLogs_MultipleEntries(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := FetchAccessLogs(context.Background(), srv.URL, "", 100)
+	got, err := FetchAccessLogs(context.Background(), agentAt(t, srv.URL, ""), 100)
 	if err != nil {
 		t.Fatalf("FetchAccessLogs: unexpected error: %v", err)
 	}
@@ -199,7 +211,7 @@ func TestFetchErrorLogs_Success(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := FetchErrorLogs(context.Background(), srv.URL, "", 100)
+	got, err := FetchErrorLogs(context.Background(), agentAt(t, srv.URL, ""), 100)
 	if err != nil {
 		t.Fatalf("FetchErrorLogs: unexpected error: %v", err)
 	}
@@ -233,7 +245,7 @@ func TestFetchErrorLogs_ServerError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := FetchErrorLogs(context.Background(), srv.URL, "", 100)
+	_, err := FetchErrorLogs(context.Background(), agentAt(t, srv.URL, ""), 100)
 	if err == nil {
 		t.Fatal("expected error for 404 response, got nil")
 	}
@@ -261,7 +273,7 @@ func TestFetchSystemStats_Success(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	got, err := FetchSystemStats(context.Background(), srv.URL, "")
+	got, err := FetchSystemStats(context.Background(), agentAt(t, srv.URL, ""))
 	if err != nil {
 		t.Fatalf("FetchSystemStats: unexpected error: %v", err)
 	}
@@ -286,7 +298,7 @@ func TestFetchSystemStats_ServerError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := FetchSystemStats(context.Background(), srv.URL, "")
+	_, err := FetchSystemStats(context.Background(), agentAt(t, srv.URL, ""))
 	if err == nil {
 		t.Fatal("expected error for 503 response, got nil")
 	}
@@ -307,7 +319,7 @@ func TestFetchAccessLogs_ContextCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // cancel immediately
 
-	_, err := FetchAccessLogs(ctx, srv.URL, "", 10)
+	_, err := FetchAccessLogs(ctx, agentAt(t, srv.URL, ""), 10)
 	if err == nil {
 		t.Fatal("expected error for cancelled context, got nil")
 	}
