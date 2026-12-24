@@ -22,6 +22,16 @@ type fakeGeo struct {
 
 func (f *fakeGeo) Status() geo.Status { return f.status }
 
+func (f *fakeGeo) LookupAll(ctx context.Context, ips []netip.Addr) []geo.Answer {
+	out := make([]geo.Answer, len(ips))
+	for i, ip := range ips {
+		if !geo.Private(ip) { // the resolver never looks these up
+			out[i].Location, out[i].Source, out[i].Err = f.Lookup(ctx, ip)
+		}
+	}
+	return out
+}
+
 func (f *fakeGeo) Lookup(_ context.Context, ip netip.Addr) (geo.Location, geo.Source, error) {
 	f.lookups++
 	if loc, ok := f.table[ip.String()]; ok {
