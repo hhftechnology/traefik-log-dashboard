@@ -31,6 +31,12 @@ type Sink struct {
 	// Now is the clock; nil is time.Now. Records without a timestamp are
 	// filed under the minute they are ingested in.
 	Now func() time.Time
+	// Locate gives each record's country from its client address when it
+	// is read, so summaries keep the country and never the address. Nil
+	// counts every request under analytics.Unknown. A country is worked
+	// out once, at ingestion: a later database never rewrites stored
+	// summaries.
+	Locate analytics.Locator
 }
 
 // Name names the sink in ingest errors.
@@ -40,7 +46,7 @@ func (s *Sink) Name() string { return "summaries" }
 // that ingestion is running.
 func (s *Sink) Apply(ctx context.Context, tx store.Tx, b *ingest.Batch) error {
 	now := s.now()
-	minutes := Summarize(b.Records, now)
+	minutes := SummarizeWith(b.Records, now, s.Locate)
 	for _, level := range store.Levels {
 		buckets := rollUp(minutes, level)
 		for _, start := range slices.SortedFunc(maps.Keys(buckets), time.Time.Compare) {
@@ -63,6 +69,11 @@ func (s *Sink) now() time.Time {
 // start. A record that cannot be read counts as Unreadable in the minute
 // it was ingested in, never as a request.
 func Summarize(records []ingest.Record, now time.Time) map[time.Time]*analytics.Summary {
+	return SummarizeWith(records, now, nil)
+}
+
+// SummarizeWith is Summarize with each record's country from loc.
+func SummarizeWith(records []ingest.Record, now time.Time, loc analytics.Locator) map[time.Time]*analytics.Summary {
 	out := map[time.Time]*analytics.Summary{}
 	at := func(t time.Time) *analytics.Summary {
 		m := analytics.Floor(t, time.Minute)
@@ -72,7 +83,7 @@ func Summarize(records []ingest.Record, now time.Time) map[time.Time]*analytics.
 		return out[m]
 	}
 	for _, r := range records {
-		rec, err := analytics.ParseRecord(r.Record)
+		rec, err := analytics.ParseRecordWith(r.Record, loc)
 		switch {
 		case err != nil:
 			at(now).Unreadable++

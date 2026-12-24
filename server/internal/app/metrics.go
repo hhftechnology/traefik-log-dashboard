@@ -52,10 +52,11 @@ func (m *metricsSource) Agents(ctx context.Context) ([]store.Agent, error) {
 	return list, nil
 }
 
-// SummarySink returns the ingest sink that writes summaries into s. Pass
-// it to StartIngest.
-func SummarySink(s store.Store) ingest.Sink {
-	return &summarysink.Sink{Store: s.Summaries()}
+// SummarySink returns the ingest sink that writes summaries into s, with
+// each request's country from the local GeoIP file (never an address).
+// Pass it to StartIngest.
+func (a *App) SummarySink(s store.Store) ingest.Sink {
+	return &summarysink.Sink{Store: s.Summaries(), Locate: a.geo}
 }
 
 // UseSummaries serves the overview and the traffic and client metrics
