@@ -3397,6 +3397,21 @@ type GeographyStatus struct {
 	// BuiltAt Build date of the database; null when unknown.
 	BuiltAt nullable.Nullable[Timestamp] `json:"builtAt"`
 
+	// Cache The lookup cache. Unknown places are kept for a shorter time, so an address no source knows is not looked up again on every refresh (#232).
+	Cache struct {
+		// Entries Addresses in the cache now.
+		Entries int64 `json:"entries"`
+
+		// Hits Lookups answered from the cache since the server started.
+		Hits int64 `json:"hits"`
+
+		// MaxEntries Most addresses the cache keeps; the oldest goes first.
+		MaxEntries int64 `json:"maxEntries"`
+
+		// Misses Lookups the cache could not answer since the server started.
+		Misses int64 `json:"misses"`
+	} `json:"cache"`
+
 	// Database Database name; null when none is loaded.
 	Database nullable.Nullable[string] `json:"database"`
 

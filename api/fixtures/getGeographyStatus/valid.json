@@ -13,7 +13,13 @@
       "available": true,
       "database": "Synthetic GeoLite",
       "builtAt": "2026-01-02T03:04:05.678Z",
-      "maxLookupAddresses": 100
+      "maxLookupAddresses": 100,
+      "cache": {
+        "entries": 2,
+        "maxEntries": 10000,
+        "hits": 40,
+        "misses": 3
+      }
     }
   }
 }
