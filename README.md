@@ -175,7 +175,8 @@ Open http://localhost:3000 in your browser.
 | `SHOW_DEMO_PAGE` | Show demo mode link | `true` |
 | `GEOIP_LOOKUP_ENABLED` | Enable dashboard GeoIP lookup API | `true` |
 | `GEOIP_PROVIDER_BASE_URL` | GeoIP provider base URL | `https://ipwho.is` |
-| `GEOIP_PROVIDER_URLS` | Comma-separated GeoIP provider fallback list | Uses `GEOIP_PROVIDER_BASE_URL` |
+| `GEOIP_PROVIDER_URLS` | Comma-separated GeoIP provider fallback list (supports `https://ipwho.is`, `https://ip-api.com/json`, `https://api.ip2location.io`) | Uses `GEOIP_PROVIDER_BASE_URL` |
+| `IP2LOCATION_API_KEY` | Optional API key sent as Bearer token when `https://api.ip2location.io` is configured | `""` (keyless: 1,000/day) |
 | `GEOIP_LOCAL_DB_PATH` | Optional local MaxMind MMDB path | `""` (disabled) |
 | `GEOIP_UNKNOWN_CACHE_TTL_MS` | Cache TTL for unresolved lookups | `300000` |
 
