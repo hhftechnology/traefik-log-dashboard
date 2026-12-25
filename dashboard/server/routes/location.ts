@@ -25,11 +25,16 @@ interface GeoLocationCacheEntry {
 interface IPWhoIsResponse {
   success?: boolean;
   status?: string;
+  error?: {
+    error_code?: number;
+    error_message?: string;
+  };
   country?: string;
   country_code?: string;
   countryCode?: string;
   country_name?: string;
   city?: string;
+  city_name?: string;
   latitude?: number;
   longitude?: number;
   lat?: number;
@@ -141,6 +146,7 @@ const locationLookupConfig = {
     fallback: DEFAULT_PROVIDER_BASE_URL,
   }),
   localDBPath: (process.env.GEOIP_LOCAL_DB_PATH || '').trim(),
+  ip2locationApiKey: (process.env.IP2LOCATION_API_KEY || '').trim(),
   timeoutMs: parseIntEnv({ name: 'GEOIP_LOOKUP_TIMEOUT_MS', fallback: 3500, min: 250, max: 15000 }),
   maxIpsPerRequest: parseIntEnv({ name: 'GEOIP_LOOKUP_MAX_IPS', fallback: 256, min: 1, max: 2000 }),
   maxConcurrentLookups: parseIntEnv({ name: 'GEOIP_LOOKUP_CONCURRENCY', fallback: 10, min: 1, max: 64 }),
@@ -406,11 +412,52 @@ export function isPrivateIPAddress(ipAddress: string): boolean {
   return false;
 }
 
-function lookupWithNodeHttp(url: string, timeoutMs: number): Promise<string> {
+export function isIP2LocationProvider(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl).hostname.toLowerCase() === 'api.ip2location.io';
+  } catch {
+    return false;
+  }
+}
+
+export function buildProviderLookupRequest(
+  baseUrl: string,
+  ipAddress: string,
+  options?: { ip2locationApiKey?: string },
+): { url: string; headers: Record<string, string> } {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'User-Agent': LOOKUP_USER_AGENT,
+  };
+
+  if (isIP2LocationProvider(baseUrl)) {
+    const parsed = new URL(baseUrl);
+    if (!parsed.pathname) {
+      parsed.pathname = '/';
+    }
+    parsed.searchParams.set('ip', ipAddress);
+    const apiKey = options?.ip2locationApiKey?.trim();
+    if (apiKey) {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+    return { url: parsed.toString(), headers };
+  }
+
+  return {
+    url: `${baseUrl}/${encodeURIComponent(ipAddress)}`,
+    headers,
+  };
+}
+
+function lookupWithNodeHttp(
+  url: string,
+  timeoutMs: number,
+  headers?: Record<string, string>,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const client = url.startsWith('https') ? https : http;
     const req = client.get(url, {
-      headers: {
+      headers: headers ?? {
         Accept: 'application/json',
         'User-Agent': LOOKUP_USER_AGENT,
       },
@@ -431,15 +478,15 @@ function lookupWithNodeHttp(url: string, timeoutMs: number): Promise<string> {
   });
 }
 
-function parseProviderPayload(payload: IPWhoIsResponse, ipAddress: string): GeoLocationLookup {
-  if (payload.success === false || payload.status === 'fail') {
+export function parseProviderPayload(payload: IPWhoIsResponse, ipAddress: string): GeoLocationLookup {
+  if (payload.success === false || payload.status === 'fail' || Boolean(payload.error)) {
     return createUnknownLocation(ipAddress);
   }
 
   const countryCode = getTrimmedString(payload.country_code || payload.countryCode);
   const countryName = getTrimmedString(payload.country || payload.country_name);
   const country = countryCode?.toUpperCase() || countryName || UNKNOWN_COUNTRY;
-  const city = getTrimmedString(payload.city);
+  const city = getTrimmedString(payload.city || payload.city_name);
   const latitude = payload.latitude ?? payload.lat;
   const longitude = payload.longitude ?? payload.lon;
 
@@ -462,18 +509,17 @@ async function lookupLocationByProvider(ipAddress: string, provider: GeoProvider
     return null;
   }
 
-  const lookupURL = `${provider.baseUrl}/${encodeURIComponent(ipAddress)}`;
+  const request = buildProviderLookupRequest(provider.baseUrl, ipAddress, {
+    ip2locationApiKey: locationLookupConfig.ip2locationApiKey,
+  });
 
   const controller = new AbortController();
   const timeoutID = setTimeout(() => controller.abort(), locationLookupConfig.timeoutMs);
 
   try {
-    const response = await fetch(lookupURL, {
+    const response = await fetch(request.url, {
       method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': LOOKUP_USER_AGENT,
-      },
+      headers: request.headers,
       signal: controller.signal,
     });
 
@@ -496,7 +542,7 @@ async function lookupLocationByProvider(ipAddress: string, provider: GeoProvider
   }
 
   try {
-    const body = await lookupWithNodeHttp(lookupURL, locationLookupConfig.timeoutMs);
+    const body = await lookupWithNodeHttp(request.url, locationLookupConfig.timeoutMs, request.headers);
     const payload = JSON.parse(body) as IPWhoIsResponse;
     const parsed = parseProviderPayload(payload, ipAddress);
     markProviderSuccess(provider);

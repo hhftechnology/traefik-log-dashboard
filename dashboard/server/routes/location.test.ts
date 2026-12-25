@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildProviderLookupRequest,
   createProviderState,
   getCacheTTLForLocation,
   isPrivateIPAddress,
@@ -8,6 +9,7 @@ import {
   markProviderSuccess,
   normalizeIPAddress,
   parseProviderBaseURLs,
+  parseProviderPayload,
 } from './location';
 
 describe('normalizeIPAddress', () => {
@@ -117,5 +119,59 @@ describe('provider circuit state', () => {
     markProviderSuccess(provider);
     expect(provider.consecutiveFailures).toBe(0);
     expect(isProviderInCooldown(provider, Date.now())).toBe(false);
+  });
+});
+
+describe('IP2Location.io provider support', () => {
+  it('builds query-parameter URL and optional Bearer header for api.ip2location.io', () => {
+    const keyless = buildProviderLookupRequest('https://api.ip2location.io', '8.8.8.8');
+    expect(keyless.url).toBe('https://api.ip2location.io/?ip=8.8.8.8');
+    expect(keyless.headers.Authorization).toBeUndefined();
+
+    const withKey = buildProviderLookupRequest('https://api.ip2location.io', '8.8.8.8', {
+      ip2locationApiKey: 'demo-key',
+    });
+    expect(withKey.url).toBe('https://api.ip2location.io/?ip=8.8.8.8');
+    expect(withKey.headers.Authorization).toBe('Bearer demo-key');
+
+    const standard = buildProviderLookupRequest('https://ipwho.is', '8.8.8.8', {
+      ip2locationApiKey: 'demo-key',
+    });
+    expect(standard.url).toBe('https://ipwho.is/8.8.8.8');
+    expect(standard.headers.Authorization).toBeUndefined();
+  });
+
+  it('parses IP2Location.io payload fields and error responses', () => {
+    const parsed = parseProviderPayload(
+      {
+        country_code: 'US',
+        country_name: 'United States of America',
+        city_name: 'Mountain View',
+        latitude: 37.38605,
+        longitude: -122.08385,
+      },
+      '8.8.8.8',
+    );
+    expect(parsed).toEqual({
+      ipAddress: '8.8.8.8',
+      country: 'US',
+      city: 'Mountain View',
+      latitude: 37.38605,
+      longitude: -122.08385,
+    });
+
+    const errParsed = parseProviderPayload(
+      {
+        error: {
+          error_code: 10000,
+          error_message: 'Invalid API key or insufficient query.',
+        },
+      },
+      '8.8.8.8',
+    );
+    expect(errParsed).toEqual({
+      ipAddress: '8.8.8.8',
+      country: 'Unknown',
+    });
   });
 });
