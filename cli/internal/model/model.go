@@ -3,7 +3,6 @@ package model
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -11,6 +10,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/buildinfo"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/logs"
+	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/logs/period"
 )
 
 // ViewMode represents the current view
@@ -31,7 +31,7 @@ type Model struct {
 
 	// Data
 	accessLogs  []logs.TraefikLog
-	errorLogs   []logs.TraefikLog
+	errorLogs   []logs.ErrorRecord
 	metrics     *logs.Metrics
 	systemStats *logs.SystemStats
 
@@ -43,13 +43,19 @@ type Model struct {
 
 	// Navigation
 	activeTab int
+	// period indexes period.Presets; 0 is every record.
+	period int
 
 	// Flags
 	quitting bool
 
 	// Agent connection. ctx is cancelled on quit, which ends any request
-	// in flight.
-	agent  *agentclient.Client
+	// in flight. service is the one way data is read: agent, demo or file.
+	agent   *agentclient.Client
+	service *Service
+	// gen counts changes of source or period; a fetch started before the
+	// last change is dropped when it returns.
+	gen    int
 	ctx    context.Context
 	cancel context.CancelFunc
 	// polling is true while a fetch is in flight; no other one starts.
@@ -98,6 +104,7 @@ func New(cfg *config.Config, agent *agentclient.Client) Model {
 		lastUpdate:  time.Now(),
 		activeTab:   0,
 		agent:       agent,
+		service:     NewService(cfg, agent),
 		ctx:         ctx,
 		cancel:      cancel,
 		polling:     true, // Init starts the first fetch
@@ -130,15 +137,28 @@ func (m Model) tick() tea.Cmd {
 	})
 }
 
-// fetchData fetches all data from the agent. Each request is bounded by the
+// window is the selected period as a record window.
+func (m Model) window() logs.Window {
+	from, to := period.Presets[m.period].Bounds()
+	return logs.Window{From: from, To: to}
+}
+
+// fetchData reads one snapshot through the service: from the agent, the
+// demo generator or the log files. Agent requests are bounded by the
 // client's timeout and by the model's root context, cancelled on quit.
 func (m Model) fetchData() tea.Cmd {
-	agent, ctx, cfg := m.agent, m.ctx, m.cfg
-	handshake, system := m.handshakePending, m.cfg.SystemMonitoring && !m.systemDenied
+	service, agent, ctx, gen := m.service, m.agent, m.ctx, m.gen
+	source := service.Source(m.cfg.DemoMode)
+	handshake := m.handshakePending && source == SourceAgent
+	req := FetchRequest{
+		Demo:   m.cfg.DemoMode,
+		System: m.cfg.SystemMonitoring && !m.systemDenied,
+		Window: m.window(),
+	}
 	startErr := m.err
 	return func() tea.Msg {
-		if agent == nil {
-			return errMsg{startErr}
+		if source == SourceAgent && agent == nil {
+			return errMsg{err: startErr, gen: gen}
 		}
 		if handshake {
 			if _, err := agent.Handshake(ctx, buildinfo.Version); err != nil {
@@ -146,42 +166,21 @@ func (m Model) fetchData() tea.Cmd {
 				if errors.As(err, &ie) {
 					return incompatibleMsg{err}
 				}
-				return errMsg{err}
+				return errMsg{err: err, gen: gen}
 			}
 		}
-
-		// Fetch access logs
-		accessLogs, err := logs.FetchAccessLogs(ctx, agent, cfg.MaxLogs)
+		snap, err := service.Fetch(ctx, req)
 		if err != nil {
-			return errMsg{err}
+			return errMsg{err: err, gen: gen}
 		}
-
-		// Fetch error logs
-		errorLogs, err := logs.FetchErrorLogs(ctx, agent, 100)
-		if err != nil {
-			return errMsg{err}
-		}
-
-		// Calculate metrics
-		metrics := logs.CalculateMetrics(accessLogs)
-
-		// Fetch system stats if enabled. A token without the system scope
-		// gets 403; the card is then left out and not asked for again.
-		var systemStats *logs.SystemStats
-		var systemDenied bool
-		if system {
-			systemStats, err = logs.FetchSystemStats(ctx, agent)
-			var se *agentclient.StatusError
-			systemDenied = errors.As(err, &se) && se.Code == http.StatusForbidden
-		}
-
 		return dataMsg{
-			accessLogs:    accessLogs,
-			errorLogs:     errorLogs,
-			metrics:       metrics,
-			systemStats:   systemStats,
+			accessLogs:    snap.Access,
+			errorLogs:     snap.Errors,
+			metrics:       logs.CalculateMetrics(snap.Access),
+			systemStats:   snap.System,
 			handshakeDone: handshake,
-			systemDenied:  systemDenied,
+			systemDenied:  snap.SystemDenied,
+			gen:           gen,
 		}
 	}
 }

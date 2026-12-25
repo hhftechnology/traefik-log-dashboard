@@ -169,6 +169,7 @@ func FormatNumber(n int) string {
 
 // ProgressBar creates a progress bar
 func ProgressBar(percent float64, width int) string {
+	width = max(width, 0)
 	filled := int(float64(width) * percent / 100)
 	if filled > width {
 		filled = width
@@ -177,8 +178,9 @@ func ProgressBar(percent float64, width int) string {
 	}
 	empty := width - filled
 
-	bar := strings.Repeat("█", filled) + strings.Repeat("░", empty)
-	return ProgressFillStyle.Render(bar[:filled]) + MutedStyle.Render(bar[filled:])
+	// Each part is styled on its own: slicing the joined bar by cell count
+	// would cut the 3-byte block characters apart.
+	return ProgressFillStyle.Render(strings.Repeat("█", filled)) + MutedStyle.Render(strings.Repeat("░", empty))
 }
 
 // StatusBadge creates a status badge based on HTTP status code
