@@ -2923,7 +2923,9 @@ paths:
       summary: List alert history
       description: >-
         Triggered alerts, newest first, with cursor paging, over the selected
-        agents.
+        agents, each with its deliveries. Read from the delivery outbox; no
+        destination URL, token or notification body is ever returned. History
+        older than the alert history retention is pruned.
       security:
         - session: []
         - apiToken: []
@@ -2933,10 +2935,13 @@ paths:
       parameters:
         - $ref: '#/components/parameters/RequestIdHeader'
         - $ref: '#/components/parameters/CursorQuery'
-        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/AlertHistoryLimitQuery'
         - $ref: '#/components/parameters/AgentIdsQuery'
-        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/AlertHistoryFromQuery'
         - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/AlertRuleIdQuery'
+        - $ref: '#/components/parameters/DestinationTypeQuery'
+        - $ref: '#/components/parameters/AlertHistoryStatusQuery'
       responses:
         '200':
           description: A page of history.
@@ -2961,8 +2966,9 @@ paths:
       tags: [alerts]
       summary: Alert history statistics
       description: >-
-        Counts of triggered alerts by delivery outcome; every count covers the
-        same interval.
+        Counts of triggered alerts by delivery outcome, and of their
+        deliveries; every count covers the same interval and only the agents
+        the caller may see.
       security:
         - session: []
         - apiToken: []
@@ -2972,7 +2978,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/RequestIdHeader'
         - $ref: '#/components/parameters/AgentIdsQuery'
-        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/AlertHistoryFromQuery'
         - $ref: '#/components/parameters/ToQuery'
       responses:
         '200':
@@ -3651,6 +3657,56 @@ components:
       required: true
       description: One of the caller's API tokens.
       schema: *id001
+    AlertHistoryLimitQuery:
+      name: limit
+      in: query
+      required: false
+      description: Items per page. Defaults to 50; values above 500 are rejected with validation_failed.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+    AlertHistoryFromQuery:
+      name: from
+      in: query
+      required: false
+      description: Start of the interval, inclusive. Defaults to the oldest history kept, the alert
+        history retention before to.
+      schema:
+        $ref: '#/components/schemas/Timestamp'
+    AlertRuleIdQuery:
+      name: ruleId
+      in: query
+      required: false
+      description: Only alerts of this rule. A deleted rule's alerts keep its ID here.
+      schema:
+        $ref: '#/components/schemas/Id'
+    DestinationTypeQuery:
+      name: destinationType
+      in: query
+      required: false
+      description: Only alerts with a delivery to a destination of this type.
+      schema:
+        type: string
+        enum:
+        - webhook
+        - discord
+        - slack
+        - telegram
+    AlertHistoryStatusQuery:
+      name: status
+      in: query
+      required: false
+      description: Only alerts with this delivery status.
+      schema:
+        type: string
+        enum:
+        - pending
+        - delivered
+        - failed
+        - uncertain
+        - skipped
     RuleIdPath:
       name: ruleId
       in: path
@@ -6863,6 +6919,12 @@ components:
       additionalProperties: false
     AlertHistoryEntry:
       type: object
+      description: >-
+        One triggered alert. deliveryStatus sums up its deliveries: pending
+        while any still waits or retries, then uncertain when a send may or
+        may not have arrived, then failed when any failed for good, delivered
+        when the rest arrived, and skipped when it had no delivery (no enabled
+        destination, or every one cancelled).
       required:
       - id
       - ruleId
@@ -6871,6 +6933,11 @@ components:
       - triggeredAt
       - message
       - deliveryStatus
+      - triggerType
+      - windowStart
+      - windowEnd
+      - complete
+      - deliveries
       properties:
         id: *id001
         ruleId:
@@ -6900,7 +6967,97 @@ components:
           - pending
           - delivered
           - failed
+          - uncertain
           - skipped
+        triggerType:
+          type: string
+          enum:
+          - interval
+          - threshold
+          - daily_summary
+          description: The rule's trigger type at the time.
+        windowStart:
+          $ref: '#/components/schemas/Timestamp'
+        windowEnd:
+          $ref: '#/components/schemas/Timestamp'
+        complete:
+          type: boolean
+          description: False when part of the window had no data.
+        deliveries:
+          type: array
+          maxItems: 20
+          description: One per destination the alert was sent to, in the rule's order.
+          items:
+            $ref: '#/components/schemas/AlertHistoryDelivery'
+    AlertHistoryDelivery:
+      type: object
+      description: One notification of an alert to one destination, without its URL, token or body.
+      required:
+      - id
+      - destinationId
+      - destinationName
+      - destinationType
+      - target
+      - status
+      - attempts
+      - lastErrorClass
+      - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        destinationId:
+          $ref: '#/components/schemas/Id'
+        destinationName:
+          description: Destination name; null after the destination was deleted.
+          oneOf:
+          - type: string
+            minLength: 1
+            maxLength: 256
+          - type: 'null'
+        destinationType:
+          description: Destination type; null after the destination was deleted.
+          oneOf:
+          - type: string
+            enum:
+            - webhook
+            - discord
+            - slack
+            - telegram
+          - type: 'null'
+        target:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: The destination's redacted target, such as the webhook host; null when unknown.
+        status:
+          type: string
+          enum:
+          - pending
+          - retrying
+          - delivered
+          - failed
+          - uncertain
+          - cancelled
+          description: >-
+            pending until the first send, retrying after a failure that will be
+            tried again, uncertain when a send was cut off and the receiver may
+            have it (never resent).
+        attempts:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Sends begun.
+        lastErrorClass:
+          description: >-
+            What the last failed send met: 4xx, 5xx, 3xx, timeout, network,
+            canceled, lease_expired, expired or cancelled; null when none failed.
+          oneOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+        updatedAt:
+          $ref: '#/components/schemas/Timestamp'
     AlertHistoryPage:
       type: object
       description: A page of alert history, newest first.
@@ -6916,8 +7073,8 @@ components:
           $ref: '#/components/schemas/NextCursor'
     AlertHistoryStats:
       type: object
-      description: Every count covers the same interval, so delivered plus failed plus pending plus skipped
-        equals total.
+      description: Every count covers the same interval, so delivered plus failed plus pending plus
+        uncertain plus skipped equals total.
       required:
       - interval
       - total
@@ -6925,6 +7082,9 @@ components:
       - failed
       - pending
       - skipped
+      - uncertain
+      - last24h
+      - deliveries
       properties:
         interval:
           $ref: '#/components/schemas/Interval'
@@ -6952,7 +7112,35 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Not sent, for example during a cooldown.
+          description: Not sent, because no destination was enabled or every delivery was cancelled.
+        uncertain:
+          type: integer
+          format: int64
+          minimum: 0
+          description: A send may or may not have arrived; not resent.
+        last24h:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Alerts triggered in the 24 hours before to.
+        deliveries:
+          type: object
+          description: Counts of the alerts' deliveries, one per alert and destination, as v3 counted
+            its history.
+          required:
+          - total
+          - delivered
+          - failed
+          - uncertain
+          - pending
+          - cancelled
+          properties:
+            total: {type: integer, format: int64, minimum: 0}
+            delivered: {type: integer, format: int64, minimum: 0}
+            failed: {type: integer, format: int64, minimum: 0}
+            uncertain: {type: integer, format: int64, minimum: 0}
+            pending: {type: integer, format: int64, minimum: 0, description: Waiting or retrying.}
+            cancelled: {type: integer, format: int64, minimum: 0}
     Destination:
       type: object
       description: A notification destination. Its webhook URL or bot token is never returned.
@@ -7338,11 +7526,12 @@ components:
       minProperties: 1
     RetentionSettings:
       type: object
-      description: How long each level of summaries is kept (#212).
+      description: How long each level of summaries is kept (#212), and alert history.
       required:
       - minuteRetentionMs
       - hourRetentionMs
       - dayRetentionMs
+      - alertHistoryRetentionMs
       - fixed
       - oldest
       properties:
@@ -7364,6 +7553,13 @@ components:
           minimum: 86400000
           maximum: 315360000000
           description: How long day summaries are kept; 365 days by default.
+        alertHistoryRetentionMs:
+          type: integer
+          format: int64
+          minimum: 86400000
+          maximum: 315360000000
+          description: How long triggered alerts and their deliveries are kept; 90 days by default.
+            Alerts with a delivery still waiting are kept until it ends.
         fixed:
           type: array
           uniqueItems: true
@@ -7373,6 +7569,7 @@ components:
             - minuteRetentionMs
             - hourRetentionMs
             - dayRetentionMs
+            - alertHistoryRetentionMs
             description: A value fixed by an environment variable.
         oldest:
           type: object
@@ -7409,6 +7606,11 @@ components:
           minimum: 86400000
           maximum: 63072000000
         dayRetentionMs:
+          type: integer
+          format: int64
+          minimum: 86400000
+          maximum: 315360000000
+        alertHistoryRetentionMs:
           type: integer
           format: int64
           minimum: 86400000

@@ -13,6 +13,7 @@
       "minuteRetentionMs": 604800000,
       "hourRetentionMs": 7776000000,
       "dayRetentionMs": 31536000000,
+      "alertHistoryRetentionMs": 7776000000,
       "fixed": [
         "dayRetentionMs"
       ],

@@ -17,6 +17,7 @@
       "minuteRetentionMs": 172800000,
       "hourRetentionMs": 2592000000,
       "dayRetentionMs": 31536000000,
+      "alertHistoryRetentionMs": 7776000000,
       "fixed": [],
       "oldest": {
         "minute": "2026-01-02T03:00:00.000Z",
