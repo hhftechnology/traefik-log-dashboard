@@ -34,6 +34,10 @@ type Record struct {
 	EntryPoint string
 	Path       string // without the query string
 	UserAgent  string // the family, never the header value
+	// Country is the client's ISO country code, Private or Unknown, as a
+	// Locator worked it out when the record was read; "" counts as
+	// Unknown. The address it came from is not kept.
+	Country string
 
 	// Historical marks a record the agent read from before the stream
 	// started; it is counted, not left out. The stream does not carry the
@@ -56,13 +60,30 @@ type logRecord struct {
 	EntryPointName         *string    `json:"entryPointName"`
 	RouterName             *string    `json:"routerName"`
 	ServiceName            *string    `json:"serviceName"`
+	ClientHost             *string    `json:"clientHost"`
+	ClientAddr             *string    `json:"clientAddr"`
 	Headers                struct {
 		Request map[string]string `json:"request"`
 	} `json:"headers"`
 }
 
-// ParseRecord reads the fields a summary needs from one agent record.
+// Locator gives the summary key of a record's client address, from
+// Traefik's client host and client address fields: an ISO country code,
+// Private or Unknown (geo.Resolver.CountryKey).
+type Locator interface {
+	CountryKey(clientHost, clientAddr string) string
+}
+
+// ParseRecord reads the fields a summary needs from one agent record,
+// with every country Unknown.
 func ParseRecord(raw json.RawMessage) (Record, error) {
+	return ParseRecordWith(raw, nil)
+}
+
+// ParseRecordWith reads the fields a summary needs from one agent record
+// and, when loc is set, the country of its client address. The address is
+// passed to loc and dropped.
+func ParseRecordWith(raw json.RawMessage, loc Locator) (Record, error) {
 	var in logRecord
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Record{}, err
@@ -95,6 +116,9 @@ func ParseRecord(raw json.RawMessage) (Record, error) {
 	}
 	if ua, ok := userAgentHeader(in.Headers.Request); ok {
 		r.UserAgent = UserAgentFamily(ua)
+	}
+	if loc != nil {
+		r.Country = loc.CountryKey(str(in.ClientHost), str(in.ClientAddr))
 	}
 	return r, nil
 }

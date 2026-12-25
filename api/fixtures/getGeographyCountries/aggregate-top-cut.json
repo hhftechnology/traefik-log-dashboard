@@ -1,0 +1,43 @@
+{
+  "description": "Requests by country with top=1: one country is listed and otherRequests holds the other known countries, so the totals do not change with top.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/countries",
+    "query": {
+      "agentId": [
+        "a1",
+        "a2"
+      ],
+      "from": "2026-01-02T10:00:00.000Z",
+      "to": "2026-01-02T10:05:00.000Z",
+      "top": 1
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "complete": false,
+        "from": "2026-01-02T10:00:00.000Z",
+        "granularity": "minute",
+        "to": "2026-01-02T10:05:00.000Z"
+      },
+      "items": [
+        {
+          "countryCode": "DE",
+          "requests": 6
+        }
+      ],
+      "locations": [],
+      "otherRequests": 6,
+      "totals": {
+        "privateRequests": 6,
+        "requests": 23,
+        "unknownRequests": 5
+      }
+    }
+  }
+}

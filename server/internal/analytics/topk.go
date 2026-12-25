@@ -19,9 +19,14 @@ const MaxKeyLength = 256
 // empty string.
 const NotAvailable = "not_available"
 
-// Unknown is the key of a value that could not be worked out yet, such as
-// the country before a location database is set up.
+// Unknown is the key of a value that could not be worked out, such as the
+// country of an address the location database does not know, or of any
+// request before a database is set up.
 const Unknown = "unknown"
+
+// Private is the country key of requests from private addresses, which
+// have no place (geo.CountryPrivate).
+const Private = "private"
 
 // TopK counts requests per value of one dimension, such as services. It
 // keeps at most DimensionCap entries; requests of other values go to
