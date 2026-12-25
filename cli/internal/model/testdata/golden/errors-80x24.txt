@@ -5,11 +5,11 @@
 Error Logs (5)                                                                  
                                                                                 
                                                                                 
- 12:50:00 500 GET     /api/orders -> 192.0.2.10                                 
-12:51:00 502 POST    /api/payments/checkout/session/very/l... -> 2001:db8::1    
-12:52:00 503 GET     /api/users -> 198.51.100.23                                
-12:53:00 404 GET     /missing -> 203.0.113.7                                    
-??:??:?? 504 -       / -> -                                                     
+ 12:50:00 ERROR   orders-service@docker: 502 Bad Gateway: dial tcp 10.0.0....   
+12:51:00 WARN    payments-service@docker: service has no healthy server         
+12:52:00 INFO    docker: configuration reloaded from the docker provider        
+12:53:00 ERROR   504 Gateway Timeout after 30s while waiting for the back...    
+12:54:00 UNKNOWN unparsed line                                                  
                                                                                 
                                                                                 
                                                                                 

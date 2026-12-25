@@ -46,5 +46,5 @@ func RenderStatusCodes(status2xx, status3xx, status4xx, status5xx int, errorRate
 		errorRateColor.Render(fmt.Sprintf("%.2f%%", errorRate)),
 	)
 
-	return styles.CardStyle.Width(width).Render(content)
+	return styles.CardStyle.Copy().Width(width).Render(content)
 }

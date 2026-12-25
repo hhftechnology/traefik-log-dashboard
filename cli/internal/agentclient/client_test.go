@@ -62,7 +62,7 @@ func TestRevokedTokenStopsPolling(t *testing.T) {
 
 	trace := []string{}
 	for tick := 0; tick <= 10; tick++ {
-		_, err := c.Get(context.Background(), "/api/logs/access", nil)
+		_, err := c.Get(context.Background(), "/api/v1/logs/access", nil)
 		if !errors.Is(err, ErrCredentialRejected) {
 			t.Fatalf("tick %d: error %v, want ErrCredentialRejected", tick, err)
 		}
@@ -92,7 +92,7 @@ func TestRequestDeadline(t *testing.T) {
 	c := testClient(t, agent.URL, func(o *Options) { o.RequestTimeout = timeout })
 
 	start := time.Now()
-	_, err := c.Get(context.Background(), "/api/logs/access", nil)
+	_, err := c.Get(context.Background(), "/api/v1/logs/access", nil)
 	elapsed := time.Since(start)
 	if err == nil {
 		t.Fatal("stalled request returned no error")
@@ -116,7 +116,7 @@ func TestRequestDeadlineCancelledByRoot(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
 	start := time.Now()
-	if _, err := c.Get(ctx, "/api/logs/access", nil); !errors.Is(err, context.Canceled) {
+	if _, err := c.Get(ctx, "/api/v1/logs/access", nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("error %v, want context.Canceled", err)
 	}
 	if elapsed := time.Since(start); elapsed > time.Second {
@@ -146,7 +146,7 @@ func TestRetriesBounded(t *testing.T) {
 				http.Error(w, "synthetic", tc.status)
 			})
 			c := testClient(t, agent.URL, nil)
-			_, err := c.Get(context.Background(), "/api/logs/access", nil)
+			_, err := c.Get(context.Background(), "/api/v1/logs/access", nil)
 			var se *StatusError
 			switch {
 			case tc.status == http.StatusUnauthorized:
@@ -171,7 +171,7 @@ func TestRetriesBounded(t *testing.T) {
 			_, _ = io.WriteString(w, `{"logs":[]}`)
 		})
 		c := testClient(t, agent.URL, nil)
-		body, err := c.Get(context.Background(), "/api/logs/access", nil)
+		body, err := c.Get(context.Background(), "/api/v1/logs/access", nil)
 		if err != nil || string(body) != `{"logs":[]}` || agent.n.Load() != 2 {
 			t.Errorf("body %q, error %v, %d attempts", body, err, agent.n.Load())
 		}
@@ -246,7 +246,7 @@ func TestAgentTokenHeader(t *testing.T) {
 	})
 
 	c := testClient(t, agent.URL, nil)
-	if _, err := c.Get(context.Background(), "/api/logs/access", nil); err != nil {
+	if _, err := c.Get(context.Background(), "/api/v1/logs/access", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got.Get(TokenHeader) != testToken || got.Get("Authorization") != "" {
@@ -254,7 +254,7 @@ func TestAgentTokenHeader(t *testing.T) {
 	}
 
 	c = testClient(t, agent.URL, func(o *Options) { o.ProxyUser, o.ProxyPassword = "proxy-user", "proxy-pass" })
-	if _, err := c.Get(context.Background(), "/api/logs/access", nil); err != nil {
+	if _, err := c.Get(context.Background(), "/api/v1/logs/access", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got.Get(TokenHeader) != testToken {

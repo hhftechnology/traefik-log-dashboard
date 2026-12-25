@@ -63,6 +63,21 @@ func fixtureLogs(t *testing.T, name string) []logs.TraefikLog {
 	return body.Logs
 }
 
+// fixtureErrors decodes the v1 error page fixture into the CLI's records,
+// oldest first, as the agent service returns them.
+func fixtureErrors(t *testing.T) []logs.ErrorRecord {
+	t.Helper()
+	var page logs.PageV1[logs.ErrorRecordV1]
+	if err := json.Unmarshal(readFixture(t, "v1/error-page.json"), &page); err != nil {
+		t.Fatalf("decode v1/error-page.json: %v", err)
+	}
+	out := make([]logs.ErrorRecord, 0, len(page.Items))
+	for i := len(page.Items) - 1; i >= 0; i-- {
+		out = append(out, logs.FromErrorRecord(page.Items[i]))
+	}
+	return out
+}
+
 func fixtureSystem(t *testing.T) *logs.SystemStats {
 	t.Helper()
 	var s logs.SystemStats
@@ -75,10 +90,10 @@ func fixtureSystem(t *testing.T) *logs.SystemStats {
 func newTestAgent(t *testing.T) *testagent.Agent {
 	t.Helper()
 	a := testagent.New(testagent.Fixtures{
-		Access: readFixture(t, "access.json"),
-		Error:  readFixture(t, "error.json"),
-		System: readFixture(t, "system.json"),
-		Status: readFixture(t, "status.json"),
+		Access: readFixture(t, "v1/access-page.json"),
+		Error:  readFixture(t, "v1/error-page.json"),
+		System: readFixture(t, "v1/system.json"),
+		Status: readFixture(t, "v1/status.json"),
 	})
 	t.Cleanup(a.Close)
 	return a
@@ -115,7 +130,7 @@ func loadedModel(t *testing.T, w, h int) Model {
 	m, _ = step(t, m, tea.WindowSizeMsg{Width: w, Height: h})
 	m, _ = step(t, m, dataMsg{
 		accessLogs:  access,
-		errorLogs:   fixtureLogs(t, "error.json"),
+		errorLogs:   fixtureErrors(t),
 		metrics:     logs.CalculateMetrics(access),
 		systemStats: fixtureSystem(t),
 	})
