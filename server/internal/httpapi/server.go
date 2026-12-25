@@ -257,6 +257,9 @@ func NewHandler(o Options) http.Handler {
 		for route, h := range (destinationHandlers{svc: o.Alerts, log: o.Logger}).routes() {
 			direct[route] = h
 		}
+		for route, h := range (historyHandlers{svc: o.Alerts, log: o.Logger}).routes() {
+			direct[route] = h
+		}
 	}
 	if o.Geography != nil {
 		for route, h := range (geographyHandlers{src: o.Geography, log: o.Logger}).routes() {

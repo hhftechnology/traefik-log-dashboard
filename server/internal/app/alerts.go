@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync/atomic"
+	"time"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/alerts"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/analytics"
@@ -50,7 +51,12 @@ func (a *App) StartAlerts(s store.Store, key delivery.Secrets) {
 		Dispatcher: delivery.Outbox{},
 		Logger:     a.log,
 	}
-	a.alerts.svc.Store(&httpapi.AlertsService{Store: s, Scheduler: sched, Channels: channels})
+	rs := a.retentionSettings(s)
+	a.alerts.svc.Store(&httpapi.AlertsService{Store: s, Scheduler: sched, Channels: channels,
+		HistoryRetention: func(ctx context.Context) (time.Duration, error) {
+			r, err := rs.Get(ctx)
+			return r.History(), err
+		}})
 	a.Go(sched.Run)
 	if allowPrivate {
 		a.log.Warn("alert notifications may reach private and local addresses (ALERT_ALLOW_PRIVATE_WEBHOOKS=true)")

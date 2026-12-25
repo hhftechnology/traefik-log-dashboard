@@ -19,15 +19,25 @@
     "status": 200,
     "body": {
       "interval": {
-        "from": "2026-01-02T03:04:05.678Z",
-        "to": "2026-01-02T03:04:05.678Z",
+        "from": "2026-01-02T00:00:00.000Z",
+        "to": "2026-01-02T01:00:00.000Z",
         "complete": true
       },
-      "total": 42,
-      "delivered": 42,
-      "failed": 42,
-      "pending": 42,
-      "skipped": 42
+      "total": 12,
+      "delivered": 8,
+      "failed": 1,
+      "pending": 1,
+      "uncertain": 1,
+      "skipped": 1,
+      "last24h": 30,
+      "deliveries": {
+        "total": 20,
+        "delivered": 15,
+        "failed": 2,
+        "uncertain": 1,
+        "pending": 1,
+        "cancelled": 1
+      }
     }
   }
 }
