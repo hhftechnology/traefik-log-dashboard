@@ -19,6 +19,12 @@ func TestRetentionEnv(t *testing.T) {
 	if err != nil || c.Retention() != (RetentionSettings{Minute: 36 * time.Hour, Day: 400 * 24 * time.Hour}) {
 		t.Fatalf("set = %+v %v", c.Retention(), err)
 	}
+	// The alert history retention stands apart from the levels' order
+	// (T13.4): 1,000 days of alerts beside 100 days of day rows is fine.
+	c, err = Load(env(map[string]string{"DASHBOARD_RETENTION_ALERT_HISTORY": "1000d", "DASHBOARD_RETENTION_DAY": "100d"}))
+	if err != nil || c.Retention().AlertHistory != 1000*24*time.Hour {
+		t.Fatalf("alert history = %+v %v", c.Retention(), err)
+	}
 	for name, vars := range map[string]map[string]string{
 		"not a duration":         {"DASHBOARD_RETENTION_HOUR": "a week"},
 		"minute too short":       {"DASHBOARD_RETENTION_MINUTE": "30m"},
@@ -27,6 +33,8 @@ func TestRetentionEnv(t *testing.T) {
 		"minute over default hr": {"DASHBOARD_RETENTION_MINUTE": "91d"},
 		"hour over day":          {"DASHBOARD_RETENTION_HOUR": "200d", "DASHBOARD_RETENTION_DAY": "100d"},
 		"default hour over day":  {"DASHBOARD_RETENTION_DAY": "30d"},
+		"history too short":      {"DASHBOARD_RETENTION_ALERT_HISTORY": "12h"},
+		"history too long":       {"DASHBOARD_RETENTION_ALERT_HISTORY": "3651d"},
 	} {
 		if _, err := Load(env(vars)); err == nil || !strings.Contains(err.Error(), "DASHBOARD_RETENTION_") {
 			t.Errorf("%s: %v, want an error naming the variable", name, err)

@@ -1,5 +1,5 @@
 {
-  "description": "List alert history: values the server does not know are null, never 0 or empty.",
+  "description": "List alert history: a deleted rule, agent-less entry and deleted destination show as null, never 0 or empty.",
   "request": {
     "method": "GET",
     "path": "/api/v1/alerts/history",
@@ -27,7 +27,24 @@
           "agentId": null,
           "triggeredAt": "2026-01-02T03:04:05.678Z",
           "message": "Synthetic message.",
-          "deliveryStatus": "pending"
+          "deliveryStatus": "skipped",
+          "triggerType": "threshold",
+          "windowStart": "2026-01-02T02:59:00.000Z",
+          "windowEnd": "2026-01-02T03:04:00.000Z",
+          "complete": true,
+          "deliveries": [
+            {
+              "id": "dlv_02",
+              "destinationId": "dst_09",
+              "destinationName": null,
+              "destinationType": null,
+              "target": null,
+              "status": "cancelled",
+              "attempts": 0,
+              "lastErrorClass": "cancelled",
+              "updatedAt": "2026-01-02T03:05:05.678Z"
+            }
+          ]
         }
       ],
       "nextCursor": null
