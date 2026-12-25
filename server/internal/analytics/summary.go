@@ -107,9 +107,14 @@ func (s *Summary) Add(r Record) {
 		ua = NotAvailable
 	}
 	s.UserAgents.Add(keyOf(ua), 1)
-	// Locations are filled in by the geography packet; until then every
-	// request counts under Unknown.
-	s.Countries.Add(Unknown, 1)
+	// Countries hold a code, Private or Unknown, never an address.
+	// Summaries written before countries were looked up hold Unknown only;
+	// they are never rewritten.
+	country := r.Country
+	if country == "" {
+		country = Unknown
+	}
+	s.Countries.Add(keyOf(country), 1)
 }
 
 // formatKey bounds the format names to the ones the agent sends.

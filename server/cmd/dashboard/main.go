@@ -146,7 +146,7 @@ func run() int {
 		// or without a browser open.
 		// Summaries are written in each batch's transaction, and so is the
 		// opt-in raw archive, after them.
-		sinks := []ingest.Sink{app.SummarySink(s)}
+		sinks := []ingest.Sink{a.SummarySink(s)}
 		if archived, err := a.StartArchive(ctx, s, st.Dir); err != nil {
 			// Without the archive, analytics and live viewing go on; its
 			// operations answer 503.

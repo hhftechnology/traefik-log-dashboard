@@ -1,0 +1,26 @@
+{
+  "description": "Requests by country naming an agent the caller may not see next to one they may: the whole request is refused and no count is shown.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/countries",
+    "query": {
+      "agentId": [
+        "a1",
+        "a2"
+      ],
+      "from": "2026-01-02T10:00:00.000Z",
+      "to": "2026-01-02T10:05:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You don't have access to this agent.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}
