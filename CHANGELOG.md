@@ -183,6 +183,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Removed
 
+- **Agent runtime databases in the repository**: `agent/data/agents.db` and `agent/data/historical.db`, with their `-wal` and `-shm` files, are no longer tracked (decision B6). They were left over from a local run, nothing in the repository reads them, `.gitignore` already ignored them, and the path guard refused them in a full-tree check. They stay in the history; nothing was rewritten.
 - **Agent notification relay (`/api/notify`)**: The agent no longer serves `/api/notify`, which forwarded a caller's message to any Discord or Telegram URL it was given (decision B3). The dashboard server sends notifications itself; the web app's in-browser alert notifications, the only caller, are replaced in a later change. A direct user of the route gets 404.
 - **Agent route aliases `/stream` and `/resources`**: The agent no longer serves v3's aliases of `/api/logs/stream` and `/api/system/resources`; nothing called them. The canonical routes stay until the v3 dashboard is retired.
 - **README image size commits**: The build no longer commits image sizes to the README on `main` (the `readme-image-sizes` job). It pushed to `main` as a bot with a message outside the commit format, which branch rules will refuse; the size markers in the README stay until the README is rewritten.
