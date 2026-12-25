@@ -295,6 +295,13 @@ jobs:
             echo "No testauth files in this module."
           fi
 
+      # The CLI's integration tests build the agent from this checkout and
+      # poll it as the CLI does: no checkpoint moves, no record counted
+      # twice (T15.3).
+      - name: Run the CLI integration tests against a candidate agent
+        if: matrix.module == 'cli'
+        run: go test -race -count=1 -tags integration ./...
+
       - name: Stop the PostgreSQL servers
         if: always() && matrix.module == 'server'
         working-directory: .
