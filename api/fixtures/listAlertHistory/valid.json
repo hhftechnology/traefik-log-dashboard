@@ -10,7 +10,9 @@
         "agt_02"
       ],
       "from": "2026-01-02T00:00:00.000Z",
-      "to": "2026-01-02T01:00:00.000Z"
+      "to": "2026-01-02T01:00:00.000Z",
+      "status": "failed",
+      "destinationType": "discord"
     },
     "headers": {
       "Cookie": "tld_session=synthetic-session-0001"
@@ -26,8 +28,25 @@
           "ruleName": "High error rate",
           "agentId": "agt_01",
           "triggeredAt": "2026-01-02T03:04:05.678Z",
-          "message": "Synthetic message.",
-          "deliveryStatus": "pending"
+          "message": "error_rate 20.00% (threshold 5.00%); request_count 30000",
+          "deliveryStatus": "failed",
+          "triggerType": "threshold",
+          "windowStart": "2026-01-02T02:59:00.000Z",
+          "windowEnd": "2026-01-02T03:04:00.000Z",
+          "complete": true,
+          "deliveries": [
+            {
+              "id": "dlv_01",
+              "destinationId": "dst_01",
+              "destinationName": "Ops Discord",
+              "destinationType": "discord",
+              "target": "https://discord.com/…/****",
+              "status": "failed",
+              "attempts": 8,
+              "lastErrorClass": "5xx",
+              "updatedAt": "2026-01-02T03:20:05.678Z"
+            }
+          ]
         }
       ],
       "nextCursor": "c2VxPTEwNTA"
