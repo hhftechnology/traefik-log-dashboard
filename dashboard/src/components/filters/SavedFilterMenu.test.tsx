@@ -55,8 +55,8 @@ describe('SavedFilterMenu', () => {
     const { screen, store } = await open();
     await saveAs(screen, 'Errors only');
     const list = screen.getByRole('list', { name: 'Your saved filters' });
-    await expect.element(list).toHaveTextContent(/Errors only/);
-    await expect.element(list).toHaveTextContent(/2 filters/);
+    await expect.element(list).toMatchTextContent('Errors only');
+    await expect.element(list).toMatchTextContent('2 filters');
     expect(store.list('user-a')[0]).toMatchObject(current);
   });
 

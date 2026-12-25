@@ -31,9 +31,9 @@ describe('FilterChips', () => {
       <FilterChips conditions={[slow, off]} hiddenServices={['probe@docker']} onRemoveCondition={vi.fn()} />,
     );
     const list = screen.getByRole('list', { name: 'Filters on' });
-    await expect.element(list).toHaveTextContent(/Hide: Response time more than 500 ms/);
-    await expect.element(list).toHaveTextContent(/Hidden service: probe@docker/);
-    await expect.element(list).not.toHaveTextContent(/900/);
+    await expect.element(list).toMatchTextContent('Hide: Response time more than 500 ms');
+    await expect.element(list).toMatchTextContent('Hidden service: probe@docker');
+    await expect.element(list).not.toMatchTextContent('900');
   });
 
   it('removes a filter from the keyboard', async () => {
