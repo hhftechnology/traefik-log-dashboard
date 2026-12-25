@@ -14,6 +14,7 @@ import (
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/analytics"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/apitime"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/geo"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -24,6 +25,7 @@ const (
 	overviewRoute       = http.MethodGet + " " + BaseURL + "/overview"
 	trafficMetricsRoute = http.MethodGet + " " + BaseURL + "/metrics/traffic"
 	clientMetricsRoute  = http.MethodGet + " " + BaseURL + "/metrics/clients"
+	geographyCountries  = http.MethodGet + " " + BaseURL + "/geography/countries"
 )
 
 // MetricsSource answers summary reads.
@@ -45,11 +47,11 @@ const defaultInterval = time.Hour
 // maxInterval bounds one request's interval.
 const maxInterval = 400 * 24 * time.Hour
 
-// metricsHandlers serves the overview, traffic and client metrics from
-// stored summaries. Each request authorizes every agent it names, or
-// every agent the caller may see, with AllowedAgents before anything is
-// read. The embedded interface is nil: only the three methods below are
-// routed to it.
+// metricsHandlers serves the overview, traffic and client metrics and
+// requests by country from stored summaries. Each request authorizes
+// every agent it names, or every agent the caller may see, with
+// AllowedAgents before anything is read. The embedded interface is nil:
+// only the four methods below are routed to it.
 type metricsHandlers struct {
 	gen.ServerInterface
 	src MetricsProvider
@@ -63,10 +65,11 @@ func (h metricsHandlers) routes() map[string]http.HandlerFunc {
 		overviewRoute:       wrapper.GetOverview,
 		trafficMetricsRoute: wrapper.GetTrafficMetrics,
 		clientMetricsRoute:  wrapper.GetClientMetrics,
+		geographyCountries:  wrapper.GetGeographyCountries,
 	}
 }
 
-// metricsRequest is what the three operations share.
+// metricsRequest is what the four operations share.
 type metricsRequest struct {
 	src    MetricsSource
 	agents []store.Agent // the selected agents that are registered
@@ -76,9 +79,14 @@ type metricsRequest struct {
 var agentIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 // prepare checks the parameters, authorizes the agents with AllowedAgents
-// and returns the query. It answers the request itself and returns false
-// when it can't go on.
+// for the metrics permission and returns the query. It answers the
+// request itself and returns false when it can't go on.
 func (h metricsHandlers) prepare(w http.ResponseWriter, r *http.Request, ids *gen.AgentIdsQuery, from, to *gen.Timestamp, bucketMs *int) (metricsRequest, bool) {
+	return h.prepareFor(w, r, policy.MetricsRead, ids, from, to, bucketMs)
+}
+
+// prepareFor is prepare for the operation's permission perm.
+func (h metricsHandlers) prepareFor(w http.ResponseWriter, r *http.Request, perm string, ids *gen.AgentIdsQuery, from, to *gen.Timestamp, bucketMs *int) (metricsRequest, bool) {
 	src := h.src()
 	if src == nil {
 		writeUnavailable(w, r, h.log, errors.New("summaries are not ready"))
@@ -136,9 +144,9 @@ func (h metricsHandlers) prepare(w http.ResponseWriter, r *http.Request, ids *ge
 	// Combined reads only ever see what the policy allows: a named agent
 	// the caller may not see refuses the whole request, and a caller who
 	// sees no agent gets 403, never an empty success.
-	allowed, err := policy.AllowedAgents(sub, policy.MetricsRead, requested, knownIDs)
+	allowed, err := policy.AllowedAgents(sub, perm, requested, knownIDs)
 	if err != nil {
-		writeForbidden(w, r, sub, policy.MetricsRead)
+		writeForbidden(w, r, sub, perm)
 		return metricsRequest{}, false
 	}
 	req := metricsRequest{src: src, query: analytics.Query{AgentIDs: allowed, From: start, To: end, Bucket: width}}
@@ -299,6 +307,59 @@ func (h metricsHandlers) GetClientMetrics(w http.ResponseWriter, r *http.Request
 	out.Top.ClientIps = topList(t, &analytics.TopK{}, top)
 	out.Top.UserAgents = topList(t, dimOf(t, func(s *analytics.Summary) *analytics.TopK { return &s.UserAgents }), top)
 	out.Top.Countries = topList(t, dimOf(t, func(s *analytics.Summary) *analytics.TopK { return &s.Countries }), top)
+	writeJSON(w, http.StatusOK, out)
+}
+
+// countryItem and placeItem have the fields and tags of
+// gen.GeographyCountries' items and locations.
+type countryItem = struct {
+	CountryCode gen.CountryCode `json:"countryCode"`
+	Requests    int64           `json:"requests"`
+}
+
+type placeItem = struct {
+	City        nullable.Nullable[string] `json:"city"`
+	CountryCode gen.CountryCode           `json:"countryCode"`
+	Latitude    float32                   `json:"latitude"`
+	Longitude   float32                   `json:"longitude"`
+	Requests    int64                     `json:"requests"`
+}
+
+// GetGeographyCountries serves GET /geography/countries from the country
+// dimension of the stored summaries, which the server works out at
+// ingestion (package geo), so the web app, the mobile app and alerts read
+// one set of totals and no client looks addresses up to count them.
+// Countries, private and unknown requests and otherRequests add up to the
+// total whatever top is (#188); an interval with missing input is not
+// complete, and with no input at all its totals are null, never 0.
+// Summaries keep countries, not places, so locations is always empty: no
+// coordinates are made up.
+func (h metricsHandlers) GetGeographyCountries(w http.ResponseWriter, r *http.Request, p gen.GetGeographyCountriesParams) {
+	top, ok := topParam(w, r, p.Top)
+	if !ok {
+		return
+	}
+	req, ok := h.prepareFor(w, r, policy.GeographyRead, p.AgentId, p.From, p.To, nil)
+	if !ok {
+		return
+	}
+	res, ok := h.run(w, r, req)
+	if !ok {
+		return
+	}
+	out := gen.GeographyCountries{Interval: interval(res), Items: []countryItem{}, Locations: []placeItem{}}
+	out.Totals.Requests, out.Totals.UnknownRequests, out.Totals.PrivateRequests = nullNull[int64](), nullNull[int64](), nullNull[int64]()
+	out.OtherRequests = nullNull[int64]()
+	if t := res.Total; t != nil {
+		c := geo.AggregateCountries(t.Requests, t.Countries.Items, t.Countries.Other, top)
+		out.Totals.Requests = nullable.NewNullableWithValue(c.Requests)
+		out.Totals.UnknownRequests = nullable.NewNullableWithValue(c.Unknown)
+		out.Totals.PrivateRequests = nullable.NewNullableWithValue(c.Private)
+		out.OtherRequests = nullable.NewNullableWithValue(c.Other)
+		for _, it := range c.Items {
+			out.Items = append(out.Items, countryItem{CountryCode: it.Code, Requests: it.Requests})
+		}
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
