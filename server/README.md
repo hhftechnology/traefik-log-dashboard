@@ -68,6 +68,7 @@ warning.
 | `GET` and `PATCH /api/v1/settings/archive`, `DELETE /api/v1/settings/archive/records?confirm=purge` | the raw archive's settings, state and purge, administrators only; see "Raw archive" |
 | `GET` and `POST /api/v1/alerts/rules`, `GET`, `PATCH` and `DELETE /api/v1/alerts/rules/{ruleId}`, `POST /api/v1/alerts/rules/{ruleId}/test`, `POST /api/v1/alerts/runs`, `GET /api/v1/alerts/runs/{runId}` | alert rules, a rule's test and manual runs; see "Alerts" |
 | `GET` and `POST /api/v1/notifications/destinations`, `GET`, `PATCH` and `DELETE /api/v1/notifications/destinations/{destinationId}`, `POST /api/v1/notifications/destinations/test`, `POST /api/v1/notifications/destinations/{destinationId}/test` | Discord, Telegram and webhook destinations with write-only secrets, and test messages; see "Destinations" |
+| `GET /api/v1/alerts/history`, `GET /api/v1/alerts/history/stats` | triggered alerts with their deliveries, and their counts, for the agents the caller may see; see "Alert history" |
 | `GET /api/v1/geography/status`, `POST /api/v1/geography/lookup` | the GeoIP database's state, and locations for up to 100 addresses; see "GeoIP" |
 | `GET /api/v1/audit-events` | the audit log, administrators only; see "Audit log" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
@@ -127,6 +128,7 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_RETENTION_MINUTE` | none | unset (`7d`) | `1h` to `90d`, as whole days (`7d`) or a Go duration (`36h`); fixes how long minute summaries are kept |
 | `DASHBOARD_RETENTION_HOUR` | none | unset (`90d`) | `1d` to `730d`; hour summaries |
 | `DASHBOARD_RETENTION_DAY` | none | unset (`365d`) | `1d` to `3650d`; day summaries |
+| `DASHBOARD_RETENTION_ALERT_HISTORY` | none | unset (`90d`) | `1d` to `3650d`; fixes how long triggered alerts and their deliveries are kept; see "Alert history" |
 | `DASHBOARD_ARCHIVE_ENABLED` | none | unset (off) | `true` or `false`; fixes whether the raw archive records requests |
 | `DASHBOARD_ARCHIVE_MAX_AGE` | none | unset (`3d`) | `1h` to `7d`; fixes how long archived requests are kept |
 | `DASHBOARD_ARCHIVE_MAX_BYTES` | none | unset (`1GiB`) | `16MiB` to `1TiB` (bytes, or with `KiB`, `MiB`, `GiB` or `TiB`); fixes the archive's byte budget |
@@ -727,6 +729,46 @@ notification reaches a destination at most once:
 Every attempt is kept with its outcome, a status class and an error with
 URLs and tokens removed; no destination URL, token or payload is kept with
 an attempt or logged.
+
+### Alert history
+
+`GET /api/v1/alerts/history` lists triggered alerts, newest first, read
+from the alerts and their outbox items, and `GET
+/api/v1/alerts/history/stats` counts them. Both need `alerts:read`
+(viewers, operators and administrators, and API tokens holding it, as
+mobile clients do) and cover only the agents the caller may see: naming an
+agent the caller may not see answers 403, and so does a caller who sees no
+agent.
+
+- A page holds 50 alerts by default and at most 500 (v3's cap), with a
+  cursor for the next one; a cursor only works with the filters it was
+  issued for. Filters: `agentId` (repeatable), `ruleId` (a deleted rule's
+  ID still works), `destinationType`, `status` and `from`/`to`. Without
+  `from` the list reaches back to the oldest alert kept.
+- Each alert has its rule's name at the time (kept after the rule is
+  deleted), agent, trigger type, window, a one-line summary of what was
+  measured, and its deliveries: destination name, type and redacted
+  target, status (`pending`, `retrying`, `delivered`, `failed`,
+  `uncertain` or `cancelled`), attempts and the class of the last failure
+  (such as `5xx`, `timeout` or `expired`). No destination URL, token,
+  notification body or error text is returned.
+- An alert's `deliveryStatus` sums up its deliveries: `pending` while any
+  waits or retries, then `uncertain`, then `failed` when any failed for
+  good, `delivered` when the rest arrived, and `skipped` when it had no
+  delivery (no enabled destination, or all cancelled).
+- The statistics give v3's `total`, `failed` and `last24h` (alerts in the
+  24 hours before `to`), with `delivered` in place of v3's `success`, plus
+  `pending`, `uncertain` and `skipped`; they add up to `total`. Without
+  `from` they cover the whole history kept. `deliveries` counts one row per
+  alert and destination, as v3's history did.
+
+Alert history is kept for 90 days by default
+(`alertHistoryRetentionMs` in `GET` and `PATCH /api/v1/settings/retention`,
+1 to 3,650 days, or `DASHBOARD_RETENTION_ALERT_HISTORY`, which fixes it).
+The summary pruner deletes older alerts every 10 minutes, 500 at a time,
+with their deliveries and attempts; an alert with a delivery still
+waiting, retrying or being sent is kept until it ends. v3 never pruned its
+history.
 
 ### Destinations
 
