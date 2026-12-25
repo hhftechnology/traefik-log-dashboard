@@ -244,6 +244,13 @@ func testDestinations(t *testing.T, s store.Store) {
 		t.Fatalf("sealed destination = %+v", g)
 	}
 	must(d.Create(ctx, store.DestinationInput{Name: "plain", Type: store.DestinationWebhook, URL: "https://h/1", Enabled: true}))(t)
+	// Slack and Apprise destinations are kept like a webhook's.
+	for _, typ := range []string{store.DestinationSlack, store.DestinationApprise} {
+		if got := must(d.Create(ctx, store.DestinationInput{Name: typ, Type: typ, URL: "https://h/" + typ, Enabled: true,
+			Target: "https://h/…/****"}))(t); got.Type != typ || got.Target != "https://h/…/****" {
+			t.Fatalf("%s destination = %+v", typ, got)
+		}
+	}
 	tg.SecretKeyID, tg.ChatID = "k1-bbbb", "@room"
 	if u := must(d.Update(ctx, g.ID, tg))(t); u.SecretKeyID != "k1-bbbb" || u.ChatID != "@room" {
 		t.Fatalf("updated sealed destination = %+v", u)
