@@ -1,0 +1,332 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1130" viewBox="0 0 1040 1130" role="img" aria-labelledby="title">
+<title id="title">Terminal dashboard showing request, status code and route cards with synthetic data</title>
+<rect width="1040" height="1130" rx="8" fill="#1a1b26"/>
+<rect x="16" y="16" width="1008" height="18" fill="#262626"/>
+<rect x="16" y="34" width="16.8" height="18" fill="#262626"/>
+<rect x="32.8" y="34" width="218.4" height="18" fill="#262626"/>
+<rect x="1007.2" y="34" width="16.8" height="18" fill="#262626"/>
+<rect x="16" y="52" width="1008" height="18" fill="#262626"/>
+<rect x="16" y="70" width="1008" height="18" fill="#262626"/>
+<rect x="713.2" y="178" width="8.4" height="18" fill="#10b981"/>
+<rect x="721.6" y="178" width="25.2" height="18" fill="#10b981"/>
+<rect x="746.8" y="178" width="8.4" height="18" fill="#10b981"/>
+<rect x="713.2" y="196" width="8.4" height="18" fill="#3b82f6"/>
+<rect x="721.6" y="196" width="25.2" height="18" fill="#3b82f6"/>
+<rect x="746.8" y="196" width="8.4" height="18" fill="#3b82f6"/>
+<rect x="713.2" y="214" width="8.4" height="18" fill="#f59e0b"/>
+<rect x="721.6" y="214" width="25.2" height="18" fill="#f59e0b"/>
+<rect x="746.8" y="214" width="8.4" height="18" fill="#f59e0b"/>
+<rect x="713.2" y="232" width="8.4" height="18" fill="#ef4444"/>
+<rect x="721.6" y="232" width="25.2" height="18" fill="#ef4444"/>
+<rect x="746.8" y="232" width="8.4" height="18" fill="#ef4444"/>
+<rect x="58" y="448" width="235.2" height="18" fill="#3b82f6"/>
+<rect x="58" y="502" width="218.4" height="18" fill="#3b82f6"/>
+<rect x="58" y="556" width="201.6" height="18" fill="#3b82f6"/>
+<rect x="58" y="610" width="184.8" height="18" fill="#3b82f6"/>
+<rect x="58" y="664" width="168" height="18" fill="#3b82f6"/>
+<rect x="58" y="718" width="151.2" height="18" fill="#3b82f6"/>
+<rect x="58" y="772" width="134.4" height="18" fill="#3b82f6"/>
+<rect x="58" y="826" width="117.6" height="18" fill="#3b82f6"/>
+<rect x="377.2" y="1024" width="151.2" height="18" fill="#3b82f6"/>
+<rect x="713.2" y="1024" width="201.6" height="18" fill="#3b82f6"/>
+<rect x="16" y="1096" width="16.8" height="18" fill="#262626"/>
+<rect x="32.8" y="1096" width="655.2" height="18" fill="#262626"/>
+<rect x="688" y="1096" width="336" height="18" fill="#262626"/>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" xml:space="preserve">
+<text x="41.2" y="48" textLength="210" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">Traefik Log Dashboard CLI</text>
+<text x="268" y="48" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#10b981" font-weight="bold">Connected</text>
+<text x="822.4" y="48" textLength="184.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">Last updated: 12:55:00</text>
+<path d="M24.4 97A4.2 4.2 0 0 0 20.2 101.2V106" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M24.4 97H326.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M326.8 97A4.2 4.2 0 0 1 331 101.2V106" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M360.4 97A4.2 4.2 0 0 0 356.2 101.2V106" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M360.4 97H662.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M662.8 97A4.2 4.2 0 0 1 667 101.2V106" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M696.4 97A4.2 4.2 0 0 0 692.2 101.2V106" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M696.4 97H998.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M998.8 97A4.2 4.2 0 0 1 1003 101.2V106" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 106V124" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M331 106V124" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 106V124" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M667 106V124" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 106V124" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 106V124" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 124V142" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="41.2" y="138" textLength="142.8" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">📊 Total Requests</text>
+<path d="M331 124V142" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 124V142" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="377.2" y="138" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">⚡ Response Time</text>
+<path d="M667 124V142" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 124V142" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="713.2" y="138" textLength="126" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">📈 Status Codes</text>
+<path d="M1003 124V142" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 142V160" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M331 142V160" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 142V160" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M667 142V160" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 142V160" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 142V160" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 160V178" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M331 160V178" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 160V178" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M667 160V178" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 160V178" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 160V178" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 178V196" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="41.2" y="192" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#f9fafb" font-weight="bold">102</text>
+<text x="74.8" y="192" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">requests</text>
+<path d="M331 178V196" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 178V196" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="377.2" y="192" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#f9fafb" font-weight="bold">306 ms</text>
+<path d="M667 178V196" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 178V196" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="721.6" y="192" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ffffff" font-weight="bold">2xx</text>
+<text x="763.6" y="192" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">60 (58.8%)</text>
+<path d="M1003 178V196" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 196V214" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="41.2" y="210" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#6b7180">0.03 req/s</text>
+<path d="M331 196V214" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 196V214" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="377.2" y="210" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">P95: 1800 ms</text>
+<path d="M667 196V214" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 196V214" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="721.6" y="210" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ffffff" font-weight="bold">3xx</text>
+<text x="763.6" y="210" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">9 (8.8%)</text>
+<path d="M1003 196V214" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 214V232" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M331 214V232" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 214V232" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="377.2" y="228" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">P99: 1800 ms</text>
+<path d="M667 214V232" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 214V232" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="721.6" y="228" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ffffff" font-weight="bold">4xx</text>
+<text x="763.6" y="228" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">17 (16.7%)</text>
+<path d="M1003 214V232" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 232V236.8A4.2 4.2 0 0 0 24.4 241" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M24.4 241H326.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M331 232V236.8A4.2 4.2 0 0 1 326.8 241" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 232V250" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M667 232V250" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 232V250" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="721.6" y="246" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ffffff" font-weight="bold">5xx</text>
+<text x="763.6" y="246" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">16 (15.7%)</text>
+<path d="M1003 232V250" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 250V254.8A4.2 4.2 0 0 0 360.4 259" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M360.4 259H662.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M667 250V254.8A4.2 4.2 0 0 1 662.8 259" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 250V268" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 250V268" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 268V286" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="713.2" y="282" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#6b7180">Error Rate:</text>
+<text x="814" y="282" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#ef4444" font-weight="bold">32.35%</text>
+<path d="M1003 268V286" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 286V304" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 286V304" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 304V308.8A4.2 4.2 0 0 0 696.4 313" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M696.4 313H998.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 304V308.8A4.2 4.2 0 0 1 998.8 313" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M24.4 349A4.2 4.2 0 0 0 20.2 353.2V358" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M24.4 349H511.6" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M511.6 349A4.2 4.2 0 0 1 515.8 353.2V358" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="536.8" y="354" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">⚙  Backends/Services</text>
+<path d="M20.2 358V376" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 358V376" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 376V394" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="41.2" y="390" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">🔀 Top Routes</text>
+<path d="M515.8 376V394" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="536.8" y="390" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">Service</text>
+<text x="763.6" y="390" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">Metrics</text>
+<path d="M20.2 394V412" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 394V412" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M536.8 403H973.6" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 412V430" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 412V430" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="545.2" y="426" textLength="386.4" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">backend-service            Req: 27  Avg: 394ms</text>
+<path d="M20.2 430V448" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="49.6" y="444" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">1.</text>
+<text x="74.8" y="444" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/users</text>
+<path d="M515.8 430V448" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="772" y="444" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 47.7%</text>
+<path d="M20.2 448V466" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="58" y="450" width="235.2" height="14" fill="#f9fafb"/>
+<text x="310" y="462" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">14 req  382 ms</text>
+<path d="M515.8 448V466" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="772" y="450" width="193.2" height="14" fill="#ef4444"/>
+<path d="M20.2 466V484" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 466V484" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="545.2" y="480" textLength="386.4" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">api-service                Req: 24  Avg: 304ms</text>
+<path d="M20.2 484V502" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="49.6" y="498" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">2.</text>
+<text x="74.8" y="498" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/orders</text>
+<path d="M515.8 484V502" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="772" y="498" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 58.9%</text>
+<path d="M20.2 502V520" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="58" y="504" width="218.4" height="14" fill="#f9fafb"/>
+<rect x="276.4" y="504" width="16.8" height="14" fill="#6b7180" opacity="0.25"/>
+<text x="310" y="516" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">13 req  280 ms</text>
+<path d="M515.8 502V520" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="772" y="504" width="168" height="14" fill="#ef4444"/>
+<rect x="940" y="504" width="25.2" height="14" fill="#ef4444" opacity="0.25"/>
+<path d="M20.2 520V538" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 520V538" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="545.2" y="534" textLength="386.4" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">auth-service               Req: 19  Avg: 259ms</text>
+<path d="M20.2 538V556" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="49.6" y="552" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">3.</text>
+<text x="74.8" y="552" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/products</text>
+<path d="M515.8 538V556" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="772" y="552" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 68.8%</text>
+<path d="M20.2 556V574" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="58" y="558" width="201.6" height="14" fill="#f9fafb"/>
+<rect x="259.6" y="558" width="33.6" height="14" fill="#6b7180" opacity="0.25"/>
+<text x="310" y="570" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">12 req  295 ms</text>
+<path d="M515.8 556V574" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="772" y="558" width="134.4" height="14" fill="#ef4444"/>
+<rect x="906.4" y="558" width="58.8" height="14" fill="#ef4444" opacity="0.25"/>
+<path d="M20.2 574V592" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 574V592" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="545.2" y="588" textLength="386.4" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">payment-service            Req: 17  Avg: 375ms</text>
+<path d="M20.2 592V610" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="49.6" y="606" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">4.</text>
+<text x="74.8" y="606" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/health</text>
+<path d="M515.8 592V610" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="772" y="606" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 61.8%</text>
+<path d="M20.2 610V628" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="58" y="612" width="184.8" height="14" fill="#f9fafb"/>
+<rect x="242.8" y="612" width="50.4" height="14" fill="#6b7180" opacity="0.25"/>
+<text x="310" y="624" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">11 req  313 ms</text>
+<path d="M515.8 610V628" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="772" y="612" width="117.6" height="14" fill="#ef4444"/>
+<rect x="889.6" y="612" width="75.6" height="14" fill="#ef4444" opacity="0.25"/>
+<path d="M20.2 628V646" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 628V646" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="545.2" y="642" textLength="386.4" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">static-service             Req: 15  Avg: 134ms</text>
+<path d="M20.2 646V664" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="49.6" y="660" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">5.</text>
+<text x="74.8" y="660" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/settings</text>
+<path d="M515.8 646V664" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="772" y="660" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 58.1%</text>
+<path d="M20.2 664V682" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="58" y="666" width="168" height="14" fill="#f9fafb"/>
+<rect x="226" y="666" width="67.2" height="14" fill="#6b7180" opacity="0.25"/>
+<text x="310" y="678" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">10 req  173 ms</text>
+<path d="M515.8 664V682" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="772" y="666" width="100.8" height="14" fill="#ef4444"/>
+<rect x="872.8" y="666" width="92.4" height="14" fill="#ef4444" opacity="0.25"/>
+<path d="M20.2 682V700" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 682V700" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 700V718" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="49.6" y="714" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">6.</text>
+<text x="74.8" y="714" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/sessions</text>
+<path d="M515.8 700V718" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 718V736" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="58" y="720" width="151.2" height="14" fill="#f9fafb"/>
+<rect x="209.2" y="720" width="84" height="14" fill="#6b7180" opacity="0.25"/>
+<text x="310" y="732" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">9 req  341 ms</text>
+<path d="M515.8 718V736" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 736V754" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 736V754" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 754V772" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="49.6" y="768" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">7.</text>
+<text x="74.8" y="768" textLength="277.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/reports/monthly/summary/w...</text>
+<path d="M515.8 754V772" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 772V790" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="58" y="774" width="134.4" height="14" fill="#f9fafb"/>
+<rect x="192.4" y="774" width="100.8" height="14" fill="#6b7180" opacity="0.25"/>
+<text x="310" y="786" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">8 req  329 ms</text>
+<path d="M515.8 772V790" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 790V808" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 790V808" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 808V826" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="49.6" y="822" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">8.</text>
+<text x="74.8" y="822" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/profile</text>
+<path d="M515.8 808V826" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 826V844" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="58" y="828" width="117.6" height="14" fill="#f9fafb"/>
+<rect x="175.6" y="828" width="117.6" height="14" fill="#6b7180" opacity="0.25"/>
+<text x="310" y="840" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">7 req  198 ms</text>
+<path d="M515.8 826V844" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 844V862" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 844V862" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 862V866.8A4.2 4.2 0 0 0 24.4 871" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M24.4 871H511.6" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M515.8 862V866.8A4.2 4.2 0 0 1 511.6 871" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M24.4 907A4.2 4.2 0 0 0 20.2 911.2V916" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M24.4 907H326.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M326.8 907A4.2 4.2 0 0 1 331 911.2V916" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M360.4 907A4.2 4.2 0 0 0 356.2 911.2V916" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M360.4 907H662.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M662.8 907A4.2 4.2 0 0 1 667 911.2V916" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M696.4 907A4.2 4.2 0 0 0 692.2 911.2V916" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M696.4 907H998.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M998.8 907A4.2 4.2 0 0 1 1003 911.2V916" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 916V934" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M331 916V934" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 916V934" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M667 916V934" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 916V934" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 916V934" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 934V952" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="41.2" y="948" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">CPU Usage</text>
+<path d="M331 934V952" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 934V952" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="377.2" y="948" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">Memory</text>
+<path d="M667 934V952" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 934V952" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="713.2" y="948" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#3b82f6" font-weight="bold">Disk</text>
+<path d="M1003 934V952" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 952V970" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M331 952V970" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 952V970" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M667 952V970" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 952V970" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 952V970" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 970V988" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M331 970V988" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 970V988" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M667 970V988" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 970V988" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 970V988" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 988V1006" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="41.2" y="1002" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#f9fafb" font-weight="bold">37.5%</text>
+<path d="M331 988V1006" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 988V1006" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="377.2" y="1002" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#f9fafb" font-weight="bold">62.5%</text>
+<path d="M667 988V1006" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 988V1006" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="713.2" y="1002" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#f9fafb" font-weight="bold">80.0%</text>
+<path d="M1003 988V1006" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 1006V1024" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="41.2" y="1020" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">4 cores</text>
+<path d="M331 1006V1024" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 1006V1024" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="377.2" y="1020" textLength="126" lengthAdjust="spacingAndGlyphs" fill="#6b7180">5.0 GB / 8.0 GB</text>
+<path d="M667 1006V1024" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 1006V1024" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="713.2" y="1020" textLength="151.2" lengthAdjust="spacingAndGlyphs" fill="#6b7180">80.0 GB / 100.0 GB</text>
+<path d="M1003 1006V1024" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 1024V1042" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M331 1024V1042" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 1024V1042" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="377.2" y="1026" width="151.2" height="14" fill="#c0caf5"/>
+<rect x="528.4" y="1026" width="100.8" height="14" fill="#6b7180" opacity="0.25"/>
+<path d="M667 1024V1042" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 1024V1042" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<rect x="713.2" y="1026" width="201.6" height="14" fill="#c0caf5"/>
+<rect x="914.8" y="1026" width="50.4" height="14" fill="#6b7180" opacity="0.25"/>
+<path d="M1003 1024V1042" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M20.2 1042V1046.8A4.2 4.2 0 0 0 24.4 1051" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M24.4 1051H326.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M331 1042V1046.8A4.2 4.2 0 0 1 326.8 1051" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 1042V1060" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M667 1042V1060" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 1042V1060" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 1042V1060" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M356.2 1060V1064.8A4.2 4.2 0 0 0 360.4 1069" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M360.4 1069H662.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M667 1060V1064.8A4.2 4.2 0 0 1 662.8 1069" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M692.2 1060V1064.8A4.2 4.2 0 0 0 696.4 1069" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M696.4 1069H998.8" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<path d="M1003 1060V1064.8A4.2 4.2 0 0 1 998.8 1069" stroke="#6b7180" stroke-width="1.2" fill="none"/>
+<text x="32.8" y="1110" textLength="655.2" lengthAdjust="spacingAndGlyphs" fill="#767676">1: Dashboard • 2: Access Logs • 3: Error Logs • r: Refresh • d: Demo • q: Quit</text>
+</g>
+</svg>

@@ -1,175 +1,142 @@
 # Traefik Log Dashboard CLI (Experimental)
 
-A beautiful terminal-based dashboard for analyzing Traefik access logs in real-time. Built with [Bubble Tea](https://github.com/charmbracelet/bubbletea) for an interactive TUI experience.
+A terminal dashboard for Traefik access logs, built with [Bubble Tea](https://github.com/charmbracelet/bubbletea). It reads logs from a Traefik Log Dashboard agent, from a log file, or from built-in demo data.
 
-![Traefik Log CLI Dashboard](https://via.placeholder.com/800x400/1a1b26/a9b1d6?text=Traefik+Log+Dashboard+CLI)
+![Terminal dashboard showing request, status code and route cards with synthetic data](../assets/screenshots/cli-dashboard.svg)
 
-## Features
-
--  **Real-time Dashboard** - Interactive terminal UI with multiple visualization cards
--  **Multiple Data Sources** - Read from log files, connect to Traefik Analytics Agent, or use demo data
--  **Rich Metrics** - Request rates, response times, status codes, error rates, and more
--  **Beautiful UI** - Clean, modern interface with color-coded indicators and progress bars
--  **Fast & Efficient** - Optimized log parsing with incremental reading and gzip support
--  **GeoIP Support** - Geographic distribution of requests (when GeoIP database available)
--  **System Monitoring** - CPU, memory, and disk usage statistics
--  **Responsive Layout** - Adapts to terminal size with intelligent card arrangement
+The picture is drawn from the dashboard view with synthetic test data at 120 columns; `scripts/capture.sh` redraws it.
 
 ## Installation
+
+### Binary releases
+
+Each release on the [releases page](https://github.com/hhftechnology/traefik-log-dashboard/releases) has a binary for these 11 targets, each with a `.sha256` checksum file:
+
+| OS | Architectures |
+|---|---|
+| Linux | amd64, arm64, armv7, 386 |
+| macOS | amd64, arm64 |
+| FreeBSD | amd64, arm64 |
+| Windows | amd64, arm64, 386 |
+
+The files are named `traefik-log-dashboard-cli-<version>-<os>-<arch>`, with `.exe` on Windows. Check a download before running it:
+
+```bash
+sha256sum -c traefik-log-dashboard-cli-<version>-linux-amd64.sha256
+```
 
 ### Using Go
 
 ```bash
-go install github.com/hhftechnology/traefik-log-dashboard/cmd/traefik-log-dashboard@latest
+go install github.com/hhftechnology/traefik-log-dashboard/cli/cmd/traefik-log-dashboard@latest
 ```
 
-### From Source
+### From source
 
 ```bash
 git clone https://github.com/hhftechnology/traefik-log-dashboard.git
 cd traefik-log-dashboard/cli
-make install
+make build    # writes bin/traefik-log-dashboard
 ```
-
-### Binary Releases
-
-Download pre-built binaries for your platform from the [releases page](https://github.com/hhftechnology/traefik-log-dashboard/releases).
 
 ## Usage
 
-### Quick Start with Demo Data
+The CLI has three sources of data, and uses one at a time:
 
 ```bash
+# A v4 agent (the default source), with a token in a file
+traefik-log-dashboard --url http://localhost:5000 --token-file ~/.config/tld/agent-token
+
+# A Traefik access log on this machine; the agent is not contacted
+traefik-log-dashboard --file /var/log/traefik/access.log
+
+# Built-in demo data; the agent is not contacted
 traefik-log-dashboard --demo
 ```
 
-### Read from Log File
+### Flags
 
-```bash
-traefik-log-dashboard --file /var/log/traefik/access.log
-```
+Flags take one or two dashes (`-url` or `--url`).
 
-### Connect to Traefik Analytics Agent
+| Flag | What it does |
+|---|---|
+| `--url URL` | Agent URL. Overrides `AGENT_URL`. |
+| `--token-file PATH` | File holding the agent token. Overrides `AGENT_TOKEN_FILE`. |
+| `--file PATH` | Read the access log from this file instead of the agent. The error log in `ERROR_LOG_PATH` is read too, when that is set. |
+| `--demo` | Start with demo data. |
+| `--version` | Print the version, commit and build time, then exit. |
+| `-h`, `--help` | Print the flags, then exit. |
 
-```bash
-traefik-log-dashboard --url http://localhost:8080
-```
+There is no flag for the token itself, so it never appears in the process list or in shell history.
 
-### All Options
+### Environment variables
 
-```bash
-traefik-log-dashboard [OPTIONS]
+The CLI also reads a `.env` file in the current directory.
 
-Options:
-  --file PATH         Path to Traefik access log file
-  --url URL           URL of Traefik Log Dashboard Agent (default: http://localhost:8080)
-  --demo              Run with demo data
-  --period DURATION   Time period to analyze (default: 1h)
-                      Examples: 5m, 1h, 24h, 7d
-  --refresh DURATION  Dashboard refresh interval (default: 5s)
-  --help              Show help message
-  --version           Show version information
-```
+| Variable | Default | Meaning |
+|---|---|---|
+| `AGENT_URL` | `http://localhost:5000` | Agent URL. |
+| `AGENT_TOKEN` | none | Agent token. Set this or a token file, not both. |
+| `AGENT_TOKEN_FILE` | none | File holding the agent token. |
+| `AGENT_PROXY_USER` | none | Basic Auth user of a proxy in front of the agent. Needs `AGENT_PROXY_PASSWORD_FILE`. |
+| `AGENT_PROXY_PASSWORD_FILE` | none | File holding that proxy's password. |
+| `REFRESH_INTERVAL` | `2s` | How often the agent or file is read. At least `1s`. |
+| `REQUEST_TIMEOUT` | `5s`, or three quarters of `REFRESH_INTERVAL` when that is shorter | Limit on each request to the agent. Must be below `REFRESH_INTERVAL`. |
+| `MAX_LOGS` | `1000` | Most records kept and shown. |
+| `ERROR_LOG_PATH` | none | Traefik error log read with `--file`. |
+| `DEMO_MODE` | `false` | Same as `--demo`. |
+| `SYSTEM_MONITORING` | `true` | Show the CPU, memory and disk cards (agent mode). |
 
-## Dashboard Cards
+### Tokens
 
-The CLI dashboard includes the following cards:
+- The token is sent to the agent in the `X-Agent-Token` header and is never shown on screen or in error messages.
+- On Linux, macOS and FreeBSD, a token or password file that its group or other users can read is refused. Run `chmod 600` on it.
+- A read-only token is enough for the dashboard. When the token may not read system resources, the CPU, memory and disk cards are hidden.
+- When the agent refuses the token, the CLI stops asking and says so. Press `q` and start it again with a new token.
 
-### Request Metrics
+### Version check
 
-- Total requests in the selected period
-- Requests per second
-- Trends and sparklines
+Before the dashboard opens, the CLI checks the agent:
 
-###  Response Time
+- An agent older than v4 has no `/api/v1/health/live` route. The CLI refuses it, because it speaks only the v4 API (API 1.x).
+- When the agent's `/api/v1/status` reports an API version, its major number must be 1. When it reports a minimum CLI version, this CLI must be at least that version.
+- An agent that doesn't report versions yet is accepted. An agent that can't be reached is checked again on the first refresh.
 
-- Average response time
-- P95 and P99 percentiles
-- Response time distribution
+Demo and file modes skip the check.
 
-### Status Codes
+### Exit status
 
-- 2xx, 3xx, 4xx, 5xx breakdown
-- Visual pie chart representation
-- Percentage distribution
+| Status | Meaning |
+|---|---|
+| 0 | Normal exit. |
+| 1 | The settings, a token file or a password file can't be used. |
+| 2 | The agent refused this CLI: an older agent, another API major version, a minimum CLI version, or a refused token. |
 
-### Top Routes
+## Views and keys
 
-- Most requested routes
-- Request counts and percentages
-- Average response times
+| Key | Action |
+|---|---|
+| `1` | Dashboard: total requests, response time, status codes, top routes, backends and services, and CPU, memory and disk |
+| `2` | Access logs |
+| `3` | Error logs |
+| `↑`/`↓` or `k`/`j` | Move through the logs |
+| `g`/`G` or `Home`/`End` | First or last record |
+| `p` | Next period: all records (the default), last hour, last 24 hours, last 7 days, last 30 days, today, yesterday, this week, this month |
+| `r` | Refresh now |
+| `d` | Turn demo data on or off |
+| `q` or `Ctrl+C` | Quit |
 
-### Backends/Services
+The dashboard needs a terminal of at least 80×24.
 
-- Service performance metrics
-- Request counts and error rates
-- Average response times
+## Log formats
 
-### Routers
+With `--file`, the CLI reads the last `MAX_LOGS` lines of the access log. It reads Traefik's JSON format and Common Log Format, and skips other lines.
 
-- Router performance metrics
-- Traffic distribution
-- Error rates
-
-### Recent Errors
-
-- Latest error entries (4xx, 5xx)
-- Timestamp, status code, and request details
-- Router and service information
-
-### Request Timeline
-
-- Visual sparkline of request activity
-- Time-based request distribution
-- Peak and average rates
-
-### System Resources
-
-- CPU usage
-- Memory usage
-- Disk usage
-- Health recommendations
-
-### Geographic Distribution
-
-- Request origins by country (requires GeoIP database)
-- Top countries by request count
-
-## Keyboard Controls
-
-- `q` or `Ctrl+C` - Quit the application
-- `r` - Refresh data
-- `↑`/`↓` or `j`/`k` - Scroll through logs (when in detail view)
-- `h` - Show help
-- `1-9` - Switch between different time periods
-
-## Configuration
-
-### Environment Variables
-
-```bash
-# Agent URL
-export TRAEFIK_AGENT_URL=http://localhost:8080
-
-# Log file path
-export TRAEFIK_LOG_FILE=/var/log/traefik/access.log
-
-# GeoIP database path
-export GEOIP_DB=/usr/share/GeoIP/GeoLite2-City.mmdb
-
-# Refresh interval
-export REFRESH_INTERVAL=5s
-```
-
-### Log Format Support
-
-The CLI supports both JSON and Common Log Format (CLF) Traefik logs:
-
-**JSON Format** (recommended):
+JSON (recommended):
 
 ```json
 {
-  "ClientAddr": "192.168.1.100:54321",
+  "ClientAddr": "192.0.2.10:54321",
   "RequestMethod": "GET",
   "RequestPath": "/api/users",
   "DownstreamStatus": 200,
@@ -179,159 +146,42 @@ The CLI supports both JSON and Common Log Format (CLF) Traefik logs:
 }
 ```
 
-**Common Log Format**:
+Common Log Format:
 
 ```
-192.168.1.100 - - [10/Oct/2025:13:55:36 +0000] "GET /api/users HTTP/1.1" 200 1234
+192.0.2.10 - - [10/Oct/2025:13:55:36 +0000] "GET /api/users HTTP/1.1" 200 1234
 ```
-
-## Integration with Traefik Log Dashboard Agent
-
-For the best experience, connect the CLI to the Traefik Log Dashboard Agent:
-
-1. Start the agent:
-
-```bash
-cd agent
-make run
-```
-
-2. Connect the CLI:
-
-```bash
-traefik-log-dashboard --url http://localhost:8080
-```
-
-The agent provides additional features:
-
-- System resource monitoring
-- Real-time log streaming
-- GeoIP lookups
-- Compressed log support
 
 ## Development
 
-### Building from Source
+```bash
+make build        # bin/traefik-log-dashboard
+make test         # unit tests
+make build-all    # every release target, with SHA256SUMS, into bin/
+make help         # every target
+```
+
+`make build-all` builds the 11 release targets with `CGO_ENABLED=0` and `-trimpath`, names them as the release does, and writes a `SHA256SUMS` file. Builds are reproducible: the build time comes from `SOURCE_DATE_EPOCH`, or from the last commit's time when that is not set, so two builds of the same commit are identical. Set `VERSION` to stamp a release number:
 
 ```bash
-# Clone the repository
-git clone https://github.com/hhftechnology/traefik-log-dashboard.git
-cd traefik-log-dashboard/cli
-
-# Install dependencies
-make deps
-
-# Build
-make build
-
-# Run tests
-make test
-
-# Run with demo data
-make run
+make build-all VERSION=v4.0.0
+bash scripts/check-targets.sh   # builds twice; checks 11 binaries, SHA256SUMS and identical hashes
 ```
 
-### Project Structure
+`bash scripts/capture.sh` redraws the picture at the top of this file from the dashboard view and the synthetic test fixtures. `TestREADMECapture` fails when the view changes and the picture was not redrawn.
 
-```
-cli/
-├── cmd/
-│   └── traefik-log-dashboard/
-│       └── main.go              # Entry point
-├── internal/
-│   ├── config/                  # Configuration
-│   ├── env/                     # Environment variables
-│   ├── logs/                    # Log parsing and metrics
-│   │   ├── logs.go
-│   │   ├── metrics.go
-│   │   ├── demo.go
-│   │   ├── traefik/            # Traefik-specific parsers
-│   │   └── period/             # Time period handling
-│   ├── model/                   # Bubble Tea model
-│   │   ├── model.go
-│   │   ├── service.go
-│   │   ├── update.go
-│   │   └── view.go
-│   └── ui/                      # UI components
-│       ├── styles/              # Lipgloss styles
-│       └── dashboard/           # Dashboard components
-│           ├── dashboard.go
-│           ├── grid.go
-│           └── cards/           # Individual cards
-│               ├── requests.go
-│               ├── response_time.go
-│               ├── status_codes.go
-│               ├── top_routes.go
-│               ├── backends.go
-│               ├── routers.go
-│               ├── errors.go
-│               ├── timeline.go
-│               └── system.go
-├── go.mod
-├── go.sum
-├── Makefile
-└── README.md
-```
-
-## Requirements
-
-- Go 1.22 or later
-- Terminal with 256 color support
-- Minimum terminal size: 80x24
-
-## Performance
-
-The CLI is optimized for performance:
-
-- **Log Parsing**: ~100,000 lines/second
-- **Memory Usage**: ~50MB for 1M log entries
-- **Update Latency**: <10ms UI refresh
-- **CPU Usage**: <5% during normal operation
-
-## Troubleshooting
-
-### Dashboard not updating
-
-- Check that the log file path is correct
-- Ensure the agent is running (if using agent mode)
-- Verify log file permissions
-- Check that logs are being written to the file
-
-### Colors not displaying
-
-- Ensure your terminal supports 256 colors
-- Set `TERM=xterm-256color` if needed
-- Try a different terminal emulator
-
-### High CPU usage
-
-- Increase the refresh interval: `--refresh 10s`
-- Reduce the time period: `--period 15m`
-- Check for very large log files (>1GB)
+Building needs Go 1.27.5 or later.
 
 ## Contributing
 
-Contributions are welcome! Please read our [Contributing Guide](../CONTRIBUTING.md) for details.
+Contributions are welcome. Please read the [Contributing Guide](../CONTRIBUTING.md).
 
 ## License
 
-MIT License - see [LICENSE](../LICENSE) for details
+GNU Affero General Public License v3.0. See [LICENSE](../LICENSE).
 
-## Credits
+## Related projects
 
-Built with:
-
-- [Bubble Tea](https://github.com/charmbracelet/bubbletea) - TUI framework
-- [Bubbles](https://github.com/charmbracelet/bubbles) - TUI components
-- [Lipgloss](https://github.com/charmbracelet/lipgloss) - Style definitions
-- [gopsutil](https://github.com/shirou/gopsutil) - System monitoring
-
-## Related Projects
-
-- [Traefik Log Dashboard Agent](../agent) - Backend API service
-- [Traefik Log Dashboard](../dashboard) - Web-based dashboard
-- [Traefik](https://traefik.io/) - Cloud Native Application Proxy
-
----
-
-Made with ❤️ for the Traefik community
+- [Traefik Log Dashboard Agent](../agent): the service the CLI reads from
+- [Traefik Log Dashboard](../dashboard): the web dashboard
+- [Traefik](https://traefik.io/)
