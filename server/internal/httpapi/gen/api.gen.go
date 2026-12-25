@@ -174,12 +174,67 @@ func (e AgentSystemMonitoring) Valid() bool {
 	}
 }
 
+// Defines values for AlertHistoryDeliveryDestinationType.
+const (
+	AlertHistoryDeliveryDestinationTypeDiscord  AlertHistoryDeliveryDestinationType = "discord"
+	AlertHistoryDeliveryDestinationTypeSlack    AlertHistoryDeliveryDestinationType = "slack"
+	AlertHistoryDeliveryDestinationTypeTelegram AlertHistoryDeliveryDestinationType = "telegram"
+	AlertHistoryDeliveryDestinationTypeWebhook  AlertHistoryDeliveryDestinationType = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the AlertHistoryDeliveryDestinationType enum.
+func (e AlertHistoryDeliveryDestinationType) Valid() bool {
+	switch e {
+	case AlertHistoryDeliveryDestinationTypeDiscord:
+		return true
+	case AlertHistoryDeliveryDestinationTypeSlack:
+		return true
+	case AlertHistoryDeliveryDestinationTypeTelegram:
+		return true
+	case AlertHistoryDeliveryDestinationTypeWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertHistoryDeliveryStatus.
+const (
+	AlertHistoryDeliveryStatusCancelled AlertHistoryDeliveryStatus = "cancelled"
+	AlertHistoryDeliveryStatusDelivered AlertHistoryDeliveryStatus = "delivered"
+	AlertHistoryDeliveryStatusFailed    AlertHistoryDeliveryStatus = "failed"
+	AlertHistoryDeliveryStatusPending   AlertHistoryDeliveryStatus = "pending"
+	AlertHistoryDeliveryStatusRetrying  AlertHistoryDeliveryStatus = "retrying"
+	AlertHistoryDeliveryStatusUncertain AlertHistoryDeliveryStatus = "uncertain"
+)
+
+// Valid indicates whether the value is a known member of the AlertHistoryDeliveryStatus enum.
+func (e AlertHistoryDeliveryStatus) Valid() bool {
+	switch e {
+	case AlertHistoryDeliveryStatusCancelled:
+		return true
+	case AlertHistoryDeliveryStatusDelivered:
+		return true
+	case AlertHistoryDeliveryStatusFailed:
+		return true
+	case AlertHistoryDeliveryStatusPending:
+		return true
+	case AlertHistoryDeliveryStatusRetrying:
+		return true
+	case AlertHistoryDeliveryStatusUncertain:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlertHistoryEntryDeliveryStatus.
 const (
 	AlertHistoryEntryDeliveryStatusDelivered AlertHistoryEntryDeliveryStatus = "delivered"
 	AlertHistoryEntryDeliveryStatusFailed    AlertHistoryEntryDeliveryStatus = "failed"
 	AlertHistoryEntryDeliveryStatusPending   AlertHistoryEntryDeliveryStatus = "pending"
 	AlertHistoryEntryDeliveryStatusSkipped   AlertHistoryEntryDeliveryStatus = "skipped"
+	AlertHistoryEntryDeliveryStatusUncertain AlertHistoryEntryDeliveryStatus = "uncertain"
 )
 
 // Valid indicates whether the value is a known member of the AlertHistoryEntryDeliveryStatus enum.
@@ -192,6 +247,29 @@ func (e AlertHistoryEntryDeliveryStatus) Valid() bool {
 	case AlertHistoryEntryDeliveryStatusPending:
 		return true
 	case AlertHistoryEntryDeliveryStatusSkipped:
+		return true
+	case AlertHistoryEntryDeliveryStatusUncertain:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AlertHistoryEntryTriggerType.
+const (
+	AlertHistoryEntryTriggerTypeDailySummary AlertHistoryEntryTriggerType = "daily_summary"
+	AlertHistoryEntryTriggerTypeInterval     AlertHistoryEntryTriggerType = "interval"
+	AlertHistoryEntryTriggerTypeThreshold    AlertHistoryEntryTriggerType = "threshold"
+)
+
+// Valid indicates whether the value is a known member of the AlertHistoryEntryTriggerType enum.
+func (e AlertHistoryEntryTriggerType) Valid() bool {
+	switch e {
+	case AlertHistoryEntryTriggerTypeDailySummary:
+		return true
+	case AlertHistoryEntryTriggerTypeInterval:
+		return true
+	case AlertHistoryEntryTriggerTypeThreshold:
 		return true
 	default:
 		return false
@@ -1271,14 +1349,17 @@ func (e LogFileListItemsKind) Valid() bool {
 
 // Defines values for RetentionSettingsFixed.
 const (
-	DayRetentionMs    RetentionSettingsFixed = "dayRetentionMs"
-	HourRetentionMs   RetentionSettingsFixed = "hourRetentionMs"
-	MinuteRetentionMs RetentionSettingsFixed = "minuteRetentionMs"
+	AlertHistoryRetentionMs RetentionSettingsFixed = "alertHistoryRetentionMs"
+	DayRetentionMs          RetentionSettingsFixed = "dayRetentionMs"
+	HourRetentionMs         RetentionSettingsFixed = "hourRetentionMs"
+	MinuteRetentionMs       RetentionSettingsFixed = "minuteRetentionMs"
 )
 
 // Valid indicates whether the value is a known member of the RetentionSettingsFixed enum.
 func (e RetentionSettingsFixed) Valid() bool {
 	switch e {
+	case AlertHistoryRetentionMs:
+		return true
 	case DayRetentionMs:
 		return true
 	case HourRetentionMs:
@@ -1377,6 +1458,33 @@ func (e SignInChallengeSecondFactor) Valid() bool {
 	}
 }
 
+// Defines values for AlertHistoryStatusQuery.
+const (
+	AlertHistoryStatusQueryDelivered AlertHistoryStatusQuery = "delivered"
+	AlertHistoryStatusQueryFailed    AlertHistoryStatusQuery = "failed"
+	AlertHistoryStatusQueryPending   AlertHistoryStatusQuery = "pending"
+	AlertHistoryStatusQuerySkipped   AlertHistoryStatusQuery = "skipped"
+	AlertHistoryStatusQueryUncertain AlertHistoryStatusQuery = "uncertain"
+)
+
+// Valid indicates whether the value is a known member of the AlertHistoryStatusQuery enum.
+func (e AlertHistoryStatusQuery) Valid() bool {
+	switch e {
+	case AlertHistoryStatusQueryDelivered:
+		return true
+	case AlertHistoryStatusQueryFailed:
+		return true
+	case AlertHistoryStatusQueryPending:
+		return true
+	case AlertHistoryStatusQuerySkipped:
+		return true
+	case AlertHistoryStatusQueryUncertain:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BucketQuery.
 const (
 	BucketQueryN300000 BucketQuery = 300000
@@ -1419,6 +1527,30 @@ func (e DeliveryStatusQuery) Valid() bool {
 	case DeliveryStatusQueryFailed:
 		return true
 	case DeliveryStatusQueryPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DestinationTypeQuery.
+const (
+	DestinationTypeQueryDiscord  DestinationTypeQuery = "discord"
+	DestinationTypeQuerySlack    DestinationTypeQuery = "slack"
+	DestinationTypeQueryTelegram DestinationTypeQuery = "telegram"
+	DestinationTypeQueryWebhook  DestinationTypeQuery = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the DestinationTypeQuery enum.
+func (e DestinationTypeQuery) Valid() bool {
+	switch e {
+	case DestinationTypeQueryDiscord:
+		return true
+	case DestinationTypeQuerySlack:
+		return true
+	case DestinationTypeQueryTelegram:
+		return true
+	case DestinationTypeQueryWebhook:
 		return true
 	default:
 		return false
@@ -1728,6 +1860,57 @@ func (e ListErrorLogsParamsLevel) Valid() bool {
 	case ListErrorLogsParamsLevelPanic:
 		return true
 	case ListErrorLogsParamsLevelWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAlertHistoryParamsDestinationType.
+const (
+	ListAlertHistoryParamsDestinationTypeDiscord  ListAlertHistoryParamsDestinationType = "discord"
+	ListAlertHistoryParamsDestinationTypeSlack    ListAlertHistoryParamsDestinationType = "slack"
+	ListAlertHistoryParamsDestinationTypeTelegram ListAlertHistoryParamsDestinationType = "telegram"
+	ListAlertHistoryParamsDestinationTypeWebhook  ListAlertHistoryParamsDestinationType = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the ListAlertHistoryParamsDestinationType enum.
+func (e ListAlertHistoryParamsDestinationType) Valid() bool {
+	switch e {
+	case ListAlertHistoryParamsDestinationTypeDiscord:
+		return true
+	case ListAlertHistoryParamsDestinationTypeSlack:
+		return true
+	case ListAlertHistoryParamsDestinationTypeTelegram:
+		return true
+	case ListAlertHistoryParamsDestinationTypeWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAlertHistoryParamsStatus.
+const (
+	ListAlertHistoryParamsStatusDelivered ListAlertHistoryParamsStatus = "delivered"
+	ListAlertHistoryParamsStatusFailed    ListAlertHistoryParamsStatus = "failed"
+	ListAlertHistoryParamsStatusPending   ListAlertHistoryParamsStatus = "pending"
+	ListAlertHistoryParamsStatusSkipped   ListAlertHistoryParamsStatus = "skipped"
+	ListAlertHistoryParamsStatusUncertain ListAlertHistoryParamsStatus = "uncertain"
+)
+
+// Valid indicates whether the value is a known member of the ListAlertHistoryParamsStatus enum.
+func (e ListAlertHistoryParamsStatus) Valid() bool {
+	switch e {
+	case ListAlertHistoryParamsStatusDelivered:
+		return true
+	case ListAlertHistoryParamsStatusFailed:
+		return true
+	case ListAlertHistoryParamsStatusPending:
+		return true
+	case ListAlertHistoryParamsStatusSkipped:
+		return true
+	case ListAlertHistoryParamsStatusUncertain:
 		return true
 	default:
 		return false
@@ -2250,10 +2433,58 @@ type AgentUpdate struct {
 	Url *string `json:"url,omitempty"`
 }
 
-// AlertHistoryEntry defines model for AlertHistoryEntry.
+// AlertHistoryDelivery One notification of an alert to one destination, without its URL, token or body.
+type AlertHistoryDelivery struct {
+	// Attempts Sends begun.
+	Attempts int64 `json:"attempts"`
+
+	// DestinationId Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
+	//
+	// Examples: agt_01
+	DestinationId Id `json:"destinationId"`
+
+	// DestinationName Destination name; null after the destination was deleted.
+	DestinationName nullable.Nullable[string] `json:"destinationName"`
+
+	// DestinationType Destination type; null after the destination was deleted.
+	DestinationType nullable.Nullable[AlertHistoryDeliveryDestinationType] `json:"destinationType"`
+
+	// Id Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
+	//
+	// Examples: agt_01
+	Id Id `json:"id"`
+
+	// LastErrorClass What the last failed send met: 4xx, 5xx, 3xx, timeout, network, canceled, lease_expired, expired or cancelled; null when none failed.
+	LastErrorClass nullable.Nullable[string] `json:"lastErrorClass"`
+
+	// Status pending until the first send, retrying after a failure that will be tried again, uncertain when a send was cut off and the receiver may have it (never resent).
+	Status AlertHistoryDeliveryStatus `json:"status"`
+
+	// Target The destination's redacted target, such as the webhook host; null when unknown.
+	Target nullable.Nullable[string] `json:"target"`
+
+	// UpdatedAt RFC 3339 time in UTC with millisecond precision.
+	//
+	// Examples: 2026-01-02T03:04:05.678Z
+	UpdatedAt Timestamp `json:"updatedAt"`
+}
+
+// AlertHistoryDeliveryDestinationType defines model for AlertHistoryDelivery.DestinationType.
+type AlertHistoryDeliveryDestinationType string
+
+// AlertHistoryDeliveryStatus pending until the first send, retrying after a failure that will be tried again, uncertain when a send was cut off and the receiver may have it (never resent).
+type AlertHistoryDeliveryStatus string
+
+// AlertHistoryEntry One triggered alert. deliveryStatus sums up its deliveries: pending while any still waits or retries, then uncertain when a send may or may not have arrived, then failed when any failed for good, delivered when the rest arrived, and skipped when it had no delivery (no enabled destination, or every one cancelled).
 type AlertHistoryEntry struct {
 	// AgentId Agent that triggered it; null for a rule over several agents.
-	AgentId        nullable.Nullable[Id]           `json:"agentId"`
+	AgentId nullable.Nullable[Id] `json:"agentId"`
+
+	// Complete False when part of the window had no data.
+	Complete bool `json:"complete"`
+
+	// Deliveries One per destination the alert was sent to, in the rule's order.
+	Deliveries     []AlertHistoryDelivery          `json:"deliveries"`
 	DeliveryStatus AlertHistoryEntryDeliveryStatus `json:"deliveryStatus"`
 
 	// Id Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
@@ -2270,14 +2501,30 @@ type AlertHistoryEntry struct {
 	// RuleName Rule name at the time.
 	RuleName string `json:"ruleName"`
 
+	// TriggerType The rule's trigger type at the time.
+	TriggerType AlertHistoryEntryTriggerType `json:"triggerType"`
+
 	// TriggeredAt RFC 3339 time in UTC with millisecond precision.
 	//
 	// Examples: 2026-01-02T03:04:05.678Z
 	TriggeredAt Timestamp `json:"triggeredAt"`
+
+	// WindowEnd RFC 3339 time in UTC with millisecond precision.
+	//
+	// Examples: 2026-01-02T03:04:05.678Z
+	WindowEnd Timestamp `json:"windowEnd"`
+
+	// WindowStart RFC 3339 time in UTC with millisecond precision.
+	//
+	// Examples: 2026-01-02T03:04:05.678Z
+	WindowStart Timestamp `json:"windowStart"`
 }
 
 // AlertHistoryEntryDeliveryStatus defines model for AlertHistoryEntry.DeliveryStatus.
 type AlertHistoryEntryDeliveryStatus string
+
+// AlertHistoryEntryTriggerType The rule's trigger type at the time.
+type AlertHistoryEntryTriggerType string
 
 // AlertHistoryPage A page of alert history, newest first.
 type AlertHistoryPage struct {
@@ -2287,10 +2534,22 @@ type AlertHistoryPage struct {
 	NextCursor nullable.Nullable[NextCursor] `json:"nextCursor"`
 }
 
-// AlertHistoryStats Every count covers the same interval, so delivered plus failed plus pending plus skipped equals total.
+// AlertHistoryStats Every count covers the same interval, so delivered plus failed plus pending plus uncertain plus skipped equals total.
 type AlertHistoryStats struct {
 	// Delivered Delivered.
 	Delivered int64 `json:"delivered"`
+
+	// Deliveries Counts of the alerts' deliveries, one per alert and destination, as v3 counted its history.
+	Deliveries struct {
+		Cancelled int64 `json:"cancelled"`
+		Delivered int64 `json:"delivered"`
+		Failed    int64 `json:"failed"`
+
+		// Pending Waiting or retrying.
+		Pending   int64 `json:"pending"`
+		Total     int64 `json:"total"`
+		Uncertain int64 `json:"uncertain"`
+	} `json:"deliveries"`
 
 	// Failed Failed after every attempt.
 	Failed int64 `json:"failed"`
@@ -2298,14 +2557,20 @@ type AlertHistoryStats struct {
 	// Interval The interval a summary covers; from is inclusive and to exclusive.
 	Interval Interval `json:"interval"`
 
+	// Last24h Alerts triggered in the 24 hours before to.
+	Last24h int64 `json:"last24h"`
+
 	// Pending Waiting for delivery.
 	Pending int64 `json:"pending"`
 
-	// Skipped Not sent, for example during a cooldown.
+	// Skipped Not sent, because no destination was enabled or every delivery was cancelled.
 	Skipped int64 `json:"skipped"`
 
 	// Total Alerts triggered.
 	Total int64 `json:"total"`
+
+	// Uncertain A send may or may not have arrived; not resent.
+	Uncertain int64 `json:"uncertain"`
 }
 
 // AlertMeasure One parameter measured over a window.
@@ -3643,8 +3908,11 @@ type RecoveryCodes struct {
 // Examples: 01JF8ZQ3V6Y2N9C4K7M5T1R0XB
 type RequestId = string
 
-// RetentionSettings How long each level of summaries is kept (#212).
+// RetentionSettings How long each level of summaries is kept (#212), and alert history.
 type RetentionSettings struct {
+	// AlertHistoryRetentionMs How long triggered alerts and their deliveries are kept; 90 days by default. Alerts with a delivery still waiting are kept until it ends.
+	AlertHistoryRetentionMs int64 `json:"alertHistoryRetentionMs"`
+
 	// DayRetentionMs How long day summaries are kept; 365 days by default.
 	DayRetentionMs int64                    `json:"dayRetentionMs"`
 	Fixed          []RetentionSettingsFixed `json:"fixed"`
@@ -3668,9 +3936,10 @@ type RetentionSettingsFixed string
 
 // RetentionSettingsUpdate defines model for RetentionSettingsUpdate.
 type RetentionSettingsUpdate struct {
-	DayRetentionMs    *int64 `json:"dayRetentionMs,omitempty"`
-	HourRetentionMs   *int64 `json:"hourRetentionMs,omitempty"`
-	MinuteRetentionMs *int64 `json:"minuteRetentionMs,omitempty"`
+	AlertHistoryRetentionMs *int64 `json:"alertHistoryRetentionMs,omitempty"`
+	DayRetentionMs          *int64 `json:"dayRetentionMs,omitempty"`
+	HourRetentionMs         *int64 `json:"hourRetentionMs,omitempty"`
+	MinuteRetentionMs       *int64 `json:"minuteRetentionMs,omitempty"`
 }
 
 // Role Role of a user. Each role holds the permissions x-permissions lists for it.
@@ -4156,6 +4425,22 @@ type AgentIdPath = Id
 // AgentIdsQuery defines model for AgentIdsQuery.
 type AgentIdsQuery = []Id
 
+// AlertHistoryFromQuery RFC 3339 time in UTC with millisecond precision.
+//
+// Examples: 2026-01-02T03:04:05.678Z
+type AlertHistoryFromQuery = Timestamp
+
+// AlertHistoryLimitQuery defines model for AlertHistoryLimitQuery.
+type AlertHistoryLimitQuery = int
+
+// AlertHistoryStatusQuery defines model for AlertHistoryStatusQuery.
+type AlertHistoryStatusQuery string
+
+// AlertRuleIdQuery Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
+//
+// Examples: agt_01
+type AlertRuleIdQuery = Id
+
 // ArchiveFromQuery RFC 3339 time in UTC with millisecond precision.
 //
 // Examples: 2026-01-02T03:04:05.678Z
@@ -4189,6 +4474,9 @@ type DestinationIdPath = Id
 //
 // Examples: agt_01
 type DestinationIdQuery = Id
+
+// DestinationTypeQuery defines model for DestinationTypeQuery.
+type DestinationTypeQuery string
 
 // ExportFormatQuery defines model for ExportFormatQuery.
 type ExportFormatQuery string
@@ -4634,29 +4922,44 @@ type ListAlertHistoryParams struct {
 	// Cursor `nextCursor` from the previous page. Omit it for the first page. A cursor from another agent or resource is rejected with cursor_invalid; an expired one with cursor_expired.
 	Cursor *CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Items per page. Defaults to 100; values above 1000 are rejected with validation_failed.
-	Limit *LimitQuery `form:"limit,omitempty" json:"limit,omitempty"`
+	// Limit Items per page. Defaults to 50; values above 500 are rejected with validation_failed.
+	Limit *AlertHistoryLimitQuery `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// AgentId Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read.
 	AgentId *AgentIdsQuery `form:"agentId,omitempty" json:"agentId,omitempty"`
 
-	// From Start of the interval, inclusive. Defaults to one hour before to.
-	From *FromQuery `form:"from,omitempty" json:"from,omitempty"`
+	// From Start of the interval, inclusive. Defaults to the oldest history kept, the alert history retention before to.
+	From *AlertHistoryFromQuery `form:"from,omitempty" json:"from,omitempty"`
 
 	// To End of the interval, exclusive. Defaults to now.
 	To *ToQuery `form:"to,omitempty" json:"to,omitempty"`
 
+	// RuleId Only alerts of this rule. A deleted rule's alerts keep its ID here.
+	RuleId *AlertRuleIdQuery `form:"ruleId,omitempty" json:"ruleId,omitempty"`
+
+	// DestinationType Only alerts with a delivery to a destination of this type.
+	DestinationType *ListAlertHistoryParamsDestinationType `form:"destinationType,omitempty" json:"destinationType,omitempty"`
+
+	// Status Only alerts with this delivery status.
+	Status *ListAlertHistoryParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
 	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
+
+// ListAlertHistoryParamsDestinationType defines parameters for ListAlertHistory.
+type ListAlertHistoryParamsDestinationType string
+
+// ListAlertHistoryParamsStatus defines parameters for ListAlertHistory.
+type ListAlertHistoryParamsStatus string
 
 // GetAlertHistoryStatsParams defines parameters for GetAlertHistoryStats.
 type GetAlertHistoryStatsParams struct {
 	// AgentId Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read.
 	AgentId *AgentIdsQuery `form:"agentId,omitempty" json:"agentId,omitempty"`
 
-	// From Start of the interval, inclusive. Defaults to one hour before to.
-	From *FromQuery `form:"from,omitempty" json:"from,omitempty"`
+	// From Start of the interval, inclusive. Defaults to the oldest history kept, the alert history retention before to.
+	From *AlertHistoryFromQuery `form:"from,omitempty" json:"from,omitempty"`
 
 	// To End of the interval, exclusive. Defaults to now.
 	To *ToQuery `form:"to,omitempty" json:"to,omitempty"`
@@ -7311,6 +7614,45 @@ func (siw *ServerInterfaceWrapper) ListAlertHistory(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ruleId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ruleId", r.URL.Query(), &params.RuleId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ruleId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "destinationType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "destinationType", r.URL.Query(), &params.DestinationType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "destinationType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "destinationType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
 		}
 		return
 	}

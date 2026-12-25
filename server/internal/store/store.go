@@ -62,6 +62,9 @@ type Store interface {
 	SchedulerLease() SchedulerLease
 	// Outbox holds alert notifications until they are delivered (T13.2).
 	Outbox() Outbox
+	// AlertHistory reads and prunes triggered alerts with their
+	// deliveries (T13.4).
+	AlertHistory() AlertHistory
 	Settings() Settings
 	Setup() Setup
 	Users() Users

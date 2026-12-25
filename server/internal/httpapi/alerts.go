@@ -50,6 +50,9 @@ type AlertsService struct {
 	Channels *delivery.Channels
 	// Now returns the current time; nil means time.Now.
 	Now func() time.Time
+	// HistoryRetention returns how long alert history is kept, which a
+	// history request without from reaches back; nil means 90 days.
+	HistoryRetention func(ctx context.Context) (time.Duration, error)
 }
 
 func (s *AlertsService) now() time.Time {

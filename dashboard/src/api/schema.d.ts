@@ -1259,7 +1259,7 @@ export interface paths {
         };
         /**
          * List alert history
-         * @description Triggered alerts, newest first, with cursor paging, over the selected agents.
+         * @description Triggered alerts, newest first, with cursor paging, over the selected agents, each with its deliveries. Read from the delivery outbox; no destination URL, token or notification body is ever returned. History older than the alert history retention is pruned.
          */
         get: operations["listAlertHistory"];
         put?: never;
@@ -1279,7 +1279,7 @@ export interface paths {
         };
         /**
          * Alert history statistics
-         * @description Counts of triggered alerts by delivery outcome; every count covers the same interval.
+         * @description Counts of triggered alerts by delivery outcome, and of their deliveries; every count covers the same interval and only the agents the caller may see.
          */
         get: operations["getAlertHistoryStats"];
         put?: never;
@@ -2861,6 +2861,7 @@ export interface components {
             /** @description Rules to evaluate; omit for every enabled rule. */
             ruleIds?: components["schemas"]["Id"][];
         };
+        /** @description One triggered alert. deliveryStatus sums up its deliveries: pending while any still waits or retries, then uncertain when a send may or may not have arrived, then failed when any failed for good, delivered when the rest arrived, and skipped when it had no delivery (no enabled destination, or every one cancelled). */
         AlertHistoryEntry: {
             id: components["schemas"]["Id"];
             /** @description The rule; null after it was deleted. */
@@ -2873,14 +2874,49 @@ export interface components {
             /** @description What was measured. */
             message: string;
             /** @enum {string} */
-            deliveryStatus: "pending" | "delivered" | "failed" | "skipped";
+            deliveryStatus: "pending" | "delivered" | "failed" | "uncertain" | "skipped";
+            /**
+             * @description The rule's trigger type at the time.
+             * @enum {string}
+             */
+            triggerType: "interval" | "threshold" | "daily_summary";
+            windowStart: components["schemas"]["Timestamp"];
+            windowEnd: components["schemas"]["Timestamp"];
+            /** @description False when part of the window had no data. */
+            complete: boolean;
+            /** @description One per destination the alert was sent to, in the rule's order. */
+            deliveries: components["schemas"]["AlertHistoryDelivery"][];
+        };
+        /** @description One notification of an alert to one destination, without its URL, token or body. */
+        AlertHistoryDelivery: {
+            id: components["schemas"]["Id"];
+            destinationId: components["schemas"]["Id"];
+            /** @description Destination name; null after the destination was deleted. */
+            destinationName: string | null;
+            /** @description Destination type; null after the destination was deleted. */
+            destinationType: ("webhook" | "discord" | "slack" | "telegram") | null;
+            /** @description The destination's redacted target, such as the webhook host; null when unknown. */
+            target: string | null;
+            /**
+             * @description pending until the first send, retrying after a failure that will be tried again, uncertain when a send was cut off and the receiver may have it (never resent).
+             * @enum {string}
+             */
+            status: "pending" | "retrying" | "delivered" | "failed" | "uncertain" | "cancelled";
+            /**
+             * Format: int64
+             * @description Sends begun.
+             */
+            attempts: number;
+            /** @description What the last failed send met: 4xx, 5xx, 3xx, timeout, network, canceled, lease_expired, expired or cancelled; null when none failed. */
+            lastErrorClass: string | null;
+            updatedAt: components["schemas"]["Timestamp"];
         };
         /** @description A page of alert history, newest first. */
         AlertHistoryPage: {
             items: components["schemas"]["AlertHistoryEntry"][];
             nextCursor: components["schemas"]["NextCursor"];
         };
-        /** @description Every count covers the same interval, so delivered plus failed plus pending plus skipped equals total. */
+        /** @description Every count covers the same interval, so delivered plus failed plus pending plus uncertain plus skipped equals total. */
         AlertHistoryStats: {
             interval: components["schemas"]["Interval"];
             /**
@@ -2905,9 +2941,37 @@ export interface components {
             pending: number;
             /**
              * Format: int64
-             * @description Not sent, for example during a cooldown.
+             * @description Not sent, because no destination was enabled or every delivery was cancelled.
              */
             skipped: number;
+            /**
+             * Format: int64
+             * @description A send may or may not have arrived; not resent.
+             */
+            uncertain: number;
+            /**
+             * Format: int64
+             * @description Alerts triggered in the 24 hours before to.
+             */
+            last24h: number;
+            /** @description Counts of the alerts' deliveries, one per alert and destination, as v3 counted its history. */
+            deliveries: {
+                /** Format: int64 */
+                total: number;
+                /** Format: int64 */
+                delivered: number;
+                /** Format: int64 */
+                failed: number;
+                /** Format: int64 */
+                uncertain: number;
+                /**
+                 * Format: int64
+                 * @description Waiting or retrying.
+                 */
+                pending: number;
+                /** Format: int64 */
+                cancelled: number;
+            };
         };
         /** @description A notification destination. Its webhook URL or bot token is never returned. */
         Destination: {
@@ -3069,7 +3133,7 @@ export interface components {
              */
             migrationDismissed?: true;
         };
-        /** @description How long each level of summaries is kept (#212). */
+        /** @description How long each level of summaries is kept (#212), and alert history. */
         RetentionSettings: {
             /**
              * Format: int64
@@ -3086,7 +3150,12 @@ export interface components {
              * @description How long day summaries are kept; 365 days by default.
              */
             dayRetentionMs: number;
-            fixed: ("minuteRetentionMs" | "hourRetentionMs" | "dayRetentionMs")[];
+            /**
+             * Format: int64
+             * @description How long triggered alerts and their deliveries are kept; 90 days by default. Alerts with a delivery still waiting are kept until it ends.
+             */
+            alertHistoryRetentionMs: number;
+            fixed: ("minuteRetentionMs" | "hourRetentionMs" | "dayRetentionMs" | "alertHistoryRetentionMs")[];
             /** @description From when each level holds data, over every agent; null when it holds none. */
             oldest: {
                 minute: components["schemas"]["Timestamp"] | null;
@@ -3101,6 +3170,8 @@ export interface components {
             hourRetentionMs?: number;
             /** Format: int64 */
             dayRetentionMs?: number;
+            /** Format: int64 */
+            alertHistoryRetentionMs?: number;
         };
         /** @description One archived request, with only the fields the archive stores. A missing field is null, never 0 or an empty string. */
         ArchiveRecord: {
@@ -3579,6 +3650,16 @@ export interface components {
         UserSessionIdPath: components["schemas"]["Id"];
         /** @description One of the caller's API tokens. */
         TokenIdPath: components["schemas"]["Id"];
+        /** @description Items per page. Defaults to 50; values above 500 are rejected with validation_failed. */
+        AlertHistoryLimitQuery: number;
+        /** @description Start of the interval, inclusive. Defaults to the oldest history kept, the alert history retention before to. */
+        AlertHistoryFromQuery: components["schemas"]["Timestamp"];
+        /** @description Only alerts of this rule. A deleted rule's alerts keep its ID here. */
+        AlertRuleIdQuery: components["schemas"]["Id"];
+        /** @description Only alerts with a delivery to a destination of this type. */
+        DestinationTypeQuery: "webhook" | "discord" | "slack" | "telegram";
+        /** @description Only alerts with this delivery status. */
+        AlertHistoryStatusQuery: "pending" | "delivered" | "failed" | "uncertain" | "skipped";
         /** @description The alert rule. */
         RuleIdPath: components["schemas"]["Id"];
         /** @description The alert run. */
@@ -6209,14 +6290,20 @@ export interface operations {
             query?: {
                 /** @description `nextCursor` from the previous page. Omit it for the first page. A cursor from another agent or resource is rejected with cursor_invalid; an expired one with cursor_expired. */
                 cursor?: components["parameters"]["CursorQuery"];
-                /** @description Items per page. Defaults to 100; values above 1000 are rejected with validation_failed. */
-                limit?: components["parameters"]["LimitQuery"];
+                /** @description Items per page. Defaults to 50; values above 500 are rejected with validation_failed. */
+                limit?: components["parameters"]["AlertHistoryLimitQuery"];
                 /** @description Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read. */
                 agentId?: components["parameters"]["AgentIdsQuery"];
-                /** @description Start of the interval, inclusive. Defaults to one hour before to. */
-                from?: components["parameters"]["FromQuery"];
+                /** @description Start of the interval, inclusive. Defaults to the oldest history kept, the alert history retention before to. */
+                from?: components["parameters"]["AlertHistoryFromQuery"];
                 /** @description End of the interval, exclusive. Defaults to now. */
                 to?: components["parameters"]["ToQuery"];
+                /** @description Only alerts of this rule. A deleted rule's alerts keep its ID here. */
+                ruleId?: components["parameters"]["AlertRuleIdQuery"];
+                /** @description Only alerts with a delivery to a destination of this type. */
+                destinationType?: components["parameters"]["DestinationTypeQuery"];
+                /** @description Only alerts with this delivery status. */
+                status?: components["parameters"]["AlertHistoryStatusQuery"];
             };
             header?: {
                 /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
@@ -6250,8 +6337,8 @@ export interface operations {
             query?: {
                 /** @description Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read. */
                 agentId?: components["parameters"]["AgentIdsQuery"];
-                /** @description Start of the interval, inclusive. Defaults to one hour before to. */
-                from?: components["parameters"]["FromQuery"];
+                /** @description Start of the interval, inclusive. Defaults to the oldest history kept, the alert history retention before to. */
+                from?: components["parameters"]["AlertHistoryFromQuery"];
                 /** @description End of the interval, exclusive. Defaults to now. */
                 to?: components["parameters"]["ToQuery"];
             };
