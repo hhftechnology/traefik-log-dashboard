@@ -1,0 +1,7 @@
+{"items": [
+{"time":"2026-01-15T12:54:00.000Z","level":"unknown","message":"unparsed line","source":null},
+{"time":"2026-01-15T12:53:00.000Z","level":"error","message":"504 Gateway Timeout after 30s while waiting for the backend to answer a long request on a very long route name","source":null},
+{"time":"2026-01-15T12:52:00.000Z","level":"info","message":"configuration reloaded from the docker provider","source":"docker"},
+{"time":"2026-01-15T12:51:00.000Z","level":"warn","message":"service has no healthy server","source":"payments-service@docker"},
+{"time":"2026-01-15T12:50:00.000Z","level":"error","message":"502 Bad Gateway: dial tcp 10.0.0.12:8080: connect: connection refused","source":"orders-service@docker"}
+], "nextCursor": null}

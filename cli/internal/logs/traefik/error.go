@@ -1,8 +1,11 @@
 package traefik
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
+
+	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/logs"
 )
 
 // ErrorLog represents a parsed error log entry
@@ -19,6 +22,22 @@ var errorPattern = regexp.MustCompile(`^(\S+)\s+(\S+)\s+(.+)$`)
 func ParseErrorLog(logLine string) (*ErrorLog, error) {
 	if logLine == "" {
 		return nil, nil
+	}
+
+	// Traefik's JSON log format: {"level":"error","time":"...","message":"..."}
+	if strings.HasPrefix(strings.TrimSpace(logLine), "{") {
+		var j struct {
+			Level   string `json:"level"`
+			Time    string `json:"time"`
+			Message string `json:"message"`
+			Msg     string `json:"msg"`
+		}
+		if err := json.Unmarshal([]byte(logLine), &j); err == nil && (j.Level != "" || j.Message != "" || j.Msg != "") {
+			if j.Message == "" {
+				j.Message = j.Msg
+			}
+			return &ErrorLog{Timestamp: j.Time, Level: strings.ToLower(j.Level), Message: j.Message}, nil
+		}
 	}
 
 	// Try to extract timestamp, level, and message
@@ -58,4 +77,40 @@ func (e *ErrorLog) GetLogLevel() string {
 	}
 
 	return "unknown"
+}
+
+// contractLevels maps the level names GetLogLevel returns, and Traefik's
+// short ones, to the contract's levels.
+var contractLevels = map[string]string{
+	"debug": "debug", "dbg": "debug", "trc": "debug", "trace": "debug",
+	"info": "info", "inf": "info",
+	"warning": "warn", "warn": "warn", "wrn": "warn",
+	"error": "error", "err": "error",
+	"fatal": "fatal", "ftl": "fatal",
+	"panic": "panic",
+}
+
+// ReadErrorLog reads at most max records from the end of Traefik's own log
+// at path, oldest first, read only.
+func ReadErrorLog(path string, max int) ([]logs.ErrorRecord, error) {
+	lines, err := tailLines(path, max)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]logs.ErrorRecord, 0, len(lines))
+	for _, line := range lines {
+		e, err := ParseErrorLog(line)
+		if err != nil || e == nil {
+			continue
+		}
+		level, ok := contractLevels[strings.ToLower(e.Level)]
+		if !ok {
+			level = contractLevels[e.GetLogLevel()]
+		}
+		if level == "" {
+			level = "unknown"
+		}
+		out = append(out, logs.ErrorRecord{Time: e.Timestamp, Level: level, Message: e.Message})
+	}
+	return out, nil
 }

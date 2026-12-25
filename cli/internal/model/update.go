@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/agentclient"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/logs"
+	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/logs/period"
 )
 
 // Messages
@@ -15,16 +16,18 @@ type tickMsg time.Time
 
 type dataMsg struct {
 	accessLogs  []logs.TraefikLog
-	errorLogs   []logs.TraefikLog
+	errorLogs   []logs.ErrorRecord
 	metrics     *logs.Metrics
 	systemStats *logs.SystemStats
 
 	handshakeDone bool // the pending handshake passed
 	systemDenied  bool // the token lacks the system scope
+	gen           int  // the model's gen when the fetch started
 }
 
 type errMsg struct {
 	err error
+	gen int
 }
 
 // incompatibleMsg reports an agent this CLI can't work with.
@@ -60,6 +63,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case dataMsg:
 		m.polling = false
+		if msg.gen != m.gen {
+			// Fetched before the source or the period changed: the next
+			// tick fetches again.
+			return m, nil
+		}
 		if msg.handshakeDone {
 			m.handshakePending = false
 		}
@@ -77,6 +85,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case errMsg:
 		m.polling = false
+		if msg.gen != m.gen && !errors.Is(msg.err, agentclient.ErrCredentialRejected) {
+			return m, nil
+		}
 		m.err = msg.err
 		m.loading = false
 		if errors.Is(msg.err, agentclient.ErrCredentialRejected) {
@@ -110,6 +121,22 @@ func (m Model) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.loading = true
+		m.polling = true
+		return m, m.fetchData()
+
+	case "p":
+		// Cycle the period. Data from before the change is dropped; the
+		// new period is fetched now, or by the next tick when a fetch is
+		// in flight.
+		m.period = (m.period + 1) % len(period.Presets)
+		m.gen++
+		if m.rejected {
+			return m, nil
+		}
+		m.loading = true
+		if m.polling {
+			return m, nil
+		}
 		m.polling = true
 		return m, m.fetchData()
 
@@ -170,9 +197,12 @@ func (m Model) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		// fire a real fetch so the UI reflects live data without waiting for
 		// the next tick.
 		m.cfg.DemoMode = !m.cfg.DemoMode
+		m.gen++
 		if m.cfg.DemoMode {
-			m.accessLogs = logs.GenerateDemoLogs(100)
+			m.accessLogs = logs.GenerateDemoLogs(demoRecords)
 			m.metrics = logs.CalculateMetrics(m.accessLogs)
+			m.err = nil
+			m.loading = false
 			return m, nil
 		}
 		if m.rejected || m.polling {

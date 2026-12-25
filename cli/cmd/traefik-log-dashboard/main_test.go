@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +13,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/agentclient"
 	"github.com/hhftechnology/traefik-log-dashboard/cli/internal/model"
 )
@@ -21,7 +24,8 @@ import (
 func cleanEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{"AGENT_URL", "AGENT_TOKEN", "AGENT_TOKEN_FILE", "AGENT_PROXY_USER",
-		"AGENT_PROXY_PASSWORD_FILE", "REQUEST_TIMEOUT", "REFRESH_INTERVAL", "MAX_LOGS", "DEMO_MODE", "SYSTEM_MONITORING"} {
+		"AGENT_PROXY_PASSWORD_FILE", "REQUEST_TIMEOUT", "REFRESH_INTERVAL", "MAX_LOGS", "DEMO_MODE", "SYSTEM_MONITORING",
+		"ACCESS_LOG_PATH", "ERROR_LOG_PATH"} {
 		t.Setenv(k, "")
 	}
 }
@@ -318,5 +322,91 @@ func TestNoStoreDependencies(t *testing.T) {
 				t.Errorf("the CLI depends on %s", dep)
 			}
 		}
+	}
+}
+
+// realTUI runs the terminal UI headless: keys come from keys, the screen
+// goes nowhere.
+func realTUI(keys io.Reader) func(model.Model) (model.Model, error) {
+	return func(m model.Model) (model.Model, error) {
+		p := tea.NewProgram(m, tea.WithInput(keys), tea.WithOutput(io.Discard))
+		final, err := p.Run()
+		if fm, ok := final.(model.Model); ok {
+			return fm, err
+		}
+		return m, err
+	}
+}
+
+// TestQuitDuringStalledRequestExitsZero: q while the agent holds a request
+// ends the program with status 0 within a second.
+func TestQuitDuringStalledRequestExitsZero(t *testing.T) {
+	cleanEnv(t)
+	t.Setenv("AGENT_TOKEN", "synthetic-test-token")
+	t.Setenv("REFRESH_INTERVAL", "10s")
+	t.Setenv("REQUEST_TIMEOUT", "9s")
+	stalled := make(chan struct{}, 8)
+	release := make(chan struct{})
+	defer close(release)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v1/health/live", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{"status":"ok"}`) })
+	mux.HandleFunc("/api/v1/status", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{"status":"ok"}`) })
+	mux.HandleFunc("/", func(_ http.ResponseWriter, r *http.Request) {
+		stalled <- struct{}{}
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	})
+	agent := httptest.NewServer(mux)
+	defer agent.Close()
+
+	keys, typeKey := io.Pipe()
+	defer func() { _ = typeKey.Close() }()
+	done := make(chan int, 1)
+	var stderr bytes.Buffer
+	go func() { done <- run([]string{"-url", agent.URL}, io.Discard, &stderr, realTUI(keys)) }()
+
+	select {
+	case <-stalled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first fetch never reached the agent")
+	}
+	start := time.Now()
+	if _, err := io.WriteString(typeKey, "q"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case code := <-done:
+		if code != exitOK {
+			t.Errorf("exit %d, want 0; stderr %s", code, stderr.String())
+		}
+		if took := time.Since(start); took > time.Second {
+			t.Errorf("exit took %s after q, want at most 1s", took)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the program did not end after q")
+	}
+}
+
+// TestDemoAndFileModesNeverContactAgent: --demo and --file start the UI
+// without a handshake or any other request to the agent.
+func TestDemoAndFileModesNeverContactAgent(t *testing.T) {
+	cleanEnv(t)
+	logFile := filepath.Join(t.TempDir(), "access.log")
+	if err := os.WriteFile(logFile, []byte(`{"DownstreamStatus":200,"StartUTC":"2026-01-15T12:00:00Z"}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"-demo"}, {"-file", logFile}} {
+		t.Run(fmt.Sprint(args), func(t *testing.T) {
+			agent := newAgent(t, "1.0.0")
+			var started bool
+			if code := run(append([]string{"-url", agent.URL}, args...), io.Discard, io.Discard, startedTUI(&started)); code != exitOK || !started {
+				t.Fatalf("exit %d, started %v", code, started)
+			}
+			if n := agent.requests.Load(); n != 0 {
+				t.Errorf("%d agent requests, want none", n)
+			}
+		})
 	}
 }

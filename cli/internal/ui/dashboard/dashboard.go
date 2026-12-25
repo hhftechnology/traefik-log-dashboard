@@ -95,7 +95,7 @@ func renderCPUCard(cpu logs.CPUStats, width int) string {
 		styles.CardLabelStyle.Render(fmt.Sprintf("%d cores", cpu.Cores)),
 	)
 
-	return styles.CardStyle.Width(width).Render(content)
+	return styles.CardStyle.Copy().Width(width).Render(content)
 }
 
 // renderMemoryCard renders memory statistics card
@@ -111,7 +111,7 @@ func renderMemoryCard(mem logs.MemoryStats, width int) string {
 		styles.ProgressBar(mem.UsedPercent, width-6),
 	)
 
-	return styles.CardStyle.Width(width).Render(content)
+	return styles.CardStyle.Copy().Width(width).Render(content)
 }
 
 // renderDiskCard renders disk statistics card
@@ -127,13 +127,16 @@ func renderDiskCard(disk logs.DiskStats, width int) string {
 		styles.ProgressBar(disk.UsedPercent, width-6),
 	)
 
-	return styles.CardStyle.Width(width).Render(content)
+	return styles.CardStyle.Copy().Width(width).Render(content)
 }
 
 // truncate truncates a string to maxLen
 func truncate(s string, maxLen int) string {
 	if len(s) <= maxLen {
 		return s
+	}
+	if maxLen <= 3 {
+		return s[:max(maxLen, 0)]
 	}
 	return s[:maxLen-3] + "..."
 }
