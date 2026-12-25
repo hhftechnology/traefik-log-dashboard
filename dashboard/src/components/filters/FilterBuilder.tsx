@@ -191,9 +191,8 @@ export default function FilterBuilder({
                 setValue(s.value);
                 setError(null);
               }}
-              aria-label={`Use ${s.value}, ${formatNumber(s.count)} requests`}
             >
-              {`${s.value} · ${formatNumber(s.count)}`}
+              {`${s.value} · ${formatNumber(s.count)} requests`}
             </Token>
           ))}
         </div>

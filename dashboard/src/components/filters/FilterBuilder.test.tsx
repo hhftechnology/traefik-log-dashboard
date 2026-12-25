@@ -101,7 +101,7 @@ describe('FilterBuilder', () => {
     const facets = (type: FilterCondition['type']) =>
       type === 'status' ? [{ value: '404', count: 12 }, { value: '500', count: 3 }] : [];
     const { screen } = await open({ facets });
-    await userEvent.click(screen.getByRole('button', { name: 'Use 404, 12 requests' }));
+    await userEvent.click(screen.getByRole('button', { name: '404 · 12 requests' }));
     await expect.element(screen.getByRole('textbox', { name: 'Value' })).toHaveValue('404');
   });
 
