@@ -53,7 +53,7 @@ describe('FilterBuilder', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('refuses the same filter written another way (#168)', async () => {
+  it('refuses the same filter written another way, issue 168', async () => {
     const { screen, onSubmit } = await open({ existing: [clientErrors] });
     await userEvent.fill(screen.getByRole('textbox', { name: 'Value' }), '4XX');
     await userEvent.click(screen.getByRole('button', { name: 'Add filter' }));
@@ -61,7 +61,7 @@ describe('FilterBuilder', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('edits a filter, keeping its id, without counting itself as a repeat (#121)', async () => {
+  it('edits a filter, keeping its id, without counting itself as a repeat, issue 121', async () => {
     const { screen, onSubmit } = await open({ existing: [clientErrors], editing: clientErrors });
     await expect.element(screen.getByRole('textbox', { name: 'Value' })).toHaveValue('4xx');
     await userEvent.fill(screen.getByRole('textbox', { name: 'Value' }), '404');
@@ -69,7 +69,7 @@ describe('FilterBuilder', () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1', value: '404', name: 'Client errors' }));
   });
 
-  it('offers "more than" and "less than" for response time (#171)', async () => {
+  it('offers "more than" and "less than" for response time, issue 171', async () => {
     const { screen, onSubmit } = await open();
     await userEvent.click(screen.getByRole('combobox', { name: 'Filter by' }));
     await userEvent.click(screen.getByRole('option', { name: 'Response time' }));
@@ -86,7 +86,7 @@ describe('FilterBuilder', () => {
     );
   });
 
-  it('needs no value for requests with no router or service (#119)', async () => {
+  it('needs no value for requests with no router or service, issue 119', async () => {
     const { screen, onSubmit } = await open();
     await userEvent.click(screen.getByRole('combobox', { name: 'Filter by' }));
     await userEvent.click(screen.getByRole('option', { name: 'No router or service' }));
