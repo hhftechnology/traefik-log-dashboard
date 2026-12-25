@@ -5,16 +5,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { FilterSettings, FilterCondition, defaultFilterSettings } from '../types/filter';
 import { useConfig } from './ConfigContext';
 import { useMountEffect } from '@/hooks/useMountEffect';
-
-function isDuplicateCondition(existing: FilterCondition, candidate: FilterCondition): boolean {
-  return (
-    existing.field === candidate.field &&
-    existing.operator === candidate.operator &&
-    existing.type === candidate.type &&
-    (existing.mode || 'exclude') === (candidate.mode || 'exclude') &&
-    existing.value.toLowerCase() === candidate.value.toLowerCase()
-  );
-}
+import { isDuplicateCondition, MAP_COUNTRY_CONDITION_ID } from '../utils/filter-utils';
 
 function dedupeConditions(conditions: FilterCondition[]): FilterCondition[] {
   const result: FilterCondition[] = [];
@@ -33,6 +24,11 @@ interface FilterContextType {
   addCustomCondition: (condition: FilterCondition) => void;
   removeCustomCondition: (id: string) => void;
   updateCustomCondition: (id: string, condition: Partial<FilterCondition>) => void;
+  /**
+   * Shows only one country everywhere (table, charts, map), or clears that
+   * choice with null. The map calls it when a country is picked (T18.3).
+   */
+  selectCountry: (countryCode: string | null) => void;
 }
 
 const FilterContext = createContext<FilterContextType | undefined>(undefined);
@@ -199,6 +195,25 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const selectCountry = useCallback((countryCode: string | null) => {
+    setSettings((prev) => {
+      const others = prev.customConditions.filter((c) => c.id !== MAP_COUNTRY_CONDITION_ID);
+      const code = countryCode?.trim().toUpperCase() ?? '';
+      if (!/^[A-Z]{2}$/.test(code)) return { ...prev, customConditions: others };
+      const picked: FilterCondition = {
+        id: MAP_COUNTRY_CONDITION_ID,
+        name: `Country ${code}`,
+        enabled: true,
+        type: 'country',
+        field: 'country',
+        operator: 'equals',
+        value: code,
+        mode: 'include',
+      };
+      return { ...prev, customConditions: [...others, picked] };
+    });
+  }, []);
+
   // PERFORMANCE FIX: Memoize context value to prevent unnecessary re-renders
   const contextValue = useMemo(
     () => ({
@@ -208,8 +223,9 @@ export function FilterProvider({ children }: { children: React.ReactNode }) {
       addCustomCondition,
       removeCustomCondition,
       updateCustomCondition,
+      selectCountry,
     }),
-    [settings, updateSettings, resetSettings, addCustomCondition, removeCustomCondition, updateCustomCondition]
+    [settings, updateSettings, resetSettings, addCustomCondition, removeCustomCondition, updateCustomCondition, selectCountry]
   );
 
   return (
