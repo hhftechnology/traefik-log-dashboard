@@ -1,10 +1,23 @@
 // dashboard/components/dashboard/DashboardWithFilters.tsx
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'; // eslint-disable-line no-restricted-syntax
 import { useFilters } from '@/utils/contexts/FilterContext';
 import { useConfig } from '@/utils/contexts/ConfigContext';
-import { applyFilters, getActiveFilterSummary } from '@/utils/utils/filter-utils';
+import {
+  applyFilters,
+  clientIPOf,
+  facetValues,
+  getActiveFilterSummary,
+  type FilterEnvironment,
+} from '@/utils/utils/filter-utils';
+import { locationCache } from '@/utils/stores/location-cache';
+import { hasPermission } from '@/utils/stores/session-store';
+import { savedFilterStore } from '@/utils/stores/saved-filter-store';
+import { useSession } from '@/hooks/useSession';
+import { useMountEffect } from '@/hooks/useMountEffect';
+import FilterBuilder from '@/components/filters/FilterBuilder';
+import FilterChips from '@/components/filters/FilterChips';
 import { TraefikLog } from '@/utils/types';
 import TabbedDashboard from './TabbedDashboard';
 import { Badge } from '@/yads/components/Badge';
@@ -20,54 +33,96 @@ interface DashboardWithFiltersProps {
 }
 
 export default function DashboardWithFilters({ logs, demoMode = false, agentId }: DashboardWithFiltersProps) {
-  const { settings, updateSettings } = useFilters();
+  const { settings, updateSettings, addCustomCondition, removeCustomCondition } = useFilters();
   const { config } = useConfig();
+  const user = useSession().user;
+  const [building, setBuilding] = useState(false);
 
-  // Apply filters to logs
+  // The user's default saved set applies once per tab after sign-in; their
+  // own changes after that stay.
+  useMountEffect(() => {
+    if (demoMode) return;
+    const set = savedFilterStore().takeDefaultOnce(user?.id);
+    if (set) updateSettings({ customConditions: set.customConditions, hiddenServices: set.hiddenServices });
+  });
+
+  // A country condition needs each client's country: the shared location
+  // cache asks the server once per address, and the filter runs again as
+  // places arrive. Users without geography:read get no lookups, so a country
+  // condition matches nothing for them.
+  const canLocate = hasPermission(user, 'geography:read');
+  const needsCountry = settings.customConditions.some((c) => c.enabled && c.type === 'country');
+  const placesVersion = useSyncExternalStore(locationCache.subscribe, locationCache.getVersion, locationCache.getVersion);
+  // eslint-disable-next-line no-restricted-syntax -- follows the loaded records into the location cache
+  useEffect(() => {
+    if (!canLocate || !needsCountry) return;
+    const addresses = new Set<string>();
+    for (const log of logs) {
+      const ip = clientIPOf(log, settings);
+      if (ip && ip !== 'unknown') addresses.add(ip);
+    }
+    void locationCache.ensure(addresses);
+  }, [logs, settings, canLocate, needsCountry]);
+  const env = useMemo<FilterEnvironment>(
+    () => ({ countryOf: (ip) => (placesVersion >= 0 ? locationCache.get(ip)?.countryCode ?? null : null) }),
+    [placesVersion],
+  );
+
+  // One filtered list feeds the clients, geography and logs sections, so
+  // their counts agree (#53).
   const filteredLogs = useMemo(() => {
-    return applyFilters(logs, settings, {
-      pathPrefixes: config.internalNoisePathPrefixes,
-      servicePatterns: config.internalNoiseServicePatterns,
-    });
-  }, [config.internalNoisePathPrefixes, config.internalNoiseServicePatterns, logs, settings]);
+    return applyFilters(
+      logs,
+      settings,
+      {
+        pathPrefixes: config.internalNoisePathPrefixes,
+        servicePatterns: config.internalNoiseServicePatterns,
+      },
+      env,
+    );
+  }, [config.internalNoisePathPrefixes, config.internalNoiseServicePatterns, logs, settings, env]);
 
-  // Get active filter summary
+  // Switches and lists from the filters page; conditions show as chips.
   const filterSummary = useMemo(() => {
-    return getActiveFilterSummary(settings);
+    return getActiveFilterSummary({ ...settings, customConditions: [], hiddenServices: [] });
   }, [settings]);
 
-  const hasActiveFilters = filterSummary.length > 0;
   const filteredCount = logs.length - filteredLogs.length;
+  const anyOn = filterSummary.length > 0 || settings.customConditions.some((c) => c.enabled) || settings.hiddenServices.length > 0;
 
   return (
     <>
-      {/* Filter Status Bar */}
-      {hasActiveFilters && (
-        <div className="bg-info-muted border-b border-info/30 px-4 py-3">
-          <div className="container mx-auto flex items-center justify-between flex-wrap gap-3">
-            <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-info" />
-                <span className="text-sm font-semibold text-info">
-                  Active Filters:
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {filterSummary.map((summary, index) => (
-                  <Badge key={index} color="blue">
-                    {summary}
-                  </Badge>
-                ))}
-              </div>
+      <section aria-label="Filters" className="bg-info-muted border-b border-info/30 px-4 py-3">
+        <div className="container mx-auto flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4 text-info" aria-hidden />
+              <span className="text-sm font-semibold text-info">Filters</span>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-info">
+            <FilterChips
+              conditions={settings.customConditions}
+              hiddenServices={settings.hiddenServices}
+              onRemoveCondition={removeCustomCondition}
+              onRemoveService={(service) =>
+                updateSettings({ hiddenServices: settings.hiddenServices.filter((s) => s !== service) })
+              }
+            />
+            {filterSummary.map((summary) => (
+              <Badge key={summary} color="blue">
+                {summary}
+              </Badge>
+            ))}
+            <div className="ml-auto flex items-center gap-3">
+              <span className="text-sm text-info" data-testid="filtered-count">
                 {filteredCount > 0 && (
                   <>
                     <span className="font-semibold">{filteredCount}</span> log{filteredCount !== 1 ? 's' : ''} filtered
                   </>
                 )}
               </span>
+              <Button appearance="secondary" size="small" onClick={() => setBuilding(!building)} aria-expanded={building}>
+                {building ? 'Close' : 'New filter'}
+              </Button>
               <Button render={<Link to="/settings/filters" />}
                 appearance="secondary"
                 size="small"
@@ -75,8 +130,24 @@ export default function DashboardWithFilters({ logs, demoMode = false, agentId }
               >Manage Filters</Button>
             </div>
           </div>
+          {building && (
+            <FilterBuilder
+              existing={settings.customConditions}
+              facets={(type) => facetValues(filteredLogs, type, settings, 8, env)}
+              onSubmit={(condition) => {
+                addCustomCondition(condition);
+                setBuilding(false);
+              }}
+              onCancel={() => setBuilding(false)}
+            />
+          )}
+          {anyOn && (
+            <p className="text-xs text-info">
+              Filters apply to Clients, Geography and Logs. Overview and Traffic show the server&apos;s totals for the range.
+            </p>
+          )}
         </div>
-      )}
+      </section>
 
       {/* Main Dashboard */}
       <TabbedDashboard
