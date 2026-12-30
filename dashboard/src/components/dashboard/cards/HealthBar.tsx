@@ -3,6 +3,7 @@
 import { memo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Badge } from '@/yads/components/Badge';
+import { Token } from '@/yads/components/Token';
 import { variantHue } from '@/utils/status-badge';
 
 interface Segment {
@@ -10,7 +11,11 @@ interface Segment {
   /** Null when the server doesn't know; never drawn as zero. */
   count: number | null;
   color: string;
-  variant: 'success' | 'warning' | 'destructive' | 'neutral';
+  variant: 'success' | 'warning' | 'destructive' | 'neutral' | 'info';
+  /** Counts toward the share at the right; by default the success segment does. */
+  healthy?: boolean;
+  /** Opens the requests behind the segment. */
+  onSelect?: () => void;
 }
 
 interface HealthBarProps {
@@ -27,7 +32,7 @@ function HealthBar({ label, segments, shareLabel = 'healthy', emptyText = 'Nothi
   const total = segments.reduce((sum, s) => sum + (s.count ?? 0), 0);
   // No figure at all is "unknown", never 100%: an empty range isn't healthy.
   const healthPercentage = known && total > 0
-    ? Math.round(((segments.find((s) => s.variant === 'success')?.count ?? 0) / total) * 100)
+    ? Math.round((segments.reduce((sum, s) => sum + ((s.healthy ?? s.variant === 'success') ? (s.count ?? 0) : 0), 0) / total) * 100)
     : null;
 
   return (
@@ -42,7 +47,7 @@ function HealthBar({ label, segments, shareLabel = 'healthy', emptyText = 'Nothi
               }`}
               title={`${healthPercentage}% ${shareLabel}`}
             >
-              {healthPercentage}% <span className="text-xs font-medium text-muted-foreground">{shareLabel}</span>
+              {healthPercentage}% <span className="text-sm font-normal text-content-subtle">{shareLabel}</span>
             </span>
           )}
         </div>
@@ -66,15 +71,25 @@ function HealthBar({ label, segments, shareLabel = 'healthy', emptyText = 'Nothi
         )}
 
         <div className="flex flex-wrap items-center gap-3 mt-3">
-          {segments.map((segment) => (
-            <Badge
-              key={segment.label}
-              color={segment.variant === 'neutral' ? 'neutral' : variantHue(segment.variant)}
-              className="gap-1.5 text-xs"
-            >
-              {segment.count === null ? '—' : segment.count.toLocaleString()} {segment.label}
-            </Badge>
-          ))}
+          {segments.map((segment) => {
+            const text = `${segment.count === null ? '—' : segment.count.toLocaleString()} ${segment.label}`;
+            // A status is a Badge; one that leads somewhere is a Token.
+            return segment.onSelect && segment.count ? (
+              <Token
+                key={segment.label}
+                size="small"
+                startIcon={<span className="size-2 rounded-full" style={{ backgroundColor: segment.color }} />}
+                onClick={segment.onSelect}
+              >
+                <span className="sr-only">Explore </span>
+                {text}
+              </Token>
+            ) : (
+              <Badge key={segment.label} color={segment.variant === 'neutral' ? 'neutral' : variantHue(segment.variant)}>
+                {text}
+              </Badge>
+            );
+          })}
         </div>
       </CardContent>
     </Card>

@@ -22,12 +22,16 @@ import { useSession } from '@/hooks/useSession';
 import { logTimeText, UNKNOWN_TIME, type StreamLog } from '@/utils/utils/log-utils';
 import { selectionStore, useSelected } from '@/utils/stores/selection-store';
 import { selectionMatcher } from '@/utils/selection-match';
+import { isFilterable, type ExploreFilters } from '@/utils/explore';
+import type { SummaryRange } from '@/hooks/useSummaries';
 import { countryName } from '@/utils/geography';
 import { Button } from '@/yads/components/Button';
 
 interface LogsSectionProps {
   logs: TraefikLog[];
   errors: ErrorLog[];
+  /** Opens the request explorer on the shared selection. */
+  onExplore?: (filters: ExploreFilters, range?: SummaryRange) => void;
 }
 
 
@@ -86,7 +90,7 @@ const columnsFor = (formatTime: TimeText, placesVersion: number): ColumnDef<Trae
     header: 'Method',
     size: 75,
     cell: ({ getValue }) => (
-      <Badge color={httpMethodHue(getValue() as string)} className="text-[10px] px-1.5 py-0">
+      <Badge color={httpMethodHue(getValue() as string)}>
         {getValue() as string}
       </Badge>
     ),
@@ -110,7 +114,7 @@ const columnsFor = (formatTime: TimeText, placesVersion: number): ColumnDef<Trae
     cell: ({ getValue }) => {
       const status = getValue() as number;
       return (
-        <Badge color={httpStatusHue(status)} className="text-[10px] px-1.5 py-0">
+        <Badge color={httpStatusHue(status)}>
           {status}
         </Badge>
       );
@@ -194,7 +198,7 @@ const defaultHiddenColumns: Record<string, boolean> = {
   DownstreamContentSize: false,
 };
 
-function LogsSection({ logs, errors }: LogsSectionProps) {
+function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
   const [selectedLog, setSelectedLog] = useState<TraefikLog | null>(null);
   const stream = useOptionalLogContext();
   const { choice } = useTimeFormat();
@@ -240,6 +244,15 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
     [country, service, bucket, placesVersion],
   );
   const linkedCount = useMemo(() => (linked ? logs.reduce((n, row) => (linked(row) ? n + 1 : n), 0) : 0), [linked, logs]);
+  // The explorer can't filter by country, so a selection with one stays here.
+  const exploreSelection =
+    onExplore && country === null && (bucket !== null || isFilterable('service', service))
+      ? () =>
+          onExplore(
+            isFilterable('service', service) ? { service } : {},
+            bucket ? { kind: 'custom', from: new Date(bucket.start).toISOString(), to: new Date(bucket.start + bucket.stepMs).toISOString() } : undefined,
+          )
+      : null;
   const errorTime = (value: string) => {
     const text = formatTime(value);
     return text === NO_TIME ? UNKNOWN_TIME : text;
@@ -270,10 +283,10 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
                   <div className="w-1.5 h-1.5 rounded-full bg-destructive mt-1.5 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <Badge color={variantHue(error.level === 'error' ? 'destructive' : 'warning')} className="text-[10px] px-1.5 py-0">
+                      <Badge color={variantHue(error.level === 'error' ? 'destructive' : 'warning')}>
                         {error.level}
                       </Badge>
-                      <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                      <span className="text-sm text-content-subtle flex items-center gap-1">
                         <Clock className="h-2.5 w-2.5" />
                         {errorTime(error.timestamp)}
                       </span>
@@ -297,7 +310,7 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
         <CardContent className="space-y-3">
           <StreamStatusBar stream={stream} shown={logs.length} />
           {linked && (
-            <div className="flex flex-wrap items-center gap-2 text-xs" role="status" data-testid="linked-selection">
+            <div className="flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="linked-selection">
               <span>
                 Highlighted:{' '}
                 {[
@@ -309,6 +322,11 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
                   .join(' · ')}
                 . {linkedCount.toLocaleString('en-US')} of {logs.length.toLocaleString('en-US')} loaded records match.
               </span>
+              {exploreSelection && (
+                <Button appearance="secondary" size="small" onClick={exploreSelection}>
+                  Explore requests
+                </Button>
+              )}
               <Button appearance="secondary" size="small" onClick={() => selectionStore.clear()}>
                 Clear selection
               </Button>
@@ -329,6 +347,7 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
             isRowLinked={linked ?? undefined}
             rowHeight={40}
             maxHeight="450px"
+            label="Recent requests, newest first"
           />
         </CardContent>
       </Card>

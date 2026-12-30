@@ -27,6 +27,7 @@ import { useSession } from '@/hooks/useSession';
 import { sessionStore } from '@/utils/stores/session-store';
 import { routerBasePath, safeNext } from '@/utils/base-path';
 import { getRuntimeConfig } from '@/utils/config/runtime-config';
+import { parseDashboardSearch } from '@/utils/explore';
 import { LogProvider } from '@/utils/contexts/LogContext';
 
 const rootRoute = createRootRoute({
@@ -65,6 +66,7 @@ const indexRoute = createRoute({
 const dashboardDemoRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/dashboard/demo',
+  validateSearch: parseDashboardSearch,
   beforeLoad: () => {
     if (!getRuntimeConfig().showDemoPage) throw notFound();
   },
@@ -132,7 +134,12 @@ function DashboardWithLogs() {
   );
 }
 
-const dashboardRoute = createRoute({ getParentRoute: () => signedInRoute, path: '/dashboard', component: DashboardWithLogs });
+const dashboardRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/dashboard',
+  validateSearch: parseDashboardSearch,
+  component: DashboardWithLogs,
+});
 const settingsRoute = createRoute({ getParentRoute: () => signedInRoute, path: '/settings', component: SettingsPage });
 const settingsAgentsRoute = createRoute({
   getParentRoute: () => signedInRoute,

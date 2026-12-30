@@ -5,7 +5,7 @@
 // the server doesn't know is shown as missing, never as zero, and a range
 // that isn't fully summarized carries an "Incomplete" marker.
 import { memo, useMemo } from 'react';
-import { Activity, AlertTriangle, Clock, HardDrive, Server } from 'lucide-react';
+import { Activity, AlertTriangle, Clock, HardDrive, List, Server, ZoomIn } from 'lucide-react';
 import { Card, CardContent } from '@/components/layout/SectionCard';
 import type { TraefikLog } from '@/utils/types';
 import { formatBytes, formatNumber } from '@/utils/utils';
@@ -18,7 +18,10 @@ import HealthBar from '@/components/dashboard/cards/HealthBar';
 import LiveEventFeed from '@/components/dashboard/cards/LiveEventFeed';
 import TimeRangeControl from '@/components/dashboard/TimeRangeControl';
 import SummaryStatus from '@/components/dashboard/SummaryStatus';
-import type { SummaryData, SummarySectionProps } from '@/hooks/useSummaries';
+import { Button } from '@/yads/components/Button';
+import { useTimeFormat } from '@/hooks/useTimeFormat';
+import type { ExploreFilters } from '@/utils/explore';
+import type { SummaryData, SummaryRange, SummarySectionProps } from '@/hooks/useSummaries';
 import { distinctLabel, topN } from '@/utils/top-n';
 import { errorRate, requestRate, statusBreakdown } from '@/utils/summary-figures';
 import { latencyTone } from '@/utils/latency';
@@ -28,6 +31,10 @@ import { selectionStore, useSelected } from '@/utils/stores/selection-store';
 interface OverviewSectionProps extends SummarySectionProps {
   /** Records from the live stream, for the live feed only; never counted. */
   liveLogs?: TraefikLog[];
+  /** Opens the request explorer; left out, the figures are plain. */
+  onExplore?: (filters: ExploreFilters, range?: SummaryRange) => void;
+  /** Opens the service rankings. */
+  onShowServices?: () => void;
 }
 
 const TIMELINE_KEYS = ['requests', 'errors'] as const;
@@ -40,7 +47,10 @@ function ms(value: number | null): string {
   return value === null ? '—' : `${Math.round(value)} ms`;
 }
 
-function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData; topItemsLimit: number; liveLogs: TraefikLog[] }) {
+type OverviewFiguresProps = { data: SummaryData } & Required<Pick<OverviewSectionProps, 'topItemsLimit' | 'liveLogs'>> &
+  Pick<OverviewSectionProps, 'onExplore' | 'onShowServices' | 'onRangeChange'>;
+
+function OverviewFigures({ data, topItemsLimit, liveLogs, onExplore, onShowServices, onRangeChange }: OverviewFiguresProps) {
   const { overview, traffic } = data;
   const incomplete = overview.interval.complete && traffic.interval.complete ? undefined : ('incomplete' as const);
   const total = overview.requests.total;
@@ -48,9 +58,19 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
   const errors = errorRate(data);
   const statuses = statusBreakdown(data);
   const services = topN(traffic.top.services, topItemsLimit);
+  const exploreStatus = onExplore && ((status: string) => onExplore({ status }));
+  // The class worth opening first: server errors when there are any.
+  const errorClass = overview.requests.errors5xx ? '5xx' : overview.requests.errors4xx ? '4xx' : null;
   const signals = useMemo(() => deriveSignals(data), [data]);
   // A bucket picked on the timeline is highlighted in the log table (D#184).
   const bucket = useSelected('bucket');
+  const { formatRange } = useTimeFormat();
+
+  const selectedStart = bucket && bucket.stepMs === traffic.bucketMs ? bucket.start : null;
+  const bucketRange: SummaryRange | null =
+    selectedStart === null
+      ? null
+      : { kind: 'custom', from: new Date(selectedStart).toISOString(), to: new Date(selectedStart + traffic.bucketMs).toISOString() };
 
   // One row per bucket of the range: a bucket with no summary, sent or not,
   // stays null, so the chart, its table and the sparkline leave a gap instead
@@ -86,6 +106,7 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
           icon={Activity}
           colorVariant="info"
           marker={incomplete}
+          action={onExplore && total ? { label: 'Explore all requests', onSelect: () => onExplore({}) } : undefined}
         />
         <KpiCard
           title="Error rate"
@@ -97,7 +118,7 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
           }
           icon={AlertTriangle}
           colorVariant={errorColor}
-          marker={incomplete}
+          action={exploreStatus && errorClass ? { label: `Explore ${errorClass} requests`, onSelect: () => exploreStatus(errorClass) } : undefined}
         />
         <KpiCard
           title="Latency p95"
@@ -107,21 +128,20 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
           }
           icon={Clock}
           colorVariant={latencyColor}
-          marker={incomplete}
         />
         <KpiCard
           title="Bytes sent"
           value={traffic.totals.sizeBytes === null ? 'Unknown' : formatBytes(traffic.totals.sizeBytes)}
           description="Response bytes in this range"
           icon={HardDrive}
-          marker={incomplete}
         />
         <KpiCard
           title="Active services"
           value={distinctLabel(services.distinct)}
           description="Services with traffic in this range"
           icon={Server}
-          marker={services.distinct.exact ? incomplete : 'estimate'}
+          marker={services.distinct.exact ? undefined : 'estimate'}
+          action={onShowServices && { label: 'Show services', onSelect: onShowServices }}
         />
       </div>
 
@@ -134,17 +154,32 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
           series={TIMELINE_SERIES}
           unit="requests"
           resetKey={`${traffic.interval.from}|${traffic.interval.to}|${traffic.bucketMs}`}
-          selection={bucket && bucket.stepMs === traffic.bucketMs ? bucket.start : null}
+          selection={selectedStart}
           onSelect={(start) => selectionStore.select({ bucket: start === null ? null : { start, stepMs: traffic.bucketMs } })}
           footnote={
-            unsummarized > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {unsummarized} of {timeline.length} intervals aren’t fully summarized; gaps have no data, not zero requests.
-              </p>
-            )
+            <>
+              {bucketRange && (
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Selected interval">
+                  <span className="text-sm text-content-subtle">{formatRange(bucketRange.from, bucketRange.to)}</span>
+                  <Button size="small" appearance="secondary" startIcon={ZoomIn} onClick={() => onRangeChange(bucketRange)}>
+                    Zoom in
+                  </Button>
+                  {onExplore && (
+                    <Button size="small" appearance="secondary" startIcon={List} onClick={() => onExplore({}, bucketRange)}>
+                      See requests
+                    </Button>
+                  )}
+                </div>
+              )}
+              {unsummarized > 0 && (
+                <p className="text-sm text-content-subtle">
+                  {unsummarized} of {timeline.length} intervals aren’t fully summarized; gaps have no data, not zero requests.
+                </p>
+              )}
+            </>
           }
         />
-        <ActiveSignals signals={signals} />
+        <ActiveSignals signals={signals} onExplore={exploreStatus} />
       </div>
 
       <HealthBar
@@ -160,7 +195,7 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {statuses ? (
-          <StatusCodeChart breakdown={statuses} errorRate={errors} />
+          <StatusCodeChart breakdown={statuses} errorRate={errors} onExplore={exploreStatus} />
         ) : (
           <Card role="group" aria-label="Status codes">
             <CardContent className="py-12 text-center text-sm text-muted-foreground">No status codes summarized for this range yet.</CardContent>
@@ -174,7 +209,7 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
   );
 }
 
-function OverviewSection({ summary, range, onRangeChange, topItemsLimit, liveLogs = [] }: OverviewSectionProps) {
+function OverviewSection({ summary, range, onRangeChange, topItemsLimit, liveLogs = [], onExplore, onShowServices }: OverviewSectionProps) {
   const { data, loading, error, reload } = summary;
   return (
     <section className="space-y-6" aria-labelledby="overview-heading">
@@ -188,7 +223,14 @@ function OverviewSection({ summary, range, onRangeChange, topItemsLimit, liveLog
         />
       </header>
       {data ? (
-        <OverviewFigures data={data} topItemsLimit={topItemsLimit} liveLogs={liveLogs} />
+        <OverviewFigures
+          data={data}
+          topItemsLimit={topItemsLimit}
+          liveLogs={liveLogs}
+          onExplore={onExplore}
+          onShowServices={onShowServices}
+          onRangeChange={onRangeChange}
+        />
       ) : (
         <SummaryStatus loading={loading} error={error} onRetry={reload} />
       )}

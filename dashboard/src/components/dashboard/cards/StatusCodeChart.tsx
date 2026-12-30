@@ -10,13 +10,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/Se
 import BarChart, { type BarDatum } from '@/components/charts/BarChart';
 import { formatNumber } from '@/utils/utils';
 import { TONE_FILL, httpStatusTone, type StatusTone } from '@/utils/status-badge';
+import { isFilterable } from '@/utils/explore';
 import type { StatusBreakdown, StatusClass } from '@/utils/summary-figures';
 
 interface StatusCodeChartProps {
   breakdown: StatusBreakdown;
   /** Share of 4xx and 5xx, as a percentage; null when unknown. */
   errorRate: number | null;
+  /** Opens the requests of a status class, such as 4xx. */
+  onExplore?: (status: string) => void;
 }
+
+const isStatusClass = (key: string) => isFilterable('status', key);
 
 const TITLE = 'Status codes';
 
@@ -31,7 +36,7 @@ const STATUS_CLASS: Record<StatusClass, { label: string; tone: StatusTone }> = {
   unitemized: { label: 'Not itemized by the server', tone: 'neutral' },
 };
 
-function StatusCodeChart({ breakdown, errorRate }: StatusCodeChartProps) {
+function StatusCodeChart({ breakdown, errorRate, onExplore }: StatusCodeChartProps) {
   const rows: BarDatum[] = breakdown.rows.map((row) => ({
     key: row.cls,
     label: STATUS_CLASS[row.cls].label,
@@ -43,7 +48,7 @@ function StatusCodeChart({ breakdown, errorRate }: StatusCodeChartProps) {
     <Card className="hover:shadow-md transition-shadow" role="group" aria-label={TITLE}>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-semibold uppercase tracking-wide">{TITLE}</CardTitle>
-        <p className="text-xs text-muted-foreground mt-1" data-testid="status-total">
+        <p className="mt-1 text-sm text-content-subtle" data-testid="status-total">
           {formatNumber(breakdown.total)} requests{breakdown.estimate ? ' · the server didn’t itemize every status' : ''}
         </p>
       </CardHeader>
@@ -56,6 +61,8 @@ function StatusCodeChart({ breakdown, errorRate }: StatusCodeChartProps) {
           keyHeader="Status class"
           ranked={false}
           testId="status"
+          onExplore={onExplore}
+          canExplore={isStatusClass}
         />
         <div className="pt-3 border-t flex items-center justify-between">
           <span className="text-sm text-muted-foreground">Error rate (4xx and 5xx)</span>

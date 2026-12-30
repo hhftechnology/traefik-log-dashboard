@@ -22,6 +22,7 @@ import { Ranking } from '@/components/dashboard/sections/TrafficSection';
 import type { ClientMetricsState } from '@/hooks/useClientMetrics';
 import type { SummaryRange, SummaryState } from '@/hooks/useSummaries';
 import { liveClientAddresses, namedCountries, type ClientMetrics } from '@/utils/client-metrics';
+import type { ExploreFilters } from '@/utils/explore';
 import type { TopList } from '@/utils/top-n';
 import type { TraefikLog } from '@/utils/types';
 import { selectionStore, useSelected } from '@/utils/stores/selection-store';
@@ -38,6 +39,8 @@ export interface ClientsSectionProps {
   topItemsLimit: number;
   /** The live records this browser holds, for the address list. */
   liveLogs: readonly Pick<TraefikLog, 'ClientHost' | 'ClientAddr'>[];
+  /** Opens the request explorer from the host ranking. */
+  onExplore?: (filters: ExploreFilters) => void;
 }
 
 interface AddressRow {
@@ -87,7 +90,7 @@ function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs'];
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
         <div>
           <CardTitle className="text-sm font-semibold uppercase tracking-wide">Client addresses</CardTitle>
-          <p className="text-xs text-muted-foreground mt-1" data-testid="client-addresses-summary">
+          <p className="mt-1 text-sm text-content-subtle" data-testid="client-addresses-summary">
             Counted from the {formatFullNumber(live.records)} records loaded in this browser. The server&apos;s summaries keep no client addresses.
           </p>
         </div>
@@ -106,7 +109,12 @@ function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs'];
   );
 }
 
-function ServerFigures({ data, hosts, topItemsLimit }: { data: ClientMetrics; hosts: TopList | null; topItemsLimit: number }) {
+interface ServerFiguresProps extends Pick<ClientsSectionProps, 'topItemsLimit' | 'onExplore'> {
+  data: ClientMetrics;
+  hosts: TopList | null;
+}
+
+function ServerFigures({ data, hosts, topItemsLimit, onExplore }: ServerFiguresProps) {
   const total = data.totals.requests;
   const countries = useMemo(() => namedCountries(data.top.countries), [data.top.countries]);
   // The country ranking shares the dashboard's selection with the geography
@@ -127,11 +135,11 @@ function ServerFigures({ data, hosts, topItemsLimit }: { data: ClientMetrics; ho
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="clients-totals">
         <div className="rounded-lg border bg-card p-4" role="group" aria-label="Requests in range">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">Requests</p>
+          <p className="text-sm text-content-subtle">Requests</p>
           <p className="text-2xl font-semibold tabular-nums">{total === null ? 'Not known' : formatFullNumber(total)}</p>
         </div>
         <div className="rounded-lg border bg-card p-4" role="group" aria-label="Distinct clients">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">Distinct clients</p>
+          <p className="text-sm text-content-subtle">Distinct clients</p>
           <p className="text-2xl font-semibold tabular-nums">
             {data.totals.uniqueClients === null ? 'Not counted' : formatFullNumber(data.totals.uniqueClients)}
           </p>
@@ -150,7 +158,7 @@ function ServerFigures({ data, hosts, topItemsLimit }: { data: ClientMetrics; ho
           selection={countryKey}
           onSelect={(key) => selectionStore.select({ country: key === null ? null : codeOf.get(key) ?? null })}
         />
-        {hosts && <Ranking title="Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={hosts} limit={topItemsLimit} rangeTotal={total} />}
+        {hosts && <Ranking title="Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={hosts} limit={topItemsLimit} rangeTotal={total} facet="host" onExplore={onExplore} />}
         {data.top.clientIps.items.length > 0 && (
           <Ranking title="Client IPs" keyHeader="Client IP" noun="addresses" icon={Users} list={data.top.clientIps} limit={topItemsLimit} rangeTotal={total} mono />
         )}
@@ -159,7 +167,7 @@ function ServerFigures({ data, hosts, topItemsLimit }: { data: ClientMetrics; ho
   );
 }
 
-function ClientsSection({ clients, summary, range, onRangeChange, topItemsLimit, liveLogs }: ClientsSectionProps) {
+function ClientsSection({ clients, summary, range, onRangeChange, topItemsLimit, liveLogs, onExplore }: ClientsSectionProps) {
   const { data, loading, error, reload } = clients;
   const hosts = summary.data?.traffic.top.hosts ?? null;
   return (
@@ -168,7 +176,7 @@ function ClientsSection({ clients, summary, range, onRangeChange, topItemsLimit,
         <h2 id="clients-heading" className="text-base font-semibold">Clients</h2>
         <TimeRangeControl value={range} onChange={onRangeChange} interval={data?.interval ?? null} />
       </header>
-      {data ? <ServerFigures data={data} hosts={hosts} topItemsLimit={topItemsLimit} /> : <SummaryStatus loading={loading} error={error} onRetry={reload} />}
+      {data ? <ServerFigures data={data} hosts={hosts} topItemsLimit={topItemsLimit} onExplore={onExplore} /> : <SummaryStatus loading={loading} error={error} onRetry={reload} />}
       <LiveAddresses logs={liveLogs} limit={topItemsLimit} />
     </section>
   );

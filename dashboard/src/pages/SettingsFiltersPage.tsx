@@ -876,7 +876,7 @@ export default function FilterSettingsPage() {
                   How Filters Work
                 </h4>
                 <ul className="text-sm text-muted-foreground space-y-1">
-                  <li>• Filters apply in this browser to the records it holds: the Clients, Geography and Logs sections. Overview and Traffic show the server&apos;s totals for the range.</li>
+                  <li>• Filters apply in this browser to the records it holds: Logs, the live feed and the client address list. All other figures count every request in the range.</li>
                   <li>• Filters are saved automatically in this browser and cleared at sign-out; save a set under Saved Filters to keep it for your next sign-in.</li>
                   <li>• &quot;Hide internal traffic&quot; hides the dashboard&apos;s and agent&apos;s own requests (paths and services set by the server) and the internal ranges listed here.</li>
                   <li>• Proxy headers are checked in order of priority: CF-Connecting-IP → X-Real-IP → X-Forwarded-For → Custom Headers</li>

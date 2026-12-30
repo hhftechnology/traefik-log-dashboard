@@ -297,7 +297,8 @@ func TestReplacedFileDuringLookups(t *testing.T) {
 		wg.Go(func() {
 			ip := netip.MustParseAddr("192.0.2.77")
 			for ctx.Err() == nil {
-				loc, src, err := r.Lookup(ctx, ip)
+				// Not ctx: the end of the test is no failed lookup.
+				loc, src, err := r.Lookup(context.Background(), ip)
 				switch {
 				case err != nil || src != geo.SourceLocal:
 					bad.Store(fmt.Sprintf("%q %v", src, err))

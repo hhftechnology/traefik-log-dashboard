@@ -4,6 +4,7 @@ import { memo } from 'react';
 import { AlertCircle, AlertTriangle, Zap } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Badge } from '@/yads/components/Badge';
+import { Button } from '@/yads/components/Button';
 import { ScrollRegion } from '@/components/layout/ScrollRegion';
 import type { SummaryData } from '@/hooks/useSummaries';
 
@@ -12,6 +13,8 @@ export interface Signal {
   title: string;
   description: string;
   severity: 'critical' | 'warning' | 'info';
+  /** The status class whose requests are behind the signal. */
+  status?: string;
 }
 
 const severityConfig = {
@@ -47,12 +50,12 @@ export function deriveSignals({ overview, traffic }: SummaryData): Signal[] {
     const e5 = requests.errors5xx ?? 0;
     const e4 = requests.errors4xx ?? 0;
     if (e5 / total >= 0.05) {
-      signals.push({ id: 'errors-5xx', title: `Server errors at ${percent(e5, total)}`, description: `${e5.toLocaleString()} 5xx answers in this range.`, severity: 'critical' });
+      signals.push({ id: 'errors-5xx', title: `Server errors at ${percent(e5, total)}`, description: `${e5.toLocaleString()} 5xx answers in this range.`, severity: 'critical', status: '5xx' });
     } else if (e5 / total >= 0.01) {
-      signals.push({ id: 'errors-5xx', title: `Server errors at ${percent(e5, total)}`, description: `${e5.toLocaleString()} 5xx answers in this range.`, severity: 'warning' });
+      signals.push({ id: 'errors-5xx', title: `Server errors at ${percent(e5, total)}`, description: `${e5.toLocaleString()} 5xx answers in this range.`, severity: 'warning', status: '5xx' });
     }
     if (e4 / total >= 0.1) {
-      signals.push({ id: 'errors-4xx', title: `Client errors at ${percent(e4, total)}`, description: `${e4.toLocaleString()} 4xx answers in this range.`, severity: 'warning' });
+      signals.push({ id: 'errors-4xx', title: `Client errors at ${percent(e4, total)}`, description: `${e4.toLocaleString()} 4xx answers in this range.`, severity: 'warning', status: '4xx' });
     }
   }
 
@@ -81,9 +84,10 @@ export function deriveSignals({ overview, traffic }: SummaryData): Signal[] {
 
 interface ActiveSignalsProps {
   signals: Signal[];
+  onExplore?: (status: string) => void;
 }
 
-function ActiveSignals({ signals }: ActiveSignalsProps) {
+function ActiveSignals({ signals, onExplore }: ActiveSignalsProps) {
   return (
     <Card className="hover:shadow-md transition-shadow h-full" role="group" aria-label="Active signals">
       <CardHeader className="pb-2">
@@ -91,7 +95,7 @@ function ActiveSignals({ signals }: ActiveSignalsProps) {
           <CardTitle className="text-sm font-semibold uppercase tracking-wide">
             Active Signals
           </CardTitle>
-          <Badge color="neutral" className="text-xs tabular-nums">
+          <Badge color="neutral" className="tabular-nums">
             {signals.length}
           </Badge>
         </div>
@@ -113,11 +117,16 @@ function ActiveSignals({ signals }: ActiveSignalsProps) {
                   <li key={signal.id} className="flex items-start gap-3">
                     <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${config.dot}`} aria-hidden />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium leading-tight">
+                      <p className="text-base font-semibold leading-tight">
                         <span className="sr-only">{config.label}: </span>
                         {signal.title}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{signal.description}</p>
+                      <p className="mt-0.5 text-sm text-content-subtle">{signal.description}</p>
+                      {onExplore && signal.status && (
+                        <Button size="small" appearance="secondary" className="mt-2" onClick={() => onExplore(signal.status!)}>
+                          See {signal.status} requests
+                        </Button>
+                      )}
                     </div>
                   </li>
                 );
