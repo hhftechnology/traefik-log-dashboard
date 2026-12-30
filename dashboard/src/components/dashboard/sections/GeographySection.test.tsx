@@ -69,7 +69,7 @@ describe('GeographySection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select France on the map' }));
     await expect.element(screen.getByRole('button', { name: 'France' })).toHaveAttribute('aria-pressed', 'true');
     await expect.element(screen.getByRole('button', { name: 'Germany' })).toHaveAttribute('aria-pressed', 'false');
-    await expect.element(screen.getByTestId('selected-country')).toHaveTextContent('France (FR): 3 requests');
+    await expect.element(screen.getByTestId('selected-country')).toHaveTextContent(/^France \(FR\): 3 requests/);
   });
 
   it('draws no map when only private and unknown requests are known', async () => {

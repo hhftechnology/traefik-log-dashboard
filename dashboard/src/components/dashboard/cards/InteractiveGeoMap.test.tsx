@@ -63,7 +63,7 @@ describe('InteractiveGeoMap', () => {
   it('names countries it cannot place instead of inventing a place', async () => {
     withoutWebGL2();
     const screen = await render(<InteractiveGeoMap locations={[...locations, { country: 'ZZ', count: 4 }]} />);
-    await expect.element(screen.getByTestId('map-unplaced')).toHaveTextContent('ZZ');
+    await expect.element(screen.getByTestId('map-unplaced')).toHaveTextContent(/\(ZZ\)/);
     const codes = [...screen.getByTestId('static-map').element().querySelectorAll('circle')].map((d) => d.dataset.code);
     expect(codes).not.toContain('ZZ');
   });
