@@ -1,0 +1,31 @@
+{
+  "id": "R04",
+  "title": "vX.Y.Z exists elsewhere: stop",
+  "source": "02 §26 duplicate tags",
+  "runs": [
+    {
+      "status": 1,
+      "message": "Behind the latest release: .* is older than v4\\.0\\.0",
+      "writes": 0,
+      "note": "git tag v4.0.0 on a commit outside main"
+    },
+    {
+      "status": 1,
+      "message": "A draft named v4\\.0\\.0 already exists for another merge",
+      "writes": 0,
+      "note": "a draft v4.0.0 for another merge"
+    },
+    {
+      "status": 1,
+      "message": "traefik-log-dashboard:v4\\.0\\.0 already points to sha256:[0-9a-f]{64}, not sha256:[0-9a-f]{64}\\. A version tag is never moved",
+      "writes": 0,
+      "note": "the image tag v4.0.0 on another index"
+    },
+    {
+      "status": 1,
+      "message": "The agent candidate was built as v4\\.0\\.0, but this release is v4\\.0\\.1",
+      "writes": 0,
+      "note": "git tag v4.0.0 on an older commit of this merge"
+    }
+  ]
+}

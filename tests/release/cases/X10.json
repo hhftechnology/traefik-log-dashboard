@@ -1,0 +1,22 @@
+{
+  "id": "X10",
+  "title": "A failed tag write, then a failed publish: each stops; the third run publishes",
+  "source": "brief extras (interrupted promotion)",
+  "runs": [
+    {
+      "status": 1,
+      "message": "docker buildx imagetools failed",
+      "creates": 6
+    },
+    {
+      "status": 1,
+      "message": "gh release edit",
+      "creates": 6
+    },
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 0
+    }
+  ]
+}

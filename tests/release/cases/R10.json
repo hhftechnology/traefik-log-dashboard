@@ -1,0 +1,12 @@
+{
+  "id": "R10",
+  "title": "v3 compatible pair pinned by digest; pinning text recorded",
+  "source": "02 §26 promote the v3 compatible pair by digest",
+  "runs": [
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 12
+    }
+  ]
+}

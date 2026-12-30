@@ -1,0 +1,12 @@
+{
+  "id": "X01",
+  "title": "Forced push to main: refused",
+  "source": "brief extras",
+  "runs": [
+    {
+      "status": 1,
+      "message": "This push to main was forced; a forced push is never released",
+      "writes": 0
+    }
+  ]
+}

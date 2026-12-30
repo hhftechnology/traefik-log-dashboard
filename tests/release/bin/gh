@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The rehearsal's gh: every call goes to fake-gh.mjs, never to GitHub.
+exec node "$(dirname "${BASH_SOURCE[0]}")/../fake-gh.mjs" "$@"

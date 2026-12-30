@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+// The rehearsal's docker: passes "docker buildx imagetools inspect|create" to
+// the real docker CLI (REHEARSE_REAL_DOCKER) only when every image reference
+// names one of the rehearsal registries (REHEARSE_REGISTRIES, comma-separated).
+// Anything else, a Docker Hub or GHCR reference included, is refused with exit
+// 3 and logged as blocked. Every call is logged to REHEARSE_DOCKER_LOG.
+//
+// Faults, from the JSON file REHEARSE_FAULTS (each used once):
+//   createFailAt: n       the nth imagetools create of the run fails before writing
+//   createFailHost: host  the first create to that registry fails before writing
+//   killAfterCreate: n    after the nth create has written, the release process
+//                         is killed, as when a runner dies mid-job
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+const log = (entry) => {
+  if (process.env.REHEARSE_DOCKER_LOG) appendFileSync(process.env.REHEARSE_DOCKER_LOG, `${JSON.stringify({ args, ...entry })}\n`);
+};
+const allowed = (process.env.REHEARSE_REGISTRIES ?? '').split(',').filter(Boolean);
+const refuse = (message) => {
+  log({ result: 'blocked', message });
+  process.stderr.write(`rehearsal docker: ${message}\n`);
+  process.exit(3);
+};
+
+if (args[0] !== 'buildx' || args[1] !== 'imagetools' || !['inspect', 'create'].includes(args[2])) {
+  refuse(`only buildx imagetools inspect and create are allowed, not: ${args.join(' ')}`);
+}
+const refs = args.slice(3).filter((a, i, all) => !a.startsWith('-') && all[i - 1] !== '--format');
+for (const ref of refs) {
+  if (!allowed.some((h) => ref.startsWith(`${h}/`))) refuse(`${ref} is not in a rehearsal registry`);
+}
+
+const faultsFile = process.env.REHEARSE_FAULTS;
+const faults = faultsFile && existsSync(faultsFile) ? JSON.parse(readFileSync(faultsFile, 'utf8')) : {};
+const saveFaults = () => faultsFile && writeFileSync(faultsFile, JSON.stringify(faults));
+let creates = 0;
+if (args[2] === 'create') {
+  faults.creates = (faults.creates ?? 0) + 1;
+  creates = faults.creates;
+  saveFaults();
+  const target = args[args.indexOf('-t') + 1];
+  if (faults.createFailAt === creates) {
+    log({ result: 'fault', message: `create ${creates} failed (createFailAt)` });
+    process.stderr.write(`ERROR: failed to push ${target}: unexpected status 503 Service Unavailable\n`);
+    process.exit(1);
+  }
+  if (faults.createFailHost && target.startsWith(`${faults.createFailHost}/`)) {
+    delete faults.createFailHost;
+    saveFaults();
+    log({ result: 'fault', message: `create to ${target} failed (createFailHost)` });
+    process.stderr.write(`ERROR: failed to push ${target}: unexpected status 503 Service Unavailable\n`);
+    process.exit(1);
+  }
+}
+
+const real = process.env.REHEARSE_REAL_DOCKER;
+if (!real) refuse('REHEARSE_REAL_DOCKER is not set');
+const res = spawnSync(real, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+process.stdout.write(res.stdout ?? '');
+process.stderr.write(res.stderr ?? '');
+log({ result: res.status === 0 ? 'ok' : 'error', status: res.status, wrote: args[2] === 'create' && res.status === 0 });
+if (args[2] === 'create' && res.status === 0 && faults.killAfterCreate === creates) {
+  log({ result: 'fault', message: `release process killed after create ${creates} (killAfterCreate)` });
+  process.kill(process.ppid, 'SIGKILL');
+}
+process.exit(res.status ?? 1);
