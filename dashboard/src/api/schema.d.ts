@@ -3111,6 +3111,18 @@ export interface components {
                 /** @description Alerting is enabled. */
                 alerts: boolean;
             };
+            map: components["schemas"]["MapSettings"];
+        };
+        /** @description The basemap the geography map draws countries on: MapLibre style documents for the light and dark themes. Visitors' browsers load the style and its tiles from these addresses. When enabled is false the map draws no basemap and loads nothing from a tile provider. */
+        MapSettings: {
+            /** @description The interactive map loads a basemap. */
+            enabled: boolean;
+            /** @description Style document for the light theme. */
+            lightStyleUrl: string;
+            /** @description Style document for the dark theme. */
+            darkStyleUrl: string;
+            /** @description Plain-text credit shown beside the credits the style's own sources carry; empty for none. Never HTML. */
+            attribution: string;
         };
         Settings: {
             client: components["schemas"]["ClientSettings"];

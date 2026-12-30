@@ -56,6 +56,7 @@ func TestConfigLoad(t *testing.T) {
 			InternalNoiseServicePatterns: []string{
 				"dashboard", "agent", "traefik-log-dashboard", "log-dashboard",
 			},
+			Map: MapSettings{Enabled: true, LightStyleURL: DefaultMapStyleLight, DarkStyleURL: DefaultMapStyleDark, Attribution: DefaultMapAttribution},
 		})
 		if w := c.Warnings(); len(w) != 0 {
 			t.Errorf("Warnings = %v, want none", w)
@@ -131,6 +132,10 @@ func TestConfigLoad(t *testing.T) {
 			"DASHBOARD_HIDE_INTERNAL_TRAFFIC_DEFAULT":   "0",
 			"DASHBOARD_INTERNAL_NOISE_PATH_PREFIXES":    " /a , ,/b ",
 			"DASHBOARD_INTERNAL_NOISE_SERVICE_PATTERNS": "svc",
+			"DASHBOARD_MAP_ENABLED":                     "false",
+			"DASHBOARD_MAP_STYLE_LIGHT":                 "https://maps.example.test/light.json",
+			"DASHBOARD_MAP_STYLE_DARK":                  "https://maps.example.test/dark.json",
+			"DASHBOARD_MAP_ATTRIBUTION":                 "Example Maps",
 		}))
 		if err != nil {
 			t.Fatalf("Load: %v", err)
@@ -156,6 +161,7 @@ func TestConfigLoad(t *testing.T) {
 			HideInternalTrafficDefault:   false,
 			InternalNoisePathPrefixes:    []string{"/a", "/b"},
 			InternalNoiseServicePatterns: []string{"svc"},
+			Map:                          MapSettings{LightStyleURL: "https://maps.example.test/light.json", DarkStyleURL: "https://maps.example.test/dark.json", Attribution: "Example Maps"},
 		})
 	})
 

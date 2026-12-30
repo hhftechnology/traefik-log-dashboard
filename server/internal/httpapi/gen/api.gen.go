@@ -3329,6 +3329,9 @@ type ClientSettings struct {
 		ServicePatterns []string `json:"servicePatterns"`
 	} `json:"internalTraffic"`
 
+	// Map The basemap the geography map draws countries on: MapLibre style documents for the light and dark themes. Visitors' browsers load the style and its tiles from these addresses. When enabled is false the map draws no basemap and loads nothing from a tile provider.
+	Map MapSettings `json:"map"`
+
 	// MaxHistoryRows Rows loaded for history views.
 	MaxHistoryRows int `json:"maxHistoryRows"`
 
@@ -3812,6 +3815,21 @@ type LogFileList struct {
 
 // LogFileListItemsKind defines model for LogFileList.Items.Kind.
 type LogFileListItemsKind string
+
+// MapSettings The basemap the geography map draws countries on: MapLibre style documents for the light and dark themes. Visitors' browsers load the style and its tiles from these addresses. When enabled is false the map draws no basemap and loads nothing from a tile provider.
+type MapSettings struct {
+	// Attribution Plain-text credit shown beside the credits the style's own sources carry; empty for none. Never HTML.
+	Attribution string `json:"attribution"`
+
+	// DarkStyleUrl Style document for the dark theme.
+	DarkStyleUrl string `json:"darkStyleUrl"`
+
+	// Enabled The interactive map loads a basemap.
+	Enabled bool `json:"enabled"`
+
+	// LightStyleUrl Style document for the light theme.
+	LightStyleUrl string `json:"lightStyleUrl"`
+}
 
 // MobileExchange defines model for MobileExchange.
 type MobileExchange struct {

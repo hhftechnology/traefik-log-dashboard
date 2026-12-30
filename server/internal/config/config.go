@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/geo"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
@@ -50,7 +51,31 @@ type UISettings struct {
 	// summaries read at ingestion. Whether the file loaded is the GeoIP
 	// status's to say (GET /geography/status).
 	Geography bool
+	// Map is the basemap the geography map draws on (T18.3).
+	Map MapSettings
 }
+
+// MapSettings name the basemap the web app's geography map loads in the
+// visitor's browser: a MapLibre style document per theme and a plain-text
+// credit. The default is OpenFreeMap's public instance, which needs no key.
+type MapSettings struct {
+	// Enabled is DASHBOARD_MAP_ENABLED. False draws no basemap, so the
+	// browser contacts no tile provider.
+	Enabled bool
+	// LightStyleURL and DarkStyleURL are DASHBOARD_MAP_STYLE_LIGHT and
+	// DASHBOARD_MAP_STYLE_DARK: absolute http or https URLs.
+	LightStyleURL string
+	DarkStyleURL  string
+	// Attribution is DASHBOARD_MAP_ATTRIBUTION, shown as text, never HTML.
+	Attribution string
+}
+
+// The default basemap: OpenFreeMap's public styles (no key, no sign-up).
+const (
+	DefaultMapStyleLight  = "https://tiles.openfreemap.org/styles/positron"
+	DefaultMapStyleDark   = "https://tiles.openfreemap.org/styles/dark"
+	DefaultMapAttribution = "OpenFreeMap"
+)
 
 // clone returns a copy that shares no slice with u.
 func (u UISettings) clone() UISettings {
@@ -834,6 +859,41 @@ func validAppRedirect(r string) bool {
 	return false
 }
 
+// mapSettings reads the basemap settings. The OpenFreeMap credit is the
+// default only while both styles are OpenFreeMap's own.
+func (l *loader) mapSettings() MapSettings {
+	m := MapSettings{
+		Enabled:       l.boolean(true, "DASHBOARD_MAP_ENABLED"),
+		LightStyleURL: l.styleURL(DefaultMapStyleLight, "DASHBOARD_MAP_STYLE_LIGHT"),
+		DarkStyleURL:  l.styleURL(DefaultMapStyleDark, "DASHBOARD_MAP_STYLE_DARK"),
+	}
+	def := ""
+	if m.LightStyleURL == DefaultMapStyleLight && m.DarkStyleURL == DefaultMapStyleDark {
+		def = DefaultMapAttribution
+	}
+	m.Attribution = l.str(def, "DASHBOARD_MAP_ATTRIBUTION")
+	if len(m.Attribution) > 512 || strings.ContainsFunc(m.Attribution, unicode.IsControl) {
+		l.fail("DASHBOARD_MAP_ATTRIBUTION", m.Attribution, "want plain text of at most 512 bytes")
+		m.Attribution = def
+	}
+	return m
+}
+
+// styleURL reads a basemap style address: an absolute http or https URL
+// with a host and no user name or password.
+func (l *loader) styleURL(def, name string) string {
+	v, _, ok := l.lookup(name)
+	if !ok {
+		return def
+	}
+	u, err := url.Parse(v)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || len(v) > 2048 {
+		l.fail(name, v, "want an absolute http or https URL of at most 2048 bytes, without a user name or password")
+		return def
+	}
+	return v
+}
+
 func (l *loader) geoip() GeoIPSettings {
 	g := GeoIPSettings{
 		Enabled:           l.boolean(true, "DASHBOARD_GEOIP_ENABLED", "GEOIP_LOOKUP_ENABLED"),
@@ -1188,6 +1248,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		},
 	}
 	c.ui.Geography = c.geoip.Enabled && c.geoip.LocalDBPath != ""
+	c.ui.Map = l.mapSettings()
 	c.warnings = append(c.warnings, l.warnings...)
 	for _, r := range retired {
 		if _, _, ok := l.lookup(r.name); ok {

@@ -14,10 +14,25 @@ import type { GeoDiagnostic } from '@/hooks/useGeoLocation';
 import type { GeoLocation } from '@/utils/types';
 import GeographySection from './GeographySection';
 
-// The map card (T18.3) loads Leaflet and tiles; here it only shows what it got.
+// The map card (T18.3) loads MapLibre and tiles; here it only shows what it
+// got and selects France the way a click on the map does.
 vi.mock('../cards/InteractiveGeoMap', () => ({
-  default: ({ locations }: { locations: GeoLocation[] }) => (
-    <div data-testid="map">{locations.map((l) => `${l.country}:${l.count}`).join(' ')}</div>
+  default: ({
+    locations,
+    selected,
+    onSelectCountry,
+  }: {
+    locations: GeoLocation[];
+    selected?: string | null;
+    onSelectCountry?: (code: string | null) => void;
+  }) => (
+    <div>
+      <div data-testid="map">{locations.map((l) => `${l.country}:${l.count}`).join(' ')}</div>
+      <div data-testid="map-selected">{selected ?? 'none'}</div>
+      <button type="button" onClick={() => onSelectCountry?.('FR')}>
+        Select France on the map
+      </button>
+    </div>
   ),
 }));
 
@@ -45,6 +60,16 @@ describe('GeographySection', () => {
     (germany.element() as HTMLElement).focus();
     await userEvent.keyboard('{Enter}');
     await expect.element(screen.getByTestId('selected-country')).toHaveTextContent('Germany (DE): 6 requests, 26.1% of the total');
+  });
+
+  it('shares one selection between the table and the map', async () => {
+    const screen = await renderSection(state({ data: geographyData() }));
+    await userEvent.click(screen.getByRole('button', { name: 'Germany' }));
+    await expect.element(screen.getByTestId('map-selected')).toHaveTextContent('DE');
+    await userEvent.click(screen.getByRole('button', { name: 'Select France on the map' }));
+    await expect.element(screen.getByRole('button', { name: 'France' })).toHaveAttribute('aria-pressed', 'true');
+    await expect.element(screen.getByRole('button', { name: 'Germany' })).toHaveAttribute('aria-pressed', 'false');
+    await expect.element(screen.getByTestId('selected-country')).toHaveTextContent('France (FR): 3 requests');
   });
 
   it('draws no map when only private and unknown requests are known', async () => {

@@ -2,42 +2,4 @@
 # <file> <import text> <owner packet> [reason]. `-` lists a file that still
 # lives under src/components/ui/. This list only shrinks: the owner packet
 # removes its rows when it replaces the import.
-#
-# T18.3: the map engine and its controls (map.tsx, place-autocomplete.tsx and
-#        the legacy files only they still reach).
-src/components/dashboard/cards/InteractiveGeoMap.tsx @/components/ui/map T18.3
-src/components/ui/button-group.tsx - T18.3 legacy file
-src/components/ui/button-group.tsx @/components/ui/separator T18.3
-src/components/ui/button-group.tsx @radix-ui/react-slot T18.3
-src/components/ui/button-group.tsx class-variance-authority T18.3
-src/components/ui/button.tsx - T18.3 legacy file
-src/components/ui/button.tsx @radix-ui/react-slot T18.3
-src/components/ui/button.tsx class-variance-authority T18.3
-src/components/ui/command.tsx - T18.3 legacy file
-src/components/ui/command.tsx @/components/ui/dialog T18.3
-src/components/ui/command.tsx @radix-ui/react-dialog T18.3
-src/components/ui/command.tsx cmdk T18.3
-src/components/ui/dialog.tsx - T18.3 legacy file
-src/components/ui/dialog.tsx @radix-ui/react-dialog T18.3
-src/components/ui/dropdown-menu.tsx - T18.3 legacy file
-src/components/ui/dropdown-menu.tsx @radix-ui/react-dropdown-menu T18.3
-src/components/ui/input-group.tsx - T18.3 legacy file
-src/components/ui/input-group.tsx @/components/ui/button T18.3
-src/components/ui/input-group.tsx @/components/ui/input T18.3
-src/components/ui/input-group.tsx @/components/ui/textarea T18.3
-src/components/ui/input-group.tsx class-variance-authority T18.3
-src/components/ui/input.tsx - T18.3 legacy file
-src/components/ui/map.tsx - T18.3 legacy file
-src/components/ui/map.tsx @/components/ui/button T18.3
-src/components/ui/map.tsx @/components/ui/button-group T18.3
-src/components/ui/map.tsx @/components/ui/dropdown-menu T18.3
-src/components/ui/map.tsx @/components/ui/place-autocomplete T18.3
-src/components/ui/map.tsx @radix-ui/react-dropdown-menu T18.3
-src/components/ui/place-autocomplete.tsx - T18.3 legacy file
-src/components/ui/place-autocomplete.tsx @/components/ui/command T18.3
-src/components/ui/place-autocomplete.tsx @/components/ui/input-group T18.3
-src/components/ui/place-autocomplete.tsx @/components/ui/spinner T18.3
-src/components/ui/separator.tsx - T18.3 legacy file
-src/components/ui/separator.tsx @radix-ui/react-separator T18.3
-src/components/ui/spinner.tsx - T18.3 legacy file
-src/components/ui/textarea.tsx - T18.3 legacy file
+# Empty since T18.3 removed the last legacy files (the Leaflet map and its controls).
