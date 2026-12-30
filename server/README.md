@@ -113,6 +113,10 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_HIDE_INTERNAL_TRAFFIC_DEFAULT` | none | `true` | boolean |
 | `DASHBOARD_INTERNAL_NOISE_PATH_PREFIXES` | none | `/api/v1/` plus the v3 list | comma list |
 | `DASHBOARD_INTERNAL_NOISE_SERVICE_PATTERNS` | none | v3 list | comma list |
+| `DASHBOARD_MAP_ENABLED` | none | `true` | boolean; `false` draws the geography map with no basemap, so browsers contact no tile provider; see "Map basemap" |
+| `DASHBOARD_MAP_STYLE_LIGHT` | none | `https://tiles.openfreemap.org/styles/positron` | absolute `http` or `https` URL of a MapLibre style document, no user name or password |
+| `DASHBOARD_MAP_STYLE_DARK` | none | `https://tiles.openfreemap.org/styles/dark` | as `DASHBOARD_MAP_STYLE_LIGHT`, for the dark theme |
+| `DASHBOARD_MAP_ATTRIBUTION` | none | `OpenFreeMap` while both styles are the defaults, otherwise none | plain text up to 512 bytes, shown beside the credits the style's sources carry |
 | `DASHBOARD_AGENT_URL` | none (see below) | none | `http` or `https` URL with no user, query or fragment |
 | `DASHBOARD_AGENT_TOKEN` | none | none | a credential the agent accepts (its `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN`, or a secret in its credential file with the `stream` scope); sent in `X-Agent-Token`; needs `DASHBOARD_AGENT_URL` |
 | `DASHBOARD_AGENT_ID` | none | `agent-1` | 1 to 64 letters, digits, `_` or `-` |
@@ -1058,6 +1062,20 @@ that order for public addresses the local file does not know:
   ask nobody.
 - Check each service's terms before you turn it on: each one receives the
   client addresses it is asked about.
+
+## Map basemap
+
+The geography tab's map draws countries on a MapLibre basemap. By default
+the visitor's browser loads OpenFreeMap's public styles and tiles
+(`tiles.openfreemap.org`), which need no key or account. OpenFreeMap gives
+no availability guarantee and asks that anyone embedding its public service
+accepts its terms (https://openfreemap.org/tos/). Point
+`DASHBOARD_MAP_STYLE_LIGHT` and `DASHBOARD_MAP_STYLE_DARK` at another style,
+such as a self-hosted OpenFreeMap, and set `DASHBOARD_MAP_ATTRIBUTION` to its
+credit. With `DASHBOARD_MAP_ENABLED=false` the map shows a built-in outline
+of the land and loads nothing from outside the dashboard. When the browser
+has no WebGL2, or the style or tiles cannot be loaded, the tab shows the
+same outline with a note; the table above it always has the counts.
 
 ## Update checks
 
