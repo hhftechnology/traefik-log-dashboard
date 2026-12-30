@@ -282,62 +282,6 @@ export class APIClient {
     }
     this.baseOrigin = normalized;
   }
-
-  async lookupLocations(ips: string[]): Promise<{
-    locations: Array<{
-      ipAddress: string;
-      country: string;
-      city?: string;
-      latitude?: number;
-      longitude?: number;
-    }>;
-    count?: number;
-  }> {
-    const controller = new AbortController();
-    const timeoutID = setTimeout(() => controller.abort(), 10000);
-
-    try {
-      const response = await fetch(this.buildApiURL('/api/location/lookup'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ ips }),
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(`Location lookup failed: ${response.statusText}`);
-      }
-
-      return response.json();
-    } finally {
-      clearTimeout(timeoutID);
-    }
-  }
-
-  async getLocationStatus(): Promise<{
-    enabled: boolean;
-    available: boolean;
-    provider?: string | null;
-    provider_available?: boolean;
-    local_db_path?: string | null;
-    local_db_loaded?: boolean;
-    local_db_error?: string | null;
-    providers?: Array<{
-      base_url: string;
-      available: boolean;
-      cooldown_until: number | null;
-      last_error: string | null;
-      consecutive_failures: number;
-      success_count: number;
-      failure_count: number;
-    }>;
-  }> {
-    return this.fetchJSON({
-      endpoint: '/api/location/status',
-    });
-  }
 }
 
 export const apiClient = new APIClient();

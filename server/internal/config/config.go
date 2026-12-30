@@ -45,6 +45,11 @@ type UISettings struct {
 	HideInternalTrafficDefault   bool
 	InternalNoisePathPrefixes    []string
 	InternalNoiseServicePatterns []string
+	// Geography reports that requests are placed by country: GeoIP lookups
+	// are on and a local location database file is set, the only source the
+	// summaries read at ingestion. Whether the file loaded is the GeoIP
+	// status's to say (GET /geography/status).
+	Geography bool
 }
 
 // clone returns a copy that shares no slice with u.
@@ -1199,6 +1204,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 			c.uiFixed = append(c.uiFixed, f.field)
 		}
 	}
+	c.ui.Geography = c.geoip.Enabled && c.geoip.LocalDBPath != ""
 	c.warnings = append(c.warnings, l.warnings...)
 	for _, r := range retired {
 		if _, _, ok := l.lookup(r.name); ok {

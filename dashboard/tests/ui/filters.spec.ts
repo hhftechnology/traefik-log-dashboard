@@ -75,13 +75,15 @@ test('with one filter on, the log table and the client chart count the same requ
   await expect(page.getByTestId('log-counts')).toContainText('15 shown');
   await expect(page.getByTestId('filtered-count')).toHaveText('5 logs filtered');
 
+  // The clients tab's address list counts the filtered live records (T17.3);
+  // its server rankings come from summaries, which filters don't narrow.
   await page.getByRole('tab', { name: 'Clients' }).click();
-  await expect(page.getByTestId('clients-chart-summary').first()).toContainText('Total 15 requests');
+  await expect(page.getByTestId('client-addresses-summary')).toContainText('Counted from the 15 records');
 
   // Removing the chip from the keyboard brings every request back.
   await page.getByRole('button', { name: 'Remove filter Hide: Status is 4xx' }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('clients-chart-summary').first()).toContainText('Total 20 requests');
+  await expect(page.getByTestId('client-addresses-summary')).toContainText('Counted from the 20 records');
 });
 
 test('an IPv6 address is matched whole, not cut at a colon (#232)', async ({ page }) => {

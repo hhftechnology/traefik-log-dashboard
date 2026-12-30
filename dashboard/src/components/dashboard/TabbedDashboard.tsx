@@ -1,17 +1,22 @@
 'use client';
 
-import React, { lazy, Suspense, useMemo, useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Tabs } from '@/yads/components/Tabs';
 import { Skeleton } from '@/yads/components/Skeleton';
 import { TraefikLog } from '@/utils/types';
-import { useGeoLocation } from '@/hooks/useGeoLocation';
+import { deriveGeoDiagnostic, loadGeoStatus, useGeoStatus } from '@/hooks/useGeoLocation';
+import { useGeography } from '@/hooks/useGeography';
+import { useClientMetrics } from '@/hooks/useClientMetrics';
+import { useSession } from '@/hooks/useSession';
+import { hasPermission } from '@/utils/stores/session-store';
 import { useSystemStats } from '@/hooks/useSystemStats';
 import { useAgentStatus } from '@/hooks/useAgentStatus';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 import { calculateMetrics, getEmptyMetrics } from '@/utils/utils/metric-calculator';
 import { sortLogsByTime } from '@/utils/utils/log-utils';
-import { DEFAULT_RANGE, useSummaries, type SummaryRange } from '@/hooks/useSummaries';
+import { DEFAULT_RANGE, useSummaries, type SummaryRange, type SummaryState } from '@/hooks/useSummaries';
 import { fetchDemoSummaries } from '@/utils/demo-summaries';
+import { fetchDemoClients, fetchDemoGeography, loadDemoGeoStatus } from '@/utils/demo-geography';
 import {
   LayoutDashboard,
   Route,
@@ -51,29 +56,74 @@ function SectionSkeleton() {
 
 interface TabbedDashboardProps {
   logs: TraefikLog[];
-  totalLogs: number;
-  filteredCount: number;
-  hideInternalTraffic: boolean;
+  // The four below fed the browser's location lookups, which are gone
+  // (T17.3); they are still passed until the filter work (T17.7) stops.
+  totalLogs?: number;
+  filteredCount?: number;
+  hideInternalTraffic?: boolean;
   onShowInternalTraffic?: () => void;
   demoMode?: boolean;
   agentId?: string;
 }
 
+interface RangedPanelProps {
+  agentId?: string;
+  range: SummaryRange;
+  onRangeChange: (range: SummaryRange) => void;
+  demoMode: boolean;
+  refreshMs: number;
+}
+
+// The clients and geography panels read their own server answers. A tab's
+// panel is mounted only while the tab is open, so a closed tab reads nothing.
+function ClientsPanel({ summary, topItemsLimit, logs, ...p }: RangedPanelProps & { summary: SummaryState; topItemsLimit: number; logs: TraefikLog[] }) {
+  const clients = useClientMetrics({
+    agentId: p.agentId,
+    range: p.range,
+    refreshMs: p.refreshMs,
+    fetcher: p.demoMode ? fetchDemoClients : undefined,
+  });
+  return (
+    <ClientsSection
+      clients={clients}
+      summary={summary}
+      range={p.range}
+      onRangeChange={p.onRangeChange}
+      topItemsLimit={topItemsLimit}
+      liveLogs={logs}
+    />
+  );
+}
+
+function GeographyPanel({ featureEnabled, ...p }: RangedPanelProps & { featureEnabled: boolean }) {
+  const user = useSession().user;
+  const allowed = p.demoMode || hasPermission(user, 'geography:read');
+  const geography = useGeography({
+    agentId: p.agentId,
+    range: p.range,
+    refreshMs: p.refreshMs,
+    fetcher: p.demoMode ? fetchDemoGeography : undefined,
+    enabled: allowed,
+  });
+  const status = useGeoStatus(p.demoMode ? loadDemoGeoStatus : loadGeoStatus, allowed);
+  const diagnostic = deriveGeoDiagnostic({ featureEnabled, status: status.data ?? null, summary: geography.data });
+  return (
+    <GeographySection
+      geography={geography}
+      range={p.range}
+      onRangeChange={p.onRangeChange}
+      diagnostic={diagnostic}
+      denied={!allowed}
+    />
+  );
+}
+
 export default function TabbedDashboard({
   logs,
-  totalLogs,
-  filteredCount,
-  hideInternalTraffic,
-  onShowInternalTraffic,
   demoMode = false,
   agentId,
 }: TabbedDashboardProps) {
   const { config } = useConfig();
-  const { geoLocations, isLoadingGeo, diagnostic } = useGeoLocation(logs, {
-    totalLogs,
-    filteredCount,
-    hideInternalTraffic,
-  });
   const systemStats = useSystemStats(demoMode);
   const {
     status: agentStatus,
@@ -92,16 +142,17 @@ export default function TabbedDashboard({
   // their totals don't depend on how many records the browser holds. The
   // demo page has no session and reads made-up summaries instead.
   const [range, setRange] = useState<SummaryRange>(DEFAULT_RANGE);
+  const refreshMs = Math.max(config.refreshIntervalMs, 15_000);
   const summary = useSummaries({
     agentId,
     range,
     fetcher: demoMode ? fetchDemoSummaries : undefined,
-    refreshMs: Math.max(config.refreshIntervalMs, 15_000),
+    refreshMs,
   });
   const topItemsLimit = Math.max(3, config.trafficTopItemsLimit || 10);
 
-  // Records for the sections that still read the browser's records
-  // (clients, geography, logs) and for the live feed.
+  // Records for the sections that read the browser's records (the clients
+  // section's address list, logs) and for the live feed.
   const sortedLogs = useMemo(() => {
     // The log store already keeps only the user's row limit (T17.4).
     return sortLogsByTime(logs);
@@ -112,8 +163,8 @@ export default function TabbedDashboard({
     if (sortedLogs.length === 0) {
       return getEmptyMetrics();
     }
-    return calculateMetrics(sortedLogs, geoLocations, config.trafficTopItemsLimit);
-  }, [sortedLogs, geoLocations, config.trafficTopItemsLimit]);
+    return calculateMetrics(sortedLogs, [], config.trafficTopItemsLimit);
+  }, [sortedLogs, config.trafficTopItemsLimit]);
 
   const tabs = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -123,19 +174,6 @@ export default function TabbedDashboard({
     { id: 'system', label: 'System', icon: Cpu },
     { id: 'logs', label: 'Logs', icon: FileText },
   ];
-
-  const [showGeoLoading, setShowGeoLoading] = useState(false);
- 
-  // eslint-disable-next-line no-restricted-syntax -- the delayed indicator follows isLoadingGeo and clears its timer
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    if (isLoadingGeo) {
-      timer = setTimeout(() => setShowGeoLoading(true), 500);
-    } else {
-      setShowGeoLoading(false);
-    }
-    return () => clearTimeout(timer);
-  }, [isLoadingGeo]);
 
   return (
     <div className="space-y-4">
@@ -174,18 +212,28 @@ export default function TabbedDashboard({
 
         <Tabs.Panel value="clients" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
-            <ClientsSection metrics={metrics} />
+            <ClientsPanel
+              agentId={agentId}
+              range={range}
+              onRangeChange={setRange}
+              demoMode={demoMode}
+              refreshMs={refreshMs}
+              summary={summary}
+              topItemsLimit={topItemsLimit}
+              logs={metrics.logs}
+            />
           </Suspense>
         </Tabs.Panel>
 
         <Tabs.Panel value="geography" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
-            <GeographySection
-              locations={metrics.geoLocations}
-              isLoading={isLoadingGeo}
-              diagnostic={diagnostic}
-              hideInternalTraffic={hideInternalTraffic}
-              onShowInternalTraffic={onShowInternalTraffic}
+            <GeographyPanel
+              agentId={agentId}
+              range={range}
+              onRangeChange={setRange}
+              demoMode={demoMode}
+              refreshMs={refreshMs}
+              featureEnabled={demoMode || config.geography}
             />
           </Suspense>
         </Tabs.Panel>
@@ -209,13 +257,6 @@ export default function TabbedDashboard({
           </Suspense>
         </Tabs.Panel>
       </Tabs>
-
-      {showGeoLoading && (
-        <div className="fixed bottom-4 right-4 bg-primary text-primary-foreground px-4 py-3 rounded-lg shadow-lg text-sm flex items-center gap-3 z-50 animate-fade-in motion-reduce:animate-none">
-          <div className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin"></div>
-          <span className="font-medium">Loading location data...</span>
-        </div>
-      )}
     </div>
   );
 }

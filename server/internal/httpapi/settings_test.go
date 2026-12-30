@@ -204,3 +204,37 @@ func TestAPIVersionMatchesContract(t *testing.T) {
 		t.Errorf("APIVersion %q, contract %q", APIVersion, m[1])
 	}
 }
+
+// features.geography is on only with GeoIP on and a local database file set:
+// the summaries place requests by country from that file alone (T14.4).
+func TestClientSettingsGeographyFeature(t *testing.T) {
+	cases := []struct {
+		name string
+		vars map[string]string
+		want bool
+	}{
+		{"defaults: no file", nil, false},
+		{"file set", map[string]string{"DASHBOARD_GEOIP_LOCAL_DB_PATH": "/data/geoip/city.mmdb"}, true},
+		{"v3 file name", map[string]string{"GEOIP_LOCAL_DB_PATH": "/data/geoip/city.mmdb"}, true},
+		{"file set, lookups off", map[string]string{"DASHBOARD_GEOIP_LOCAL_DB_PATH": "/data/geoip/city.mmdb", "DASHBOARD_GEOIP_ENABLED": "false"}, false},
+		{"remote providers only", map[string]string{"DASHBOARD_GEOIP_PROVIDERS": "ipwhois"}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := ClientSettings(loadUI(t, tc.vars))
+			if s.Features.Geography != tc.want {
+				t.Errorf("features.geography = %v, want %v", s.Features.Geography, tc.want)
+			}
+			if s.Features.SystemMonitoring || s.Features.Alerts {
+				t.Errorf("other features changed: %+v", s.Features)
+			}
+		})
+	}
+	cfg, err := RuntimeConfig(loadUI(t, map[string]string{"DASHBOARD_GEOIP_LOCAL_DB_PATH": "/data/geoip/city.mmdb"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := cfg["features"].(map[string]any); f["geography"] != true {
+		t.Errorf("runtime config features = %v, want geography true", cfg["features"])
+	}
+}
