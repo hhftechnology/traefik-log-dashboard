@@ -2,8 +2,10 @@ name: Checks
 
 # The complete read-only checks for one revision. main.yml calls this for
 # every pull request into dev-dashboard or main and for every push to those
-# branches. Nothing here logs in to a registry, reads a secret, keeps the
-# checkout's token or publishes anything: scripts/ci/suites.test.mjs and
+# branches; on a dev-dashboard push it passes publish: true, because its own
+# candidate job builds, pushes and scans the images then. Nothing here logs
+# in to a registry, reads a secret, keeps the checkout's token or publishes
+# anything: scripts/ci/suites.test.mjs and
 # scripts/tests/workflow-policy.test.sh fail the build if that changes.
 on:
   workflow_call:
@@ -16,13 +18,6 @@ on:
         description: True when the caller publishes images itself, so the image builds here are skipped.
         type: boolean
         default: false
-    # Declared for the publishing packets that call this workflow later; no
-    # job here reads them.
-    secrets:
-      DOCKERHUB_USERNAME:
-        required: false
-      DOCKERHUB_TOKEN:
-        required: false
 
 # The toolchain versions are declared once. GO_VERSION matches the go
 # directive of every module; the analysis tools are built from source with it.
@@ -148,6 +143,7 @@ jobs:
           bash scripts/tests/toolchain-pins.test.sh
           bash scripts/tests/guard-hooks.test.sh
           bash scripts/tests/scan-image.test.sh
+          bash scripts/tests/publish-dev.test.sh
 
       - name: Install actionlint and check it for known vulnerabilities
         run: |
