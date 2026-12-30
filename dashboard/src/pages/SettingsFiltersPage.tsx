@@ -3,6 +3,10 @@ import { useState, ChangeEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useFilters } from '@/utils/contexts/FilterContext';
 import { FilterCondition } from '@/utils/types/filter';
+import { describeCondition, parseIPPattern } from '@/utils/utils/filter-utils';
+import { useSession } from '@/hooks/useSession';
+import FilterBuilder from '@/components/filters/FilterBuilder';
+import SavedFilterMenu from '@/components/filters/SavedFilterMenu';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Button } from '@/yads/components/Button';
 import { Badge } from '@/yads/components/Badge';
@@ -19,6 +23,8 @@ import {
   Save,
   X,
   Edit2,
+  EyeOff,
+  Bookmark,
 } from 'lucide-react';
 
 export default function FilterSettingsPage() {
@@ -29,30 +35,34 @@ export default function FilterSettingsPage() {
   const [newStatusCode, setNewStatusCode] = useState('');
   const [newPath, setNewPath] = useState('');
   const [newCustomHeader, setNewCustomHeader] = useState('');
+  const [newHiddenService, setNewHiddenService] = useState('');
+  const [ipError, setIpError] = useState<string | null>(null);
+  const [rangeError, setRangeError] = useState<string | null>(null);
+  const user = useSession().user;
   const [showCustomConditionForm, setShowCustomConditionForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  // Custom condition form state
-  const [customCondition, setCustomCondition] = useState<Partial<FilterCondition>>({
-    name: '',
-    type: 'custom',
-    field: 'RequestPath',
-    operator: 'contains',
-    value: '',
-    enabled: true,
-    description: '',
-    mode: 'exclude',
-  });
+  // Addresses and ranges are kept in canonical form, so one written two ways is added once.
+  const addressError = (raw: string, list: string[]): string | null => {
+    const pattern = parseIPPattern(raw);
+    if (!pattern) return 'Enter an IPv4 or IPv6 address, or a range such as 198.51.100.0/24 or 2001:db8::/32.';
+    if (list.some((entry) => (parseIPPattern(entry)?.canonical ?? entry) === pattern.canonical)) {
+      return `${pattern.canonical} is already in the list.`;
+    }
+    return null;
+  };
 
   const handleAddIP = () => {
-    if (newIP.trim()) {
-      updateSettings({
-        excludedIPs: [...settings.excludedIPs, newIP.trim()],
-      });
-      setNewIP('');
-      showSavedIndicator();
-    }
+    if (!newIP.trim()) return;
+    const error = addressError(newIP, settings.excludedIPs);
+    setIpError(error);
+    if (error) return;
+    updateSettings({
+      excludedIPs: [...settings.excludedIPs, parseIPPattern(newIP)!.canonical],
+    });
+    setNewIP('');
+    showSavedIndicator();
   };
 
   const handleRemoveIP = (ip: string) => {
@@ -63,13 +73,25 @@ export default function FilterSettingsPage() {
   };
 
   const handleAddInternalIPRange = () => {
-    if (newInternalIPRange.trim()) {
-      updateSettings({
-        internalIPRanges: [...settings.internalIPRanges, newInternalIPRange.trim()],
-      });
-      setNewInternalIPRange('');
-      showSavedIndicator();
+    if (!newInternalIPRange.trim()) return;
+    const error = addressError(newInternalIPRange, settings.internalIPRanges);
+    setRangeError(error);
+    if (error) return;
+    updateSettings({
+      internalIPRanges: [...settings.internalIPRanges, parseIPPattern(newInternalIPRange)!.canonical],
+    });
+    setNewInternalIPRange('');
+    showSavedIndicator();
+  };
+
+  const handleAddHiddenService = () => {
+    const service = newHiddenService.trim();
+    if (!service) return;
+    if (!settings.hiddenServices.some((s) => s.toLowerCase() === service.toLowerCase())) {
+      updateSettings({ hiddenServices: [...settings.hiddenServices, service] });
     }
+    setNewHiddenService('');
+    showSavedIndicator();
   };
 
   const handleRemoveInternalIPRange = (range: string) => {
@@ -137,77 +159,17 @@ export default function FilterSettingsPage() {
     showSavedIndicator();
   };
 
-  const handleAddCustomCondition = () => {
-    if (customCondition.name && customCondition.field && customCondition.value) {
-      if (editingId) {
-        updateCustomCondition(editingId, {
-          name: customCondition.name,
-          enabled: customCondition.enabled,
-          type: customCondition.type || 'custom',
-          field: customCondition.field,
-          operator: customCondition.operator || 'contains',
-          value: customCondition.value,
-          description: customCondition.description,
-          mode: customCondition.mode || 'exclude',
-        });
-        setEditingId(null);
-      } else {
-        addCustomCondition({
-          id: Date.now().toString(),
-          name: customCondition.name,
-          enabled: customCondition.enabled || true,
-          type: customCondition.type || 'custom',
-          field: customCondition.field,
-          operator: customCondition.operator || 'contains',
-          value: customCondition.value,
-          description: customCondition.description,
-          mode: customCondition.mode || 'exclude',
-        } as FilterCondition);
-      }
+  const editingCondition = settings.customConditions.find((c) => c.id === editingId) ?? null;
 
-      setCustomCondition({
-        name: '',
-        type: 'custom',
-        field: 'RequestPath',
-        operator: 'contains',
-        value: '',
-        enabled: true,
-        description: '',
-        mode: 'exclude',
-      });
-      setShowCustomConditionForm(false);
-      showSavedIndicator();
+  const handleSubmitCondition = (condition: FilterCondition) => {
+    if (editingId) {
+      updateCustomCondition(editingId, condition);
+    } else {
+      addCustomCondition(condition);
     }
-  };
-
-  const handleEditCondition = (condition: FilterCondition) => {
-    setCustomCondition({
-      name: condition.name,
-      type: condition.type,
-      field: condition.field,
-      operator: condition.operator,
-      value: condition.value,
-      enabled: condition.enabled,
-      description: condition.description || '',
-      mode: condition.mode || 'exclude',
-    });
-    setEditingId(condition.id);
-    setShowCustomConditionForm(true);
-  };
-
-  const handleCancelEdit = () => {
-    setCustomCondition({
-      name: '',
-      type: 'custom',
-      field: 'RequestPath',
-      operator: 'contains',
-      value: '',
-      enabled: true,
-      description: '',
-      mode: 'exclude',
-    });
     setEditingId(null);
     setShowCustomConditionForm(false);
+    showSavedIndicator();
   };
 
   const showSavedIndicator = () => {
@@ -294,6 +256,9 @@ export default function FilterSettingsPage() {
                 <label className="flex items-center justify-between p-3 bg-muted rounded-lg cursor-pointer hover:bg-accent">
                   <span className="text-sm font-medium text-foreground">
                     Exclude Private IPs
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      Private, loopback, link-local, carrier-grade NAT and IPv6 unique-local addresses, such as 10.0.0.0/8 and fd00::/8.
+                    </span>
                   </span>
                   <input
                     type="checkbox"
@@ -333,13 +298,16 @@ export default function FilterSettingsPage() {
                     value={newIP}
                     onChange={(e: ChangeEvent<HTMLInputElement>) => setNewIP(e.target.value)}
                     onKeyPress={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleAddIP()}
-                    placeholder="Enter IP address (e.g., 192.168.1.1)"
+                    placeholder="Address or range, such as 203.0.113.7 or 2001:db8::/32"
+                    aria-label="Address or range to exclude"
+                    aria-invalid={ipError ? true : undefined}
                     className="flex-1 px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
                   />
-                  <Button onClick={handleAddIP} size="small">
+                  <Button onClick={handleAddIP} size="small" aria-label="Exclude this address">
                     <Plus className="w-4 h-4" />
                   </Button>
                 </div>
+                {ipError && <p role="alert" className="mb-2 text-xs text-destructive">{ipError}</p>}
                 <div className="space-y-2 max-h-48 overflow-y-auto">
                   {settings.excludedIPs.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-4">
@@ -354,6 +322,7 @@ export default function FilterSettingsPage() {
                         <span className="text-sm font-mono text-foreground">{ip}</span>
                         <Button
                           onClick={() => handleRemoveIP(ip)}
+                          aria-label={`Stop excluding ${ip}`}
                           appearance="ghost"
                           size="small"
                           className="h-6 w-6 p-0"
@@ -380,13 +349,16 @@ export default function FilterSettingsPage() {
                     value={newInternalIPRange}
                     onChange={(e: ChangeEvent<HTMLInputElement>) => setNewInternalIPRange(e.target.value)}
                     onKeyPress={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleAddInternalIPRange()}
-                    placeholder="IP or CIDR (e.g., 10.0.0.0/8)"
+                    placeholder="Address or range, such as 10.0.0.0/8 or fd00::/8"
+                    aria-label="Internal address or range"
+                    aria-invalid={rangeError ? true : undefined}
                     className="flex-1 px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
                   />
-                  <Button onClick={handleAddInternalIPRange} size="small">
+                  <Button onClick={handleAddInternalIPRange} size="small" aria-label="Add this internal range">
                     <Plus className="w-4 h-4" />
                   </Button>
                 </div>
+                {rangeError && <p role="alert" className="mb-2 text-xs text-destructive">{rangeError}</p>}
                 <div className="space-y-2 max-h-48 overflow-y-auto">
                   {settings.internalIPRanges.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-4">
@@ -401,6 +373,7 @@ export default function FilterSettingsPage() {
                         <span className="text-sm font-mono text-foreground">{range}</span>
                         <Button
                           onClick={() => handleRemoveInternalIPRange(range)}
+                          aria-label={`Remove internal range ${range}`}
                           appearance="ghost"
                           size="small"
                           className="h-6 w-6 p-0"
@@ -692,6 +665,83 @@ export default function FilterSettingsPage() {
             </CardContent>
           </Card>
 
+          {/* Hidden services (#60) */}
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <EyeOff className="w-5 h-5 text-primary" />
+                Hidden Services
+              </CardTitle>
+              <CardDescription>
+                Requests to these services are left out of the Clients, Geography and Logs sections, such as a health checker
+                you already know about.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newHiddenService}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => setNewHiddenService(e.target.value)}
+                  onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && handleAddHiddenService()}
+                  placeholder="Service name, such as uptime-probe@docker"
+                  aria-label="Service to hide"
+                  className="flex-1 px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
+                />
+                <Button onClick={handleAddHiddenService} size="small" aria-label="Hide this service">
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+              {settings.hiddenServices.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No services hidden</p>
+              ) : (
+                <ul className="flex flex-wrap gap-2" aria-label="Hidden services">
+                  {settings.hiddenServices.map((service) => (
+                    <li key={service} className="flex items-center gap-1 rounded-lg border border-border px-2 py-1">
+                      <span className="text-sm font-mono text-foreground">{service}</span>
+                      <Button
+                        onClick={() => {
+                          updateSettings({ hiddenServices: settings.hiddenServices.filter((s) => s !== service) });
+                          showSavedIndicator();
+                        }}
+                        appearance="ghost"
+                        size="small"
+                        className="h-6 w-6 p-0"
+                        aria-label={`Show service ${service} again`}
+                      >
+                        <X className="w-4 h-4 text-destructive" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Saved filters */}
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Bookmark className="w-5 h-5 text-primary" />
+                Saved Filters
+              </CardTitle>
+              <CardDescription>
+                Named sets of filter conditions and hidden services. They are kept for your account in this browser; the default
+                set applies when you sign in.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <SavedFilterMenu
+                userId={user?.id}
+                current={{ customConditions: settings.customConditions, hiddenServices: settings.hiddenServices }}
+                onApply={(content) => {
+                  updateSettings(content);
+                  showSavedIndicator();
+                }}
+              />
+            </CardContent>
+          </Card>
+
           {/* Custom Conditions */}
           <Card className="lg:col-span-2">
             <CardHeader>
@@ -699,147 +749,39 @@ export default function FilterSettingsPage() {
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <Filter className="w-5 h-5 text-primary" />
-                    Custom Filter Conditions
+                    Filter Conditions
                   </CardTitle>
                   <CardDescription>
-                    Create custom rules to filter logs based on any field
+                    Hide matching requests, or show only them: by address or range (IPv4 or IPv6), status code or class,
+                    response time, service, router, path, user agent, country, or requests with no router or service.
                   </CardDescription>
                 </div>
                 <Button
                   onClick={() => {
                     setEditingId(null);
-                    setCustomCondition({
-                      name: '',
-                      type: 'custom',
-                      field: 'RequestPath',
-                      operator: 'contains',
-                      value: '',
-                      enabled: true,
-                      description: '',
-                      mode: 'exclude',
-                    });
                     setShowCustomConditionForm(!showCustomConditionForm);
                   }}
                   size="small"
+                  aria-expanded={showCustomConditionForm}
                 >
                   <Plus className="w-4 h-4 mr-2" />
-                  Add Condition
+                  New filter
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
-              {/* Custom Condition Form */}
               {showCustomConditionForm && (
                 <div className="mb-6 p-4 bg-muted rounded-lg border border-border">
-                  <h4 className="text-sm font-semibold text-foreground mb-4">
-                    {editingId ? 'Edit Custom Condition' : 'New Custom Condition'}
-                  </h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-medium text-muted-foreground mb-1">
-                        Condition Name
-                      </label>
-                      <input
-                        type="text"
-                        value={customCondition.name}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => setCustomCondition({ ...customCondition, name: e.target.value })}
-                        placeholder="e.g., Exclude Health Checks"
-                        className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-muted-foreground mb-1">
-                        Field
-                      </label>
-                      <select
-                        value={customCondition.field}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) => setCustomCondition({ ...customCondition, field: e.target.value })}
-                        className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
-                      >
-                        <option value="RequestPath">Request Path</option>
-                        <option value="RequestMethod">Request Method</option>
-                        <option value="DownstreamStatus">Status Code</option>
-                        <option value="RequestHost">Request Host</option>
-                        <option value="RouterName">Router Name</option>
-                        <option value="ServiceName">Service Name</option>
-                        <option value="ClientHost">Client IP</option>
-                        <option value="RequestUserAgent">User Agent</option>
-                        <option value="geoCountry">Country</option>
-                        <option value="geoCity">City</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-muted-foreground mb-1">
-                        Operator
-                      </label>
-                      <select
-                        value={customCondition.operator}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) => setCustomCondition({ ...customCondition, operator: e.target.value as FilterCondition['operator'] })}
-                        className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
-                      >
-                        <option value="equals">Equals</option>
-                        <option value="not_equals">Not Equals</option>
-                        <option value="contains">Contains</option>
-                        <option value="starts_with">Starts With</option>
-                        <option value="ends_with">Ends With</option>
-                        <option value="regex">Regex</option>
-                        <option value="greater_than">Greater Than</option>
-                        <option value="less_than">Less Than</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-muted-foreground mb-1">
-                        Value
-                      </label>
-                      <input
-                        type="text"
-                        value={customCondition.value}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => setCustomCondition({ ...customCondition, value: e.target.value })}
-                        placeholder="e.g., /health"
-                        className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      <label className="block text-xs font-medium text-muted-foreground mb-1">
-                        Filter Mode
-                      </label>
-                      <select
-                        value={customCondition.mode || 'exclude'}
-                        onChange={(e: ChangeEvent<HTMLSelectElement>) => setCustomCondition({ ...customCondition, mode: e.target.value as 'exclude' | 'include' })}
-                        className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
-                      >
-                        <option value="exclude">Exclude (Hide matching logs)</option>
-                        <option value="include">Include (Show ONLY matching logs)</option>
-                      </select>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Exclude mode hides logs that match this condition. Include mode shows ONLY logs that match this condition.
-                      </p>
-                    </div>
-                    <div className="col-span-2">
-                      <label className="block text-xs font-medium text-muted-foreground mb-1">
-                        Description (optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={customCondition.description}
-                        onChange={(e: ChangeEvent<HTMLInputElement>) => setCustomCondition({ ...customCondition, description: e.target.value })}
-                        placeholder="Brief description of this filter"
-                        className="w-full px-3 py-2 border border-input rounded-lg text-sm bg-background text-foreground"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex gap-2 mt-4">
-                    <Button onClick={handleAddCustomCondition} size="small">
-                      {editingId ? 'Save Changes' : 'Add Condition'}
-                    </Button>
-                    <Button
-                      onClick={handleCancelEdit}
-                      appearance="secondary"
-                      size="small"
-                    >
-                      Cancel
-                    </Button>
-                  </div>
+                  <FilterBuilder
+                    key={editingId ?? 'new'}
+                    existing={settings.customConditions}
+                    editing={editingCondition}
+                    onSubmit={handleSubmitCondition}
+                    onCancel={() => {
+                      setEditingId(null);
+                      setShowCustomConditionForm(false);
+                    }}
+                  />
                 </div>
               )}
 
@@ -847,7 +789,7 @@ export default function FilterSettingsPage() {
               <div className="space-y-3">
                 {settings.customConditions.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-8">
-                    No custom conditions defined
+                    No filter conditions defined
                   </p>
                 ) : (
                   settings.customConditions.map((condition) => (
@@ -868,9 +810,7 @@ export default function FilterSettingsPage() {
                               {condition.mode === 'include' ? 'INCLUDE' : 'EXCLUDE'}
                             </Badge>
                           </div>
-                          <p className="text-xs text-muted-foreground font-mono">
-                            {condition.field} {condition.operator.replace(/_/g, ' ')} &quot;{condition.value}&quot;
-                          </p>
+                          <p className="text-xs text-muted-foreground font-mono">{describeCondition(condition)}</p>
                           {condition.description && (
                             <p className="text-xs text-muted-foreground mt-1">
                               {condition.description}
@@ -879,10 +819,14 @@ export default function FilterSettingsPage() {
                         </div>
                         <div className="flex items-center gap-2">
                           <Button
-                            onClick={() => handleEditCondition(condition)}
+                            onClick={() => {
+                              setEditingId(condition.id);
+                              setShowCustomConditionForm(true);
+                            }}
                             appearance="ghost"
                             size="small"
                             className="h-8 w-8 p-0"
+                            aria-label={`Edit ${condition.name}`}
                           >
                             <Edit2 className="w-4 h-4 text-muted-foreground" />
                           </Button>
@@ -897,9 +841,11 @@ export default function FilterSettingsPage() {
                                 showSavedIndicator();
                               }}
                               className="w-4 h-4"
+                              aria-label={`${condition.name} on`}
                             />
                           </label>
                           <Button
+                            aria-label={`Delete ${condition.name}`}
                             onClick={() => {
                               removeCustomCondition(condition.id);
                               showSavedIndicator();
@@ -930,8 +876,9 @@ export default function FilterSettingsPage() {
                   How Filters Work
                 </h4>
                 <ul className="text-sm text-muted-foreground space-y-1">
-                  <li>• All filter settings are applied at the stream level before logs reach the dashboard</li>
-                  <li>• Filters are saved automatically and persist across browser sessions</li>
+                  <li>• Filters apply in this browser to the records it holds: the Clients, Geography and Logs sections. Overview and Traffic show the server&apos;s totals for the range.</li>
+                  <li>• Filters are saved automatically in this browser and cleared at sign-out; save a set under Saved Filters to keep it for your next sign-in.</li>
+                  <li>• &quot;Hide internal traffic&quot; hides the dashboard&apos;s and agent&apos;s own requests (paths and services set by the server) and the internal ranges listed here.</li>
                   <li>• Proxy headers are checked in order of priority: CF-Connecting-IP → X-Real-IP → X-Forwarded-For → Custom Headers</li>
                   <li>• Custom conditions support regex patterns for advanced filtering</li>
                   <li>• Bot detection uses common user agent patterns (GoogleBot, BingBot, etc.)</li>
