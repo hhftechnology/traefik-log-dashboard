@@ -4,7 +4,10 @@
 // unknown rows never get a country code. Each country's name is a button:
 // Tab reaches it, Enter or Space selects the country (again clears it), and
 // onSelectCountry hears the ISO code, the same event the map uses (T18.3).
-import { memo } from 'react';
+// With outlines on (features.countryOutlines, T18.4) a small outline comes
+// before each name; the name text stays either way.
+import { memo, type ReactNode } from 'react';
+import CountryOutline from '@/components/geo/CountryOutline';
 import { Table, type TableColumn } from '@/yads/components/Table';
 import { formatFullNumber } from '@/yads/components/Chart';
 import { rowsTotal, type LocationRow } from '@/utils/geography';
@@ -16,6 +19,8 @@ export interface LocationTableProps {
   /** The selected ISO code, or null. */
   selected?: string | null;
   onSelectCountry?: (code: string | null) => void;
+  /** Draw a country outline before each name (features.countryOutlines). */
+  outlines?: boolean;
 }
 
 const NONE = '—';
@@ -29,8 +34,9 @@ function count(value: number | null): string {
   return value === null ? NONE : formatFullNumber(value);
 }
 
-function LocationTable({ rows, total, selected = null, onSelectCountry }: LocationTableProps) {
+function LocationTable({ rows, total, selected = null, onSelectCountry, outlines = false }: LocationTableProps) {
   const sum = rowsTotal([...rows]);
+  const label = (code: string | null, text: ReactNode) => (outlines ? <CountryOutline code={code}>{text}</CountryOutline> : text);
   const columns: TableColumn<LocationRow>[] = [
     {
       key: 'name',
@@ -38,7 +44,7 @@ function LocationTable({ rows, total, selected = null, onSelectCountry }: Locati
       rowTarget: true,
       renderCell: (row) => {
         if (row.kind !== 'country' || !row.code) {
-          return <span className="text-muted-foreground">{row.name}</span>;
+          return <span className="text-muted-foreground">{label(null, row.name)}</span>;
         }
         const code = row.code;
         const pressed = selected === code;
@@ -49,7 +55,7 @@ function LocationTable({ rows, total, selected = null, onSelectCountry }: Locati
             className={`rounded px-1 text-left font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 ${pressed ? 'bg-muted' : ''}`}
             onClick={() => onSelectCountry?.(pressed ? null : code)}
           >
-            {row.name}
+            {label(code, row.name)}
           </button>
         );
       },

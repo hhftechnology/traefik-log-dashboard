@@ -22,6 +22,7 @@ import type { GeoDiagnostic } from '@/hooks/useGeoLocation';
 import type { GeographyState } from '@/hooks/useGeography';
 import type { SummaryRange } from '@/hooks/useSummaries';
 import { countryName, locationRows, mapLocations, type GeographySummary } from '@/utils/geography';
+import { useConfig } from '@/utils/contexts/ConfigContext';
 
 const InteractiveGeoMap = lazy(() => import('../cards/InteractiveGeoMap'));
 
@@ -52,6 +53,7 @@ function Diagnostic({ diagnostic }: { diagnostic: GeoDiagnostic }) {
 
 function Figures({ data }: { data: GeographySummary }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const { countryOutlines } = useConfig().config;
   const rows = useMemo(() => locationRows(data), [data]);
   const locations = useMemo(() => mapLocations(data), [data]);
   const chosen = selected ? data.countries.find((c) => c.code === selected) ?? null : null;
@@ -69,7 +71,7 @@ function Figures({ data }: { data: GeographySummary }) {
           <Globe className="h-5 w-5 text-primary" aria-hidden />
         </CardHeader>
         <CardContent className="space-y-3">
-          <LocationTable rows={rows} total={data.total} selected={selected} onSelectCountry={setSelected} />
+          <LocationTable rows={rows} total={data.total} selected={selected} onSelectCountry={setSelected} outlines={countryOutlines} />
           {chosen && (
             <p className="text-sm" role="status" data-testid="selected-country">
               {countryName(chosen.code)} ({chosen.code}): {formatFullNumber(chosen.requests)} requests

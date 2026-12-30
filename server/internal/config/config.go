@@ -53,6 +53,10 @@ type UISettings struct {
 	Geography bool
 	// Map is the basemap the geography map draws on (T18.3).
 	Map MapSettings
+	// CountryOutlines is DASHBOARD_COUNTRY_OUTLINES: country tables and
+	// client addresses draw a small country outline before the text (T18.4
+	// prototype, off by default).
+	CountryOutlines bool
 }
 
 // MapSettings name the basemap the web app's geography map loads in the
@@ -1273,6 +1277,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 	}
 	c.ui.Geography = c.geoip.Enabled && c.geoip.LocalDBPath != ""
 	c.ui.Map = l.mapSettings()
+	c.ui.CountryOutlines = l.boolean(false, "DASHBOARD_COUNTRY_OUTLINES")
 	c.warnings = append(c.warnings, l.warnings...)
 	for _, r := range retired {
 		if _, _, ok := l.lookup(r.name); ok {

@@ -27,7 +27,8 @@ const APIVersion = buildinfo.APIVersion
 // "/" would give it "//api/...".
 //
 // features.geography follows the configuration (UISettings.Geography):
-// GeoIP on with a local database file. map is the configured basemap. Host monitoring and alerts report
+// GeoIP on with a local database file. features.countryOutlines follows
+// DASHBOARD_COUNTRY_OUTLINES. map is the configured basemap. Host monitoring and alerts report
 // false until their packets land.
 func ClientSettings(ui config.UISettings) gen.ClientSettings {
 	var s gen.ClientSettings
@@ -42,6 +43,7 @@ func ClientSettings(ui config.UISettings) gen.ClientSettings {
 	s.ParserTrendWindowMs = ui.ParserTrendWindowMinutes * 60_000
 	s.AgentsManagedByEnvironment = ui.AgentsEnvOnly
 	s.Features.Geography = ui.Geography
+	s.Features.CountryOutlines = ui.CountryOutlines
 	s.Map = gen.MapSettings{
 		Enabled:       ui.Map.Enabled,
 		LightStyleUrl: ui.Map.LightStyleURL,
