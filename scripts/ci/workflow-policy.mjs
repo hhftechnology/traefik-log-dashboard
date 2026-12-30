@@ -9,8 +9,11 @@
 //   - git push, git tag, or a writing gh api call (-X/--method POST, PATCH,
 //     PUT or DELETE) outside the jobs in RELEASE_JOBS
 //   - write-all, or contents: write or packages: write anywhere but in the
-//     jobs in WRITE_JOBS (never at the top level)
-//   - a reference to secrets in a workflow that a pull request starts
+//     jobs in WRITE_JOBS (never at the top level); in a workflow that a pull
+//     request starts, a dev candidate job also needs its push-only if:
+//   - a reference to secrets in a workflow that a pull request starts,
+//     except in the dev candidate jobs (PUBLISH_JOBS below) when their if:
+//     runs them only on a push to dev-dashboard
 //
 // Usage: node scripts/ci/workflow-policy.mjs [file or directory...]
 //        (default .github/workflows). Exit 0 clean, 1 findings, 2 usage error.
@@ -19,11 +22,17 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // Jobs that publish or release, and so may write to the repository or the
-// registry. dev-build, publish-dev and release are the v4 release design;
-// tag and images are today's release.yml and build-and-publish.yml jobs,
-// which leave this list when the candidate build and release packets
-// replace them.
-export const WRITE_JOBS = ['dev-build', 'publish-dev', 'release', 'tag', 'images'];
+// registry. candidate, cli-dist and publish-dev build and publish the dev
+// candidate (main.yml); release is the v4 promotion; tag is today's
+// release.yml job, which leaves this list when the release packet replaces
+// it.
+export const WRITE_JOBS = ['candidate', 'cli-dist', 'publish-dev', 'release', 'tag'];
+// The dev candidate jobs, which may read a secret in a workflow that a pull
+// request also starts, but only when their if: runs them on a push to
+// dev-dashboard alone.
+export const PUBLISH_JOBS = ['candidate', 'cli-dist', 'publish-dev'];
+const PUSH_ONLY = /github\.event_name == 'push'/;
+const DEV_ONLY = /github\.ref == 'refs\/heads\/dev-dashboard'/;
 // Jobs whose documented release step may create a tag or call a writing API.
 export const RELEASE_JOBS = ['release', 'tag'];
 // The owner's shared workflows, followed on their branch on purpose so every
@@ -52,6 +61,29 @@ function code(line) {
 }
 
 const indent = (line) => line.length - line.trimStart().length;
+
+// The if: of each job (the line at four spaces under the job's key), '' when
+// it has none. A condition continued over more lines is read as its first
+// line only, so a publishing job must keep its condition on one line.
+function conditions(lines) {
+  const found = {};
+  let job = '';
+  let inJobs = false;
+  for (const raw of lines) {
+    const l = code(raw);
+    if (!l.trim()) continue;
+    if (indent(l) === 0) {
+      inJobs = /^jobs:/.test(l);
+      job = '';
+    } else if (inJobs && indent(l) === 2 && /^ {2}[\w-]+:$/.test(l)) {
+      job = l.trim().slice(0, -1);
+      found[job] = '';
+    } else if (job && /^ {4}if:/.test(l)) {
+      found[job] = l.replace(/^ {4}if:\s*/, '');
+    }
+  }
+  return found;
+}
 
 // The triggers of a workflow: the keys under on:, or an inline value or list.
 function triggersOf(lines) {
@@ -82,6 +114,8 @@ export function checkWorkflow(file, text) {
     if (triggers.has(bad)) add(at + 1, `uses the ${bad} trigger`);
   }
   const fromPullRequest = triggers.has('pull_request');
+  const ifs = conditions(lines);
+  const pushOnly = (name) => PUBLISH_JOBS.includes(name) && PUSH_ONLY.test(ifs[name] ?? '') && DEV_ONLY.test(ifs[name] ?? '');
 
   let job = ''; // the job a line belongs to, '' outside jobs:
   let inJobs = false;
@@ -101,7 +135,9 @@ export function checkWorkflow(file, text) {
     if (permsIndent !== -1 && ind <= permsIndent) permsIndent = -1;
 
     const where = job ? `job ${job}` : 'the top level';
-    const mayWrite = WRITE_JOBS.includes(job);
+    // A dev candidate job in a workflow that a pull request starts may only
+    // write when its if: keeps it to a push to dev-dashboard.
+    const mayWrite = WRITE_JOBS.includes(job) && (!fromPullRequest || !PUBLISH_JOBS.includes(job) || pushOnly(job));
     const perms = /^\s*permissions:\s*(.*)$/.exec(l);
     if (perms) {
       const value = perms[1].trim();
@@ -129,7 +165,7 @@ export function checkWorkflow(file, text) {
     if (WRITE_CMD.test(l) && !RELEASE_JOBS.includes(job)) {
       add(n, `${where} pushes, tags or writes through the API`);
     }
-    if (fromPullRequest && SECRET.test(l)) {
+    if (fromPullRequest && SECRET.test(l) && !pushOnly(job)) {
       add(n, `${where} reads a secret in a workflow that a pull request starts`);
     }
   }
