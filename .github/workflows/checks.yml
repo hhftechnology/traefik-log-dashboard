@@ -457,6 +457,73 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Interaction latency and a soak under a live stream (T18.5), against the
+  # production build in the runner's Chrome, one test at a time. A shared
+  # runner is not the reference hardware, so the 200 ms budget is reported
+  # here, with a warning when it is missed, and enforced only where
+  # TLD_PERF_ENFORCE=1 is set; every other check in the tests is enforced.
+  # Pull requests soak for 3 minutes, dev-dashboard pushes for the full 10.
+  perf:
+    name: perf
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: dashboard
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+
+      # pnpm comes from the dashboard's packageManager field, so the version
+      # is declared once, in dashboard/package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: dashboard/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Find the pnpm store
+        id: pnpm
+        run: |
+          echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+          echo "version=$(pnpm --version)" >> "$GITHUB_OUTPUT"
+
+      # The store is keyed on the lockfile and on the Node and pnpm versions.
+      - name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-${{ runner.os }}-node${{ env.NODE_VERSION }}-pnpm${{ steps.pnpm.outputs.version }}-${{ hashFiles('dashboard/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-${{ runner.os }}-node${{ env.NODE_VERSION }}-pnpm${{ steps.pnpm.outputs.version }}-
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          git diff --exit-code
+
+      - name: Interaction and soak tests
+        env:
+          TLD_SOAK_MINUTES: ${{ inputs.publish && '10' || '3' }}
+        run: bash ../scripts/ci/run-suite.sh web:test:perf
+
+      - name: Upload the measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-results
+          path: dashboard/test-results
+          if-no-files-found: ignore
+          retention-days: 30
+
   deploy:
     name: deploy
     runs-on: ubuntu-latest
@@ -999,7 +1066,7 @@ jobs:
   gate:
     name: gate
     if: always()
-    needs: [guard, scripts, go, web, deploy, images, scanner, deps, secrets, contract, hygiene]
+    needs: [guard, scripts, go, web, perf, deploy, images, scanner, deps, secrets, contract, hygiene]
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

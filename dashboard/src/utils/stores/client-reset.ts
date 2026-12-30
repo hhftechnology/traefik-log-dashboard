@@ -11,6 +11,7 @@ import { agentStore } from './agent-store';
 import { logStore } from './log-store';
 import { clearAllLogCaches } from './log-persistence';
 import { locationCache } from './location-cache';
+import { selectionStore } from './selection-store';
 import { THEME_STORAGE_KEY } from './theme-store';
 import { PREFERENCES_STORAGE_KEY } from './preferences-store';
 import { TABLE_PREFS_STORAGE_KEY } from './table-prefs-store';
@@ -41,6 +42,7 @@ export async function resetClientState(): Promise<void> {
   agentStore.reset();
   logStore.forgetAll();
   locationCache.clear();
+  selectionStore.reset();
   // Alert rules, webhooks and notification history live only in
   // localStorage ('tld-alerts', 'tld-webhooks', 'tld-notifications'), and the
   // filter settings under 'traefik-filter-settings'; clearStorage drops them.

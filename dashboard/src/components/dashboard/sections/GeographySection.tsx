@@ -2,15 +2,16 @@
 
 // Geography: requests by country for the selected range, from the server's
 // summaries (getGeographyCountries). The table is the main view; the map
-// card (T18.3) draws the same countries and shares the table's selection,
-// so a country picked in either is highlighted in both. The browser looks
+// card (T18.3) draws the same countries. Both read the dashboard's shared
+// selection (T18.5, D#184), so a country picked in either, or in the
+// clients' country ranking, is highlighted in all of them. The browser looks
 // nothing up and never retries on refresh (issue 232): what may be missing is
 // explained from the server's own status, not guessed from failed lookups.
 //
 // Every row adds up to the server's total: countries, the countries past
 // the list, private addresses and addresses with no known country. Private
 // and unknown requests never get a country or a place on the map.
-import { memo, Suspense, lazy, useMemo, useState } from 'react';
+import { memo, Suspense, lazy, useMemo } from 'react';
 import { AlertTriangle, Globe, Lock } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Skeleton } from '@/yads/components/Skeleton';
@@ -22,6 +23,7 @@ import type { GeoDiagnostic } from '@/hooks/useGeoLocation';
 import type { GeographyState } from '@/hooks/useGeography';
 import type { SummaryRange } from '@/hooks/useSummaries';
 import { countryName, locationRows, mapLocations, type GeographySummary } from '@/utils/geography';
+import { selectionStore, useSelected } from '@/utils/stores/selection-store';
 
 const InteractiveGeoMap = lazy(() => import('../cards/InteractiveGeoMap'));
 
@@ -50,8 +52,11 @@ function Diagnostic({ diagnostic }: { diagnostic: GeoDiagnostic }) {
   );
 }
 
+const selectCountry = (code: string | null) => selectionStore.select({ country: code });
+
 function Figures({ data }: { data: GeographySummary }) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const selected = useSelected('country');
+  const setSelected = selectCountry;
   const rows = useMemo(() => locationRows(data), [data]);
   const locations = useMemo(() => mapLocations(data), [data]);
   const chosen = selected ? data.countries.find((c) => c.code === selected) ?? null : null;
