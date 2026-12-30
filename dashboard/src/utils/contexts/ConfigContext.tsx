@@ -21,6 +21,8 @@ export interface DashboardConfig {
   internalNoisePathPrefixes: string[];
   internalNoiseServicePatterns: string[];
   themeTokens: Record<string, string>;
+  /** The server places requests by country (features.geography). */
+  geography: boolean;
 }
 
 export function toDashboardConfig(s: ClientSettings): DashboardConfig {
@@ -37,6 +39,7 @@ export function toDashboardConfig(s: ClientSettings): DashboardConfig {
     internalNoisePathPrefixes: s.internalTraffic.pathPrefixes,
     internalNoiseServicePatterns: s.internalTraffic.servicePatterns,
     themeTokens: s.appearance.themeTokens,
+    geography: s.features.geography,
   };
 }
 
