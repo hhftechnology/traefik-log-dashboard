@@ -3,6 +3,7 @@
 // api/fixtures/refreshReleaseStatus (the browser tests cannot reach files
 // outside the package). src/utils/release-info.test.ts fails when a copy here
 // drifts from its fixture.
+import type { Schemas } from '@/api/client';
 import type { ReleaseStatus } from '@/api/releases';
 
 /** api/fixtures/getReleaseStatus/valid.json */
@@ -189,7 +190,7 @@ export const missingValues: ReleaseStatus = {
 };
 
 /** api/fixtures/refreshReleaseStatus/cooldown.json (status 429) */
-export const refreshCooldown = {
+export const refreshCooldown: Schemas['Error'] = {
   error: 'rate_limited',
   message: 'Updates were checked moments ago; try again later.',
   requestId: 'req-fixture-0001',
@@ -199,7 +200,7 @@ export const refreshCooldown = {
 };
 
 /** api/fixtures/refreshReleaseStatus/checks-off.json (status 409) */
-export const refreshChecksOff = {
+export const refreshChecksOff: Schemas['Error'] = {
   error: 'update_checks_off',
   message: 'Update checks are turned off on this server.',
   requestId: 'req-fixture-0001'

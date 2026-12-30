@@ -24,7 +24,14 @@ const upToDate: ReleaseStatus = {
 };
 
 function setup(status: ReleaseStatus | (() => Promise<ReleaseStatus>), options: { canRefresh?: boolean; now?: number; refresh?: () => Promise<ReleaseStatus> } = {}) {
-  const load = vi.fn(typeof status === 'function' ? status : async () => status);
+  let read: () => Promise<ReleaseStatus>;
+  if (typeof status === 'function') {
+    read = status;
+  } else {
+    const value: ReleaseStatus = status;
+    read = async () => value;
+  }
+  const load = vi.fn(read);
   const refresh = vi.fn(options.refresh ?? (async () => valid));
   const now = options.now ?? LATER;
   return {
