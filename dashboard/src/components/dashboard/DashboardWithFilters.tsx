@@ -92,12 +92,12 @@ export default function DashboardWithFilters({ logs, demoMode = false, agentId }
 
   return (
     <>
-      <section aria-label="Filters" className="bg-info-muted border-b border-info/30 px-4 py-3">
-        <div className="container mx-auto flex flex-col gap-3">
+      <section aria-label="Filters" className="mb-4 rounded-container-inner border border-surface-border bg-surface-background-primary px-4 py-2">
+        <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-info" aria-hidden />
-              <span className="text-sm font-semibold text-info">Filters</span>
+              <Filter className="size-4 text-content-subtle" aria-hidden />
+              <span className="text-sm font-semibold">Filters</span>
             </div>
             <FilterChips
               conditions={settings.customConditions}
@@ -113,7 +113,7 @@ export default function DashboardWithFilters({ logs, demoMode = false, agentId }
               </Badge>
             ))}
             <div className="ml-auto flex items-center gap-3">
-              <span className="text-sm text-info" data-testid="filtered-count">
+              <span className="text-sm text-content-subtle" data-testid="filtered-count">
                 {filteredCount > 0 && (
                   <>
                     <span className="font-semibold">{filteredCount}</span> log{filteredCount !== 1 ? 's' : ''} filtered
@@ -126,7 +126,6 @@ export default function DashboardWithFilters({ logs, demoMode = false, agentId }
               <Button render={<Link to="/settings/filters" />}
                 appearance="secondary"
                 size="small"
-                className="border-info/30 text-info hover:bg-info/10"
               >Manage Filters</Button>
             </div>
           </div>
@@ -142,8 +141,8 @@ export default function DashboardWithFilters({ logs, demoMode = false, agentId }
             />
           )}
           {anyOn && (
-            <p className="text-xs text-info">
-              Filters apply to Clients, Geography and Logs. Overview and Traffic show the server&apos;s totals for the range.
+            <p className="text-sm text-content-subtle">
+              Filters apply to the records in this browser: Logs, the live feed and the client address list. All other figures count every request in the range.
             </p>
           )}
         </div>

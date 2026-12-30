@@ -5,11 +5,13 @@
 // "Other" row, so the rows always add up to every request in the range, not
 // only the ones listed (#188, #21). The number of rows comes from the
 // runtime config (trafficTopItemsLimit).
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Globe, Network, Route, Server } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Button } from '@/yads/components/Button';
 import { formatNumber } from '@/utils/utils';
+import { isFilterable, NOT_AVAILABLE, type ExploreFilters, type Facet } from '@/utils/explore';
 import HealthBar from '@/components/dashboard/cards/HealthBar';
 import BarChart from '@/components/charts/BarChart';
 import TimeRangeControl from '@/components/dashboard/TimeRangeControl';
@@ -34,10 +36,14 @@ interface RankingProps {
   /** The selected row key, when the ranking is linked to the shared selection. */
   selection?: string | null;
   onSelect?: (key: string | null) => void;
+  /** What the values filter requests by; without it the rows lead nowhere. */
+  facet?: Facet;
+  onExplore?: (filters: ExploreFilters) => void;
 }
 
-export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, rangeTotal, mono = false, selection, onSelect }: RankingProps) {
-  const { rows, other, total, distinct } = topN(list, limit);
+export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, rangeTotal, mono = false, selection, onSelect, facet, onExplore }: RankingProps) {
+  const [expanded, setExpanded] = useState(false);
+  const { rows, other, total, distinct } = topN(list, expanded ? Infinity : limit);
   const listTotal = total ?? rangeTotal;
   const hidden = distinct.count - rows.length;
   const unknown = rows.length === 0 && other === null;
@@ -48,7 +54,7 @@ export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, range
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
         <div>
           <CardTitle className="text-sm font-semibold uppercase tracking-wide">{title}</CardTitle>
-          <p className="text-xs text-muted-foreground mt-1" data-testid="ranking-summary">
+          <p className="mt-1 text-sm text-content-subtle" data-testid="ranking-summary">
             {listTotal === null ? 'Total not known' : `${formatNumber(listTotal)} requests`} · {distinctLabel(distinct)} {noun}
           </p>
         </div>
@@ -60,9 +66,10 @@ export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, range
         ) : empty ? (
           <p className="text-sm text-muted-foreground text-center py-8">No {noun} in this range</p>
         ) : (
+          <>
           <BarChart
             label={`${title}, largest first`}
-            rows={rows.map((row) => ({ key: row.key, value: row.requests }))}
+            rows={rows.map((row) => ({ key: row.key, label: row.key === NOT_AVAILABLE ? '(none)' : undefined, value: row.requests }))}
             other={{ label: `Other${hidden > 0 ? ` (${distinct.exact ? hidden : `${hidden}+`} ${noun})` : ''}`, value: other }}
             total={listTotal}
             unit="requests"
@@ -71,7 +78,15 @@ export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, range
             selection={selection}
             onSelect={onSelect}
             testId="ranking"
+            onExplore={facet && onExplore ? (key) => onExplore({ [facet]: key }) : undefined}
+            canExplore={facet && ((key) => isFilterable(facet, key))}
           />
+          {distinct.count > limit && (
+            <Button size="small" appearance="ghost" className="mt-2" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              {expanded ? 'Show fewer' : `Show ${distinct.exact ? 'all' : 'the top'} ${distinct.count} ${noun}`}
+            </Button>
+          )}
+          </>
         )}
       </CardContent>
     </Card>
@@ -80,13 +95,15 @@ export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, range
 
 const selectService = (key: string | null) => selectionStore.select({ service: key });
 
-function TrafficFigures({ data, topItemsLimit }: { data: SummaryData; topItemsLimit: number }) {
+type OnExplore = (filters: ExploreFilters) => void;
+
+function TrafficFigures({ data, topItemsLimit, onExplore }: { data: SummaryData; topItemsLimit: number; onExplore?: OnExplore }) {
   // A service picked here is highlighted in the log table (D#184).
   const service = useSelected('service');
   const traffic: TrafficMetrics = data.traffic;
   const groups = statusGroups(data);
   const rangeTotal = traffic.totals.requests;
-  const success = groups ? groups.status2xx + groups.status3xx : null;
+  const byStatus = (status: string) => onExplore && (() => onExplore({ status }));
 
   return (
     <>
@@ -95,9 +112,10 @@ function TrafficFigures({ data, topItemsLimit }: { data: SummaryData; topItemsLi
         shareLabel="successful"
         emptyText="No requests in this range."
         segments={[
-          { label: '2xx and 3xx', count: success, color: 'var(--success)', variant: 'success' },
-          { label: '4xx', count: groups ? groups.status4xx : null, color: 'var(--warning)', variant: 'warning' },
-          { label: '5xx', count: groups ? groups.status5xx : null, color: 'var(--destructive)', variant: 'destructive' },
+          { label: '2xx', count: groups ? groups.status2xx : null, color: 'var(--success)', variant: 'success', onSelect: byStatus('2xx') },
+          { label: '3xx', count: groups ? groups.status3xx : null, color: 'var(--info)', variant: 'info', healthy: true, onSelect: byStatus('3xx') },
+          { label: '4xx', count: groups ? groups.status4xx : null, color: 'var(--warning)', variant: 'warning', onSelect: byStatus('4xx') },
+          { label: '5xx', count: groups ? groups.status5xx : null, color: 'var(--destructive)', variant: 'destructive', onSelect: byStatus('5xx') },
         ]}
       />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -111,16 +129,18 @@ function TrafficFigures({ data, topItemsLimit }: { data: SummaryData; topItemsLi
           rangeTotal={rangeTotal}
           selection={service}
           onSelect={selectService}
+          facet="service"
+          onExplore={onExplore}
         />
-        <Ranking title="Top Routers" keyHeader="Router" noun="routers" icon={Network} list={traffic.top.routers} limit={topItemsLimit} rangeTotal={rangeTotal} />
-        <Ranking title="Top Routes" keyHeader="Path" noun="paths" icon={Route} list={traffic.top.paths} limit={topItemsLimit} rangeTotal={rangeTotal} mono />
-        <Ranking title="Top Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={traffic.top.hosts} limit={topItemsLimit} rangeTotal={rangeTotal} />
+        <Ranking title="Top Routers" keyHeader="Router" noun="routers" icon={Network} list={traffic.top.routers} limit={topItemsLimit} rangeTotal={rangeTotal} facet="router" onExplore={onExplore} />
+        <Ranking title="Top Routes" keyHeader="Path" noun="paths" icon={Route} list={traffic.top.paths} limit={topItemsLimit} rangeTotal={rangeTotal} facet="path" onExplore={onExplore} mono />
+        <Ranking title="Top Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={traffic.top.hosts} limit={topItemsLimit} rangeTotal={rangeTotal} facet="host" onExplore={onExplore} />
       </div>
     </>
   );
 }
 
-function TrafficSection({ summary, range, onRangeChange, topItemsLimit }: SummarySectionProps) {
+function TrafficSection({ summary, range, onRangeChange, topItemsLimit, onExplore }: SummarySectionProps & { onExplore?: OnExplore }) {
   const { data, loading, error, reload } = summary;
   return (
     <section className="space-y-6" aria-labelledby="traffic-heading">
@@ -133,7 +153,7 @@ function TrafficSection({ summary, range, onRangeChange, topItemsLimit }: Summar
           sizeBytes={data ? data.traffic.totals.sizeBytes : undefined}
         />
       </header>
-      {data ? <TrafficFigures data={data} topItemsLimit={topItemsLimit} /> : <SummaryStatus loading={loading} error={error} onRetry={reload} />}
+      {data ? <TrafficFigures data={data} topItemsLimit={topItemsLimit} onExplore={onExplore} /> : <SummaryStatus loading={loading} error={error} onRetry={reload} />}
     </section>
   );
 }

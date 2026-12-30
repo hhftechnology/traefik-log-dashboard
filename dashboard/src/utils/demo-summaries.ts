@@ -5,14 +5,14 @@
 import type { Overview, SummaryFetcher, TrafficMetrics } from '@/hooks/useSummaries';
 
 const WIDTHS_MS = [60_000, 300_000, 900_000, 3_600_000, 86_400_000];
-const SERVICES = Array.from({ length: 17 }, (_, i) => `demo-svc-${String(i + 1).padStart(2, '0')}@docker`);
-const ROUTERS = ['web-secure@docker', 'api@docker', 'auth@docker', 'static@file', 'admin@file', 'metrics@internal'];
-const PATHS = ['/', '/store/orders', '/account/users', '/login', '/static/app.js', '/health', '/store/cart', '/search'];
-const HOSTS = ['shop.example.test', 'api.example.test', 'admin.example.test'];
-const STATUSES: [string, number][] = [['200', 0.82], ['304', 0.06], ['301', 0.02], ['404', 0.05], ['401', 0.02], ['500', 0.02], ['503', 0.01]];
+export const DEMO_SERVICES = Array.from({ length: 17 }, (_, i) => `demo-svc-${String(i + 1).padStart(2, '0')}@docker`);
+export const DEMO_ROUTERS = ['web-secure@docker', 'api@docker', 'auth@docker', 'static@file', 'admin@file', 'metrics@internal'];
+export const DEMO_PATHS = ['/', '/store/orders', '/account/users', '/login', '/static/app.js', '/health', '/store/cart', '/search'];
+export const DEMO_HOSTS = ['shop.example.test', 'api.example.test', 'admin.example.test'];
+export const DEMO_STATUSES: [string, number][] = [['200', 0.82], ['304', 0.06], ['301', 0.02], ['404', 0.05], ['401', 0.02], ['500', 0.02], ['503', 0.01]];
 
 /** A stable pseudo-random number in [0, 1) for a bucket start. */
-function noise(seed: number): number {
+export function noise(seed: number): number {
   const x = Math.sin(seed / 997) * 10000;
   return x - Math.floor(x);
 }
@@ -44,7 +44,7 @@ export const fetchDemoSummaries: SummaryFetcher = async ({ from, to, top }, sign
   }
 
   const total = series.reduce((sum, bucket) => sum + (bucket.requests ?? 0), 0);
-  const statusItems = STATUSES.map(([key, share]) => ({ key, requests: Math.round(total * share) }));
+  const statusItems = DEMO_STATUSES.map(([key, share]) => ({ key, requests: Math.round(total * share) }));
   statusItems[0].requests += total - statusItems.reduce((a, item) => a + item.requests, 0);
   const errors4xx = statusItems.filter((s) => s.key.startsWith('4')).reduce((a, s) => a + s.requests, 0);
   const errors5xx = statusItems.filter((s) => s.key.startsWith('5')).reduce((a, s) => a + s.requests, 0);
@@ -61,10 +61,10 @@ export const fetchDemoSummaries: SummaryFetcher = async ({ from, to, top }, sign
     series,
     totals: { requests: total, errors4xx, errors5xx, sizeBytes: total * 6_350 },
     top: {
-      services: split(total, SERVICES, top),
-      routers: split(total, ROUTERS, top),
-      hosts: split(total, HOSTS, top),
-      paths: split(total, PATHS, top),
+      services: split(total, DEMO_SERVICES, top),
+      routers: split(total, DEMO_ROUTERS, top),
+      hosts: split(total, DEMO_HOSTS, top),
+      paths: split(total, DEMO_PATHS, top),
       statuses: { items: statusItems.sort((a, b) => b.requests - a.requests), otherRequests: 0 },
     },
   };

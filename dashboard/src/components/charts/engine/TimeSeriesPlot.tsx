@@ -108,7 +108,8 @@ function Plot({
         ))}
       </defs>
       <CartesianGrid {...chartGridProps} />
-      <XAxis dataKey="t" {...xAxisProps({ wide, count: data.length })} tickFormatter={(value: number) => formatX(value)} />
+      {/* Times are wide, so the axis drops labels until they fit side by side. */}
+      <XAxis dataKey="t" {...xAxisProps({ wide, count: data.length })} interval="equidistantPreserveStart" minTickGap={16} tickFormatter={(value: number) => formatX(value)} />
       <YAxis {...y} domain={top === undefined ? y.domain : [0, top]} />
       <Tooltip
         cursor={{ stroke: cursorHighlight, strokeWidth: 1 }}

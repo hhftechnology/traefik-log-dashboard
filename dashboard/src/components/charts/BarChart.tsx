@@ -9,8 +9,12 @@
 // their shares and the total, and a text summary is linked to the chart.
 // Nothing animates.
 import { memo, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Table, type TableColumn } from '@/yads/components/Table';
 import { ChartSwatch, categorical, placeholder, formatFullNumber } from '@/yads/components/Chart';
+import { Button } from '@/yads/components/Button';
+import { cn } from '@/yads/lib/cn';
+import { focusRing } from '@/yads/lib/focus';
 import ViewSwitch, { type ChartView } from './ViewSwitch';
 
 export interface BarDatum {
@@ -43,6 +47,14 @@ export interface BarChartProps {
   /** The selected row key, when the parent owns the selection. */
   selection?: string | null;
   onSelect?: (key: string | null) => void;
+  /**
+   * Opens the requests behind a row. A row then opens them itself, or, when
+   * the parent owns the selection, selects as before and gets a button of
+   * its own beside it that opens them.
+   */
+  onExplore?: (key: string) => void;
+  /** Rows onExplore takes; every row when omitted. */
+  canExplore?: (key: string) => boolean;
   /** Start on the table instead of the bars. */
   defaultView?: ChartView;
   /** Prefix for test ids: `<id>-other`, `<id>-chart-summary`, `<id>-table`. */
@@ -101,6 +113,8 @@ function BarChart({
   mono = false,
   selection,
   onSelect,
+  onExplore,
+  canExplore,
   defaultView = 'chart',
   testId = 'bar',
 }: BarChartProps) {
@@ -142,6 +156,9 @@ function BarChart({
     ...(otherRow ? [{ key: 'other', label: otherRow.label, value: otherRow.value, kind: 'other' as const }] : []),
     { key: 'total', label: 'Total', value: total, kind: 'total' },
   ];
+  const linked = selection !== undefined;
+  const explorable = (row: BarDatum) => !!row.value && (canExplore?.(row.key) ?? true);
+
   const columns: TableColumn<TableRow>[] = [
     {
       key: 'label',
@@ -168,21 +185,25 @@ function BarChart({
           {rows.map((row) => {
             const name = (row.label ?? row.key) || '(none)';
             const fill = row.color ?? categorical(0);
-            const pressed = selected === row.key;
+            const explore = onExplore && explorable(row) ? () => onExplore(row.key) : null;
+            const opens = explore !== null && !linked;
+            const pressed = !opens && selected === row.key;
             return (
-              <li key={row.key}>
+              <li key={row.key} className="flex items-center gap-1">
                 <button
                   type="button"
                   data-bar=""
-                  aria-pressed={pressed}
+                  aria-pressed={opens ? undefined : pressed}
+                  aria-label={opens ? `Explore ${name}, ${count(row.value)} ${unit}` : undefined}
                   title={`${name}: ${count(row.value)} ${unit} (${share(row.value, total)})`}
-                  onClick={() => select(row.key)}
-                  className={`w-full rounded-md px-2 py-1.5 text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-1 ${pressed ? 'bg-muted' : ''}`}
+                  onClick={opens ? explore : () => select(row.key)}
+                  className={cn('min-w-0 flex-1 cursor-pointer rounded-input px-2 py-1.5 text-left hover:bg-surface-canvas-overlay', pressed && 'bg-surface-canvas-overlay', focusRing)}
                 >
                   <span className="flex items-center gap-2">
                     {colored && <ChartSwatch color={fill} aria-hidden className="shrink-0" />}
-                    <span className={`flex-1 min-w-0 truncate ${mono ? 'font-mono text-xs' : 'text-sm font-medium'}`}>{name}</span>
+                    <span className={`flex-1 min-w-0 truncate ${mono ? 'font-mono text-sm' : 'text-sm font-semibold'}`}>{name}</span>
                     <span className="text-sm font-semibold tabular-nums shrink-0">{count(row.value)}</span>
+                    {opens && <ChevronRight className="size-4 shrink-0 text-content-subtle" aria-hidden />}
                   </span>
                   <span className="mt-1 block h-1.5 w-full" aria-hidden>
                     {row.value !== null && row.value > 0 && (
@@ -190,6 +211,9 @@ function BarChart({
                     )}
                   </span>
                 </button>
+                {linked && explore && (
+                  <Button appearance="ghost" size="small" startIcon={ChevronRight} aria-label={`Explore ${name}, ${count(row.value)} ${unit}`} onClick={explore} />
+                )}
               </li>
             );
           })}
@@ -209,7 +233,7 @@ function BarChart({
           )}
         </ol>
       )}
-      <p id={summaryId} className="text-xs text-content-subtle" data-testid={`${testId}-chart-summary`}>
+      <p id={summaryId} className="text-sm text-content-subtle" data-testid={`${testId}-chart-summary`}>
         {summary}
       </p>
     </div>

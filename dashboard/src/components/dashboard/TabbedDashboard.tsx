@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { Tabs } from '@/yads/components/Tabs';
 import { Skeleton } from '@/yads/components/Skeleton';
 import { TraefikLog } from '@/utils/types';
@@ -14,7 +14,10 @@ import { useAgentStatus } from '@/hooks/useAgentStatus';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 import { recentErrors } from '@/utils/utils/metric-calculator';
 import { sortLogsByTime } from '@/utils/utils/log-utils';
-import { DEFAULT_RANGE, useSummaries, type SummaryRange, type SummaryState } from '@/hooks/useSummaries';
+import { useSummaries, type SummaryRange, type SummaryState } from '@/hooks/useSummaries';
+import { useDashboardView, type DashboardView } from '@/hooks/useDashboardView';
+import { fetchDemoAccessLogs } from '@/utils/demo-access-logs';
+import type { DashboardTab } from '@/utils/explore';
 import { fetchDemoSummaries } from '@/utils/demo-summaries';
 import { fetchDemoClients, fetchDemoGeography, loadDemoGeoStatus } from '@/utils/demo-geography';
 import {
@@ -33,6 +36,7 @@ const ClientsSection = lazy(() => import('./sections/ClientsSection'));
 const GeographySection = lazy(() => import('./sections/GeographySection'));
 const SystemSection = lazy(() => import('./sections/SystemSection'));
 const LogsSection = lazy(() => import('./sections/LogsSection'));
+const ExplorePanel = lazy(() => import('./explore/ExplorePanel'));
 
 // Section skeleton for loading
 function SectionSkeleton() {
@@ -76,7 +80,12 @@ interface RangedPanelProps {
 
 // The clients and geography panels read their own server answers. A tab's
 // panel is mounted only while the tab is open, so a closed tab reads nothing.
-function ClientsPanel({ summary, topItemsLimit, logs, ...p }: RangedPanelProps & { summary: SummaryState; topItemsLimit: number; logs: TraefikLog[] }) {
+function ClientsPanel({ summary, topItemsLimit, logs, onExplore, ...p }: RangedPanelProps & {
+  summary: SummaryState;
+  topItemsLimit: number;
+  logs: TraefikLog[];
+  onExplore: DashboardView['explore'];
+}) {
   const clients = useClientMetrics({
     agentId: p.agentId,
     range: p.range,
@@ -91,6 +100,7 @@ function ClientsPanel({ summary, topItemsLimit, logs, ...p }: RangedPanelProps &
       onRangeChange={p.onRangeChange}
       topItemsLimit={topItemsLimit}
       liveLogs={logs}
+      onExplore={onExplore}
     />
   );
 }
@@ -141,7 +151,10 @@ export default function TabbedDashboard({
   // Overview and traffic read the server's summaries for a time range, so
   // their totals don't depend on how many records the browser holds. The
   // demo page has no session and reads made-up summaries instead.
-  const [range, setRange] = useState<SummaryRange>(DEFAULT_RANGE);
+  const { tab, range, exploring, filters, setTab, setRange, explore } = useDashboardView();
+  // Kept mounted once opened, so it can slide away before it goes.
+  const [explored, setExplored] = useState(exploring);
+  if (exploring && !explored) setExplored(true);
   const refreshMs = Math.max(config.refreshIntervalMs, 15_000);
   const summary = useSummaries({
     agentId,
@@ -173,19 +186,24 @@ export default function TabbedDashboard({
     { id: 'logs', label: 'Logs', icon: FileText },
   ];
 
+  const showServices = useCallback(() => setTab('traffic'), [setTab]);
+  // On a phone the strip scrolls; a tab opened from the URL may start out of view.
+  const showActiveTab = useCallback(
+    (list: HTMLDivElement | null) => {
+      const active = list?.querySelector<HTMLElement>(`[role="tab"][aria-selected="true"]`);
+      if (list && active) list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
+    },
+    // tab isn't read, but a new callback runs again when it changes.
+    [tab],
+  );
+
   return (
     <div className="space-y-4">
-      <Tabs defaultValue="overview" className="w-full">
-        <Tabs.List className="w-full justify-start overflow-x-auto flex-nowrap">
-          {tabs.map((tab) => (
-            <Tabs.Tab
-              key={tab.id}
-              value={tab.id}
-              aria-label={tab.label}
-              className="gap-2 min-w-fit"
-            >
-              <tab.icon className="h-4 w-4" />
-              <span className="hidden sm:inline">{tab.label}</span>
+      <Tabs value={tab} onValueChange={(next) => setTab(next as DashboardTab)} className="w-full">
+        <Tabs.List ref={showActiveTab} aria-label="Dashboard sections" className="w-full justify-start overflow-x-auto flex-nowrap">
+          {tabs.map((item) => (
+            <Tabs.Tab key={item.id} value={item.id} startIcon={item.icon}>
+              {item.label}
             </Tabs.Tab>
           ))}
         </Tabs.List>
@@ -198,13 +216,15 @@ export default function TabbedDashboard({
               onRangeChange={setRange}
               topItemsLimit={topItemsLimit}
               liveLogs={metrics.logs}
+              onExplore={explore}
+              onShowServices={showServices}
             />
           </Suspense>
         </Tabs.Panel>
 
         <Tabs.Panel value="traffic" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
-            <TrafficSection summary={summary} range={range} onRangeChange={setRange} topItemsLimit={topItemsLimit} />
+            <TrafficSection summary={summary} range={range} onRangeChange={setRange} topItemsLimit={topItemsLimit} onExplore={explore} />
           </Suspense>
         </Tabs.Panel>
 
@@ -219,6 +239,7 @@ export default function TabbedDashboard({
               summary={summary}
               topItemsLimit={topItemsLimit}
               logs={metrics.logs}
+              onExplore={explore}
             />
           </Suspense>
         </Tabs.Panel>
@@ -251,10 +272,23 @@ export default function TabbedDashboard({
 
         <Tabs.Panel value="logs" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
-            <LogsSection logs={metrics.logs} errors={metrics.errors} />
+            <LogsSection logs={metrics.logs} errors={metrics.errors} onExplore={explore} />
           </Suspense>
         </Tabs.Panel>
       </Tabs>
+
+      {explored && (
+        <Suspense fallback={null}>
+          <ExplorePanel
+            open={exploring}
+            agentId={agentId ?? ''}
+            filters={filters}
+            range={range}
+            onExplore={explore}
+            fetcher={demoMode ? fetchDemoAccessLogs : undefined}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { Badge } from '@/yads/components/Badge';
 import { Button } from '@/yads/components/Button';
 import { Input } from '@/yads/components/Input';
 import type { Schemas } from '@/api/client';
-import { RANGE_PRESETS, type RangePreset, type SummaryRange } from '@/hooks/useSummaries';
+import { RANGE_PRESETS, rangeKey, type RangePreset, type SummaryRange } from '@/hooks/useSummaries';
 import { formatBytes } from '@/utils/utils';
 
 type Interval = Schemas['Interval'];
@@ -60,6 +60,18 @@ export default function TimeRangeControl({ value, onChange, interval, sizeBytes,
   const [from, setFrom] = useState(() => toLocalInput(value.kind === 'custom' ? value.from : new Date(now().getTime() - 24 * 60 * 60_000).toISOString()));
   const [to, setTo] = useState(() => toLocalInput(value.kind === 'custom' ? value.to : now().toISOString()));
   const [problem, setProblem] = useState<string | null>(null);
+
+  // The range also changes from outside (Back, a link): start over from it.
+  const [shown, setShown] = useState(rangeKey(value));
+  if (shown !== rangeKey(value)) {
+    setShown(rangeKey(value));
+    setEditing(value.kind === 'custom');
+    setProblem(null);
+    if (value.kind === 'custom') {
+      setFrom(toLocalInput(value.from));
+      setTo(toLocalInput(value.to));
+    }
+  }
 
   const selected = editing ? 'custom' : value.kind === 'preset' ? value.preset : 'custom';
 
@@ -118,11 +130,11 @@ export default function TimeRangeControl({ value, onChange, interval, sizeBytes,
             apply();
           }}
         >
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <label className="flex flex-col gap-1 text-sm text-content-subtle">
             From
             <Input size="small" type="datetime-local" value={from} onChange={(event) => setFrom(event.currentTarget.value)} invalid={!!problem} />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          <label className="flex flex-col gap-1 text-sm text-content-subtle">
             To
             <Input size="small" type="datetime-local" value={to} onChange={(event) => setTo(event.currentTarget.value)} invalid={!!problem} />
           </label>
@@ -130,14 +142,14 @@ export default function TimeRangeControl({ value, onChange, interval, sizeBytes,
             Apply
           </Button>
           {problem && (
-            <p role="alert" className="w-full text-xs text-destructive">
+            <p role="alert" className="w-full text-sm text-content-danger">
               {problem}
             </p>
           )}
         </form>
       )}
 
-      <p className="text-xs text-muted-foreground" aria-live="polite">
+      <p className="text-sm text-content-subtle" aria-live="polite">
         {interval ? (
           <>
             <span>

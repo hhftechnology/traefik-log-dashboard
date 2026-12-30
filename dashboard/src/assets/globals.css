@@ -11,108 +11,43 @@
 @config "../../tailwind.config.js";
 
 @layer base {
-  /* Maroon & Beige — Light Mode */
+  /* Every legacy name points at a YADS token, so an unmigrated component
+     takes the theme's colors and follows its dark variant on its own. */
   :root {
-    /* Surfaces: warm beige paper, cream cards */
-    --background: oklch(0.96 0.02 70);
-    --foreground: oklch(0.20 0.03 50);
-    --card: oklch(0.99 0.01 70);
-    --card-foreground: oklch(0.20 0.03 50);
-    --popover: oklch(0.99 0.01 70);
-    --popover-foreground: oklch(0.20 0.03 50);
-    /* Primary: deep maroon — authority without alarm */
-    --primary: oklch(0.40 0.16 20);
-    --primary-foreground: oklch(0.96 0.02 70);
-    --secondary: oklch(0.93 0.025 70);
-    --secondary-foreground: oklch(0.35 0.05 40);
-    --muted: oklch(0.93 0.02 65);
-    --muted-foreground: oklch(0.50 0.03 50);
-    --accent: oklch(0.91 0.03 65);
-    --accent-foreground: oklch(0.40 0.16 20);
-    /* Destructive: warmed red, distinct from maroon primary */
-    --destructive: oklch(0.50 0.20 30);
-    --destructive-foreground: oklch(0.96 0.02 70);
-    --destructive-muted: oklch(0.95 0.04 30);
-    /* Status: success — warm green */
-    --success: oklch(0.52 0.14 155);
-    --success-foreground: oklch(0.98 0.01 155);
-    --success-muted: oklch(0.95 0.04 155);
-    /* Status: warning — warm amber */
-    --warning: oklch(0.65 0.16 75);
-    --warning-foreground: oklch(0.98 0.01 75);
-    --warning-muted: oklch(0.95 0.04 75);
-    /* Status: info — warm blue */
-    --info: oklch(0.55 0.14 250);
-    --info-foreground: oklch(0.98 0.01 250);
-    --info-muted: oklch(0.95 0.04 250);
-    --border: oklch(0.88 0.025 65);
-    --input: oklch(0.88 0.025 65);
-    --ring: oklch(0.40 0.16 20);
-    /* Charts: warm spread — maroon, amber, burgundy, gold, rose */
-    --chart-1: oklch(0.40 0.16 20);
-    --chart-2: oklch(0.65 0.14 65);
-    --chart-3: oklch(0.32 0.12 15);
-    --chart-4: oklch(0.70 0.12 80);
-    --chart-5: oklch(0.55 0.15 10);
-    /* Sidebar: deep maroon anchor */
-    --sidebar-background: oklch(0.25 0.08 20);
-    --sidebar-foreground: oklch(0.90 0.02 70);
-    --sidebar-primary: oklch(0.95 0.02 70);
-    --sidebar-primary-foreground: oklch(0.25 0.08 20);
-    --sidebar-accent: oklch(0.30 0.09 20);
-    --sidebar-accent-foreground: oklch(0.90 0.02 70);
-    --sidebar-border: oklch(0.32 0.07 20);
-    --sidebar-ring: oklch(0.50 0.16 20);
-  }
-
-  /* Maroon & Beige — Dark Mode (warm charcoal, never cold) */
-  .dark {
-    --background: oklch(0.16 0.02 50);
-    --foreground: oklch(0.93 0.015 70);
-    --card: oklch(0.19 0.02 50);
-    --card-foreground: oklch(0.93 0.015 70);
-    --popover: oklch(0.19 0.02 50);
-    --popover-foreground: oklch(0.93 0.015 70);
-    --primary: oklch(0.55 0.18 20);
-    --primary-foreground: oklch(0.16 0.02 50);
-    --secondary: oklch(0.25 0.025 50);
-    --secondary-foreground: oklch(0.88 0.01 70);
-    --muted: oklch(0.25 0.02 50);
-    --muted-foreground: oklch(0.63 0.025 60);
-    --accent: oklch(0.28 0.03 40);
-    --accent-foreground: oklch(0.55 0.18 20);
-    --destructive: oklch(0.50 0.18 30);
-    --destructive-foreground: oklch(0.93 0.015 70);
-    --destructive-muted: oklch(0.22 0.06 30);
-    /* Status: success — bright green */
-    --success: oklch(0.65 0.16 155);
-    --success-foreground: oklch(0.16 0.02 50);
-    --success-muted: oklch(0.25 0.06 155);
-    /* Status: warning — bright amber */
-    --warning: oklch(0.72 0.16 75);
-    --warning-foreground: oklch(0.16 0.02 50);
-    --warning-muted: oklch(0.25 0.06 75);
-    /* Status: info — bright blue */
-    --info: oklch(0.65 0.16 250);
-    --info-foreground: oklch(0.16 0.02 50);
-    --info-muted: oklch(0.25 0.06 250);
-    --border: oklch(0.28 0.025 50);
-    --input: oklch(0.28 0.025 50);
-    --ring: oklch(0.55 0.18 20);
-    --chart-1: oklch(0.55 0.18 20);
-    --chart-2: oklch(0.65 0.14 65);
-    --chart-3: oklch(0.48 0.13 15);
-    --chart-4: oklch(0.70 0.12 80);
-    --chart-5: oklch(0.58 0.16 30);
-    /* Sidebar stays deep maroon in both modes */
-    --sidebar-background: oklch(0.18 0.03 30);
-    --sidebar-foreground: oklch(0.90 0.02 70);
-    --sidebar-primary: oklch(0.55 0.18 20);
-    --sidebar-primary-foreground: oklch(0.93 0.015 70);
-    --sidebar-accent: oklch(0.24 0.035 30);
-    --sidebar-accent-foreground: oklch(0.55 0.18 20);
-    --sidebar-border: oklch(0.25 0.03 30);
-    --sidebar-ring: oklch(0.55 0.18 20);
+    --background: var(--surface-canvas);
+    --foreground: var(--content-primary);
+    --card: var(--surface-background-primary);
+    --card-foreground: var(--content-primary);
+    --popover: var(--surface-background-primary);
+    --popover-foreground: var(--content-primary);
+    --primary: var(--action-primary-background);
+    --primary-foreground: var(--action-primary-foreground);
+    --secondary: var(--action-secondary-background);
+    --secondary-foreground: var(--action-secondary-foreground);
+    --muted: var(--surface-background-subtle);
+    --muted-foreground: var(--content-subtle);
+    --accent: var(--action-secondary-background);
+    --accent-foreground: var(--content-emphasized);
+    --destructive: var(--content-danger);
+    --destructive-foreground: var(--content-inverse);
+    --destructive-muted: color-mix(in oklab, var(--destructive) 10%, var(--surface-background-primary));
+    --success: var(--feedback-success-highlight);
+    --success-foreground: var(--content-inverse);
+    --success-muted: color-mix(in oklab, var(--success) 10%, var(--surface-background-primary));
+    --warning: var(--feedback-warning-highlight);
+    --warning-foreground: var(--content-inverse);
+    --warning-muted: color-mix(in oklab, var(--warning) 10%, var(--surface-background-primary));
+    --info: var(--data-viz-diverging-pos-06);
+    --info-foreground: var(--content-inverse);
+    --info-muted: color-mix(in oklab, var(--info) 10%, var(--surface-background-primary));
+    --border: var(--surface-border);
+    --input: var(--surface-border);
+    --ring: var(--focus-focus-outer-border);
+    --chart-1: var(--data-viz-categorical-01);
+    --chart-2: var(--data-viz-categorical-02);
+    --chart-3: var(--data-viz-categorical-03);
+    --chart-4: var(--data-viz-categorical-04);
+    --chart-5: var(--data-viz-categorical-05);
   }
 }
 

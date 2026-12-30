@@ -114,3 +114,15 @@ for (const width of [375, 1440]) {
     await expect(page.getByRole('radiogroup', { name: 'Time range' }).first()).toBeVisible();
   });
 }
+
+for (const width of [375, 1440]) {
+  test(`the timeline's time labels never overlap at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openDashboard(page);
+    const labels = page.getByRole('group', { name: 'Request timeline' }).locator('.recharts-xAxis-tick-labels .recharts-cartesian-axis-tick-value');
+    await expect(labels.first()).toBeVisible();
+    const boxes = await labels.evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map(({ left, right }) => ({ left, right })));
+    expect(boxes.length).toBeGreaterThan(1);
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i].left).toBeGreaterThan(boxes[i - 1].right);
+  });
+}
