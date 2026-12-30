@@ -1,4 +1,4 @@
-// A client address is shown in full (#232): every group of an IPv6 address
+// A client address is shown in full (issue 232): every group of an IPv6 address
 // is in the text, the accessible name and the tooltip, a long address wraps
 // rather than being cut, and the copy button copies the whole value.
 import { describe, expect, it, vi } from 'vitest';

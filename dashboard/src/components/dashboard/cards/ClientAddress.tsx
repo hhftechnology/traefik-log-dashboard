@@ -1,5 +1,5 @@
 // One client address as the server reads it (normalized by ip-utils.ts,
-// T14.3): every group of an IPv6 address is kept (#232). The text is
+// T14.3): every group of an IPv6 address is kept (issue 232). The text is
 // selectable, a long address wraps rather than being cut, so the text a
 // screen reader reads is the full value, the tooltip repeats it, and a button
 // named with the whole address copies it.

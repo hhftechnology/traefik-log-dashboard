@@ -4,12 +4,12 @@
 // countries and hosts are ranked from the server's summaries
 // (getClientMetrics, getTrafficMetrics), each with an "Other" row, so every
 // list adds up to the range's requests, not only to the records this browser
-// holds (#188).
+// holds (issue 188).
 //
 // The server's summaries keep no client address (owner decision P4), so the
 // address list is counted from the live records in this browser and says
 // so. Each address is shown in full as the server reads it; an IPv6 address
-// is never cut at its last colon (#232).
+// is never cut at its last colon (issue 232).
 import { memo, useMemo } from 'react';
 import { Globe, MapPin, Monitor, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';

@@ -1,6 +1,6 @@
 // The clients section ranks user agents, countries and hosts from the
 // server's summaries, each list closing the range's total, and lists the
-// client addresses of the live records in full (#232).
+// client addresses of the live records in full (issue 232).
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
@@ -53,7 +53,7 @@ describe('ClientsSection', () => {
     await expect.element(screen.getByRole('group', { name: 'Hosts' })).toBeVisible();
   });
 
-  it('lists live client addresses in full and says where they come from (#232)', async () => {
+  it('lists live client addresses in full and says where they come from (issue 232)', async () => {
     const screen = await renderClients(clients({ data: clientMetrics() }));
     const card = screen.getByRole('group', { name: 'Client addresses' });
     await expect.element(card.getByTestId('client-addresses-summary')).toMatchTextContent('Counted from the 6 records loaded in this browser');
