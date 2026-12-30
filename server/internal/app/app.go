@@ -53,6 +53,7 @@ type App struct {
 	geo         *geo.Resolver
 	agentOps    agentOpsSlot
 	audit       auditSlot
+	settings    settingsSlot
 }
 
 // Option changes how New builds the process.
@@ -160,6 +161,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		// Forwarded headers count only from these peers.
 		TrustedProxies: cfg.Proxy().Trusted,
 		AuditLog:       a.audit.get,
+		Settings:       a.settings.get,
 	})
 	return a, nil
 }

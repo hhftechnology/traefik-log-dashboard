@@ -87,6 +87,9 @@ type siteOptions struct {
 	allowPrivateHooks bool
 	// agentOps, when set, serves the forwarded agent operations (T11.5).
 	agentOps func(t *testing.T, s store.Store) httpapi.AgentOpsSource
+	// settings, when set, serves GET and PATCH /settings and the stored
+	// client settings (T21.4).
+	settings func(s store.Store) httpapi.SettingsService
 	// trusted lists the trusted proxies; forwardedUser names the
 	// forwarded user header (both T09.8).
 	trusted       string
@@ -199,6 +202,11 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	if o.agentOps != nil {
 		ops = o.agentOps(t, s)
 	}
+	var settingsProvider httpapi.SettingsProvider
+	if o.settings != nil {
+		svc := o.settings(s)
+		settingsProvider = func() httpapi.SettingsService { return svc }
+	}
 	changes := policy.NewChanges()
 	var sh httpapi.StreamHandler
 	if o.agent != nil {
@@ -222,6 +230,7 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
 		},
 		AuditLog: func() store.Audit { return s.Audit() },
+		Settings: settingsProvider,
 	})
 	x := &site{api: api, logs: logs, dir: st.Dir, setup: strings.TrimSpace(string(token)), store: s, archive: arch,
 		channels: channels}

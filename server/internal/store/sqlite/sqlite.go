@@ -132,7 +132,7 @@ func Open(ctx context.Context, o Options) (*Store, error) {
 	}
 	if err != nil {
 		_ = s.Close()
-		return nil, fmt.Errorf("%w: %v", store.ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: %v", unavailableCause(err), err)
 	}
 	return s, nil
 }
@@ -157,7 +157,7 @@ func dsn(path, mode string, busy time.Duration, readOnly bool) string {
 // another install is refused before any migration touches it.
 func (s *Store) init(ctx context.Context, installID string) error {
 	if err := s.w.PingContext(ctx); err != nil {
-		return fmt.Errorf("%w: %v", store.ErrUnavailable, err)
+		return fmt.Errorf("%w: %v", unavailableCause(err), err)
 	}
 	var have string
 	err := s.w.QueryRowContext(ctx, `SELECT install_id FROM store_identity WHERE id = 1`).Scan(&have)
@@ -165,7 +165,7 @@ func (s *Store) init(ctx context.Context, installID string) error {
 	case err == nil && have != installID:
 		return fmt.Errorf("%w: database belongs to install %s", store.ErrIdentityMismatch, have)
 	case err != nil && !errors.Is(err, sql.ErrNoRows) && !isNoTable(err):
-		return fmt.Errorf("%w: read identity: %v", store.ErrUnavailable, err)
+		return fmt.Errorf("%w: read identity: %v", unavailableCause(err), err)
 	}
 	return s.migrate(ctx, installID)
 }
@@ -317,6 +317,7 @@ const (
 	codeIOErr      = 10
 	codeCorrupt    = 11
 	codeFull       = 13
+	codeNotADB     = 26
 	codeBusy       = 5
 	codeLocked     = 6
 	codeCheck      = 275
@@ -349,6 +350,21 @@ func isResource(err error) bool {
 	return false
 }
 
+// unavailableCause names why the database can't be used, for the
+// readiness report: a full disk, a damaged file or a read-only one, or
+// store.ErrUnavailable for anything else.
+func unavailableCause(err error) error {
+	switch sqliteCode(err) & 0xff {
+	case codeFull:
+		return store.ErrDiskFull
+	case codeCorrupt, codeNotADB:
+		return store.ErrDamaged
+	case codeReadOnly:
+		return store.ErrReadOnly
+	}
+	return store.ErrUnavailable
+}
+
 func isNoTable(err error) bool {
 	var e *sqlite3.Error
 	return errors.As(err, &e) && e.Code() == 1 // SQLITE_ERROR: no such table
@@ -376,6 +392,8 @@ func mapErr(err error) error {
 		typed = store.ErrConflict
 	case c == codeCheck || c == codeNotNull:
 		typed = store.ErrInvalid
+	case isResource(err) || c&0xff == codeNotADB:
+		typed = unavailableCause(err)
 	case isBusy(err), errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		typed = store.ErrUnavailable
 	default:

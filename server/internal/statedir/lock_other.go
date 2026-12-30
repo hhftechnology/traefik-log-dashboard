@@ -56,3 +56,8 @@ func tryExclusive(path string) (func(), error) {
 		_ = os.Remove(path)
 	}, nil
 }
+
+// tryEngine takes no lock here: without flock, a lock file left by a
+// crashed dashboard would stop every later start, so only flock platforms
+// enforce one dashboard per SQLite state directory.
+func tryEngine(string) (func(), error) { return func() {}, nil }
