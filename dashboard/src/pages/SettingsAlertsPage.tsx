@@ -383,7 +383,7 @@ export default function SettingsAlertsPage() {
   const destinationsLoading = destinations.state === 'idle' || destinations.state === 'loading';
 
   return (
-    <DashboardShell title="Alerts">
+    <DashboardShell title="Alert Configuration">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         <p className="text-content-subtle">The server checks these rules and sends the notifications, whether or not this page is open.</p>
         {!canWriteRules && (
