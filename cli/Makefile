@@ -5,11 +5,23 @@ BINARY_NAME=traefik-log-dashboard
 GO=go
 GOFLAGS=-v
 BUILD_DIR=bin
-VERSION?=1.0.0
-COMMIT=$(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
-BUILD_TIME=$(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
+VERSION?=dev
+COMMIT?=$(shell git rev-parse --short=7 HEAD 2>/dev/null || echo "unknown")
+# Builds are reproducible: the build time comes from SOURCE_DATE_EPOCH, or
+# from the time of the last commit when that is not set.
+SOURCE_DATE_EPOCH?=$(shell git log -1 --format=%ct 2>/dev/null || echo 0)
+BUILD_TIME?=$(shell date -u -d "@$(SOURCE_DATE_EPOCH)" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u -r "$(SOURCE_DATE_EPOCH)" +"%Y-%m-%dT%H:%M:%SZ")
 BUILDINFO=github.com/hhftechnology/traefik-log-dashboard/cli/internal/buildinfo
-LDFLAGS=-ldflags "-X $(BUILDINFO).Version=$(VERSION) -X $(BUILDINFO).Commit=$(COMMIT) -X $(BUILDINFO).BuildTime=$(BUILD_TIME)"
+LDFLAGS=-ldflags "-s -w -X $(BUILDINFO).Version=$(VERSION) -X $(BUILDINFO).Commit=$(COMMIT) -X $(BUILDINFO).BuildTime=$(BUILD_TIME)"
+SHA256=$(shell command -v sha256sum >/dev/null 2>&1 && echo sha256sum || echo "shasum -a 256")
+
+# Release targets as os/arch[/arm], the same list as the release workflow.
+# Binaries are named as the release names them:
+# traefik-log-dashboard-cli-<version>-<os>-<arch>[v<arm>][.exe]
+TARGETS=linux/amd64 linux/arm64 linux/arm/7 linux/386 \
+	darwin/amd64 darwin/arm64 \
+	freebsd/amd64 freebsd/arm64 \
+	windows/amd64 windows/arm64 windows/386
 
 # Default target
 .PHONY: all
@@ -20,19 +32,25 @@ all: clean build
 build:
 	@echo "Building $(BINARY_NAME)..."
 	@mkdir -p $(BUILD_DIR)
-	$(GO) build $(GOFLAGS) $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME) ./cmd/traefik-log-dashboard
+	CGO_ENABLED=0 $(GO) build $(GOFLAGS) -trimpath $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME) ./cmd/traefik-log-dashboard
 
-# Build for multiple platforms
+# Build every release target into BUILD_DIR, with a SHA256SUMS file.
+# Check the result with: bash scripts/check-targets.sh
 .PHONY: build-all
 build-all: clean
-	@echo "Building for multiple platforms..."
+	@echo "Building $(words $(TARGETS)) release targets..."
 	@mkdir -p $(BUILD_DIR)
-	GOOS=linux GOARCH=amd64 $(GO) build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-linux-amd64 ./cmd/traefik-log-dashboard
-	GOOS=linux GOARCH=arm64 $(GO) build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-linux-arm64 ./cmd/traefik-log-dashboard
-	GOOS=darwin GOARCH=amd64 $(GO) build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-amd64 ./cmd/traefik-log-dashboard
-	GOOS=darwin GOARCH=arm64 $(GO) build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-darwin-arm64 ./cmd/traefik-log-dashboard
-	GOOS=windows GOARCH=amd64 $(GO) build $(LDFLAGS) -o $(BUILD_DIR)/$(BINARY_NAME)-windows-amd64.exe ./cmd/traefik-log-dashboard
-	@echo "Built binaries for all platforms in $(BUILD_DIR)/"
+	@set -e; for target in $(TARGETS); do \
+		goos=$${target%%/*}; rest=$${target#*/}; goarch=$${rest%%/*}; goarm=""; \
+		case "$$rest" in */*) goarm=$${rest#*/};; esac; \
+		suffix=""; if [ "$$goos" = windows ]; then suffix=.exe; fi; \
+		name="$(BINARY_NAME)-cli-$(VERSION)-$$goos-$$goarch$${goarm:+v$$goarm}$$suffix"; \
+		echo "  $$name"; \
+		CGO_ENABLED=0 GOOS=$$goos GOARCH=$$goarch GOARM=$$goarm \
+			$(GO) build -trimpath $(LDFLAGS) -o "$(BUILD_DIR)/$$name" ./cmd/traefik-log-dashboard; \
+	done
+	@cd $(BUILD_DIR) && $(SHA256) $(BINARY_NAME)-cli-* > SHA256SUMS
+	@echo "Built $(words $(TARGETS)) binaries and SHA256SUMS in $(BUILD_DIR)/"
 
 # Install the application
 .PHONY: install
@@ -60,7 +78,7 @@ run-file: build
 .PHONY: run-agent
 run-agent: build
 	@echo "Running $(BINARY_NAME) with agent..."
-	./$(BUILD_DIR)/$(BINARY_NAME) --url http://localhost:8080
+	./$(BUILD_DIR)/$(BINARY_NAME) --url http://localhost:5000
 
 # Run tests
 .PHONY: test
@@ -159,7 +177,7 @@ help:
 	@echo "Traefik Log Dashboard CLI - Available targets:"
 	@echo ""
 	@echo "  make build          - Build the application"
-	@echo "  make build-all      - Build for all platforms (Linux, macOS, Windows)"
+	@echo "  make build-all      - Build the 11 release targets with SHA256SUMS"
 	@echo "  make install        - Install the application"
 	@echo "  make run            - Run with demo data"
 	@echo "  make run-file       - Run with log file (use FILE=/path/to/log)"
