@@ -24,8 +24,9 @@ const APIVersion = "1.0.0-draft"
 // subpath. The pre-v4 web app joins it with paths that start with "/", so
 // "/" would give it "//api/...".
 //
-// Features the server does not run yet (geography, host monitoring,
-// alerts) report false until their packets land.
+// features.geography follows the configuration (UISettings.Geography):
+// GeoIP on with a local database file. Host monitoring and alerts report
+// false until their packets land.
 func ClientSettings(ui config.UISettings) gen.ClientSettings {
 	var s gen.ClientSettings
 	s.ApiVersion = APIVersion
@@ -38,6 +39,7 @@ func ClientSettings(ui config.UISettings) gen.ClientSettings {
 	s.TopItems = int(min(max(ui.TrafficTopItemsLimit, 1), 100))
 	s.ParserTrendWindowMs = ui.ParserTrendWindowMinutes * 60_000
 	s.AgentsManagedByEnvironment = ui.AgentsEnvOnly
+	s.Features.Geography = ui.Geography
 	s.InternalTraffic.HiddenByDefault = ui.HideInternalTrafficDefault
 	s.InternalTraffic.PathPrefixes = slices.Clone(ui.InternalNoisePathPrefixes)
 	s.InternalTraffic.ServicePatterns = slices.Clone(ui.InternalNoiseServicePatterns)

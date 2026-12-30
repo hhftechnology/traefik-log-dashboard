@@ -1,113 +1,145 @@
 'use client';
 
-// Clients: client IPs, hosts, addresses and user agents as ranked bars with
-// an "Other" row, so each list adds up to the requests it was counted from.
-// Until T17.3 moves this section onto server summaries, those counts come
-// from the records the browser holds, and the cards say so.
+// Clients: who sent the requests of the selected range. User agents,
+// countries and hosts are ranked from the server's summaries
+// (getClientMetrics, getTrafficMetrics), each with an "Other" row, so every
+// list adds up to the range's requests, not only to the records this browser
+// holds (#188).
+//
+// The server's summaries keep no client address (owner decision P4), so the
+// address list is counted from the live records in this browser and says
+// so. Each address is shown in full as the server reads it; an IPv6 address
+// is never cut at its last colon (#232).
 import { memo, useMemo } from 'react';
-import { Users, Globe, Network, Monitor } from 'lucide-react';
+import { Globe, MapPin, Monitor, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
-import { Tabs } from '@/yads/components/Tabs';
-import BarChart, { type BarDatum } from '@/components/charts/BarChart';
-import { DashboardMetrics } from '@/utils/types';
+import { Table, type TableColumn } from '@/yads/components/Table';
+import { formatFullNumber } from '@/yads/components/Chart';
+import TimeRangeControl from '@/components/dashboard/TimeRangeControl';
+import SummaryStatus from '@/components/dashboard/SummaryStatus';
+import ClientAddress from '@/components/dashboard/cards/ClientAddress';
+import { Ranking } from '@/components/dashboard/sections/TrafficSection';
+import type { ClientMetricsState } from '@/hooks/useClientMetrics';
+import type { SummaryRange, SummaryState } from '@/hooks/useSummaries';
+import { liveClientAddresses, namedCountries, type ClientMetrics } from '@/utils/client-metrics';
+import type { TopList } from '@/utils/top-n';
+import type { TraefikLog } from '@/utils/types';
 
-interface ClientsSectionProps {
-  metrics: DashboardMetrics;
+export interface ClientsSectionProps {
+  clients: ClientMetricsState;
+  /** The overview and traffic summaries, for the host ranking. */
+  summary: SummaryState;
+  range: SummaryRange;
+  onRangeChange: (range: SummaryRange) => void;
+  /** Rows a ranking shows before "Other" (runtime config trafficTopItemsLimit). */
+  topItemsLimit: number;
+  /** The live records this browser holds, for the address list. */
+  liveLogs: readonly Pick<TraefikLog, 'ClientHost' | 'ClientAddr'>[];
 }
 
-const SHOWN = 12;
-const AGENTS_SHOWN = 10;
-
-interface Breakdown {
-  rows: BarDatum[];
-  other: { label: string; value: number };
-  total: number;
+interface AddressRow {
+  key: string;
+  address: string | null;
+  label: string;
+  requests: number;
 }
 
-/** The first n of a list as bars, and everything after them as Other. */
-function breakdown(items: { key: string; count: number }[], n: number, noun: string): Breakdown {
-  const rows = items.slice(0, n).map((item) => ({ key: item.key, value: item.count }));
-  const rest = items.slice(n);
-  const other = rest.reduce((sum, item) => sum + item.count, 0);
-  const total = items.reduce((sum, item) => sum + item.count, 0);
-  return { rows, other: { label: `Other (${rest.length} ${noun})`, value: other }, total };
-}
+function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs']; limit: number }) {
+  const live = useMemo(() => liveClientAddresses(logs), [logs]);
+  const shown = live.items.slice(0, limit);
+  const rest = live.items.slice(limit);
+  const rows: AddressRow[] = shown.map((item) => ({ key: item.address, address: item.address, label: item.address, requests: item.requests }));
+  if (rest.length > 0) {
+    rows.push({
+      key: 'other',
+      address: null,
+      label: `Other (${rest.length} addresses)`,
+      requests: rest.reduce((sum, item) => sum + item.requests, 0),
+    });
+  }
+  if (live.unreadable > 0) rows.push({ key: 'unreadable', address: null, label: 'No IP address', requests: live.unreadable });
 
-function ClientList({ data, label, keyHeader, empty, mono = false }: { data: Breakdown; label: string; keyHeader: string; empty: string; mono?: boolean }) {
-  if (data.rows.length === 0) return <p className="text-sm text-muted-foreground text-center py-8">{empty}</p>;
+  const columns: TableColumn<AddressRow>[] = [
+    {
+      key: 'label',
+      header: 'Client address',
+      renderCell: (row) => (row.address ? <ClientAddress address={row.address} /> : <span className="text-muted-foreground">{row.label}</span>),
+    },
+    { key: 'requests', header: 'Records', numeric: true, align: 'right', renderCell: (row) => formatFullNumber(row.requests) },
+    {
+      key: 'share',
+      header: 'Share of loaded',
+      numeric: true,
+      align: 'right',
+      renderCell: (row) => (live.records > 0 ? `${((row.requests / live.records) * 100).toFixed(1)}%` : '—'),
+    },
+  ];
+
   return (
-    <BarChart
-      label={label}
-      rows={data.rows}
-      other={data.other}
-      total={data.total}
-      unit="requests"
-      keyHeader={keyHeader}
-      mono={mono}
-      testId="clients"
-    />
+    <Card className="hover:shadow-md transition-shadow" role="group" aria-label="Client addresses">
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+        <div>
+          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Client addresses</CardTitle>
+          <p className="text-xs text-muted-foreground mt-1" data-testid="client-addresses-summary">
+            Counted from the {formatFullNumber(live.records)} records loaded in this browser. The server&apos;s summaries keep no client addresses.
+          </p>
+        </div>
+        <Users className="h-5 w-5 text-primary" aria-hidden />
+      </CardHeader>
+      <CardContent>
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-8">No records loaded yet</p>
+        ) : (
+          <div className="max-h-96 overflow-auto">
+            <Table label="Client addresses, largest first" columns={columns} data={rows} idKey="key" density="compact" />
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
-function ClientsSection({ metrics }: ClientsSectionProps) {
-  const ips = useMemo(() => breakdown(metrics.topClientIPs.map((c) => ({ key: c.ip, count: c.count })), SHOWN, 'addresses'), [metrics.topClientIPs]);
-  const hosts = useMemo(() => breakdown(metrics.topRequestHosts.map((h) => ({ key: h.host, count: h.count })), SHOWN, 'hosts'), [metrics.topRequestHosts]);
-  const addresses = useMemo(
-    () => breakdown(metrics.topRequestAddresses.map((a) => ({ key: a.addr, count: a.count })), SHOWN, 'addresses'),
-    [metrics.topRequestAddresses],
-  );
-  const agents = useMemo(
-    () => breakdown(metrics.userAgents.map((ua) => ({ key: ua.browser, count: ua.count })), AGENTS_SHOWN, 'user agents'),
-    [metrics.userAgents],
-  );
-
+function ServerFigures({ data, hosts, topItemsLimit }: { data: ClientMetrics; hosts: TopList | null; topItemsLimit: number }) {
+  const total = data.totals.requests;
+  const countries = useMemo(() => namedCountries(data.top.countries), [data.top.countries]);
   return (
-    <div className="space-y-6">
-      <Card className="hover:shadow-md transition-shadow">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Client Analysis</CardTitle>
-          <p className="text-xs text-muted-foreground mt-1">Counted from the records loaded in this browser.</p>
-        </CardHeader>
-        <CardContent>
-          <Tabs defaultValue="ips" className="w-full">
-            <Tabs.List className="grid w-full grid-cols-3">
-              <Tabs.Tab value="ips" aria-label="Client IPs" className="gap-2">
-                <Users className="h-4 w-4" />
-                <span className="hidden sm:inline">Client IPs</span>
-              </Tabs.Tab>
-              <Tabs.Tab value="hosts" aria-label="Hosts" className="gap-2">
-                <Globe className="h-4 w-4" />
-                <span className="hidden sm:inline">Hosts</span>
-              </Tabs.Tab>
-              <Tabs.Tab value="addresses" aria-label="Addresses" className="gap-2">
-                <Network className="h-4 w-4" />
-                <span className="hidden sm:inline">Addresses</span>
-              </Tabs.Tab>
-            </Tabs.List>
+    <>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="clients-totals">
+        <div className="rounded-lg border bg-card p-4" role="group" aria-label="Requests in range">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Requests</p>
+          <p className="text-2xl font-semibold tabular-nums">{total === null ? 'Not known' : formatFullNumber(total)}</p>
+        </div>
+        <div className="rounded-lg border bg-card p-4" role="group" aria-label="Distinct clients">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground">Distinct clients</p>
+          <p className="text-2xl font-semibold tabular-nums">
+            {data.totals.uniqueClients === null ? 'Not counted' : formatFullNumber(data.totals.uniqueClients)}
+          </p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Ranking title="User Agents" keyHeader="User agent" noun="user agents" icon={Monitor} list={data.top.userAgents} limit={topItemsLimit} rangeTotal={total} />
+        <Ranking title="Countries" keyHeader="Country" noun="locations" icon={MapPin} list={countries} limit={topItemsLimit} rangeTotal={total} />
+        {hosts && <Ranking title="Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={hosts} limit={topItemsLimit} rangeTotal={total} />}
+        {data.top.clientIps.items.length > 0 && (
+          <Ranking title="Client IPs" keyHeader="Client IP" noun="addresses" icon={Users} list={data.top.clientIps} limit={topItemsLimit} rangeTotal={total} mono />
+        )}
+      </div>
+    </>
+  );
+}
 
-            <Tabs.Panel value="ips" className="mt-4">
-              <ClientList data={ips} label="Client IPs, largest first" keyHeader="Client IP" empty="No client IP data available" mono />
-            </Tabs.Panel>
-            <Tabs.Panel value="hosts" className="mt-4">
-              <ClientList data={hosts} label="Hosts, largest first" keyHeader="Host" empty="No host data available" />
-            </Tabs.Panel>
-            <Tabs.Panel value="addresses" className="mt-4">
-              <ClientList data={addresses} label="Addresses, largest first" keyHeader="Address" empty="No address data available" mono />
-            </Tabs.Panel>
-          </Tabs>
-        </CardContent>
-      </Card>
-
-      <Card className="hover:shadow-md transition-shadow">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">User Agents</CardTitle>
-          <Monitor className="h-5 w-5 text-primary" />
-        </CardHeader>
-        <CardContent>
-          <ClientList data={agents} label="User agents, largest first" keyHeader="User agent" empty="No user agent data available" />
-        </CardContent>
-      </Card>
-    </div>
+function ClientsSection({ clients, summary, range, onRangeChange, topItemsLimit, liveLogs }: ClientsSectionProps) {
+  const { data, loading, error, reload } = clients;
+  const hosts = summary.data?.traffic.top.hosts ?? null;
+  return (
+    <section className="space-y-6" aria-labelledby="clients-heading">
+      <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <h2 id="clients-heading" className="text-base font-semibold">Clients</h2>
+        <TimeRangeControl value={range} onChange={onRangeChange} interval={data?.interval ?? null} />
+      </header>
+      {data ? <ServerFigures data={data} hosts={hosts} topItemsLimit={topItemsLimit} /> : <SummaryStatus loading={loading} error={error} onRetry={reload} />}
+      <LiveAddresses logs={liveLogs} limit={topItemsLimit} />
+    </section>
   );
 }
 

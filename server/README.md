@@ -970,6 +970,9 @@ started at the end of the log, the cursor resumes after the whole batch.
 The dashboard locates client addresses from a local MMDB file named by
 `DASHBOARD_GEOIP_LOCAL_DB_PATH` (or v3's `GEOIP_LOCAL_DB_PATH`). An
 address the file knows is answered from it alone, with no network call.
+The web app's `features.geography` is on when lookups are on and this
+file is set, because the requests-by-country summaries read this file
+only; whether the file loaded is shown by `GET /api/v1/geography/status`.
 
 - **Files**: MaxMind GeoIP2 and GeoLite2 City or Country files, and other
   files in that layout such as DB-IP's, give the country, city and
