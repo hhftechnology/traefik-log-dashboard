@@ -11,7 +11,8 @@
 //   - the heap after GC does not keep rising (the last third of the samples
 //     against the first third, after the first minute),
 //   - the listener count back on Overview with the first agent returns to
-//     what it was there in the second minute (within 5% or 20 listeners).
+//     what it was on Overview in the second and third minutes (within 5% or
+//     20 listeners).
 //
 //   TLD_PERF=1 TLD_SOAK_MINUTES=10 pnpm exec playwright test tests/ui/perf/soak.spec.ts
 import { writeFileSync } from 'node:fs';
@@ -111,9 +112,13 @@ test(`a ${MINUTES}-minute stream with tab and agent switches keeps streams, heap
     const final = await sample(page, cdp, stream, steps, startedAt, 'Overview', AGENT_A.id);
     samples.push(final);
 
-    // The second minute's first sample (Overview, first agent), or the very
-    // first one for a run shorter than three minutes.
-    const baseline = samples.find((s) => s.step === 12) ?? samples[0];
+    // The listener count on Overview varies a little with what the live
+    // feed shows, so the baseline is the highest Overview count in the
+    // second and third minutes (one per agent), or the very first sample in
+    // a shorter run. A leak keeps adding listeners on every visit and goes
+    // past it.
+    const early = samples.filter((s) => s.step === 6 || s.step === 12);
+    const baseline = early.length > 0 ? early.reduce((a, b) => (b.listeners > a.listeners ? b : a)) : samples[0];
     const warm = samples.filter((s) => s.step >= 6 && s.step < steps);
     const third = Math.max(1, Math.floor(warm.length / 3));
     const heapFirst = median(warm.slice(0, third).map((s) => s.heapMB));

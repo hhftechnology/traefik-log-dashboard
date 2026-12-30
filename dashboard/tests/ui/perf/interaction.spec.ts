@@ -95,19 +95,31 @@ async function markerSamples(page: Page): Promise<number[]> {
   await expect.poll(async () => page.getByTestId('map-places').locator('li').count(), { timeout: 20_000 }).toBeGreaterThan(0);
   // The map card sits under the table; the mouse can only reach what is on screen.
   await page.getByTestId('geo-map').scrollIntoViewIfNeeded();
-  const marker = await singleMarker(page);
+  const { code } = await singleMarker(page);
+  const place = page.getByTestId('map-places').locator(`li[data-codes="${code}"]`);
   const samples: number[] = [];
+  let moves = 0;
   for (let i = 0; i < ITERATIONS; i += 1) {
+    // Where the marker is drawn now: the map may have moved since the last
+    // click (counted below), and its list is redrawn when it settles.
+    const zoom = await page.getByTestId('geo-map').getAttribute('data-zoom');
+    await expect(place).toHaveCount(1);
+    const at = await place.evaluate((li) => ({ x: Number((li as HTMLElement).dataset.x), y: Number((li as HTMLElement).dataset.y) }));
     const box = (await page.getByTestId('geo-map').boundingBox())!;
     const now = await page.getByTestId('geo-map').getAttribute('data-selected');
-    const next = now === marker.code ? '' : marker.code;
+    const next = now === code ? '' : code;
     samples.push(
       await timed(page, 'pointerdown', { selector: '[data-testid="geo-map"]', attribute: 'data-selected', value: next }, () =>
-        page.mouse.click(box.x + marker.x, box.y + marker.y),
+        page.mouse.click(box.x + at.x, box.y + at.y),
       ),
     );
     await pause(page);
+    if ((await page.getByTestId('geo-map').getAttribute('data-zoom')) !== zoom) {
+      moves += 1;
+      await page.waitForTimeout(500);
+    }
   }
+  if (moves > 0) console.log(`PERF interaction marker select: the map camera moved after ${moves} of ${ITERATIONS} clicks`);
   return samples;
 }
 
@@ -131,6 +143,8 @@ for (const rate of RATES) {
         const report = { rate, motion, iterations: ITERATIONS, received, results };
         writeFileSync(info.outputPath('interaction.json'), JSON.stringify(report, null, 2));
         for (const [name, r] of Object.entries(results)) {
+          const missed = r.samples.filter((x) => !Number.isFinite(x)).length;
+          if (missed > 0) console.log(`PERF interaction rate=${rate} motion=${motion} ${name}: ${missed} of ${r.n} never showed their result`);
           const line = `PERF interaction rate=${rate} motion=${motion} ${name}: n=${r.n} p50=${r.p50.toFixed(1)} p95=${r.p95.toFixed(1)} max=${r.max.toFixed(1)} ms`;
           console.log(line);
           if (r.p95 > BUDGET_MS && !ENFORCE) console.log(`::warning::${line} is over the ${BUDGET_MS} ms budget on this machine`);
