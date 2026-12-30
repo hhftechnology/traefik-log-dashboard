@@ -5,25 +5,17 @@
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
-!runtime/package.json
-!runtime/pnpm-lock.yaml
-!runtime/pnpm-workspace.yaml
 
-# Client (Vite) and server (TypeScript) sources and their configuration
+# Web app (Vite) sources and their configuration
 !index.html
 !vite.config.ts
 !tsconfig.json
 !tsconfig.app.json
 !tsconfig.node.json
-!tsconfig.server.json
 !postcss.config.js
 !tailwind.config.js
 !src
 !public
-!server
-
-# Runtime image entrypoint
-!docker-entrypoint.sh
 
 # Never inside the allowed folders: installed packages, hidden files and
 # folders, Markdown notes, skill folders and runtime databases.

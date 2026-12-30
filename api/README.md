@@ -103,7 +103,10 @@ the contract lacks or is still `pending`, when its `replacement.operation`
 (method and path) differs from that operation, when a retired route has no
 `retire_reason` and `decision`, when a kept route has no `keep_reason`, or
 when an id appears twice. `tools/check-legacy-routes.sh` checks the map
-against the v3 source. Both run in `scripts/check.sh contract` and in CI.
+against the v3 source that is still in the tree: the agent, the CLI and the
+web client. The Express server's sources were removed (T24.4), so the map
+names them under `retired_sources` and their entries are checked as written.
+Both run in `scripts/check.sh contract` and in CI.
 
 ## Contract artifact
 

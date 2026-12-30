@@ -268,7 +268,7 @@ for project in "${!projects[@]}"; do
   fi
 done
 
-# A project nested in another, such as dashboard/runtime in dashboard, must
+# A project nested in another (its own lock inside the parent's folder) must
 # not drift from the lock its parent builds and tests with: every package
 # its lock records must be in the parent's lock at the same version.
 lock_packages() {

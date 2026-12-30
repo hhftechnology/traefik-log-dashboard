@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
   // dashboard adds <base href> for DASHBOARD_BASE_PATH to index.html when it
   // starts (server/internal/web), and modules, dynamic imports, workers and
   // stylesheets resolve against their own URLs. VITE_BASE_PATH still fixes
-  // an absolute base for the Node server's image.
+  // an absolute base where a build needs one (the browser tests use it).
   const basePath = process.env.VITE_BASE_PATH || './';
   const devApiTarget = process.env.VITE_DEV_API_TARGET || DEFAULT_DEV_API_TARGET;
 

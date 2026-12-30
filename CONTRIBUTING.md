@@ -17,7 +17,7 @@ All work lands in the `dev-dashboard` branch first. Maintainers promote `dev-das
 | pnpm | 12 | the dashboard's packages |
 | Docker | 25 or later, with Compose and Buildx | image builds |
 
-The dashboard uses pnpm only. `npm` and `yarn` stop with an error in `dashboard/` and `dashboard/runtime/`, and the checks reject a `package-lock.json` or `yarn.lock`. Install packages with `pnpm install --frozen-lockfile`, and commit `pnpm-lock.yaml` whenever a dependency changes.
+The dashboard uses pnpm only. `npm` and `yarn` stop with an error in `dashboard/`, and the checks reject a `package-lock.json` or `yarn.lock`. Install packages with `pnpm install --frozen-lockfile`, and commit `pnpm-lock.yaml` whenever a dependency changes.
 
 ## Start a change
 

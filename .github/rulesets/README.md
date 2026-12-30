@@ -17,7 +17,7 @@ Nobody is on any bypass list, and no approving review is required, because the p
 | `checks / guard` | yes | yes |
 | `checks / go (agent)`, `checks / go (cli)`, `checks / go (api/tools/validate)` | yes | yes |
 | `checks / web` | yes | yes |
-| `checks / images (agent amd64)`, `(agent arm64)`, `(agent armv7)`, `(dashboard amd64)`, `(dashboard arm64)` | yes | yes |
+| `checks / images (agent amd64)`, `(agent arm64)`, `(agent armv7)`, `(dashboard-v4 amd64)`, `(dashboard-v4 arm64)`, `(dashboard-v4 armv7)` | yes | yes |
 | `checks / contract` | yes | yes |
 | `checks / gate` | yes | yes |
 | `pr-title` | yes | no |

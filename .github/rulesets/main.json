@@ -82,14 +82,6 @@
             "integration_id": 15368
           },
           {
-            "context": "checks / images (dashboard amd64)",
-            "integration_id": 15368
-          },
-          {
-            "context": "checks / images (dashboard arm64)",
-            "integration_id": 15368
-          },
-          {
             "context": "checks / images (dashboard-v4 amd64)",
             "integration_id": 15368
           },
