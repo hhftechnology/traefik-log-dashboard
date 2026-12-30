@@ -105,7 +105,7 @@ export default function HomePage() {
             </div>
             <h3 className="text-xl font-semibold text-foreground mb-3">Web Dashboard</h3>
             <p className="text-muted-foreground mb-6">
-              Modern web-based dashboard with interactive charts and real-time updates built with Next.js 15 and React 19.
+              Modern web-based dashboard with interactive charts and real-time updates built with React 19 and Vite.
             </p>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li className="flex items-start">

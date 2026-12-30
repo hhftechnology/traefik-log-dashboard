@@ -224,6 +224,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **Account page layout**: On a phone the cards no longer run past the right edge of the screen, and the "This device" badge no longer covers the Network column. The landing page now names React 19 and Vite instead of Next.js.
+
 - **A failed sign-out looked like a successful one**: When the server cannot confirm a sign-out, the sign-in page now says so and offers **Try again**. Your data is still cleared from the page at once, but the session may live on at the server, so a reload could sign you back in.
 
 - **Agent settings could show the previous account's agents after a sign-out**: An agent change, import or health check still under way when you signed out could write its answer into the page after the next person signed in. Such late answers are now dropped.
