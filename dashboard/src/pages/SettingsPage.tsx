@@ -9,6 +9,7 @@ import {
 import { useSession } from '@/hooks/useSession';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { Card, CardContent } from '@/components/layout/SectionCard';
+import { ReleaseInfoCard } from '@/components/settings/ReleaseInfoCard';
 
 const settingsItems = [
   {
@@ -87,6 +88,14 @@ export default function SettingsPage() {
             );
           })}
         </div>
+
+        {/* Release information is for administrators (settings:read); only
+            settings:write may ask for a check now (T23.3). */}
+        {can('settings:read') && (
+          <div className="mt-6">
+            <ReleaseInfoCard canRefresh={can('settings:write')} />
+          </div>
+        )}
       </div>
     </DashboardShell>
   );
