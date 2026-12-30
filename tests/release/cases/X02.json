@@ -1,0 +1,12 @@
+{
+  "id": "X02",
+  "title": "Draft for this merge with another target: stop",
+  "source": "brief extras",
+  "runs": [
+    {
+      "status": 1,
+      "message": "The draft v4\\.0\\.0 for this merge targets [0-9a-f]{40}, not this merge",
+      "writes": 0
+    }
+  ]
+}

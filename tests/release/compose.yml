@@ -1,0 +1,41 @@
+# Two disposable registries for the release rehearsal (tests/release/rehearse.sh).
+# They stand in for Docker Hub and GHCR and listen on 127.0.0.1 only, so
+# nothing outside this machine can reach them. Their storage is a volume that
+# "down -v" removes. Pinned by digest; every object carries the tld-v4-test
+# label so a cleanup can find it.
+name: tld-v4-test-release
+
+x-registry: &registry
+  image: registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
+  network_mode: host
+  restart: "no"
+  labels:
+    tld-v4-test: release-rehearsal
+
+services:
+  registry-a:
+    <<: *registry
+    environment:
+      REGISTRY_HTTP_ADDR: 127.0.0.1:5101
+      REGISTRY_HTTP_DEBUG_ADDR: 127.0.0.1:5111
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+      OTEL_TRACES_EXPORTER: none
+    volumes:
+      - registry-a:/var/lib/registry
+  registry-b:
+    <<: *registry
+    environment:
+      REGISTRY_HTTP_ADDR: 127.0.0.1:5102
+      REGISTRY_HTTP_DEBUG_ADDR: 127.0.0.1:5112
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+      OTEL_TRACES_EXPORTER: none
+    volumes:
+      - registry-b:/var/lib/registry
+
+volumes:
+  registry-a:
+    labels:
+      tld-v4-test: release-rehearsal
+  registry-b:
+    labels:
+      tld-v4-test: release-rehearsal

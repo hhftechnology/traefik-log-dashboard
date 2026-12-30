@@ -1,0 +1,12 @@
+{
+  "id": "X05",
+  "title": "Invalid digest string in the dev artifact: stop",
+  "source": "brief extras",
+  "runs": [
+    {
+      "status": 1,
+      "message": "digest-dashboard is not \"<component> <digest> <version>\"",
+      "writes": 0
+    }
+  ]
+}

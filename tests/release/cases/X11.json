@@ -1,0 +1,29 @@
+{
+  "id": "X11",
+  "title": "Interrupted release, then the next merge lands: both runs stop; recovery by hand",
+  "source": "02 §26 changed dev heads + interrupted promotion (gap found by this rehearsal)",
+  "runs": [
+    {
+      "status": "killed",
+      "creates": 5
+    },
+    {
+      "status": 1,
+      "message": "main has moved on to",
+      "writes": 0,
+      "note": "gh run rerun of the interrupted run"
+    },
+    {
+      "status": 1,
+      "message": "A draft named v4\\.0\\.0 already exists for another merge",
+      "writes": 0,
+      "note": "the next merge run"
+    },
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 12,
+      "note": "after the owner restores from the journal, removes the half-written version tags and deletes the old draft"
+    }
+  ]
+}
