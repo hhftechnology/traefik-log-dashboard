@@ -3360,6 +3360,9 @@ type ClientSettings struct {
 		// Alerts Alerting is enabled.
 		Alerts bool `json:"alerts"`
 
+		// CountryOutlines Country tables and client addresses show a small country outline before the text. A prototype, off unless configured.
+		CountryOutlines bool `json:"countryOutlines"`
+
 		// Geography IP locations are available.
 		Geography bool `json:"geography"`
 
