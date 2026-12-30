@@ -1,0 +1,44 @@
+# git-cliff settings for the "Commits" part of the release notes, which
+# scripts/release.mjs renders for <last release>..<merged dev commit>. The
+# hand-kept CHANGELOG.md stays the changelog; this only lists the commits.
+# Checked with git-cliff 2.14.2 (the release workflow installs that version
+# and checks its SHA-512).
+
+[changelog]
+header = ""
+# One section per group; scopes in bold; pull request numbers become links.
+body = """
+{%- for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}{{ commit.message | split(pat="\n") | first | trim }}
+{%- endfor %}
+{% endfor -%}
+"""
+footer = ""
+trim = true
+postprocessors = [
+  { pattern = '\(#([0-9]+)\)', replace = "([#${1}](https://github.com/hhftechnology/traefik-log-dashboard/issues/${1}))" },
+]
+
+[git]
+conventional_commits = true
+# A commit that is not a Conventional Commit still counts (as a patch, like
+# scripts/version.mjs) and is listed under "Other changes".
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+sort_commits = "oldest"
+# Trailers never reach the notes: only the first line of each message is used.
+commit_parsers = [
+  { message = '^Merge (pull request|branch|remote-tracking branch) ', skip = true },
+  { message = '^[a-z]+(\(.*\))?!:', group = "<!-- 0 -->Breaking changes" },
+  { body = '(?m)^BREAKING[ -]CHANGE: ', group = "<!-- 0 -->Breaking changes" },
+  { message = '^feat', group = "<!-- 1 -->Features" },
+  { message = '^fix', group = "<!-- 2 -->Fixes" },
+  { message = '^perf', group = "<!-- 3 -->Performance" },
+  { message = '^chore\(deps\)', group = "<!-- 4 -->Dependency updates" },
+  { message = '^(refactor|docs|test|build|ci|style|chore|revert)', group = "<!-- 5 -->Other changes" },
+  { message = '.*', group = "<!-- 5 -->Other changes" },
+]

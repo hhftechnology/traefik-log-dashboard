@@ -931,18 +931,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
       - name: Changelog
         run: .github/scripts/check-changelog.sh
 
-      - name: Release numbering
-        run: .github/scripts/check-next-version.sh
-
-      # A merge into main is tagged with the next version, so the pull request
-      # must already carry it in package.json and the changelog.
+      # A merge of dev-dashboard into main is released as the version its
+      # commits give, so the changelog must already have that section.
       - name: Release preparation
-        if: github.event_name == 'pull_request' && github.base_ref == 'main' && startsWith(github.head_ref, 'dev-')
+        if: github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'dev-dashboard'
         env:
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          SOURCE: ${{ github.event.pull_request.head.sha }}
         run: .github/scripts/check-release-prep.sh
 
       - name: No assistant or planning files

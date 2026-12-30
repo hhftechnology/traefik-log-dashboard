@@ -15,7 +15,10 @@
 //     checks out the revision it was given),
 //   - checks.yml reads no secret, asks for no write access and pushes
 //     nothing, and in main.yml only the dev candidate jobs do, each only on
-//     a push to dev-dashboard,
+//     a push to dev-dashboard, and the release job asks for write access
+//     only on a push to main, after the checks, reading no secret itself,
+//   - release.yml builds and pushes nothing: it re-tags by digest through
+//     scripts/release.mjs, one run at a time, in the release environment,
 //   - main.yml cancels superseded pull request and dev-dashboard runs and
 //     never cancels a run on main, and runs the checks on a dev-dashboard
 //     push through dev-build with publish: true,
@@ -48,6 +51,8 @@ const PLATFORMS = {
 // The jobs in main.yml that build and publish the dev candidate.
 const PUBLISH_JOBS = ['candidate', 'cli-dist', 'publish-dev'];
 const DEV_PUSH = "if: github.event_name == 'push' && github.ref == 'refs/heads/dev-dashboard'";
+const MAIN_PUSH = "if: github.event_name == 'push' && github.ref == 'refs/heads/main'";
+const RELEASE = '.github/workflows/release.yml';
 const CLI_TARGETS = [
   'linux/amd64', 'linux/arm64', 'linux/arm/7', 'linux/386',
   'darwin/amd64', 'darwin/arm64', 'freebsd/amd64', 'freebsd/arm64',
@@ -241,7 +246,13 @@ test('no secret, write permission or push outside the dev candidate jobs', () =>
     assert.ok(main[id], `main.yml has no ${id} job`);
     assert.ok(main[id].includes(`    ${DEV_PUSH}`), `main.yml ${id} does not run on a dev-dashboard push alone`);
   }
-  const mainRest = Object.entries(main).filter(([id]) => !PUBLISH_JOBS.includes(id)).map(([, l]) => l.join('\n')).join('\n');
+  const release = main.release.join('\n');
+  assert.ok(main.release.includes(`    ${MAIN_PUSH}`), 'main.yml release does not run on a main push alone');
+  assert.match(release, /needs: checks/);
+  assert.match(release, /uses: \.\/\.github\/workflows\/release\.yml/);
+  assert.doesNotMatch(release, /secrets|steps:/, 'main.yml release reads a secret or runs steps itself');
+  const mainRest = Object.entries(main).filter(([id]) => !PUBLISH_JOBS.includes(id) && id !== 'release')
+    .map(([, l]) => l.join('\n')).join('\n');
   const header = read(MAIN).split('\njobs:\n')[0];
   for (const [file, text] of [[MAIN, `${header}\n${mainRest}`], [CHECKS, read(CHECKS)]]) {
     assert.doesNotMatch(text, /\$\{\{[^}]*\bsecrets\b/, `${file} reads a secret`);
@@ -304,6 +315,26 @@ test('the dev candidate is built once, pushed to both registries, scanned and re
     const on = read(`.github/workflows/${file}`).split('\njobs:')[0];
     assert.doesNotMatch(on, /^\s+tags:/m, `${file} runs on a tag push`);
   }
+});
+
+test('release.yml only re-tags tested images, one run at a time', () => {
+  const text = read(RELEASE);
+  const on = text.split('\njobs:')[0];
+  assert.match(on, /^on:\n {2}workflow_call:\n\n/m, 'release.yml has a trigger of its own');
+  const job = jobs(text).release.join('\n');
+  assert.match(job, /environment: release/);
+  assert.match(job, /group: release-main\n\s+cancel-in-progress: false/);
+  assert.match(job, /node scripts\/release\.mjs/);
+  assert.match(job, /PROMOTE_IMAGES: 'true'/);
+  const code = text.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
+  assert.doesNotMatch(code, /build-push-action|docker (build|push)|buildx build|imagetools create|make |go build|pnpm/,
+    'release.yml builds or writes images itself');
+  assert.match(text, /sha512sum --check --strict/, 'git-cliff is not checked');
+  const script = read('scripts/release.mjs');
+  // Every docker call in the release script is imagetools inspect or create.
+  const calls = [...script.matchAll(/docker\(\[([^\]]*)\]/g)].map((m) => m[1]);
+  assert.ok(calls.length >= 2, 'release.mjs makes no docker call');
+  for (const call of calls) assert.match(call, /^'buildx', 'imagetools', '(inspect|create)'/, `release.mjs runs docker ${call}`);
 });
 
 test('main.yml routes events and cancels only superseded runs', () => {

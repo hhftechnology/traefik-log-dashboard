@@ -41,6 +41,7 @@ test('git push, git tag and writing API calls fail outside release jobs', () => 
     assert.match(f[0], /job build pushes, tags or writes/);
   }
   assert.deepEqual(findings(clean.replace('  build:', '  release:').replace(STEP, 'git tag v1.2.3')), []);
+  assert.match(findings(clean.replace('  build:', '  tag:').replace(STEP, 'git tag v1.2.3')).join('\n'), /job tag pushes, tags or writes/);
   assert.deepEqual(findings(clean.replace(STEP, 'gh api repos/o/r')), []);
 });
 
@@ -73,7 +74,19 @@ jobs:
 test('write access fails outside the publishing jobs and at the top level', () => {
   const jobWrite = clean.replace('    runs-on: ubuntu-latest', '    permissions:\n      contents: write\n    runs-on: ubuntu-latest');
   assert.match(findings(jobWrite).join('\n'), /job build asks for contents: write/);
-  assert.deepEqual(findings(jobWrite.replace('  build:', '  release:')), []);
+  // In a workflow a pull request starts, release writes only on a push to main.
+  const mainGate = "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n";
+  assert.deepEqual(findings(jobWrite.replace('  build:\n', `  release:\n${mainGate}`)), []);
+  assert.match(findings(jobWrite.replace('  build:', '  release:')).join('\n'), /job release asks for contents: write/);
+  assert.match(findings(jobWrite.replace('  build:\n', "  release:\n    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'\n")).join('\n'),
+    /job release asks for contents: write/);
+  // Outside a pull request workflow, release may write; the old tag job may not.
+  const pushOnlyFlow = jobWrite.replace('  pull_request:\n    branches: [dev-dashboard]', '  workflow_call:');
+  assert.deepEqual(findings(pushOnlyFlow.replace('  build:', '  release:')), []);
+  assert.match(findings(pushOnlyFlow.replace('  build:', '  tag:')).join('\n'), /job tag asks for contents: write/);
+  // A dev candidate job may publish packages but never write contents.
+  const devGate = "    if: github.event_name == 'push' && github.ref == 'refs/heads/dev-dashboard'\n";
+  assert.match(findings(jobWrite.replace('  build:\n', `  publish-dev:\n${devGate}`)).join('\n'), /job publish-dev asks for contents: write/);
   const top = (perms) => findings(clean.replace('permissions:\n  contents: read', perms)).join('\n');
   assert.match(top('permissions:\n  packages: write'), /the top level asks for packages: write/);
   assert.match(top('permissions: write-all'), /write-all/);
