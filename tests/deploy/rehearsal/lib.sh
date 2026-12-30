@@ -108,7 +108,8 @@ rh_end() {
 
 dc3() { docker compose -p "$project" --project-directory "$work" "${v3_files[@]}" "$@"; }
 dc4() { docker compose -p "$project" --project-directory "$work" "${v4_files[@]}" "$@"; }
-cid() { docker ps -a -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$1" | head -1; }
+# cid SERVICE: the service's own container, never a one-off "compose run" one.
+cid() { docker ps -a -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$1" --filter "label=com.docker.compose.oneoff=False" | head -1; }
 
 v3_url() { echo "http://127.0.0.1:$dashboard_port"; }
 v4_url() { echo "http://127.0.0.1:$dashboard_port/api/v1"; }
