@@ -46,9 +46,9 @@ export function SessionsSection() {
       key: 'device',
       header: 'Device',
       renderCell: (s) => (
-        <span className="flex items-center gap-2">
-          {s.kind === 'device' ? <Smartphone className="size-4" aria-hidden /> : <Monitor className="size-4" aria-hidden />}
-          <span>{deviceName(s)}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          {s.kind === 'device' ? <Smartphone className="size-4 shrink-0" aria-hidden /> : <Monitor className="size-4 shrink-0" aria-hidden />}
+          <span className="min-w-0 break-words">{deviceName(s)}</span>
           {s.current && <Badge color="green">This device</Badge>}
         </span>
       ),

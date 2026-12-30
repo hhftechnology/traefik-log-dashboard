@@ -26,6 +26,8 @@ import { isFilterable, type ExploreFilters } from '@/utils/explore';
 import type { SummaryRange } from '@/hooks/useSummaries';
 import { countryName } from '@/utils/geography';
 import { Button } from '@/yads/components/Button';
+import { cn } from '@/yads/lib/cn';
+import { focusRing } from '@/yads/lib/focus';
 
 interface LogsSectionProps {
   logs: TraefikLog[];
@@ -43,6 +45,9 @@ function formatDuration(ns: number): string {
   if (ns < 1000000000) return `${(ns / 1000000).toFixed(1)}ms`;
   return `${(ns / 1000000000).toFixed(2)}s`;
 }
+
+/** The error list is a glance at the newest; the table below has every record. */
+const ERRORS_SHOWN = 10;
 
 type TimeText = (value: string) => string;
 
@@ -277,8 +282,9 @@ function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
               </div>
             </div>
           ) : (
-            <div className="space-y-2 max-h-48 overflow-y-auto">
-              {errors.slice(0, 10).map((error, idx) => (
+            <div className="space-y-2">
+              <div className={cn('max-h-48 space-y-2 overflow-y-auto', focusRing)} tabIndex={0} role="region" aria-label="Recent errors">
+              {errors.slice(0, ERRORS_SHOWN).map((error, idx) => (
                 <div key={idx} className="flex items-start gap-3 p-2.5 rounded-lg bg-destructive-muted/50 border border-destructive/20">
                   <div className="w-1.5 h-1.5 rounded-full bg-destructive mt-1.5 shrink-0" />
                   <div className="flex-1 min-w-0">
@@ -295,6 +301,12 @@ function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
                   </div>
                 </div>
               ))}
+              </div>
+              {errors.length > ERRORS_SHOWN && (
+                <p className="text-sm text-content-subtle" data-testid="recent-errors-count">
+                  {`Showing the latest ${ERRORS_SHOWN} errors. The table below has every loaded record.`}
+                </p>
+              )}
             </div>
           )}
         </CardContent>

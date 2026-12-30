@@ -3,9 +3,10 @@
 // states the system section shows come from here: loading, the answer
 // (which may say monitoring is disabled, #183), or a typed error (denied,
 // agent unreachable).
-import { useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
+import { useState, useEffect, useMemo } from 'react'; // eslint-disable-line no-restricted-syntax
 import { api, ApiError, type Schemas } from '@/api/client';
 import { useAgents } from '@/utils/contexts/AgentContext';
+import { demoSystemStats } from '@/utils/demo-system';
 import { useTabVisibility } from './useTabVisibility';
 
 export type AgentSystem = Schemas['AgentSystem'];
@@ -21,6 +22,7 @@ export const SYSTEM_REFRESH_MS = 15_000;
 
 export function useSystemStats(demoMode: boolean): SystemStatsState {
   const { selectedAgent } = useAgents();
+  const demo = useMemo(() => (demoMode ? demoSystemStats() : null), [demoMode]);
   const agentId = demoMode ? null : (selectedAgent?.id ?? null);
   const isTabVisible = useTabVisibility();
   const [state, setState] = useState<SystemStatsState>({ agentId: null, data: null, error: null, loading: false });
@@ -54,6 +56,7 @@ export function useSystemStats(demoMode: boolean): SystemStatsState {
     };
   }, [agentId, isTabVisible]);
 
+  if (demo) return demo;
   // Another agent's answer is never shown for this one.
   return state.agentId === agentId ? state : { agentId, data: null, error: null, loading: agentId !== null };
 }

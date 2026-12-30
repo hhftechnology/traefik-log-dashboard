@@ -114,7 +114,7 @@ export function DataTable<TData>({
       {/* Toolbar */}
       <div className="flex items-center gap-2">
         {searchKey !== undefined && (
-          <InputGroup className="flex-1 max-w-sm">
+          <InputGroup className="min-w-0 flex-1 md:max-w-sm">
             <InputGroup.Addon align="inline-start" icon={Search} />
             <InputGroup.Input
               type="search"

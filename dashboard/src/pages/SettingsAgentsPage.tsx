@@ -112,7 +112,7 @@ export default function SettingsAgentsPage() {
   if (!canRead || snapshot.state === 'denied') {
     return (
       <DashboardShell title="Agent Management">
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto w-full max-w-6xl">
           <Banner type="warning" title="You don’t have permission to see agents.">
             Ask an administrator for the agents:read permission.
           </Banner>
@@ -204,7 +204,7 @@ export default function SettingsAgentsPage() {
 
   return (
     <DashboardShell title="Agent Management">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
         <p className="text-content-subtle">Agents run next to Traefik and send its logs to this dashboard.</p>
         {envOnly && (
           <Banner type="info" title="Agents are managed by environment variables.">
@@ -223,7 +223,7 @@ export default function SettingsAgentsPage() {
         )}
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-          <Tabs.List aria-label="Agent settings">
+          <Tabs.List aria-label="Agent settings" className="overflow-x-auto">
             <Tabs.Tab value="agents">Agents ({agents.length})</Tabs.Tab>
             <Tabs.Tab value="health">Health</Tabs.Tab>
             <Tabs.Tab value="bulk">Bulk actions</Tabs.Tab>

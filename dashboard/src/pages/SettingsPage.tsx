@@ -6,6 +6,8 @@ import {
   ChevronRight,
   UserCog,
 } from 'lucide-react';
+import { cn } from '@/yads/lib/cn';
+import { focusRing } from '@/yads/lib/focus';
 import { useSession } from '@/hooks/useSession';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { Card, CardContent } from '@/components/layout/SectionCard';
@@ -52,9 +54,9 @@ export default function SettingsPage() {
   });
   return (
     <DashboardShell title="Settings">
-      <div className="max-w-4xl mx-auto">
+      <div className="mx-auto w-full max-w-4xl">
         <div className="mb-6">
-          <p className="text-muted-foreground">
+          <p className="text-content-subtle">
             Configure your Traefik Log Dashboard
           </p>
         </div>
@@ -63,24 +65,24 @@ export default function SettingsPage() {
           {visible.map((item) => {
             const Icon = item.icon;
             return (
-              <Link key={item.href} to={item.href}>
-                <Card className="h-full hover:shadow-md hover:border-primary/50 transition-all cursor-pointer group">
+              <Link key={item.href} to={item.href} className={cn('rounded-container-inner', focusRing)}>
+                <Card className="h-full group cursor-pointer transition-colors hover:bg-surface-background-subtle">
                   <CardContent className="p-6">
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <div className="flex items-center gap-3 mb-3">
-                          <div className="p-3 bg-primary/10 rounded-lg">
-                            <Icon className="w-6 h-6 text-primary" />
+                          <div className="rounded-container-inner bg-surface-background-subtle p-3">
+                            <Icon className="size-6 text-content-emphasized" />
                           </div>
-                          <h2 className="text-lg font-semibold group-hover:text-primary transition-colors">
+                          <h2 className="text-lg font-semibold text-content-emphasized">
                             {item.title}
                           </h2>
                         </div>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-content-subtle">
                           {item.description}
                         </p>
                       </div>
-                      <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0 mt-1" />
+                      <ChevronRight className="mt-1 size-5 shrink-0 text-content-subtle group-hover:text-content-emphasized" />
                     </div>
                   </CardContent>
                 </Card>

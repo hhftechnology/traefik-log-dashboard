@@ -49,6 +49,15 @@ test.describe('demo page disabled', () => {
 });
 
 test.describe('demo page enabled', () => {
+  test('the system tab shows host resources without an agent', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('dashboard/demo');
+    await page.getByRole('tab', { name: 'System' }).click();
+    for (const name of ['CPU', 'Memory', 'Disk /']) {
+      await expect(page.getByRole('group', { name, exact: true })).toBeVisible();
+    }
+  });
+
   test('the landing page links to the demo under the base path', async ({ page, baseURL }) => {
     await mockApi(page);
     await serveRuntimeConfig(page, { showDemoPage: true });

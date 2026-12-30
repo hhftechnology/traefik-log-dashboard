@@ -105,7 +105,7 @@ export default function SettingsAlertsPage() {
   if (!canRead || rules.state === 'denied') {
     return (
       <DashboardShell title="Alert Configuration">
-        <div className="mx-auto max-w-6xl">
+        <div className="mx-auto w-full max-w-6xl">
           <Banner type="warning" title="You don’t have permission to see alerts.">
             Ask an administrator for the alerts:read permission.
           </Banner>
@@ -384,7 +384,7 @@ export default function SettingsAlertsPage() {
 
   return (
     <DashboardShell title="Alert Configuration">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
         <p className="text-content-subtle">The server checks these rules and sends the notifications, whether or not this page is open.</p>
         {!canWriteRules && (
           <Banner type="info" title="You can view alert rules.">
@@ -393,7 +393,7 @@ export default function SettingsAlertsPage() {
         )}
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-          <Tabs.List aria-label="Alert settings">
+          <Tabs.List aria-label="Alert settings" className="overflow-x-auto">
             <Tabs.Tab value="rules">Rules ({rules.items.length})</Tabs.Tab>
             {canReadDestinations && <Tabs.Tab value="destinations">Destinations ({destinations.items.length})</Tabs.Tab>}
             <Tabs.Tab value="history">History</Tabs.Tab>

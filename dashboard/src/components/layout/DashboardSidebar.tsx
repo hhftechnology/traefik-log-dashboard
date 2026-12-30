@@ -207,9 +207,10 @@ export function DashboardNavigation({
         logo={<Logo />}
         section={current?.title ?? 'Menu'}
         sectionIcon={current?.icon}
-        utilities={utilities}
       >
         {sections}
+        {/* In the sheet, not the bar: beside the page name they left it one letter. */}
+        <div className="border-t border-surface-border pt-2">{utilities}</div>
       </MobileNav>
     </>
   );

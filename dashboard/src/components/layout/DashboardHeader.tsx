@@ -54,9 +54,9 @@ export function DashboardHeader({
       {/* The controls wrap onto a second line on narrow screens rather than
           run past the edge, so the agent picker, theme and account menu stay
           reachable at any width. */}
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 max-md:w-full">
         {showControls && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {/* Connection Status */}
             <div className="flex items-center gap-2">
               {connected ? (
@@ -139,12 +139,12 @@ export function DashboardHeader({
               </Button>
             )}
 
-            <Divider orientation="vertical" />
+            <Divider orientation="vertical" className="max-md:hidden" />
           </div>
         )}
 
-        <div className="flex shrink-0 items-center gap-2">
-          <AgentSelector />
+        <div className="flex min-w-0 items-center justify-end gap-2 max-md:min-w-60 max-md:flex-1">
+          <AgentSelector className="w-[280px] min-w-0 shrink max-md:flex-1" />
           <ThemeControl theme={resolvedTheme} onThemeChange={setTheme} />
           <AccountMenu />
         </div>
