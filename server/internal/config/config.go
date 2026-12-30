@@ -225,6 +225,7 @@ type Config struct {
 	archive             ArchiveSettings
 	geoip               GeoIPSettings
 	auditRetention      time.Duration
+	updateChecks        bool
 	ui                  UISettings
 	uiFixed             []string
 	warnings            []string
@@ -374,6 +375,11 @@ func (c Config) StateDir() string { return c.stateDir }
 
 // LogLevel is the lowest level written to the log.
 func (c Config) LogLevel() slog.Level { return c.logLevel }
+
+// UpdateChecks is DASHBOARD_UPDATE_CHECKS (T23.2): whether the dashboard
+// reads public release metadata from GitHub to report new and minimum safe
+// releases. On by default; off makes no request at all.
+func (c Config) UpdateChecks() bool { return c.updateChecks }
 
 // ShutdownTimeout bounds how long in-flight requests may run after SIGINT or
 // SIGTERM before their connections are closed.
@@ -1237,6 +1243,7 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		archive:             l.archive(),
 		geoip:               l.geoip(),
 		auditRetention:      l.auditRetention(),
+		updateChecks:        l.boolean(true, "DASHBOARD_UPDATE_CHECKS"),
 		ui: UISettings{
 			BasePath:                     base,
 			BaseDomain:                   l.str("", "DASHBOARD_BASE_DOMAIN", "BASE_DOMAIN", "VITE_BASE_DOMAIN"),

@@ -15,7 +15,8 @@ env=()
 case "$component" in
   # The agent does not start without a credential; this one is synthetic.
   agent) port=5000 path=/ env=(-e TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN=check-image-synthetic-token) ;;
-  dashboard) port=3000 path=/api/v1/settings/client ;;
+  # Update checks stay off: a CI check never asks GitHub (T23.2).
+  dashboard) port=3000 path=/api/v1/settings/client env=(-e DASHBOARD_UPDATE_CHECKS=off) ;;
   *) echo "Unknown component: $component" >&2; exit 1 ;;
 esac
 

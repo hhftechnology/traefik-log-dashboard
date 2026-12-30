@@ -42,6 +42,7 @@ func agentConfig(t *testing.T, agentURL string) config.Config {
 			"DASHBOARD_SHUTDOWN_TIMEOUT": "10s",
 			"DASHBOARD_AGENT_URL":        agentURL,
 			"DASHBOARD_AGENT_TOKEN":      "agent-secret",
+			"DASHBOARD_UPDATE_CHECKS":    "off",
 		}[k]
 		return v, ok
 	})

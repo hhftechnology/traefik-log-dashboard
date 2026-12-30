@@ -1,0 +1,15 @@
+{
+  "description": "Check for updates now: no session or API token.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/releases/refresh"
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "description": "A dev build before any good check: unknown comparisons and values are null, never false or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/releases/status",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "disabled": false,
+      "checking": false,
+      "installed": {
+        "dashboard": "dev",
+        "agents": [
+          {
+            "agentId": "agt_01",
+            "name": "edge-01",
+            "version": null,
+            "apiVersion": null,
+            "updateAvailable": null,
+            "belowMinimumSafe": null
+          }
+        ]
+      },
+      "latest": null,
+      "upstreamTraefik": null,
+      "belowMinimumSafe": {
+        "dashboard": null
+      },
+      "updateAvailable": null,
+      "lastAttempt": "2026-12-30T06:00:00.000Z",
+      "lastSuccess": null,
+      "failure": "unavailable",
+      "retryAt": null,
+      "stale": true
+    }
+  }
+}
