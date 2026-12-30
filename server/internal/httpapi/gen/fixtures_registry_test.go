@@ -396,6 +396,13 @@ var responseTypes = map[string]map[int]responseType{
 		429: {json: true, new: func() any { return new(GetOwnTotp429JSONResponse) }},
 		500: {json: true, new: func() any { return new(GetOwnTotp500JSONResponse) }},
 	},
+	"getReleaseStatus": {
+		200: {json: true, new: func() any { return new(GetReleaseStatus200JSONResponse) }},
+		401: {json: true, new: func() any { return new(GetReleaseStatus401JSONResponse) }},
+		403: {json: true, new: func() any { return new(GetReleaseStatus403JSONResponse) }},
+		429: {json: true, new: func() any { return new(GetReleaseStatus429JSONResponse) }},
+		500: {json: true, new: func() any { return new(GetReleaseStatus500JSONResponse) }},
+	},
 	"getRetentionSettings": {
 		200: {json: true, new: func() any { return new(GetRetentionSettings200JSONResponse) }},
 		401: {json: true, new: func() any { return new(GetRetentionSettings401JSONResponse) }},
@@ -614,6 +621,14 @@ var responseTypes = map[string]map[int]responseType{
 		422: {json: true, new: func() any { return new(PutAgentSelection422JSONResponse) }},
 		429: {json: true, new: func() any { return new(PutAgentSelection429JSONResponse) }},
 		500: {json: true, new: func() any { return new(PutAgentSelection500JSONResponse) }},
+	},
+	"refreshReleaseStatus": {
+		200: {json: true, new: func() any { return new(RefreshReleaseStatus200JSONResponse) }},
+		401: {json: true, new: func() any { return new(RefreshReleaseStatus401JSONResponse) }},
+		403: {json: true, new: func() any { return new(RefreshReleaseStatus403JSONResponse) }},
+		409: {json: true, new: func() any { return new(RefreshReleaseStatus409JSONResponse) }},
+		429: {json: true, new: func() any { return new(RefreshReleaseStatus429JSONResponse) }},
+		500: {json: true, new: func() any { return new(RefreshReleaseStatus500JSONResponse) }},
 	},
 	"regenerateRecoveryCodes": {
 		200: {json: true, new: func() any { return new(RegenerateRecoveryCodes200JSONResponse) }},

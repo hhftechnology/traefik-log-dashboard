@@ -30,6 +30,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/logging"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/releases"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/session"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/statedir"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -96,6 +97,10 @@ type siteOptions struct {
 	agent *agentclient.Client
 	// geography, when set, serves the GeoIP status and lookups.
 	geography httpapi.GeographySource
+	// releases and agentVersions, when set, serve the update check
+	// status and refresh, and the versions report (T23.2).
+	releases      httpapi.ReleasesSource
+	agentVersions releases.AgentSource
 }
 
 // site is a dashboard with a completed setup, served by the real API.
@@ -217,7 +222,7 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 		Policy: policy.StoreSource{Access: s.Access()}, Changes: changes,
 		Metrics: metrics, Retention: retentionFor(s, o.clock), AgentHealth: health, AgentOps: ops,
 		Archive: archiveProvider, Audit: o.audit, Alerts: alertsProvider, Stream: sh, TrustedProxies: trusted,
-		Geography: o.geography,
+		Geography: o.geography, Releases: o.releases, AgentVersions: o.agentVersions,
 		Agents: func() *agents.Service {
 			return &agents.Service{Agents: s.Agents(), Selection: s.Selection(), EnvOnly: o.agentsEnvOnly}
 		},

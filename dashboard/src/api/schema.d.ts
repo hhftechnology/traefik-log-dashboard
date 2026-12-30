@@ -84,6 +84,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/releases/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Update check status
+         * @description What the update checker knows (#227): the installed dashboard and agent releases, the latest published release as its release.json describes it, the latest Traefik release on its own, and how the last check went. A failed check never replaces the last good result; stale says when it is old. The checker reads public release metadata only, sends nothing about this installation, and never runs, downloads or applies anything; actions are text for the operator to copy. Lists only the agents the caller may see.
+         */
+        get: operations["getReleaseStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/releases/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check for updates now
+         * @description Runs an update check at once and returns the status after it. A check already running is joined. Accepted at most once per 15 minutes after any check, and not while GitHub's rate limit lasts: then it answers 429 rate_limited with Retry-After and details.retryAt. Answers 409 update_checks_off when update checks are turned off, without any request.
+         */
+        post: operations["refreshReleaseStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setup": {
         parameters: {
             query?: never;
@@ -1534,7 +1574,7 @@ export interface components {
          *     setup_required (403), setup_completed (409),
          *     second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
          *     agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
-         *     alert_run_in_progress (409).
+         *     alert_run_in_progress (409), update_checks_off (409).
          * @example not_found
          */
         ErrorCode: string;
@@ -1706,8 +1746,8 @@ export interface components {
         };
         Version: {
             /**
-             * @description Dashboard release, such as 4.0.0.
-             * @example 4.0.0
+             * @description Dashboard release as tagged, such as v4.0.0, or dev for a local build.
+             * @example v4.0.0
              */
             version: string;
             /**
@@ -1792,26 +1832,123 @@ export interface components {
         };
         /** @description Versions for support and upgrades (#227). */
         Versions: {
-            dashboard: {
-                /** @description Dashboard release. */
-                version: string;
-                /** @description Contract version. */
-                apiVersion: string;
-                /** @description Source commit the build came from; null when unknown. */
-                commit: string | null;
-                /** @description When the build was made; null when unknown. */
-                builtAt: components["schemas"]["Timestamp"] | null;
-            };
+            dashboard: components["schemas"]["DashboardBuild"];
+            /** @description Traefik versions this release is tested with; empty when the build does not record them. */
             traefikTested: string[];
-            agents: {
-                agentId: components["schemas"]["Id"];
-                /** @description Agent name. */
-                name: string;
-                /** @description Version the agent reports; null when it cannot be reached. */
-                version: string | null;
-                /** @description Agent API version; null when it cannot be reached. */
-                apiVersion: string | null;
-            }[];
+            /** @description Each agent the caller may see. */
+            agents: components["schemas"]["AgentVersionReport"][];
+        };
+        /** @description The dashboard build. */
+        DashboardBuild: {
+            /** @description Dashboard release as tagged, such as v4.0.0, or dev for a local build. */
+            version: string;
+            /** @description Contract version. */
+            apiVersion: string;
+            /** @description Source commit the build came from; null when unknown. */
+            commit: string | null;
+            /** @description When the build was made; null when unknown. Builds record no build time, so it is null. */
+            builtAt: components["schemas"]["Timestamp"] | null;
+        };
+        /** @description The versions an agent last reported. */
+        AgentVersionReport: {
+            agentId: components["schemas"]["Id"];
+            /** @description Agent name. */
+            name: string;
+            /** @description Version the agent reports; null when it cannot be reached or reports none. */
+            version: string | null;
+            /** @description Agent API version; null when it cannot be reached or reports none. */
+            apiVersion: string | null;
+        };
+        /** @description The update checker's state (#227). Every value is text to show: nothing in it is run or fetched. */
+        ReleaseStatus: {
+            /** @description True when update checks are turned off (DASHBOARD_UPDATE_CHECKS=off); nothing is fetched then. */
+            disabled: boolean;
+            /** @description True while a check runs. */
+            checking: boolean;
+            installed: components["schemas"]["InstalledReleases"];
+            /** @description The latest published release; null before the first good check. */
+            latest: components["schemas"]["LatestRelease"] | null;
+            /** @description The latest Traefik release, such as v3.9.0; null before the first good check. Shown on its own: upgrading Traefik is not part of this project's releases. */
+            upstreamTraefik: string | null;
+            belowMinimumSafe: components["schemas"]["ReleaseSafety"];
+            /** @description Whether the latest release is newer than the installed dashboard; null when unknown (no good check yet, or a dev build). */
+            updateAvailable: boolean | null;
+            /** @description When the last check started; null before the first. */
+            lastAttempt: components["schemas"]["Timestamp"] | null;
+            /** @description When the last good check ended; null before the first. */
+            lastSuccess: components["schemas"]["Timestamp"] | null;
+            /** @description Why the last check failed; null when it succeeded or none ran. */
+            failure: components["schemas"]["ReleaseCheckFailure"] | null;
+            /** @description When a refresh is accepted again; null when it is now, or checks are off. */
+            retryAt: components["schemas"]["Timestamp"] | null;
+            /** @description True when the last good check is older than 13 hours, or there is none. */
+            stale: boolean;
+        };
+        /**
+         * @description Why a check failed: unavailable (a source could not be reached or answered badly), rate_limited (GitHub's rate limit; see retryAt), invalid_metadata (an answer was not valid release metadata), redirect_refused (a download redirected to a host or scheme it may not), too_large (an answer was over 2 MiB).
+         * @enum {string}
+         */
+        ReleaseCheckFailure: "unavailable" | "rate_limited" | "invalid_metadata" | "redirect_refused" | "too_large";
+        /** @description The releases that run here. */
+        InstalledReleases: {
+            /** @description This dashboard's release, such as v4.0.0, or dev for a local build. */
+            dashboard: string;
+            /** @description Each agent the caller may see, with the version it last reported. */
+            agents: components["schemas"]["InstalledAgentRelease"][];
+        };
+        InstalledAgentRelease: {
+            agentId: components["schemas"]["Id"];
+            /** @description Agent name. */
+            name: string;
+            /** @description Version the agent last reported; null when it has reported none. */
+            version: string | null;
+            /** @description Agent API version it last reported; null when it has reported none. */
+            apiVersion: string | null;
+            /** @description Whether the latest release is newer than the agent's; null when unknown. */
+            updateAvailable: boolean | null;
+            /** @description Whether the agent is older than the latest release's minimum safe agent; null when unknown. */
+            belowMinimumSafe: boolean | null;
+        };
+        /** @description The latest published release, from its release.json. */
+        LatestRelease: {
+            /** @description The release tag, such as v4.0.1. */
+            version: string;
+            /** @description The API version the release serves. */
+            apiVersion: string;
+            /** @description When GitHub published the release; null when it gave no time. */
+            publishedAt: components["schemas"]["Timestamp"] | null;
+            /**
+             * @description The release's page on GitHub, built from the tag.
+             * @example https://github.com/hhftechnology/traefik-log-dashboard/releases/tag/v4.0.1
+             */
+            url: string;
+            minimumSafe: components["schemas"]["ReleaseMinimumSafe"];
+            /** @description The Traefik release this release was tested with. */
+            traefikTested: string;
+            images: components["schemas"]["ReleaseImages"];
+            /** @description The release's compatibility notes, as plain text. */
+            compatibility: string;
+        };
+        /** @description Whether the installed dashboard is older than the oldest release without a known security problem; null when unknown. Agents carry their own value. */
+        ReleaseSafety: {
+            dashboard: boolean | null;
+        };
+        /** @description The oldest release of each component without a known security problem. */
+        ReleaseMinimumSafe: {
+            dashboard: string;
+            agent: string;
+            cli: string;
+        };
+        /** @description The promoted images of a release. */
+        ReleaseImages: {
+            dashboard: components["schemas"]["ReleaseImage"];
+            agent: components["schemas"]["ReleaseImage"];
+        };
+        /** @description A promoted image of a release, to pull by digest. */
+        ReleaseImage: {
+            /** @description The image index digest. */
+            digest: string;
+            repositories: string[];
         };
         SignInRequest: {
             /** @description Local username. */
@@ -3829,6 +3966,63 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getReleaseStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The update check status. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    refreshReleaseStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The update check status after the check. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };

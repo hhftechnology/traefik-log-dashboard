@@ -21,6 +21,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/ingest"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/releases"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/stream"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/web"
@@ -53,6 +54,7 @@ type App struct {
 	geo         *geo.Resolver
 	agentOps    agentOpsSlot
 	audit       auditSlot
+	releases    *releases.Checker
 }
 
 // Option changes how New builds the process.
@@ -127,6 +129,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 	}
 	a.geo = newGeo(cfg.GeoIP(), log, readiness)
 	a.Go(a.geo.Run)
+	a.releases = a.newReleases()
 	changes := policy.NewChanges()
 	a.stream = stream.New(stream.Options{
 		Auth:        o.auth,
@@ -160,6 +163,8 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		// Forwarded headers count only from these peers.
 		TrustedProxies: cfg.Proxy().Trusted,
 		AuditLog:       a.audit.get,
+		Releases:       a.releases,
+		AgentVersions:  a.agentVersions,
 	})
 	return a, nil
 }

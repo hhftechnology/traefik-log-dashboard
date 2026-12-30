@@ -1347,6 +1347,33 @@ func (e LogFileListItemsKind) Valid() bool {
 	}
 }
 
+// Defines values for ReleaseCheckFailure.
+const (
+	InvalidMetadata ReleaseCheckFailure = "invalid_metadata"
+	RateLimited     ReleaseCheckFailure = "rate_limited"
+	RedirectRefused ReleaseCheckFailure = "redirect_refused"
+	TooLarge        ReleaseCheckFailure = "too_large"
+	Unavailable     ReleaseCheckFailure = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseCheckFailure enum.
+func (e ReleaseCheckFailure) Valid() bool {
+	switch e {
+	case InvalidMetadata:
+		return true
+	case RateLimited:
+		return true
+	case RedirectRefused:
+		return true
+	case TooLarge:
+		return true
+	case Unavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RetentionSettingsFixed.
 const (
 	AlertHistoryRetentionMs RetentionSettingsFixed = "alertHistoryRetentionMs"
@@ -2332,7 +2359,7 @@ type AgentImportResult struct {
 		// setup_required (403), setup_completed (409),
 		// second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
 		// agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
-		// alert_run_in_progress (409).
+		// alert_run_in_progress (409), update_checks_off (409).
 		//
 		//
 		// Examples: not_found
@@ -2431,6 +2458,23 @@ type AgentUpdate struct {
 
 	// Url Base URL of the agent.
 	Url *string `json:"url,omitempty"`
+}
+
+// AgentVersionReport The versions an agent last reported.
+type AgentVersionReport struct {
+	// AgentId Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
+	//
+	// Examples: agt_01
+	AgentId Id `json:"agentId"`
+
+	// ApiVersion Agent API version; null when it cannot be reached or reports none.
+	ApiVersion nullable.Nullable[string] `json:"apiVersion"`
+
+	// Name Agent name.
+	Name string `json:"name"`
+
+	// Version Version the agent reports; null when it cannot be reached or reports none.
+	Version nullable.Nullable[string] `json:"version"`
 }
 
 // AlertHistoryDelivery One notification of an alert to one destination, without its URL, token or body.
@@ -3362,6 +3406,21 @@ type CountryCode = string
 // Cursor Opaque page or resume position. Clients store and send it back unchanged and never parse it. The server binds it to one agent and one resource and authenticates it.
 type Cursor = string
 
+// DashboardBuild The dashboard build.
+type DashboardBuild struct {
+	// ApiVersion Contract version.
+	ApiVersion string `json:"apiVersion"`
+
+	// BuiltAt When the build was made; null when unknown. Builds record no build time, so it is null.
+	BuiltAt nullable.Nullable[Timestamp] `json:"builtAt"`
+
+	// Commit Source commit the build came from; null when unknown.
+	Commit nullable.Nullable[string] `json:"commit"`
+
+	// Version Dashboard release as tagged, such as v4.0.0, or dev for a local build.
+	Version string `json:"version"`
+}
+
 // Delivery defines model for Delivery.
 type Delivery struct {
 	// AlertHistoryId Null for a test message.
@@ -3530,7 +3589,7 @@ type Error struct {
 	// setup_required (403), setup_completed (409),
 	// second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
 	// agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
-	// alert_run_in_progress (409).
+	// alert_run_in_progress (409), update_checks_off (409).
 	//
 	//
 	// Examples: not_found
@@ -3555,7 +3614,7 @@ type Error struct {
 // setup_required (403), setup_completed (409),
 // second_factor_invalid (401), sign_in_expired (401), token_conflict (401),
 // agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
-// alert_run_in_progress (409).
+// alert_run_in_progress (409), update_checks_off (409).
 //
 // Examples: not_found
 type ErrorCode = string
@@ -3760,6 +3819,38 @@ type HealthReadyStatus string
 // Examples: agt_01
 type Id = string
 
+// InstalledAgentRelease defines model for InstalledAgentRelease.
+type InstalledAgentRelease struct {
+	// AgentId Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
+	//
+	// Examples: agt_01
+	AgentId Id `json:"agentId"`
+
+	// ApiVersion Agent API version it last reported; null when it has reported none.
+	ApiVersion nullable.Nullable[string] `json:"apiVersion"`
+
+	// BelowMinimumSafe Whether the agent is older than the latest release's minimum safe agent; null when unknown.
+	BelowMinimumSafe nullable.Nullable[bool] `json:"belowMinimumSafe"`
+
+	// Name Agent name.
+	Name string `json:"name"`
+
+	// UpdateAvailable Whether the latest release is newer than the agent's; null when unknown.
+	UpdateAvailable nullable.Nullable[bool] `json:"updateAvailable"`
+
+	// Version Version the agent last reported; null when it has reported none.
+	Version nullable.Nullable[string] `json:"version"`
+}
+
+// InstalledReleases The releases that run here.
+type InstalledReleases struct {
+	// Agents Each agent the caller may see, with the version it last reported.
+	Agents []InstalledAgentRelease `json:"agents"`
+
+	// Dashboard This dashboard's release, such as v4.0.0, or dev for a local build.
+	Dashboard string `json:"dashboard"`
+}
+
 // Interval The interval a summary covers; from is inclusive and to exclusive.
 type Interval struct {
 	// Complete False while part of the interval is not summarized yet.
@@ -3786,6 +3877,35 @@ type IntervalGranularity string
 //
 // Examples: 2001:db8::1
 type IpAddress = string
+
+// LatestRelease The latest published release, from its release.json.
+type LatestRelease struct {
+	// ApiVersion The API version the release serves.
+	ApiVersion string `json:"apiVersion"`
+
+	// Compatibility The release's compatibility notes, as plain text.
+	Compatibility string `json:"compatibility"`
+
+	// Images The promoted images of a release.
+	Images ReleaseImages `json:"images"`
+
+	// MinimumSafe The oldest release of each component without a known security problem.
+	MinimumSafe ReleaseMinimumSafe `json:"minimumSafe"`
+
+	// PublishedAt When GitHub published the release; null when it gave no time.
+	PublishedAt nullable.Nullable[Timestamp] `json:"publishedAt"`
+
+	// TraefikTested The Traefik release this release was tested with.
+	TraefikTested string `json:"traefikTested"`
+
+	// Url The release's page on GitHub, built from the tag.
+	//
+	// Examples: https://github.com/hhftechnology/traefik-log-dashboard/releases/tag/v4.0.1
+	Url string `json:"url"`
+
+	// Version The release tag, such as v4.0.1.
+	Version string `json:"version"`
+}
 
 // LogFileList defines model for LogFileList.
 type LogFileList struct {
@@ -3901,6 +4021,76 @@ type RecoveryCodeInput = string
 // RecoveryCodes Recovery codes, shown once. Each works once; earlier codes no longer work.
 type RecoveryCodes struct {
 	Codes []string `json:"codes"`
+}
+
+// ReleaseCheckFailure Why a check failed: unavailable (a source could not be reached or answered badly), rate_limited (GitHub's rate limit; see retryAt), invalid_metadata (an answer was not valid release metadata), redirect_refused (a download redirected to a host or scheme it may not), too_large (an answer was over 2 MiB).
+type ReleaseCheckFailure string
+
+// ReleaseImage A promoted image of a release, to pull by digest.
+type ReleaseImage struct {
+	// Digest The image index digest.
+	Digest       string   `json:"digest"`
+	Repositories []string `json:"repositories"`
+}
+
+// ReleaseImages The promoted images of a release.
+type ReleaseImages struct {
+	// Agent A promoted image of a release, to pull by digest.
+	Agent ReleaseImage `json:"agent"`
+
+	// Dashboard A promoted image of a release, to pull by digest.
+	Dashboard ReleaseImage `json:"dashboard"`
+}
+
+// ReleaseMinimumSafe The oldest release of each component without a known security problem.
+type ReleaseMinimumSafe struct {
+	Agent     string `json:"agent"`
+	Cli       string `json:"cli"`
+	Dashboard string `json:"dashboard"`
+}
+
+// ReleaseSafety Whether the installed dashboard is older than the oldest release without a known security problem; null when unknown. Agents carry their own value.
+type ReleaseSafety struct {
+	Dashboard nullable.Nullable[bool] `json:"dashboard"`
+}
+
+// ReleaseStatus The update checker's state (#227). Every value is text to show: nothing in it is run or fetched.
+type ReleaseStatus struct {
+	// BelowMinimumSafe Whether the installed dashboard is older than the oldest release without a known security problem; null when unknown. Agents carry their own value.
+	BelowMinimumSafe ReleaseSafety `json:"belowMinimumSafe"`
+
+	// Checking True while a check runs.
+	Checking bool `json:"checking"`
+
+	// Disabled True when update checks are turned off (DASHBOARD_UPDATE_CHECKS=off); nothing is fetched then.
+	Disabled bool `json:"disabled"`
+
+	// Failure Why the last check failed; null when it succeeded or none ran.
+	Failure nullable.Nullable[ReleaseCheckFailure] `json:"failure"`
+
+	// Installed The releases that run here.
+	Installed InstalledReleases `json:"installed"`
+
+	// LastAttempt When the last check started; null before the first.
+	LastAttempt nullable.Nullable[Timestamp] `json:"lastAttempt"`
+
+	// LastSuccess When the last good check ended; null before the first.
+	LastSuccess nullable.Nullable[Timestamp] `json:"lastSuccess"`
+
+	// Latest The latest published release; null before the first good check.
+	Latest nullable.Nullable[LatestRelease] `json:"latest"`
+
+	// RetryAt When a refresh is accepted again; null when it is now, or checks are off.
+	RetryAt nullable.Nullable[Timestamp] `json:"retryAt"`
+
+	// Stale True when the last good check is older than 13 hours, or there is none.
+	Stale bool `json:"stale"`
+
+	// UpdateAvailable Whether the latest release is newer than the installed dashboard; null when unknown (no good check yet, or a dev build).
+	UpdateAvailable nullable.Nullable[bool] `json:"updateAvailable"`
+
+	// UpstreamTraefik The latest Traefik release, such as v3.9.0; null before the first good check. Shown on its own: upgrading Traefik is not part of this project's releases.
+	UpstreamTraefik nullable.Nullable[string] `json:"upstreamTraefik"`
 }
 
 // RequestId Request ID: 1 to 128 letters, digits, dots, underscores, colons or dashes, starting with a letter or digit.
@@ -4378,42 +4568,21 @@ type Version struct {
 	// Examples: 1.0.0
 	ApiVersion string `json:"apiVersion"`
 
-	// Version Dashboard release, such as 4.0.0.
+	// Version Dashboard release as tagged, such as v4.0.0, or dev for a local build.
 	//
-	// Examples: 4.0.0
+	// Examples: v4.0.0
 	Version string `json:"version"`
 }
 
 // Versions Versions for support and upgrades (#227).
 type Versions struct {
-	Agents []struct {
-		// AgentId Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
-		//
-		// Examples: agt_01
-		AgentId Id `json:"agentId"`
+	// Agents Each agent the caller may see.
+	Agents []AgentVersionReport `json:"agents"`
 
-		// ApiVersion Agent API version; null when it cannot be reached.
-		ApiVersion nullable.Nullable[string] `json:"apiVersion"`
+	// Dashboard The dashboard build.
+	Dashboard DashboardBuild `json:"dashboard"`
 
-		// Name Agent name.
-		Name string `json:"name"`
-
-		// Version Version the agent reports; null when it cannot be reached.
-		Version nullable.Nullable[string] `json:"version"`
-	} `json:"agents"`
-	Dashboard struct {
-		// ApiVersion Contract version.
-		ApiVersion string `json:"apiVersion"`
-
-		// BuiltAt When the build was made; null when unknown.
-		BuiltAt nullable.Nullable[Timestamp] `json:"builtAt"`
-
-		// Commit Source commit the build came from; null when unknown.
-		Commit nullable.Nullable[string] `json:"commit"`
-
-		// Version Dashboard release.
-		Version string `json:"version"`
-	} `json:"dashboard"`
+	// TraefikTested Traefik versions this release is tested with; empty when the build does not record them.
 	TraefikTested []string `json:"traefikTested"`
 }
 
@@ -5352,6 +5521,18 @@ type GetOverviewParams struct {
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
 
+// RefreshReleaseStatusParams defines parameters for RefreshReleaseStatus.
+type RefreshReleaseStatusParams struct {
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// GetReleaseStatusParams defines parameters for GetReleaseStatus.
+type GetReleaseStatusParams struct {
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
 // ListRolesParams defines parameters for ListRoles.
 type ListRolesParams struct {
 	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
@@ -5807,6 +5988,12 @@ type ServerInterface interface {
 	// GetOverview Overview
 	// (GET /overview)
 	GetOverview(w http.ResponseWriter, r *http.Request, params GetOverviewParams)
+	// RefreshReleaseStatus Check for updates now
+	// (POST /releases/refresh)
+	RefreshReleaseStatus(w http.ResponseWriter, r *http.Request, params RefreshReleaseStatusParams)
+	// GetReleaseStatus Update check status
+	// (GET /releases/status)
+	GetReleaseStatus(w http.ResponseWriter, r *http.Request, params GetReleaseStatusParams)
 	// ListRoles List roles
 	// (GET /roles)
 	ListRoles(w http.ResponseWriter, r *http.Request, params ListRolesParams)
@@ -10153,6 +10340,88 @@ func (siw *ServerInterfaceWrapper) GetOverview(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// RefreshReleaseStatus operation middleware
+func (siw *ServerInterfaceWrapper) RefreshReleaseStatus(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RefreshReleaseStatusParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshReleaseStatus(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetReleaseStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetReleaseStatus(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReleaseStatusParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReleaseStatus(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRoles operation middleware
 func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Request) {
 
@@ -11536,6 +11805,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health/ready", wrapper.GetHealthReady)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/version", wrapper.GetVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/versions", wrapper.GetVersions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/releases/status", wrapper.GetReleaseStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/releases/refresh", wrapper.RefreshReleaseStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/setup", wrapper.GetSetupStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/setup", wrapper.CompleteSetup)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sessions", wrapper.RevokeOtherSessions)
@@ -22570,6 +22841,281 @@ func (response GetOverview500JSONResponse) VisitGetOverviewResponse(w http.Respo
 	return err
 }
 
+type RefreshReleaseStatusRequestObject struct {
+	Params RefreshReleaseStatusParams
+}
+
+type RefreshReleaseStatusResponseObject interface {
+	VisitRefreshReleaseStatusResponse(w http.ResponseWriter) error
+}
+
+type RefreshReleaseStatus200ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type RefreshReleaseStatus200JSONResponse struct {
+	Body    ReleaseStatus
+	Headers RefreshReleaseStatus200ResponseHeaders
+}
+
+func (response RefreshReleaseStatus200JSONResponse) VisitRefreshReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshReleaseStatus401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RefreshReleaseStatus401JSONResponse) VisitRefreshReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshReleaseStatus403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RefreshReleaseStatus403JSONResponse) VisitRefreshReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshReleaseStatus409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RefreshReleaseStatus409JSONResponse) VisitRefreshReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshReleaseStatus429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response RefreshReleaseStatus429JSONResponse) VisitRefreshReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshReleaseStatus500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response RefreshReleaseStatus500JSONResponse) VisitRefreshReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReleaseStatusRequestObject struct {
+	Params GetReleaseStatusParams
+}
+
+type GetReleaseStatusResponseObject interface {
+	VisitGetReleaseStatusResponse(w http.ResponseWriter) error
+}
+
+type GetReleaseStatus200ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type GetReleaseStatus200JSONResponse struct {
+	Body    ReleaseStatus
+	Headers GetReleaseStatus200ResponseHeaders
+}
+
+func (response GetReleaseStatus200JSONResponse) VisitGetReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReleaseStatus401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetReleaseStatus401JSONResponse) VisitGetReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReleaseStatus403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetReleaseStatus403JSONResponse) VisitGetReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReleaseStatus429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetReleaseStatus429JSONResponse) VisitGetReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReleaseStatus500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetReleaseStatus500JSONResponse) VisitGetReleaseStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRolesRequestObject struct {
 	Params ListRolesParams
 }
@@ -27070,6 +27616,12 @@ type StrictServerInterface interface {
 	// GetOverview Overview
 	// (GET /overview)
 	GetOverview(ctx context.Context, request GetOverviewRequestObject) (GetOverviewResponseObject, error)
+	// RefreshReleaseStatus Check for updates now
+	// (POST /releases/refresh)
+	RefreshReleaseStatus(ctx context.Context, request RefreshReleaseStatusRequestObject) (RefreshReleaseStatusResponseObject, error)
+	// GetReleaseStatus Update check status
+	// (GET /releases/status)
+	GetReleaseStatus(ctx context.Context, request GetReleaseStatusRequestObject) (GetReleaseStatusResponseObject, error)
 	// ListRoles List roles
 	// (GET /roles)
 	ListRoles(ctx context.Context, request ListRolesRequestObject) (ListRolesResponseObject, error)
@@ -29018,6 +29570,58 @@ func (sh *strictHandler) GetOverview(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetOverviewResponseObject); ok {
 		if err := validResponse.VisitGetOverviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RefreshReleaseStatus operation middleware
+func (sh *strictHandler) RefreshReleaseStatus(w http.ResponseWriter, r *http.Request, params RefreshReleaseStatusParams) {
+	var request RefreshReleaseStatusRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RefreshReleaseStatus(ctx, request.(RefreshReleaseStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefreshReleaseStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RefreshReleaseStatusResponseObject); ok {
+		if err := validResponse.VisitRefreshReleaseStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReleaseStatus operation middleware
+func (sh *strictHandler) GetReleaseStatus(w http.ResponseWriter, r *http.Request, params GetReleaseStatusParams) {
+	var request GetReleaseStatusRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReleaseStatus(ctx, request.(GetReleaseStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReleaseStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReleaseStatusResponseObject); ok {
+		if err := validResponse.VisitGetReleaseStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -71,6 +71,8 @@ warning.
 | `GET /api/v1/alerts/history`, `GET /api/v1/alerts/history/stats` | triggered alerts with their deliveries, and their counts, for the agents the caller may see; see "Alert history" |
 | `GET /api/v1/geography/status`, `POST /api/v1/geography/lookup` | the GeoIP database's state, and locations for up to 100 addresses; see "GeoIP" |
 | `GET /api/v1/audit-events` | the audit log, administrators only; see "Audit log" |
+| `GET /api/v1/version`, `GET /api/v1/versions` | the release and API version (public), and the build and each visible agent's reported versions (signed in); see "Update checks" |
+| `GET /api/v1/releases/status`, `POST /api/v1/releases/refresh` | the update check status, and a check run at once, administrators only; see "Update checks" |
 | Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
@@ -133,6 +135,7 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_ARCHIVE_MAX_AGE` | none | unset (`3d`) | `1h` to `7d`; fixes how long archived requests are kept |
 | `DASHBOARD_ARCHIVE_MAX_BYTES` | none | unset (`1GiB`) | `16MiB` to `1TiB` (bytes, or with `KiB`, `MiB`, `GiB` or `TiB`); fixes the archive's byte budget |
 | `DASHBOARD_GEOIP_ENABLED` | `GEOIP_LOOKUP_ENABLED` | `true` | boolean; turns location lookups on |
+| `DASHBOARD_UPDATE_CHECKS` | none | `on` | `on` or `off` (or another boolean); `off` makes no update check request at all; see "Update checks" |
 | `DASHBOARD_GEOIP_LOCAL_DB_PATH` | `GEOIP_LOCAL_DB_PATH` | none | path of a local MMDB file, read only; see "GeoIP" |
 | `DASHBOARD_GEOIP_RELOAD_INTERVAL` | none | `1m` | `10s` to `24h`; how often the file is checked for a replacement |
 | `DASHBOARD_GEOIP_PROVIDERS` | `GEOIP_PROVIDER_URLS`, `GEOIP_PROVIDER_BASE_URL` | none | remote providers asked in order, such as `ipwhois,internetdata`, each optionally `kind=https://host`, or `none`; see "GeoIP" |
@@ -1052,6 +1055,50 @@ that order for public addresses the local file does not know:
   ask nobody.
 - Check each service's terms before you turn it on: each one receives the
   client addresses it is asked about.
+
+## Update checks
+
+The dashboard reports whether a newer release, or a security fix, is out
+(#227). At start, after a random wait of up to two minutes, and then every
+12 hours it reads three public answers from GitHub, and nothing else:
+
+1. `https://api.github.com/repos/hhftechnology/traefik-log-dashboard/releases/latest`,
+   for the latest release's tag (drafts and pre-releases are refused);
+2. that release's `release.json`, from
+   `https://github.com/hhftechnology/traefik-log-dashboard/releases/download/<tag>/release.json`,
+   checked against `api/release/release-manifest.schema.json`; the download
+   may redirect only to `https://release-assets.githubusercontent.com`;
+3. `https://api.github.com/repos/traefik/traefik/releases/latest`, shown on
+   its own as the latest Traefik release, since upgrading Traefik is not
+   part of this project's releases.
+
+Each request carries only `User-Agent: traefik-log-dashboard-update-check`:
+no query, cookie, token, instance ID, installed version, agent address or
+log data. An answer is read up to 2 MiB. Nothing a release describes is
+ever run, downloaded or applied; the web app shows actions as text to copy.
+The requests use the proxy set by `HTTPS_PROXY`, if any.
+
+A failed check (`unavailable`, `rate_limited`, `invalid_metadata`,
+`redirect_refused` or `too_large`) keeps the last good result, which is
+marked `stale` 13 hours after it was read. On GitHub's rate limit (429, or
+403 with no requests left) the next check waits for `Retry-After` or
+`X-RateLimit-Reset`, at least 15 minutes and at most a week.
+
+`GET /api/v1/releases/status` (administrators, `settings:read`) gives the
+installed dashboard release and each visible agent's last reported version,
+the latest release with its minimum safe releases, tested Traefik, image
+digests and compatibility notes, whether each is older than the minimum
+safe release, and how the last check went. `POST /api/v1/releases/refresh`
+(administrators, `settings:write`) checks at once and returns the same; it
+is accepted 15 minutes after any check at the earliest, and answers `429`
+with `Retry-After` and `details.retryAt` until then, and `409
+update_checks_off` when checks are off. `GET /api/v1/versions` (any signed-in
+user, `system:read`) gives the dashboard's version, API version and commit,
+and the version and API version each agent the caller may see last
+reported.
+
+`DASHBOARD_UPDATE_CHECKS=off` turns the checks off: no request is ever made,
+and the status says `disabled`.
 
 ## Web app
 

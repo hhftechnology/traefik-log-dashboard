@@ -463,15 +463,16 @@ func TestServiceNotifiesChanges(t *testing.T) {
 }
 
 // TestHTTPProberReadsVersion: an agent's status answer gives the version
-// the health result reports (T23.1); a missing, overlong or unprintable one
-// is dropped.
+// and API version the health result reports (T23.1, T23.2); a missing,
+// overlong or unprintable one is dropped.
 func TestHTTPProberReadsVersion(t *testing.T) {
-	for _, tc := range []struct{ body, want string }{
-		{`{"status":"ok","version":"v4.0.0","revision":"0123","apiVersion":"1.0.0"}`, "v4.0.0"},
-		{`{"status":"ok"}`, ""},
-		{`{"version":"` + strings.Repeat("9", 65) + `"}`, ""},
-		{`{"version":"v4 0"}`, ""},
-		{`not json`, ""},
+	for _, tc := range []struct{ body, want, wantAPI string }{
+		{`{"status":"ok","version":"v4.0.0","revision":"0123","apiVersion":"1.0.0"}`, "v4.0.0", "1.0.0"},
+		{`{"status":"ok"}`, "", ""},
+		{`{"version":"` + strings.Repeat("9", 65) + `","apiVersion":"` + strings.Repeat("1", 33) + `"}`, "", ""},
+		{`{"version":"v4 0","apiVersion":"1.0.0"}`, "", "1.0.0"},
+		{`{"version":"v4.0.0","apiVersion":"1.0\n"}`, "v4.0.0", ""},
+		{`not json`, "", ""},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == agentStatusPath {
@@ -480,8 +481,8 @@ func TestHTTPProberReadsVersion(t *testing.T) {
 		}))
 		res := NewHTTPProber(time.Second).Probe(context.Background(), Target{ID: "a", URL: srv.URL, Token: "synthetic-token"})
 		srv.Close()
-		if res.Status != StatusOnline || res.Version != tc.want {
-			t.Errorf("%s: %+v, want version %q", tc.body, res, tc.want)
+		if res.Status != StatusOnline || res.Version != tc.want || res.APIVersion != tc.wantAPI {
+			t.Errorf("%s: %+v, want version %q and API version %q", tc.body, res, tc.want, tc.wantAPI)
 		}
 	}
 }

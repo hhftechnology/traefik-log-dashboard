@@ -212,6 +212,78 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /releases/status:
+    get:
+      operationId: getReleaseStatus
+      tags: [system]
+      summary: Update check status
+      description: >-
+        What the update checker knows (#227): the installed dashboard and
+        agent releases, the latest published release as its release.json
+        describes it, the latest Traefik release on its own, and how the last
+        check went. A failed check never replaces the last good result; stale
+        says when it is old. The checker reads public release metadata only,
+        sends nothing about this installation, and never runs, downloads or
+        applies anything; actions are text for the operator to copy. Lists
+        only the agents the caller may see.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: settings:read
+      x-timeout-class: read
+      x-agent-authorization: filter
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The update check status.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ReleaseStatus'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /releases/refresh:
+    post:
+      operationId: refreshReleaseStatus
+      tags: [system]
+      summary: Check for updates now
+      description: >-
+        Runs an update check at once and returns the status after it. A check
+        already running is joined. Accepted at most once per 15 minutes after
+        any check, and not while GitHub's rate limit lasts: then it answers
+        429 rate_limited with Retry-After and details.retryAt. Answers 409
+        update_checks_off when update checks are turned off, without any
+        request.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: settings:write
+      x-timeout-class: read
+      x-agent-authorization: filter
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: The update check status after the check.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ReleaseStatus'}}}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /setup:
     get:
       operationId: getSetupStatus
@@ -3985,7 +4057,7 @@ components:
 
         agent_env_managed (409), agents_env_only (409), agent_url_exists (409),
 
-        alert_run_in_progress (409).
+        alert_run_in_progress (409), update_checks_off (409).
 
         '
       examples:
@@ -4163,9 +4235,9 @@ components:
       properties:
         version:
           type: string
-          description: Dashboard release, such as 4.0.0.
+          description: Dashboard release as tagged, such as v4.0.0, or dev for a local build.
           examples:
-          - 4.0.0
+          - v4.0.0
         apiVersion:
           type: string
           description: Version of this contract, such as 1.0.0.
@@ -4329,36 +4401,10 @@ components:
       - agents
       properties:
         dashboard:
-          type: object
-          required:
-          - version
-          - apiVersion
-          - commit
-          - builtAt
-          properties:
-            version:
-              type: string
-              minLength: 1
-              maxLength: 64
-              description: Dashboard release.
-            apiVersion:
-              type: string
-              minLength: 1
-              maxLength: 32
-              description: Contract version.
-            commit:
-              type:
-              - string
-              - 'null'
-              maxLength: 64
-              description: Source commit the build came from; null when unknown.
-            builtAt:
-              description: When the build was made; null when unknown.
-              oneOf:
-              - *id002
-              - type: 'null'
+          $ref: '#/components/schemas/DashboardBuild'
         traefikTested:
           type: array
+          description: Traefik versions this release is tested with; empty when the build does not record them.
           items:
             type: string
             minLength: 1
@@ -4366,32 +4412,311 @@ components:
             description: A Traefik version this release is tested with.
         agents:
           type: array
+          description: Each agent the caller may see.
           items:
-            type: object
-            required:
-            - agentId
-            - name
-            - version
-            - apiVersion
-            properties:
-              agentId: *id001
-              name:
-                type: string
-                minLength: 1
-                maxLength: 256
-                description: Agent name.
-              version:
-                type:
-                - string
-                - 'null'
-                maxLength: 64
-                description: Version the agent reports; null when it cannot be reached.
-              apiVersion:
-                type:
-                - string
-                - 'null'
-                maxLength: 32
-                description: Agent API version; null when it cannot be reached.
+            $ref: '#/components/schemas/AgentVersionReport'
+    DashboardBuild:
+      type: object
+      description: The dashboard build.
+      required:
+      - version
+      - apiVersion
+      - commit
+      - builtAt
+      properties:
+        version:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Dashboard release as tagged, such as v4.0.0, or dev for a local build.
+        apiVersion:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: Contract version.
+        commit:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: Source commit the build came from; null when unknown.
+        builtAt:
+          description: When the build was made; null when unknown. Builds record no build time, so it is null.
+          oneOf:
+          - *id002
+          - type: 'null'
+    AgentVersionReport:
+      type: object
+      description: The versions an agent last reported.
+      required:
+      - agentId
+      - name
+      - version
+      - apiVersion
+      properties:
+        agentId: *id001
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Agent name.
+        version:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: Version the agent reports; null when it cannot be reached or reports none.
+        apiVersion:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+          description: Agent API version; null when it cannot be reached or reports none.
+    ReleaseStatus:
+      type: object
+      description: >-
+        The update checker's state (#227). Every value is text to show:
+        nothing in it is run or fetched.
+      required:
+      - disabled
+      - checking
+      - installed
+      - latest
+      - upstreamTraefik
+      - belowMinimumSafe
+      - updateAvailable
+      - lastAttempt
+      - lastSuccess
+      - failure
+      - retryAt
+      - stale
+      properties:
+        disabled:
+          type: boolean
+          description: True when update checks are turned off (DASHBOARD_UPDATE_CHECKS=off); nothing is fetched then.
+        checking:
+          type: boolean
+          description: True while a check runs.
+        installed:
+          $ref: '#/components/schemas/InstalledReleases'
+        latest:
+          description: The latest published release; null before the first good check.
+          oneOf:
+          - $ref: '#/components/schemas/LatestRelease'
+          - type: 'null'
+        upstreamTraefik:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+          description: >-
+            The latest Traefik release, such as v3.9.0; null before the first
+            good check. Shown on its own: upgrading Traefik is not part of
+            this project's releases.
+        belowMinimumSafe:
+          $ref: '#/components/schemas/ReleaseSafety'
+        updateAvailable:
+          type:
+          - boolean
+          - 'null'
+          description: Whether the latest release is newer than the installed dashboard; null when unknown (no good check yet, or a dev build).
+        lastAttempt:
+          description: When the last check started; null before the first.
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        lastSuccess:
+          description: When the last good check ended; null before the first.
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        failure:
+          description: Why the last check failed; null when it succeeded or none ran.
+          oneOf:
+          - $ref: '#/components/schemas/ReleaseCheckFailure'
+          - type: 'null'
+        retryAt:
+          description: When a refresh is accepted again; null when it is now, or checks are off.
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        stale:
+          type: boolean
+          description: True when the last good check is older than 13 hours, or there is none.
+    ReleaseCheckFailure:
+      type: string
+      description: >-
+        Why a check failed: unavailable (a source could not be reached or
+        answered badly), rate_limited (GitHub's rate limit; see retryAt),
+        invalid_metadata (an answer was not valid release metadata),
+        redirect_refused (a download redirected to a host or scheme it may
+        not), too_large (an answer was over 2 MiB).
+      enum:
+      - unavailable
+      - rate_limited
+      - invalid_metadata
+      - redirect_refused
+      - too_large
+    InstalledReleases:
+      type: object
+      description: The releases that run here.
+      required:
+      - dashboard
+      - agents
+      properties:
+        dashboard:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: This dashboard's release, such as v4.0.0, or dev for a local build.
+        agents:
+          type: array
+          maxItems: 1000
+          description: Each agent the caller may see, with the version it last reported.
+          items:
+            $ref: '#/components/schemas/InstalledAgentRelease'
+    InstalledAgentRelease:
+      type: object
+      required:
+      - agentId
+      - name
+      - version
+      - apiVersion
+      - updateAvailable
+      - belowMinimumSafe
+      properties:
+        agentId:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Agent name.
+        version:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+          description: Version the agent last reported; null when it has reported none.
+        apiVersion:
+          type:
+          - string
+          - 'null'
+          maxLength: 32
+          description: Agent API version it last reported; null when it has reported none.
+        updateAvailable:
+          type:
+          - boolean
+          - 'null'
+          description: Whether the latest release is newer than the agent's; null when unknown.
+        belowMinimumSafe:
+          type:
+          - boolean
+          - 'null'
+          description: Whether the agent is older than the latest release's minimum safe agent; null when unknown.
+    LatestRelease:
+      type: object
+      description: The latest published release, from its release.json.
+      required:
+      - version
+      - apiVersion
+      - publishedAt
+      - url
+      - minimumSafe
+      - traefikTested
+      - images
+      - compatibility
+      properties:
+        version:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The release tag, such as v4.0.1.
+        apiVersion:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: The API version the release serves.
+        publishedAt:
+          description: When GitHub published the release; null when it gave no time.
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        url:
+          type: string
+          maxLength: 256
+          description: The release's page on GitHub, built from the tag.
+          examples:
+          - https://github.com/hhftechnology/traefik-log-dashboard/releases/tag/v4.0.1
+        minimumSafe:
+          $ref: '#/components/schemas/ReleaseMinimumSafe'
+        traefikTested:
+          type: string
+          maxLength: 32
+          description: The Traefik release this release was tested with.
+        images:
+          $ref: '#/components/schemas/ReleaseImages'
+        compatibility:
+          type: string
+          maxLength: 4000
+          description: The release's compatibility notes, as plain text.
+    ReleaseSafety:
+      type: object
+      description: Whether the installed dashboard is older than the oldest release without a known security problem; null when unknown. Agents carry their own value.
+      required:
+      - dashboard
+      properties:
+        dashboard:
+          type:
+          - boolean
+          - 'null'
+    ReleaseMinimumSafe:
+      type: object
+      description: The oldest release of each component without a known security problem.
+      required:
+      - dashboard
+      - agent
+      - cli
+      properties:
+        dashboard:
+          type: string
+          maxLength: 64
+        agent:
+          type: string
+          maxLength: 64
+        cli:
+          type: string
+          maxLength: 64
+    ReleaseImages:
+      type: object
+      description: The promoted images of a release.
+      required:
+      - dashboard
+      - agent
+      properties:
+        dashboard:
+          $ref: '#/components/schemas/ReleaseImage'
+        agent:
+          $ref: '#/components/schemas/ReleaseImage'
+    ReleaseImage:
+      type: object
+      description: A promoted image of a release, to pull by digest.
+      required:
+      - digest
+      - repositories
+      properties:
+        digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+          description: The image index digest.
+        repositories:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: string
+            maxLength: 128
+            description: A repository the image was pushed to, without a tag.
     SignInRequest:
       type: object
       required:
