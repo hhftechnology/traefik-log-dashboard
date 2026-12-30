@@ -113,6 +113,8 @@ func TestSubcommandUsage(t *testing.T) {
 		want int
 	}{
 		{[]string{"version"}, 0},
+		{[]string{"version", "--json"}, 0},
+		{[]string{"version", "--yaml"}, 2},
 		{[]string{"help"}, 0},
 		{[]string{"--help"}, 0},
 		{[]string{"healthcheck", "--help"}, 0},

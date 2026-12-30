@@ -41,7 +41,7 @@ type Result struct {
 	// is false when it did not complete.
 	Latency   time.Duration
 	LatencyOK bool
-	Version   string // empty until the agent reports one (T23.1)
+	Version   string // from its status route; empty when it reports none
 	Code      string // empty when the check passed
 	Message   string // empty when the check passed
 }

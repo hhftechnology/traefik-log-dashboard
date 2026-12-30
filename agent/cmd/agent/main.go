@@ -155,7 +155,7 @@ func main() {
 // gracefully and returns the exit code. ready, when set, is called once the
 // listener is open.
 func run(cfg *config.Config, quit <-chan os.Signal, ready func(*state.StateManager, net.Addr)) int {
-	logger.Log.Printf("Starting Traefik Log Dashboard Agent %s (commit %s, built %s)", buildinfo.Version, buildinfo.Commit, buildinfo.BuildTime)
+	logger.Log.Printf("Starting Traefik Log Dashboard Agent %s", buildinfo.Get())
 	logger.Log.Printf("Access Log Path: %s", cfg.AccessPath)
 	logger.Log.Printf("Error Log Path: %s", cfg.ErrorPath)
 	logger.Log.Printf("System Monitoring: %v", cfg.SystemMonitoring)
@@ -351,7 +351,7 @@ func buildMux(cfg *config.Config, handler *routes.Handler, authenticator *auth.A
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = fmt.Fprintf(w, `{"status":"ok","service":"traefik-log-dashboard-agent","version":%q}`, buildinfo.Version)
+			_, _ = fmt.Fprintf(w, `{"status":"ok","service":"traefik-log-dashboard-agent","version":%q}`, buildinfo.Get().Version)
 		}))
 	}
 

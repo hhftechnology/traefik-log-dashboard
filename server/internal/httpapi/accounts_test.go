@@ -354,7 +354,7 @@ func TestProtectedRouteRequiresSession(t *testing.T) {
 	}
 	// What stays open: probes, the version, client settings, setup and
 	// sign-in itself.
-	for _, path := range []string{"/api/v1/health/live", "/api/v1/settings/client", "/api/v1/setup"} {
+	for _, path := range []string{"/api/v1/health/live", "/api/v1/version", "/api/v1/settings/client", "/api/v1/setup"} {
 		if got := status(t, x, http.MethodGet, path, nil); got != http.StatusOK {
 			t.Errorf("GET %s = %d, want 200", path, got)
 		}
