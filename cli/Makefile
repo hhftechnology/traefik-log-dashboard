@@ -6,13 +6,11 @@ GO=go
 GOFLAGS=-v
 BUILD_DIR=bin
 VERSION?=dev
-COMMIT?=$(shell git rev-parse --short=7 HEAD 2>/dev/null || echo "unknown")
-# Builds are reproducible: the build time comes from SOURCE_DATE_EPOCH, or
-# from the time of the last commit when that is not set.
-SOURCE_DATE_EPOCH?=$(shell git log -1 --format=%ct 2>/dev/null || echo 0)
-BUILD_TIME?=$(shell date -u -d "@$(SOURCE_DATE_EPOCH)" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u -r "$(SOURCE_DATE_EPOCH)" +"%Y-%m-%dT%H:%M:%SZ")
+# REVISION is the full commit the build comes from. Nothing about the build
+# host or the build time is embedded, so builds are reproducible.
+REVISION?=$(shell git rev-parse HEAD 2>/dev/null)
 BUILDINFO=github.com/hhftechnology/traefik-log-dashboard/cli/internal/buildinfo
-LDFLAGS=-ldflags "-s -w -X $(BUILDINFO).Version=$(VERSION) -X $(BUILDINFO).Commit=$(COMMIT) -X $(BUILDINFO).BuildTime=$(BUILD_TIME)"
+LDFLAGS=-ldflags "-s -w -X $(BUILDINFO).version=$(VERSION) -X $(BUILDINFO).revision=$(REVISION)"
 SHA256=$(shell command -v sha256sum >/dev/null 2>&1 && echo sha256sum || echo "shasum -a 256")
 
 # Release targets as os/arch[/arm], the same list as the release workflow.

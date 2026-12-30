@@ -8,13 +8,15 @@ import (
 
 	"github.com/oapi-codegen/nullable"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/buildinfo"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 )
 
 // APIVersion is the contract's info.version (api/openapi.yaml); a test
-// keeps the two equal.
-const APIVersion = "1.0.0-draft"
+// keeps the two equal. It is kept in buildinfo, which reports it with the
+// build's version.
+const APIVersion = buildinfo.APIVersion
 
 // ClientSettings maps the configured web app settings to the contract's
 // ClientSettings. Where v3 accepted a wider range than the contract, the

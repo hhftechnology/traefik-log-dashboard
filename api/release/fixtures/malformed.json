@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "revision": "7ff04bd696ce456d9359016a97cd4e717a34b316",
+  "merge": "6f15564531ce6d5a0b749885e06d16836f8464a5",
+  "apiVersion": "1.0.0",
+  "images": {
+    "dashboard": {
+      "digest": "sha256:c3d20b4de70421b9b812cac76769c2cd69d41144784404926aa0c6776d42228d",
+      "platforms": [
+        {
+          "platform": "linux/amd64",
+          "digest": "sha256:e21543060adca01ef4a485a4b902ff134f1cc258fa74fd294126a5e9e6e56866"
+        },
+        {
+          "platform": "linux/arm64",
+          "digest": "sha256:3341fd0cd8bd3584e7312f43e47696b4fd7adf24417c444b41614d01d35d106c"
+        },
+        {
+          "platform": "linux/arm/v7",
+          "digest": "sha256:65f954adf6a674162e746d991a83feb45a2a22e4b988b3e879d18870bc78c252"
+        }
+      ],
+      "repositories": [
+        "docker.io/hhftechnology/traefik-log-dashboard",
+        "ghcr.io/hhftechnology/traefik-log-dashboard"
+      ]
+    },
+    "agent": {
+      "digest": "sha256:not-a-digest",
+      "platforms": [
+        {
+          "platform": "linux/amd64",
+          "digest": "sha256:21734427ca0d7f5b104118307c0e7477d48dc181618005d5fa23c2e5a9f6f7b0"
+        },
+        {
+          "platform": "linux/arm64",
+          "digest": "sha256:332ee12c9c2c437167427dbd01c0a25d6c7a635db86d6b0a67d4ac90f715058e"
+        },
+        {
+          "platform": "linux/arm/v7",
+          "digest": "sha256:b1a19f2630eb5a35905492b624170fe5466b7c82995ce7880e54ddca9fd86301"
+        }
+      ],
+      "repositories": [
+        "docker.io/hhftechnology/traefik-log-dashboard-agent",
+        "ghcr.io/hhftechnology/traefik-log-dashboard-agent"
+      ]
+    }
+  },
+  "cli": {
+    "files": {
+      "traefik-log-dashboard-cli-v4.0.1-darwin-amd64": "e8774e88841f674b04d3a88141253e07d18368af99882dee37525971529e9d1e",
+      "traefik-log-dashboard-cli-v4.0.1-darwin-arm64": "349f09add60a82e3a05a75d9d331d7534dfc5a6cf155c5d947f8441c18ae12e7",
+      "traefik-log-dashboard-cli-v4.0.1-freebsd-amd64": "a7f745cb8ea60cce3005859949b7ad7919c92f5c2ec14a20db8e4feedf923217",
+      "traefik-log-dashboard-cli-v4.0.1-freebsd-arm64": "b18dc95d5473c71c6c1970d32ee54086e9ec8d0d90be4388bbb088e7da7c6630",
+      "traefik-log-dashboard-cli-v4.0.1-linux-386": "60fedf1a902f6f9e2367d98720c144c354a0387c8271f1d33630142e33cfb5a3",
+      "traefik-log-dashboard-cli-v4.0.1-linux-amd64": "19258ac6bde5dfdc15ebcd850dba6f80b02fcc230412af36f7f76830a6bfe6a8",
+      "traefik-log-dashboard-cli-v4.0.1-linux-arm64": "7770bdce50adb977ce8c596af07b50d3ba005d474f590ee9422b464536b657a7",
+      "traefik-log-dashboard-cli-v4.0.1-linux-armv7": "d677cb47da8672e2ea654f9040f149ac0066e2aa5e5b60bb9334c6adb4a76bf6",
+      "traefik-log-dashboard-cli-v4.0.1-windows-386.exe": "effce658efb044e158bc8886143c6f62ddb218098e1f3ae6b9b911df4964617b",
+      "traefik-log-dashboard-cli-v4.0.1-windows-amd64.exe": "f28ed1be053c87b346fe86b754c44e2edfc5e2f23ab1b9a597ba990b7f4b17e0",
+      "traefik-log-dashboard-cli-v4.0.1-windows-arm64.exe": "19385372bdd233759656bbd768569c9007b5efa55a57ac6fe7c4f9176c8e7da2"
+    }
+  },
+  "traefik": {
+    "tag": "v3.8.2",
+    "digest": "sha256:bd2f2f7270b8e2b682a2478737ffaf4d268a514bd90c1ad319a5a9c381d9e1f1"
+  },
+  "minimumSafe": {
+    "dashboard": "v4.0.0",
+    "agent": "v4.0.0",
+    "cli": "v4.0.0"
+  },
+  "compatibility": "Synthetic fixture. Agents and CLIs of 4.x; Traefik 3.x JSON or common access logs.",
+  "previous": {
+    "tag": "v3.1.1",
+    "images": {
+      "dashboard": "sha256:f452fef0b600ac6832510cc779e2fd670aeb21cbce3090f274aaa0891fe2c79b",
+      "agent": "sha256:36ff3e59b48aa0982c687c20d284eb8b58487164174ad973f1e459b73a54face"
+    }
+  }
+}

@@ -64,7 +64,7 @@ Flags take one or two dashes (`-url` or `--url`).
 | `--token-file PATH` | File holding the agent token. Overrides `AGENT_TOKEN_FILE`. |
 | `--file PATH` | Read the access log from this file instead of the agent. The error log in `ERROR_LOG_PATH` is read too, when that is set. |
 | `--demo` | Start with demo data. |
-| `--version` | Print the version, commit and build time, then exit. |
+| `--version` | Print the version, the source revision, the agent API version and the Go version, then exit. With `--json`, print them as JSON. `traefik-log-dashboard version` does the same. |
 | `-h`, `--help` | Print the flags, then exit. |
 
 There is no flag for the token itself, so it never appears in the process list or in shell history.

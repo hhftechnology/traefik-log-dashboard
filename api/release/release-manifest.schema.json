@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hhftechnology/traefik-log-dashboard/api/release/release-manifest.schema.json",
+  "title": "Traefik Log Dashboard release manifest (release.json)",
+  "description": "What a release published: its version, the commits it came from, the image digests promoted, the CLI file hashes, the Traefik image it was tested with and the minimum safe versions. The release script writes it (T26.1) and the update checker reads it (T23.2); both check it against this schema. The package version, the API version and the Traefik version are separate fields and are never derived from one another (#227). It holds no command: a reader never runs anything from it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "version", "revision", "merge", "apiVersion", "images", "cli", "traefik", "minimumSafe", "compatibility", "previous"],
+  "properties": {
+    "schemaVersion": {"const": 1, "description": "Version of this schema. A reader refuses a manifest with another number."},
+    "version": {"$ref": "#/$defs/releaseVersion", "description": "The release, exactly as tagged, such as v4.0.0."},
+    "revision": {"$ref": "#/$defs/commit", "description": "The dev-dashboard commit the images and CLI files were built from."},
+    "merge": {"$ref": "#/$defs/commit", "description": "The main commit that merged the promotion and was tagged."},
+    "apiVersion": {"$ref": "#/$defs/apiVersion", "description": "The dashboard's API version (the contract's info.version)."},
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dashboard", "agent"],
+      "properties": {
+        "dashboard": {"$ref": "#/$defs/image"},
+        "agent": {"$ref": "#/$defs/image"}
+      }
+    },
+    "cli": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files"],
+      "properties": {
+        "files": {
+          "type": "object",
+          "description": "SHA-256 of each released CLI file, by file name.",
+          "minProperties": 1,
+          "maxProperties": 64,
+          "propertyNames": {"$ref": "#/$defs/fileName"},
+          "additionalProperties": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    },
+    "traefik": {
+      "type": "object",
+      "description": "The Traefik image this release was tested with.",
+      "additionalProperties": false,
+      "required": ["tag", "digest"],
+      "properties": {
+        "tag": {"$ref": "#/$defs/traefikTag"},
+        "digest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "minimumSafe": {
+      "type": "object",
+      "description": "The oldest release of each component without a known security problem; an installed version below it is shown as unsafe.",
+      "additionalProperties": false,
+      "required": ["dashboard", "agent", "cli"],
+      "properties": {
+        "dashboard": {"$ref": "#/$defs/releaseVersion"},
+        "agent": {"$ref": "#/$defs/releaseVersion"},
+        "cli": {"$ref": "#/$defs/releaseVersion"}
+      }
+    },
+    "compatibility": {
+      "type": "string",
+      "description": "Plain text: which agents, CLIs, Traefik versions and clients this release works with, and its limits. Shown as text, never run or rendered as markup.",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "previous": {
+      "description": "The release before this one, for rollback; null for the first release of this manifest.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tag", "images"],
+          "properties": {
+            "tag": {"$ref": "#/$defs/releaseVersion"},
+            "images": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["dashboard", "agent"],
+              "properties": {
+                "dashboard": {"$ref": "#/$defs/digest"},
+                "agent": {"$ref": "#/$defs/digest"}
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "releaseVersion": {"type": "string", "maxLength": 64, "pattern": "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"},
+    "apiVersion": {"type": "string", "maxLength": 32, "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){0,2}(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"},
+    "traefikTag": {"type": "string", "maxLength": 32, "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"},
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "fileName": {"type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"},
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["digest", "platforms", "repositories"],
+      "properties": {
+        "digest": {"$ref": "#/$defs/digest", "description": "Digest of the multi-platform index."},
+        "platforms": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["platform", "digest"],
+            "properties": {
+              "platform": {"enum": ["linux/amd64", "linux/arm64", "linux/arm/v7"]},
+              "digest": {"$ref": "#/$defs/digest"}
+            }
+          }
+        },
+        "repositories": {
+          "type": "array",
+          "description": "Where the index is published, such as ghcr.io/hhftechnology/traefik-log-dashboard.",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {"type": "string", "maxLength": 128, "pattern": "^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+$"}
+        }
+      }
+    }
+  }
+}

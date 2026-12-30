@@ -57,11 +57,13 @@ COPY --from=server . .
 ARG TARGETOS
 ARG TARGETARCH
 ARG TARGETVARIANT
+# The release build passes the version and the full source revision; no
+# build time or host detail is embedded, so two builds of one commit match.
 ARG VERSION=dev
-ARG REVISION=unknown
+ARG REVISION=
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETVARIANT#v} go build \
     -trimpath -mod=readonly \
-    -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
+    -ldflags="-s -w -X github.com/hhftechnology/traefik-log-dashboard/server/internal/buildinfo.version=${VERSION} -X github.com/hhftechnology/traefik-log-dashboard/server/internal/buildinfo.revision=${REVISION}" \
     -o /out/dashboard ./cmd/dashboard \
   && mkdir -p /out/data/v4/dashboard
 

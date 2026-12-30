@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -458,5 +459,29 @@ func TestServiceNotifiesChanges(t *testing.T) {
 	}
 	if n != 5 {
 		t.Fatalf("notified %d times, want 5", n)
+	}
+}
+
+// TestHTTPProberReadsVersion: an agent's status answer gives the version
+// the health result reports (T23.1); a missing, overlong or unprintable one
+// is dropped.
+func TestHTTPProberReadsVersion(t *testing.T) {
+	for _, tc := range []struct{ body, want string }{
+		{`{"status":"ok","version":"v4.0.0","revision":"0123","apiVersion":"1.0.0"}`, "v4.0.0"},
+		{`{"status":"ok"}`, ""},
+		{`{"version":"` + strings.Repeat("9", 65) + `"}`, ""},
+		{`{"version":"v4 0"}`, ""},
+		{`not json`, ""},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == agentStatusPath {
+				_, _ = io.WriteString(w, tc.body)
+			}
+		}))
+		res := NewHTTPProber(time.Second).Probe(context.Background(), Target{ID: "a", URL: srv.URL, Token: "synthetic-token"})
+		srv.Close()
+		if res.Status != StatusOnline || res.Version != tc.want {
+			t.Errorf("%s: %+v, want version %q", tc.body, res, tc.want)
+		}
 	}
 }

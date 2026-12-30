@@ -98,7 +98,7 @@ func TestHealthcheck(t *testing.T) {
 
 func TestSubcommandUsage(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := subcommand([]string{"version"}, &out, &errOut); code != 0 || out.String() != "dashboard dev (unknown)\n" {
+	if code := subcommand([]string{"version"}, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "dashboard dev (revision unknown, API ") {
 		t.Errorf("version: exit %d, out %q", code, out.String())
 	}
 	for _, args := range [][]string{{"serve"}, {"healthcheck", "extra"}, {"version", "-v"}} {
