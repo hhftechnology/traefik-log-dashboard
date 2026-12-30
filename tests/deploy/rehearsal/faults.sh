@@ -88,8 +88,8 @@ fault_two_dashboards() {
   echo "$ids" | evidence "$rh_name/state.txt"
   if [[ $n == 1 ]]; then ok "$rh_name: exactly one of the two dashboards is ready"
   else fail "$rh_name: $n of two dashboards ready on one state volume" "$(grep -hiE 'lock|held|error' <<<"$logs1$logs2" | tail -4)"; fi
-  if grep -qiE 'held|lock' <<<"$logs1"$'\n'"$logs2"; then
-    ok "$rh_name: the other one says why: $(grep -hiE 'held|lock' <<<"$logs1"$'\n'"$logs2" | head -1 | cut -c1-300)"
+  if grep -qiE 'held|lock|another dashboard' <<<"$logs1"$'\n'"$logs2"; then
+    ok "$rh_name: the other one says why: $(grep -hiE 'another dashboard|held' <<<"$logs1"$'\n'"$logs2" | head -1 | cut -c1-300)"
   else fail "$rh_name: no message about the held state" "$(tail -3 <<<"$logs2")"; fi
   if [[ $(grep -c '"install_id"' <<<"$ids") == 1 ]]; then ok "$rh_name: one marker, one install"; else fail "$rh_name: state marker" "$ids"; fi
   docker rm -f "$other" >/dev/null 2>&1 || true

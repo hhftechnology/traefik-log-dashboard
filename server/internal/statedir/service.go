@@ -37,6 +37,33 @@ func HoldService(ctx context.Context, st *State, timeout time.Duration) (release
 	return release, nil
 }
 
+// EngineLockName is the lock a dashboard holds on its state directory
+// while it runs on SQLite.
+const EngineLockName = "engine.lock"
+
+// ErrEngineInUse means another dashboard runs on SQLite in this state
+// directory. Its text is safe to show in readiness.
+var ErrEngineInUse = errors.New("another dashboard is running on this state directory; " +
+	"SQLite allows one dashboard per state directory: stop the other one, or use PostgreSQL to run more than one")
+
+// HoldEngine takes the SQLite engine lock exclusively without waiting and
+// keeps it until release is called, so a second dashboard on the same
+// state, such as a second container on one volume, refuses to open the
+// database instead of running beside the first. It returns
+// ErrEngineInUse while another dashboard holds it. Backup and restore do
+// not take it: backup runs beside the dashboard, and restore has its own
+// exclusive service lock.
+func HoldEngine(st *State) (release func(), err error) {
+	release, err = tryEngine(filepath.Join(st.Dir, EngineLockName))
+	if errors.Is(err, ErrInUse) {
+		return nil, ErrEngineInUse
+	}
+	if err != nil {
+		return nil, &InitError{Op: "engine lock", Err: err}
+	}
+	return release, nil
+}
+
 // LockExclusive takes the service lock exclusively without waiting. It
 // returns ErrInUse while a dashboard runs on the directory.
 func LockExclusive(st *State) (release func(), err error) {

@@ -99,6 +99,23 @@ func run() int {
 			defer release()
 		}
 	}
+	if st != nil && cfg.Store().Engine == config.StoreSQLite {
+		// One dashboard per SQLite state: a second container on the same
+		// volume stays unready and says why, instead of running beside the
+		// first (T21.4).
+		release, err := statedir.HoldEngine(st)
+		if err != nil {
+			log.Error("v4 state is in use by another dashboard", "err", err)
+			msg := err.Error()
+			if !errors.Is(err, statedir.ErrEngineInUse) {
+				msg = statedir.PublicMessage(err)
+			}
+			a.RegisterReadiness("state_lock", func(context.Context) error { return errors.New(msg) })
+			st = nil
+		} else {
+			defer release()
+		}
+	}
 	s, err := openStore(ctx, cfg.Store(), st, a.RegisterReadiness, log)
 	if err != nil {
 		log.Error("store settings can't be used", "err", err)
