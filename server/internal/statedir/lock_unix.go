@@ -106,3 +106,8 @@ func flockPoll(ctx context.Context, path string, how int) (func(), error) {
 		}
 	}
 }
+
+// tryEngine takes the SQLite engine lock without waiting (HoldEngine).
+// The kernel drops a flock when its process ends, so a crashed dashboard
+// never leaves it behind.
+func tryEngine(path string) (func(), error) { return tryExclusive(path) }

@@ -1,0 +1,11 @@
+# The local webhook receiver (receiver.js), in both the v3 and the v4 file
+# sets so it keeps running across every switch. It runs in the pinned v3
+# dashboard image, which has Node.
+services:
+  receiver:
+    image: ${TLD_V3_DASHBOARD_IMAGE:?set TLD_V3_DASHBOARD_IMAGE}
+    entrypoint: ["node", "/receiver/receiver.js"]
+    volumes:
+      - ${TLD_REHEARSAL_DIR:?}/receiver.js:/receiver/receiver.js:ro
+      - ./receiver/tls:/receiver/tls:ro
+      - ./receiver/out:/receiver/out

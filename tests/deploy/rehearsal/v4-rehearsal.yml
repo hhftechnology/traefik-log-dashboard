@@ -1,0 +1,10 @@
+# Rehearsal-only additions to docker-compose.yml: the dashboard may send
+# alerts to the receiver on the Compose network (a private address) and
+# trusts the receiver's throwaway certificate. Nothing else changes.
+services:
+  traefik-dashboard:
+    environment:
+      ALERT_ALLOW_PRIVATE_WEBHOOKS: "true"
+      SSL_CERT_FILE: /receiver-ca/cert.pem
+    volumes:
+      - ./receiver/tls/cert.pem:/receiver-ca/cert.pem:ro

@@ -10,6 +10,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -34,10 +35,19 @@ var (
 	ErrUnavailable = errors.New("store: unavailable")
 )
 
+// Causes of ErrUnavailable that the readiness report names, so an operator
+// can tell a full disk from a damaged file (T21.4). Each is also
+// ErrUnavailable.
+var (
+	ErrDiskFull = fmt.Errorf("%w: the disk or volume holding the database is full", ErrUnavailable)
+	ErrDamaged  = fmt.Errorf("%w: the database file is damaged; restore it from a backup", ErrUnavailable)
+	ErrReadOnly = fmt.Errorf("%w: the database can't be written", ErrUnavailable)
+)
+
 // PublicMessage names the typed error in err without its detail, which can
 // hold host paths, for the readiness report callers see.
 func PublicMessage(err error) string {
-	for _, e := range []error{ErrIdentityMismatch, ErrSchemaTooNew, ErrUnavailable, ErrNotFound,
+	for _, e := range []error{ErrIdentityMismatch, ErrSchemaTooNew, ErrDiskFull, ErrDamaged, ErrReadOnly, ErrUnavailable, ErrNotFound,
 		ErrConflict, ErrInvalid, ErrImmutable} {
 		if errors.Is(err, e) {
 			return e.Error()

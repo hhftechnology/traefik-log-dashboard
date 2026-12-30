@@ -148,6 +148,11 @@ type Options struct {
 	TrustedProxies proxyheaders.Trusted
 	// AuditLog serves the audit log; nil leaves it at 501.
 	AuditLog AuditProvider
+	// Settings serves the runtime settings and the migration notice
+	// (GET and PATCH /settings), and the stored client settings on GET
+	// /settings/client; nil leaves /settings at 501 and the client
+	// settings at the configured values.
+	Settings SettingsProvider
 }
 
 // routeMux sends the generated routes of implemented operations to the
@@ -275,6 +280,11 @@ func NewHandler(o Options) http.Handler {
 	}
 	if o.AuditLog != nil {
 		for route, h := range (auditHandlers{src: o.AuditLog, log: o.Logger}).routes() {
+			direct[route] = h
+		}
+	}
+	if o.Settings != nil {
+		for route, h := range (settingsHandlers{svc: o.Settings, ui: o.UI, log: o.Logger}).routes() {
 			direct[route] = h
 		}
 	}
