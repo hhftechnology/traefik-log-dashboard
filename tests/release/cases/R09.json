@@ -1,0 +1,17 @@
+{
+  "id": "R09",
+  "title": "Second registry write fails after the first succeeded: stop, rerun completes",
+  "source": "02 §26 partial registry updates",
+  "runs": [
+    {
+      "status": 1,
+      "message": "docker buildx imagetools failed: .*503",
+      "creates": 1
+    },
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 11
+    }
+  ]
+}

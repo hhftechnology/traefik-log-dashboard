@@ -1,0 +1,12 @@
+{
+  "id": "R02",
+  "title": "Missing digest-agent artifact: stop before any write",
+  "source": "02 §26 missing artifacts",
+  "runs": [
+    {
+      "status": 1,
+      "message": "The dev run has no digest-agent artifact",
+      "writes": 0
+    }
+  ]
+}

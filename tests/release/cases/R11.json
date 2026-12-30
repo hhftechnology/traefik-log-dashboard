@@ -1,0 +1,12 @@
+{
+  "id": "R11",
+  "title": "v4.0.0: both images, both registries, three aliases, every platform; previous latest journaled",
+  "source": "03 rehearsal steps 1-4",
+  "runs": [
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 12
+    }
+  ]
+}

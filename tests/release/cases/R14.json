@@ -1,0 +1,12 @@
+{
+  "id": "R14",
+  "title": "release.json, notes and a fresh Compose install pull exactly the recorded digests; v3 rollback from the journal",
+  "source": "03 rehearsal; T21.4 rollback",
+  "runs": [
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 12
+    }
+  ]
+}

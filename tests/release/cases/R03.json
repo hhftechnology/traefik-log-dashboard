@@ -1,0 +1,12 @@
+{
+  "id": "R03",
+  "title": "dev-dashboard moved after the merge: the merge's second parent is released",
+  "source": "02 §26 changed dev heads",
+  "runs": [
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 12
+    }
+  ]
+}

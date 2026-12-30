@@ -1,0 +1,19 @@
+{
+  "id": "R05",
+  "title": "Interrupted asset upload: the rerun clobbers and completes",
+  "source": "02 §26 interrupted uploads",
+  "runs": [
+    {
+      "status": 1,
+      "message": "gh release upload",
+      "creates": 0,
+      "writes": 2,
+      "note": "draft created, upload cut after 3 files, no tag moved"
+    },
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 12
+    }
+  ]
+}

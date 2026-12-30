@@ -1,0 +1,12 @@
+{
+  "id": "X07",
+  "title": "Attribution text in the notes: stop before any write",
+  "source": "brief extras (no attribution text in notes; @ inert is checked in R11)",
+  "runs": [
+    {
+      "status": 1,
+      "message": "The release notes failed the attribution check; nothing was written",
+      "writes": 0
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "R07",
+  "title": "Two release runs in parallel: serialized, the second only checks",
+  "source": "02 §26 parallel promotion; release.yml concurrency group release-main",
+  "runs": [
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 12
+    },
+    {
+      "status": 0,
+      "message": "Already published v4\\.0\\.0; every tag and file checked, nothing written",
+      "writes": 0
+    }
+  ]
+}

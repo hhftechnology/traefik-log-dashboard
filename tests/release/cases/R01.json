@@ -1,0 +1,19 @@
+{
+  "id": "R01",
+  "title": "Unrelated commits on main: no-op",
+  "source": "02 §26 unrelated main commits",
+  "runs": [
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 12,
+      "note": "v4.0.0 first, so main holds the release script"
+    },
+    {
+      "status": 0,
+      "message": "Not a dev merge: .* does not merge dev-dashboard into main; nothing to release",
+      "writes": 0,
+      "note": "a commit pushed to main, then a merge of another branch"
+    }
+  ]
+}
