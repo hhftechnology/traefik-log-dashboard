@@ -4,8 +4,9 @@
 // the previous user's agents, records, counts or settings.
 //
 // The theme choice and the YADS preferences stay: they are this browser's,
-// not the account's. Display preferences and log table choices stay too:
-// they are kept per user id, so the next user gets their own.
+// not the account's. Display preferences, log table choices and saved
+// filter sets stay too: they are kept per user id, so the next user gets
+// their own.
 import { agentStore } from './agent-store';
 import { logStore } from './log-store';
 import { clearAllLogCaches } from './log-persistence';
@@ -13,9 +14,10 @@ import { locationCache } from './location-cache';
 import { THEME_STORAGE_KEY } from './theme-store';
 import { PREFERENCES_STORAGE_KEY } from './preferences-store';
 import { TABLE_PREFS_STORAGE_KEY } from './table-prefs-store';
+import { SAVED_FILTERS_STORAGE_KEY } from './saved-filter-store';
 
 /** Browser storage keys kept on sign-out: the browser's own, and choices kept per user id. */
-const KEEP_KEYS = new Set([THEME_STORAGE_KEY, PREFERENCES_STORAGE_KEY, TABLE_PREFS_STORAGE_KEY]);
+const KEEP_KEYS = new Set([THEME_STORAGE_KEY, PREFERENCES_STORAGE_KEY, TABLE_PREFS_STORAGE_KEY, SAVED_FILTERS_STORAGE_KEY]);
 
 function isAppKey(key: string): boolean {
   return key.startsWith('tld') || key.startsWith('traefik-');
