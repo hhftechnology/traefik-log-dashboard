@@ -283,6 +283,7 @@ func agentServer(t *testing.T, liveStatus, statusStatus int, token string) (*htt
 			w.WriteHeader(liveStatus)
 		case agentStatusPath:
 			if token != "" && r.Header.Get("X-Agent-Token") == token && r.Header.Get("Authorization") == "" {
+				_, _ = io.WriteString(w, `{"status":"ok"}`)
 				return
 			}
 			w.WriteHeader(statusStatus)
@@ -341,6 +342,57 @@ func TestHTTPProber(t *testing.T) {
 	res = p.Probe(ctx, Target{ID: "a", URL: "http://" + addr})
 	if res.Code != CodeUnreachable || !strings.Contains(res.Message, "refused") {
 		t.Errorf("nothing listening: %+v", res)
+	}
+}
+
+// TestHTTPProberStatusFailure: an agent that answers its liveness route but
+// not its authenticated status route is not online.
+func TestHTTPProberStatusFailure(t *testing.T) {
+	const token = "tok-secret"
+	reply := func(code int, body string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(code)
+			_, _ = io.WriteString(w, body)
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		status http.HandlerFunc
+		want   string
+		code   string
+	}{
+		{"ok", reply(200, `{"status":"ok"}`), StatusOnline, ""},
+		{"long body", reply(200, `{"status":"ok","sources":["`+strings.Repeat("x", 128<<10)+`"]}`), StatusOnline, ""},
+		{"no status route", reply(404, ""), StatusOnline, ""},
+		{"rate limited", reply(429, ""), StatusOnline, ""},
+		{"unauthorized", reply(401, ""), StatusUnauthorized, CodeUnauthorized},
+		{"forbidden", reply(403, ""), StatusUnauthorized, CodeUnauthorized},
+		{"internal error", reply(500, "tok-secret"), StatusOffline, CodeUnreachable},
+		{"unavailable", reply(503, ""), StatusOffline, CodeUnreachable},
+		{"redirect", reply(302, ""), StatusOffline, CodeUnreachable},
+		{"empty body", reply(200, ""), StatusOffline, CodeUnreachable},
+		{"not JSON", reply(200, "<html>sign in</html>"), StatusOffline, CodeUnreachable},
+		{"JSON null", reply(200, `null`), StatusOffline, CodeUnreachable},
+		{"connection closed", func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }, StatusOffline, CodeUnreachable},
+		{"no answer", func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, StatusOffline, CodeTimeout},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mux := http.NewServeMux()
+			mux.HandleFunc(agentLivePath, func(http.ResponseWriter, *http.Request) {})
+			mux.HandleFunc(agentStatusPath, tc.status)
+			srv := httptest.NewServer(mux)
+			t.Cleanup(srv.Close)
+			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			defer cancel()
+			res := NewHTTPProber(5*time.Second).Probe(ctx, Target{ID: "a", URL: srv.URL, Token: token})
+			if res.Status != tc.want || res.Code != tc.code || !res.LatencyOK {
+				t.Fatalf("%+v, want %s %q with a latency", res, tc.want, tc.code)
+			}
+			if (res.Message == "") != (tc.code == "") || strings.Contains(res.Message, token) {
+				t.Fatalf("message %q", res.Message)
+			}
+		})
 	}
 }
 
@@ -472,7 +524,6 @@ func TestHTTPProberReadsVersion(t *testing.T) {
 		{`{"version":"` + strings.Repeat("9", 65) + `","apiVersion":"` + strings.Repeat("1", 33) + `"}`, "", ""},
 		{`{"version":"v4 0","apiVersion":"1.0.0"}`, "", "1.0.0"},
 		{`{"version":"v4.0.0","apiVersion":"1.0\n"}`, "v4.0.0", ""},
-		{`not json`, "", ""},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == agentStatusPath {

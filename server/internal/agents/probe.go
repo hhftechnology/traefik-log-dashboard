@@ -80,26 +80,43 @@ func (p *HTTPProber) Probe(ctx context.Context, t Target) Result {
 		return r
 	}
 
-	ok := Result{Status: StatusOnline, Latency: latency, LatencyOK: true}
-	code, body, err := p.get(ctx, base, agentStatusPath, t.Token)
-	switch {
-	case err != nil:
-		// The agent answered its liveness check; a failure here is
-		// reported only once the liveness route fails too.
-		return ok
-	case code == http.StatusUnauthorized || code == http.StatusForbidden:
-		r := failed(StatusUnauthorized, CodeUnauthorized, fmt.Sprintf("the agent at %s refused the dashboard's token", host))
-		r.Latency, r.LatencyOK = latency, true
-		return r
-	case code == http.StatusOK:
-		ok.Version, ok.APIVersion = reportedVersion(body)
-	}
-	return ok
+	// The liveness route needs no token and says only that the process
+	// serves. Whether the dashboard can use the agent is what the
+	// authenticated status route answers.
+	r := p.probeStatus(ctx, base, host, t.Token)
+	r.Latency, r.LatencyOK = latency, true
+	return r
 }
 
-// maxStatusBody bounds how much of the status answer is read for the
-// version; the rest is drained and dropped.
-const maxStatusBody = 64 << 10
+// probeStatus checks the authenticated status route of an agent that
+// answered its liveness check.
+func (p *HTTPProber) probeStatus(ctx context.Context, base *url.URL, host, token string) Result {
+	code, body, err := p.get(ctx, base, agentStatusPath, token)
+	if err != nil {
+		return classify(ctx, err, host)
+	}
+	switch code {
+	case http.StatusOK:
+		st, err := readStatus(body)
+		if err != nil {
+			return failed(StatusOffline, CodeUnreachable, fmt.Sprintf("the agent at %s sent a status answer the dashboard can't read", host))
+		}
+		return Result{Status: StatusOnline,
+			Version: printable(st.Version, maxVersionLen), APIVersion: printable(st.APIVersion, maxAPIVersionLen)}
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return failed(StatusUnauthorized, CodeUnauthorized, fmt.Sprintf("the agent at %s refused the dashboard's token", host))
+	case http.StatusNotFound, http.StatusMethodNotAllowed, http.StatusTooManyRequests:
+		// An agent without the route, or one whose rate limiter is busy
+		// with the dashboard's own reads: it works, and the token is not
+		// confirmed by this check.
+		return Result{Status: StatusOnline}
+	default:
+		return failed(StatusOffline, CodeUnreachable, fmt.Sprintf("the agent at %s is running but answered %d to its status check", host, code))
+	}
+}
+
+// maxStatusBody bounds how much of the status answer is read.
+const maxStatusBody = 1 << 20
 
 // maxVersionLen and maxAPIVersionLen are the contract's maxLength for an
 // agent's version and API version.
@@ -108,18 +125,24 @@ const (
 	maxAPIVersionLen = 32
 )
 
-// reportedVersion is the version and API version an agent's status answer
-// reports (T23.1, T23.2). Each is "" when the agent reports none or one
-// that is not a short printable word.
-func reportedVersion(body []byte) (version, apiVersion string) {
-	var st struct {
-		Version    string `json:"version"`
-		APIVersion string `json:"apiVersion"`
+// agentStatus is what the checker reads from an agent's status answer.
+// Version and APIVersion (T23.1, T23.2) are dropped when they are not short
+// printable words.
+type agentStatus struct {
+	Version    string `json:"version"`
+	APIVersion string `json:"apiVersion"`
+}
+
+// readStatus parses a status answer, which must be a JSON object.
+func readStatus(body []byte) (agentStatus, error) {
+	var st *agentStatus
+	if err := json.Unmarshal(body, &st); err != nil {
+		return agentStatus{}, err
 	}
-	if json.Unmarshal(body, &st) != nil {
-		return "", ""
+	if st == nil {
+		return agentStatus{}, errors.New("empty status")
 	}
-	return printable(st.Version, maxVersionLen), printable(st.APIVersion, maxAPIVersionLen)
+	return *st, nil
 }
 
 // printable returns s when it is at most limit bytes of printable ASCII
@@ -157,9 +180,12 @@ func (p *HTTPProber) get(ctx context.Context, base *url.URL, path, token string)
 	if err != nil {
 		return 0, nil, err
 	}
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxStatusBody))
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxStatusBody))
+	if err != nil {
+		return 0, nil, err
+	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
-	_ = resp.Body.Close()
 	return resp.StatusCode, body, nil
 }
 

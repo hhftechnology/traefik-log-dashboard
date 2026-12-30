@@ -25,7 +25,10 @@ way) for an agent that answers, and with the wait doubling up to 5 minutes
 for one that does not. A registry change is checked at once. Each check
 calls the agent's `GET /api/v1/health/live`, which needs no token and is
 outside the agent's rate limiter, then confirms the token on the agent's
-authenticated status route once the agent has one. The result is stored as
+authenticated status route once the agent has one. An agent whose status
+route fails, times out or sends something other than a JSON object is
+`offline` even though its liveness route answers; a `429` there is not a
+failure. The result is stored as
 the agent's status (`online`, `offline`, `unauthorized`) and last-seen time.
 
 A failed check names its reason as an error code: `agent_unresolvable` (the

@@ -224,6 +224,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **An agent that answers only its liveness route no longer shows as online**: The dashboard's health check now also needs a usable answer from the agent's authenticated status route. When that route answers with an error such as `503`, times out, drops the connection or sends something other than a JSON object, the agent shows as offline with the reason; before, it showed as online with no error. Agents too old to have the route, and an agent whose rate limiter answers `429`, still show as online.
+
 - **Threshold alerts almost never fired**: The server evaluated each closed window once, about ten seconds after it closed, but the coverage that marks a minute complete arrives with the next ingest commit or the 30-second heartbeat, often a few seconds later. So most windows read as unknown (`incomplete_window`) and were never looked at again, and the rehearsal's threshold rule never fired even with steady traffic. A threshold window that is still incomplete is now measured again on later ticks, within the five-minute grace, so a real breach fires once its minute is covered. It still fires only once, and a window that is never covered stays unknown.
 
 - **Readiness said only "store: unavailable" for a full disk or a damaged database**: The dashboard's readiness report now names the cause, without a path: "the disk or volume holding the database is full", "the database file is damaged; restore it from a backup" or "the database can't be written". Each still counts as the store being unavailable, and nothing is replaced or started afresh. This covers SQLite (full, corrupt, not a database, read-only) and PostgreSQL (`disk_full`, `read_only_sql_transaction`).
