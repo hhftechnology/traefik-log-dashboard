@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/agentclient"
@@ -32,10 +33,17 @@ const InstallID = "0123456789abcdef0123456789abcdef"
 // real time. The pipeline, the sink, the heartbeat and queries all read
 // it, so a gap reported with unknown times is filed at the virtual time
 // it was read, as it is in a live system.
+//
+// A clock from NewHeldClock stands at Base until Release, so a test can
+// open its store and start ingestion, however slow the machine, before
+// any virtual time passes.
 type Clock struct {
 	Base  time.Time
 	Real0 time.Time
 	Speed float64
+
+	held     bool
+	released atomic.Int64 // Unix nanoseconds of Release; 0 while held
 }
 
 // NewClock starts a clock at base now.
@@ -43,9 +51,27 @@ func NewClock(base time.Time, speed float64) *Clock {
 	return &Clock{Base: base.UTC(), Real0: time.Now(), Speed: speed}
 }
 
+// NewHeldClock returns a clock that stands at base until Release.
+func NewHeldClock(base time.Time, speed float64) *Clock {
+	return &Clock{Base: base.UTC(), Speed: speed, held: true}
+}
+
+// Release starts a held clock from Base now. Later calls do nothing.
+func (c *Clock) Release() {
+	c.released.CompareAndSwap(0, time.Now().UnixNano())
+}
+
 // Now is the virtual time.
 func (c *Clock) Now() time.Time {
-	return c.Base.Add(time.Duration(float64(time.Since(c.Real0)) * c.Speed)).UTC()
+	real0 := c.Real0
+	if c.held {
+		ns := c.released.Load()
+		if ns == 0 {
+			return c.Base
+		}
+		real0 = time.Unix(0, ns)
+	}
+	return c.Base.Add(time.Duration(float64(time.Since(real0)) * c.Speed)).UTC()
 }
 
 // Real is how long d of virtual time takes in real time.
@@ -124,7 +150,14 @@ func Start(o Options) (*Server, error) {
 	s.hubs = stream.NewHubs(stream.HubOptions{Done: s.done, MinBackoff: 20 * time.Millisecond, MaxBackoff: 200 * time.Millisecond,
 		ReplayEvents: stream.DefaultReplayEvents * scale, ReplayBytes: stream.DefaultReplayBytes * scale,
 		BufferEvents: stream.DefaultBufferEvents * scale, BufferBytes: stream.DefaultBufferBytes * scale})
-	sinks := []ingest.Sink{&sink.Sink{Store: o.Store.Summaries(), Now: o.Clock.Now}}
+	// Coverage is written on the scaled clock, but store transactions take
+	// real time: one slow commit on a loaded machine can last longer than
+	// CoverageJoin of virtual time (4.5 s at x20) and split coverage
+	// in two, which a live server only sees after 90 s. The join is scaled
+	// with the clock so the test tolerates the same real stall a live
+	// server does.
+	sums := scaledJoin{Summaries: o.Store.Summaries(), speed: o.Clock.Speed}
+	sinks := []ingest.Sink{&sink.Sink{Store: sums, Now: o.Clock.Now}}
 	if o.Archive {
 		svc, err := OpenArchive(context.Background(), o.Store, o.Clock.Now)
 		if err != nil {
@@ -161,7 +194,7 @@ func Start(o Options) (*Server, error) {
 		// The heartbeat records coverage every 5 s of virtual time, as the
 		// server does every 30 s of real time.
 		defer s.wg.Done()
-		hb := sink.Heartbeat{Store: o.Store.Summaries(), Now: o.Clock.Now,
+		hb := sink.Heartbeat{Store: sums, Now: o.Clock.Now,
 			Pipelines: func() []ingest.Stats { return []ingest.Stats{s.p.Stats()} }}
 		t := time.NewTicker(o.Clock.Real(5 * time.Second))
 		defer t.Stop()
@@ -175,6 +208,24 @@ func Start(o Options) (*Server, error) {
 		}
 	}()
 	return s, nil
+}
+
+// scaledJoin records coverage with the join scaled by the clock's speed.
+type scaledJoin struct {
+	store.Summaries
+	speed float64
+}
+
+func (s scaledJoin) join(d time.Duration) time.Duration {
+	return time.Duration(float64(d) * max(s.speed, 1))
+}
+
+func (s scaledJoin) CoverTx(ctx context.Context, tx store.Tx, agentID string, at time.Time, join time.Duration) error {
+	return s.Summaries.CoverTx(ctx, tx, agentID, at, s.join(join))
+}
+
+func (s scaledJoin) Cover(ctx context.Context, agentID string, at time.Time, join time.Duration) error {
+	return s.Summaries.Cover(ctx, agentID, at, s.join(join))
 }
 
 // Stats are the pipeline's counters.

@@ -1,756 +1,375 @@
-'use client';
-
-import { useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
+// Add or edit an alert rule. Every v3 rule setting is here: the trigger
+// (threshold, interval report or daily summary), the report interval or
+// daily time, the window, any-or-all matching, and each parameter with its
+// threshold or list length. The server evaluates the rule; the preview says
+// when it will, and which window the next evaluation measures.
+//
+// The agent list holds only the agents the user may see. Watching every
+// agent needs access to every agent, as the server requires. Checks match
+// the server's, and a refusal it sends is shown on the field it names.
+import { useState, type FormEvent } from 'react';
+import { CalendarClock } from 'lucide-react';
+import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
-import { Badge } from '@/yads/components/Badge';
-import { variantHue } from '@/utils/status-badge';
-import { X, ChevronDown, ChevronRight } from 'lucide-react';
+import { Checkbox } from '@/yads/components/Checkbox';
+import { Dialog } from '@/yads/components/Dialog';
+import { Field } from '@/yads/components/Field';
+import { Input } from '@/yads/components/Input';
+import { ApiError, errorText } from '@/api/client';
+import { SelectField } from '@/components/alerts/SelectField';
 import {
-  AlertRule,
-  AlertTriggerType,
-  AlertInterval,
-  AlertParameter,
-  AlertParameterConfig,
-  Webhook,
-} from '@/utils/types/alerting';
-import { Agent } from '@/utils/types/agent';
+  DESTINATION_TYPE_LABELS,
+  INTERVALS,
+  PARAMETERS,
+  TRIGGER_LABELS,
+  describeSchedule,
+  emptyRuleForm,
+  fieldForServerError,
+  formToPayload,
+  paramKey,
+  ruleToForm,
+  validateRuleForm,
+  type ParameterField,
+  type ParameterInfo,
+  type RuleFormValues,
+} from '@/utils/alert-rules';
+import type { AlertInterval, AlertRule, AlertRuleCreate, AlertTriggerType, Destination } from '@/utils/types/alerting';
 
-interface AlertRuleFormModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSave: (alert: Partial<AlertRule>) => Promise<void>;
-  alert?: AlertRule | null;
-  webhooks: Webhook[];
-  agents: Agent[];
+export interface RuleAgentOption {
+  id: string;
+  name: string;
 }
 
-const PARAMETER_OPTIONS: Array<{
-  parameter: AlertParameter;
-  label: string;
-  description: string;
-  hasLimit: boolean;
-  hasThreshold: boolean;
-}> = [
-  {
-    parameter: 'request_count',
-    label: 'Total Requests',
-    description: 'Total number of requests',
-    hasLimit: false,
-    hasThreshold: true,
-  },
-  {
-    parameter: 'request_rate',
-    label: 'Request Rate',
-    description: 'Requests per second over the snapshot window',
-    hasLimit: false,
-    hasThreshold: true,
-  },
-  {
-    parameter: 'error_rate',
-    label: 'Error Rate',
-    description: 'Percentage of failed requests',
-    hasLimit: false,
-    hasThreshold: true,
-  },
-  {
-    parameter: 'parser_unknown_ratio',
-    label: 'Parser Unknown Ratio',
-    description: 'Percentage of lines classified as unknown by parser',
-    hasLimit: false,
-    hasThreshold: true,
-  },
-  {
-    parameter: 'parser_error_ratio',
-    label: 'Parser Error Ratio',
-    description: 'Percentage of parser errors over parsed lines',
-    hasLimit: false,
-    hasThreshold: true,
-  },
-  {
-    parameter: 'response_time',
-    label: 'Response Time',
-    description: 'Average, P95, P99 response times',
-    hasLimit: false,
-    hasThreshold: true,
-  },
-  {
-    parameter: 'top_ips',
-    label: 'Top IPs',
-    description: 'Top IP addresses by request count',
-    hasLimit: true,
-    hasThreshold: false,
-  },
-  {
-    parameter: 'top_client_ips',
-    label: 'Top Client IPs',
-    description: 'Top client IP addresses',
-    hasLimit: true,
-    hasThreshold: false,
-  },
-  {
-    parameter: 'top_locations',
-    label: 'Top Locations',
-    description: 'Top geographic locations',
-    hasLimit: true,
-    hasThreshold: false,
-  },
-  {
-    parameter: 'top_routes',
-    label: 'Top Routes',
-    description: 'Most accessed routes',
-    hasLimit: true,
-    hasThreshold: false,
-  },
-  {
-    parameter: 'top_status_codes',
-    label: 'Top Status Codes',
-    description: 'HTTP status code distribution',
-    hasLimit: true,
-    hasThreshold: false,
-  },
-  {
-    parameter: 'top_user_agents',
-    label: 'Top User Agents',
-    description: 'Browser/client statistics',
-    hasLimit: true,
-    hasThreshold: false,
-  },
-  {
-    parameter: 'top_routers',
-    label: 'Top Routers',
-    description: 'Traefik router metrics',
-    hasLimit: true,
-    hasThreshold: false,
-  },
-  {
-    parameter: 'top_services',
-    label: 'Top Services',
-    description: 'Backend service metrics',
-    hasLimit: true,
-    hasThreshold: false,
-  },
-  {
-    parameter: 'top_hosts',
-    label: 'Top Hosts',
-    description: 'Request host distribution',
-    hasLimit: true,
-    hasThreshold: false,
-  },
-  {
-    parameter: 'top_request_addresses',
-    label: 'Top Request Addresses',
-    description: 'Request address metrics',
-    hasLimit: true,
-    hasThreshold: false,
-  },
-];
+export interface AlertRuleFormModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The rule to edit; null adds one. */
+  rule: AlertRule | null;
+  /** The agents the user may see. */
+  agents: readonly RuleAgentOption[];
+  /** Whether the user may watch every agent (access to every agent). */
+  canWatchEveryAgent: boolean;
+  /** The destinations; null when the user may not list them. */
+  destinations: readonly Destination[] | null;
+  onSubmit: (body: AlertRuleCreate) => Promise<void>;
+  /** The clock for the preview; tests pass a fixed one. */
+  now?: () => number;
+}
 
-const INTERVAL_OPTIONS: Array<{ value: AlertInterval; label: string }> = [
-  { value: '5m', label: '5 minutes' },
-  { value: '15m', label: '15 minutes' },
-  { value: '30m', label: '30 minutes' },
-  { value: '1h', label: '1 hour' },
-  { value: '6h', label: '6 hours' },
-  { value: '12h', label: '12 hours' },
-  { value: '24h', label: '24 hours (daily)' },
-];
+const EVERY = '__every__';
 
-export default function AlertRuleFormModal({
-  isOpen,
-  onClose,
-  onSave,
-  alert,
-  webhooks,
+function ParameterRow({
+  info,
+  field,
+  onChange,
+  thresholdError,
+  limitError,
+}: {
+  info: ParameterInfo;
+  field: ParameterField;
+  onChange: (next: ParameterField) => void;
+  thresholdError?: string;
+  limitError?: string;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-start sm:justify-between">
+      <Checkbox
+        className="sm:max-w-sm"
+        name={`param-${info.parameter}`}
+        label={info.label}
+        description={info.unavailable ? `${info.description} ${info.unavailable}` : info.description}
+        checked={field.included}
+        onCheckedChange={(checked: boolean) => onChange({ ...field, included: checked })}
+      />
+      {info.kind === 'threshold' ? (
+        <Field
+          className="sm:w-48"
+          label={`${info.label} threshold`}
+          description={info.unit ? `Alert above this, in ${info.unit}. Empty for none.` : 'Empty for none.'}
+          error={thresholdError}
+        >
+          <Input
+            name={`threshold-${info.parameter}`}
+            inputMode="decimal"
+            value={field.threshold}
+            invalid={Boolean(thresholdError)}
+            onChange={(e) => onChange({ ...field, threshold: e.target.value })}
+          />
+        </Field>
+      ) : (
+        <Field className="sm:w-48" label={`${info.label} entries`} description="1 to 50; empty shows 5." error={limitError}>
+          <Input
+            name={`limit-${info.parameter}`}
+            inputMode="numeric"
+            value={field.limit}
+            invalid={Boolean(limitError)}
+            onChange={(e) => onChange({ ...field, limit: e.target.value })}
+          />
+        </Field>
+      )}
+    </div>
+  );
+}
+
+function RuleForm({
+  rule,
   agents,
-}: AlertRuleFormModalProps) {
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    enabled: true,
-    agent_id: undefined as string | undefined,
-    webhook_ids: [] as string[],
-    trigger_type: 'interval' as AlertTriggerType,
-    interval: '1h' as AlertInterval,
-    schedule_time_utc: '09:00',
-    snapshot_window_minutes: 5,
-    condition_operator: 'any' as 'any' | 'all',
-    parameters: [] as AlertParameterConfig[],
-  });
+  canWatchEveryAgent,
+  destinations,
+  onSubmit,
+  now,
+  onDone,
+}: Omit<AlertRuleFormModalProps, 'open' | 'onOpenChange'> & { onDone: () => void }) {
+  const [values, setValues] = useState<RuleFormValues>(() => (rule ? ruleToForm(rule) : emptyRuleForm()));
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
+  const [clock] = useState(() => (now ?? Date.now)());
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
-  const [expandedSection, setExpandedSection] = useState<'basic' | 'webhooks' | 'parameters'>('basic');
-
-  // Initialize default parameters
-  const initializeParameters = (): AlertParameterConfig[] => {
-    return PARAMETER_OPTIONS.map(option => ({
-      parameter: option.parameter,
-      enabled: false,
-      limit: option.hasLimit ? 5 : undefined,
-      threshold: option.hasThreshold ? undefined : undefined,
-    }));
+  const set = (patch: Partial<RuleFormValues>) => {
+    setValues((v) => ({ ...v, ...patch }));
+    setServerErrors({});
   };
+  const setParameter = (info: ParameterInfo, field: ParameterField) =>
+    set({ parameters: { ...values.parameters, [info.parameter]: field } });
 
-  // Reset form when modal opens or alert changes
-  // eslint-disable-next-line no-restricted-syntax -- form reset on prop change
-  useEffect(() => {
-    if (isOpen) {
-      if (alert) {
-        setFormData({
-          name: alert.name,
-          description: alert.description || '',
-          enabled: alert.enabled,
-          agent_id: alert.agent_id,
-          webhook_ids: alert.webhook_ids,
-          trigger_type: alert.trigger_type,
-          interval: alert.interval || '1h',
-          schedule_time_utc: alert.schedule_time_utc || '09:00',
-          snapshot_window_minutes: alert.snapshot_window_minutes || (alert.trigger_type === 'daily_summary' ? 1440 : 5),
-          condition_operator: alert.condition_operator || 'any',
-          parameters: alert.parameters,
-        });
-      } else {
-        setFormData({
-          name: '',
-          description: '',
-          enabled: true,
-          agent_id: undefined,
-          webhook_ids: [],
-          trigger_type: 'interval',
-          interval: '1h',
-          schedule_time_utc: '09:00',
-          snapshot_window_minutes: 5,
-          condition_operator: 'any',
-          parameters: initializeParameters(),
-        });
-      }
-      setErrors({});
-      setExpandedSection('basic');
-    }
-  }, [isOpen, alert?.id]);
+  const localErrors = touched ? validateRuleForm(values) : {};
+  const errorFor = (key: string): string | undefined => localErrors[key] ?? serverErrors[key];
+  const preview = describeSchedule(values, clock);
 
-  const validateForm = (): boolean => {
-    const newErrors: Record<string, string> = {};
+  const agentOptions = [
+    {
+      value: EVERY,
+      label: canWatchEveryAgent ? 'Every agent' : 'Every agent (needs access to every agent)',
+      disabled: !canWatchEveryAgent && values.agentId !== null,
+    },
+    ...agents.map((a) => ({ value: a.id, label: a.name })),
+  ];
+  if (values.agentId && !agents.some((a) => a.id === values.agentId)) {
+    agentOptions.push({ value: values.agentId, label: `Agent ${values.agentId}`, disabled: false });
+  }
 
-    if (!formData.name.trim()) {
-      newErrors.name = 'Name is required';
-    }
+  const known = new Set((destinations ?? []).map((d) => d.id));
+  const missing = values.destinationIds.filter((id) => !known.has(id));
 
-    if (formData.webhook_ids.length === 0) {
-      newErrors.webhooks = 'At least one webhook must be selected';
-    }
-
-    if (formData.trigger_type === 'interval' && !formData.interval) {
-      newErrors.interval = 'Interval is required for interval-based alerts';
-    }
-
-    if (formData.trigger_type === 'daily_summary' && !formData.schedule_time_utc) {
-      newErrors.schedule_time_utc = 'Daily summary time is required';
-    }
-
-    const enabledParams = formData.parameters.filter(p => p.enabled);
-    if (enabledParams.length === 0) {
-      newErrors.parameters = 'At least one parameter must be enabled';
-    }
-
-    if (
-      formData.trigger_type === 'threshold' &&
-      !enabledParams.some((param) => typeof param.threshold === 'number')
-    ) {
-      newErrors.parameters = 'Threshold alerts require at least one threshold value';
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!validateForm()) {
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await onSave(formData);
-      onClose();
-    } catch (error) {
-      console.error('Failed to save alert rule:', error);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleInputChange = (field: string, value: unknown) => {
-    setFormData(prev => {
-      if (field === 'trigger_type') {
-        const nextTrigger = value as AlertTriggerType;
-        if (nextTrigger === 'daily_summary' && prev.snapshot_window_minutes < 60) {
-          return {
-            ...prev,
-            trigger_type: nextTrigger,
-            snapshot_window_minutes: 1440,
-          };
-        }
-      }
-
-      return { ...prev, [field]: value };
+  const toggleDestination = (id: string, on: boolean) =>
+    set({
+      destinationIds: on ? [...values.destinationIds.filter((d) => d !== id), id] : values.destinationIds.filter((d) => d !== id),
     });
-    if (errors[field]) {
-      setErrors(prev => {
-        const newErrors = { ...prev };
-        delete newErrors[field];
-        return newErrors;
-      });
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setTouched(true);
+    if (Object.keys(validateRuleForm(values)).length > 0) return;
+    const body = formToPayload(values);
+    setBusy(true);
+    setFormError(null);
+    setServerErrors({});
+    try {
+      await onSubmit(body);
+      onDone();
+    } catch (error) {
+      const field = error instanceof ApiError ? fieldForServerError(error.field, body) : null;
+      if (field) setServerErrors({ [field]: errorText(error) });
+      else if (error instanceof ApiError && error.status === 403) {
+        setFormError(
+          values.agentId === null
+            ? 'You don’t have permission to save this rule. A rule over every agent needs access to every agent.'
+            : 'You don’t have permission to save this rule for this agent.',
+        );
+      } else setFormError(errorText(error, 'The rule could not be saved. Try again.'));
+    } finally {
+      setBusy(false);
     }
   };
 
-  const toggleWebhook = (webhookId: string) => {
-    setFormData(prev => ({
-      ...prev,
-      webhook_ids: prev.webhook_ids.includes(webhookId)
-        ? prev.webhook_ids.filter(id => id !== webhookId)
-        : [...prev.webhook_ids, webhookId],
-    }));
-    if (errors.webhooks) {
-      setErrors(prev => {
-        const newErrors = { ...prev };
-        delete newErrors.webhooks;
-        return newErrors;
-      });
-    }
-  };
-
-  const updateParameter = (parameter: AlertParameter, updates: Partial<AlertParameterConfig>) => {
-    setFormData(prev => ({
-      ...prev,
-      parameters: prev.parameters.map(p =>
-        p.parameter === parameter ? { ...p, ...updates } : p
-      ),
-    }));
-    if (errors.parameters) {
-      setErrors(prev => {
-        const newErrors = { ...prev };
-        delete newErrors.parameters;
-        return newErrors;
-      });
-    }
-  };
-
-  const toggleSection = (section: typeof expandedSection) => {
-    setExpandedSection(expandedSection === section ? 'basic' : section);
-  };
-
-  if (!isOpen) return null;
-
-  const enabledWebhooks = webhooks.filter(w => w.enabled);
-  const enabledParamsCount = formData.parameters.filter(p => p.enabled).length;
+  const thresholds = PARAMETERS.filter((p) => p.kind === 'threshold');
+  const lists = PARAMETERS.filter((p) => p.kind === 'list');
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-card rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto border-2 border-border">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-border sticky top-0 bg-card z-10">
-          <h2 className="text-2xl font-bold text-foreground">
-            {alert ? 'Edit Alert Rule' : 'Create Alert Rule'}
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-muted-foreground hover:text-primary transition-colors"
-          >
-            <X className="w-6 h-6" />
-          </button>
+    <form className="flex flex-col gap-4" onSubmit={submit} noValidate aria-label={rule ? `Edit ${rule.name}` : 'Add an alert rule'}>
+      {formError && <Banner type="danger" title={formError} />}
+      <Field label="Name" error={errorFor('name')}>
+        <Input
+          name="ruleName"
+          maxLength={256}
+          value={values.name}
+          invalid={Boolean(errorFor('name'))}
+          onChange={(e) => set({ name: e.target.value })}
+        />
+      </Field>
+      <Field label="Description" description="Optional." error={errorFor('description')}>
+        <Input name="ruleDescription" maxLength={2048} value={values.description} onChange={(e) => set({ description: e.target.value })} />
+      </Field>
+      <Checkbox
+        name="ruleEnabled"
+        label="Enabled"
+        description="The server evaluates enabled rules only."
+        checked={values.enabled}
+        onCheckedChange={(checked: boolean) => set({ enabled: checked })}
+      />
+
+      <SelectField
+        label="Agent"
+        name="ruleAgent"
+        value={values.agentId ?? EVERY}
+        options={agentOptions}
+        error={errorFor('agentId')}
+        description="Only agents you can see are listed."
+        onChange={(value) => set({ agentId: value === EVERY ? null : value })}
+      />
+
+      <fieldset className="flex flex-col gap-2" aria-describedby={errorFor('destinationIds') ? 'rule-destinations-error' : undefined}>
+        <legend className="mb-1 text-base font-semibold text-content-emphasized">Destinations</legend>
+        {destinations === null ? (
+          <p className="text-sm text-content-subtle">
+            You can’t see notification destinations, so the rule keeps the {values.destinationIds.length} it has.
+          </p>
+        ) : destinations.length === 0 && missing.length === 0 ? (
+          <p className="text-sm text-content-subtle">No destinations yet. An administrator adds them on the Destinations tab.</p>
+        ) : (
+          <>
+            {destinations.map((d) => (
+              <Checkbox
+                key={d.id}
+                name={`destination-${d.id}`}
+                label={d.name}
+                description={`${DESTINATION_TYPE_LABELS[d.type] ?? d.type}${d.enabled ? '' : ' · disabled, gets nothing'}`}
+                checked={values.destinationIds.includes(d.id)}
+                onCheckedChange={(checked: boolean) => toggleDestination(d.id, checked)}
+              />
+            ))}
+            {missing.map((id) => (
+              <Checkbox
+                key={id}
+                name={`destination-${id}`}
+                label={`Unknown destination ${id}`}
+                description="Not in the list; untick it to remove it."
+                checked
+                onCheckedChange={(checked: boolean) => toggleDestination(id, checked)}
+              />
+            ))}
+          </>
+        )}
+        {errorFor('destinationIds') && (
+          <p id="rule-destinations-error" className="text-sm text-content-danger">
+            {errorFor('destinationIds')}
+          </p>
+        )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1 text-base font-semibold text-content-emphasized">When it runs</legend>
+        <div role="radiogroup" aria-label="Trigger" className="flex flex-wrap gap-4">
+          {(Object.keys(TRIGGER_LABELS) as AlertTriggerType[]).map((t) => (
+            <label key={t} className="flex items-center gap-2 text-sm text-content-primary">
+              <input type="radio" name="triggerType" value={t} checked={values.triggerType === t} onChange={() => set({ triggerType: t })} />
+              {TRIGGER_LABELS[t]}
+            </label>
+          ))}
         </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {/* Basic Information */}
-          <div className="border-2 border-border rounded-lg">
-            <button
-              type="button"
-              onClick={() => toggleSection('basic')}
-              className="w-full flex items-center justify-between p-4 hover:bg-accent"
-            >
-              <h3 className="text-lg font-semibold">Basic Information</h3>
-              {expandedSection === 'basic' ? (
-                <ChevronDown className="w-5 h-5" />
-              ) : (
-                <ChevronRight className="w-5 h-5" />
-              )}
-            </button>
-
-            {expandedSection === 'basic' && (
-              <div className="p-4 border-t border-border space-y-4">
-                {/* Name */}
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">
-                    Name <span className="text-destructive">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.name}
-                    onChange={e => handleInputChange('name', e.target.value)}
-                    placeholder="e.g., Hourly Traffic Summary"
-                    className={`w-full px-3 py-2 border-2 rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-card text-foreground ${
-                      errors.name ? 'border-destructive' : 'border-border'
-                    }`}
-                  />
-                  {errors.name && (
-                    <p className="mt-1 text-sm text-destructive">{errors.name}</p>
-                  )}
-                </div>
-
-                {/* Description */}
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">
-                    Description <span className="text-muted-foreground">(optional)</span>
-                  </label>
-                  <textarea
-                    value={formData.description}
-                    onChange={e => handleInputChange('description', e.target.value)}
-                    placeholder="e.g., Send traffic metrics every hour"
-                    rows={2}
-                    className="w-full px-3 py-2 border-2 border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-card text-foreground"
-                  />
-                </div>
-
-                {/* Trigger Type */}
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">
-                    Trigger Type <span className="text-destructive">*</span>
-                  </label>
-                  <div className="flex gap-4">
-                    <label className="flex items-center cursor-pointer">
-                      <input
-                        type="radio"
-                        value="interval"
-                        checked={formData.trigger_type === 'interval'}
-                        onChange={e => handleInputChange('trigger_type', e.target.value as AlertTriggerType)}
-                        className="mr-2"
-                      />
-                      <Badge color="blue">Interval</Badge>
-                      <span className="ml-2 text-sm text-muted-foreground">Fixed schedule</span>
-                    </label>
-                    <label className="flex items-center cursor-pointer">
-                      <input
-                        type="radio"
-                        value="threshold"
-                        checked={formData.trigger_type === 'threshold'}
-                        onChange={e => handleInputChange('trigger_type', e.target.value as AlertTriggerType)}
-                        className="mr-2"
-                      />
-                      <Badge color="neutral">Threshold</Badge>
-                      <span className="ml-2 text-sm text-muted-foreground">When metric exceeds value</span>
-                    </label>
-                    <label className="flex items-center cursor-pointer">
-                      <input
-                        type="radio"
-                        value="daily_summary"
-                        checked={formData.trigger_type === 'daily_summary'}
-                        onChange={e => handleInputChange('trigger_type', e.target.value as AlertTriggerType)}
-                        className="mr-2"
-                      />
-                      <Badge color="neutral">Daily Summary</Badge>
-                      <span className="ml-2 text-sm text-muted-foreground">Once per day report</span>
-                    </label>
-                  </div>
-                </div>
-
-                {/* Interval (only for interval type) */}
-                {formData.trigger_type === 'interval' && (
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">
-                      Interval <span className="text-destructive">*</span>
-                    </label>
-                    <select
-                      value={formData.interval}
-                      onChange={e => handleInputChange('interval', e.target.value as AlertInterval)}
-                      className="w-full px-3 py-2 border-2 border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-card text-foreground"
-                    >
-                      {INTERVAL_OPTIONS.map(option => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {formData.trigger_type === 'daily_summary' && (
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">
-                      Daily Summary Time (UTC) <span className="text-destructive">*</span>
-                    </label>
-                    <input
-                      type="time"
-                      value={formData.schedule_time_utc}
-                      onChange={e => handleInputChange('schedule_time_utc', e.target.value)}
-                      className="w-full px-3 py-2 border-2 border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-card text-foreground"
-                    />
-                    {errors.schedule_time_utc && (
-                      <p className="mt-1 text-sm text-destructive">{errors.schedule_time_utc}</p>
-                    )}
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">
-                    Snapshot Window (minutes)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={1440}
-                    value={formData.snapshot_window_minutes}
-                    onChange={e => handleInputChange('snapshot_window_minutes', Math.max(1, parseInt(e.target.value, 10) || 5))}
-                    className="w-full px-3 py-2 border-2 border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-card text-foreground"
-                  />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Metrics are aggregated for this window before sending an alert.
-                  </p>
-                </div>
-
-                {formData.trigger_type === 'threshold' && (
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-2">
-                      Threshold Condition Operator
-                    </label>
-                    <div className="flex gap-4">
-                      <label className="flex items-center cursor-pointer">
-                        <input
-                          type="radio"
-                          value="any"
-                          checked={formData.condition_operator === 'any'}
-                          onChange={e => handleInputChange('condition_operator', e.target.value as 'any' | 'all')}
-                          className="mr-2"
-                        />
-                        <Badge color="blue">Any</Badge>
-                        <span className="ml-2 text-sm text-muted-foreground">Trigger when any threshold is exceeded</span>
-                      </label>
-                      <label className="flex items-center cursor-pointer">
-                        <input
-                          type="radio"
-                          value="all"
-                          checked={formData.condition_operator === 'all'}
-                          onChange={e => handleInputChange('condition_operator', e.target.value as 'any' | 'all')}
-                          className="mr-2"
-                        />
-                        <Badge color="neutral">All</Badge>
-                        <span className="ml-2 text-sm text-muted-foreground">Trigger only when all thresholds are exceeded</span>
-                      </label>
-                    </div>
-                  </div>
-                )}
-
-                {/* Agent Selection */}
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-2">
-                    Agent <span className="text-muted-foreground">(optional - all agents if not selected)</span>
-                  </label>
-                  <select
-                    value={formData.agent_id || ''}
-                    onChange={e => handleInputChange('agent_id', e.target.value || undefined)}
-                    className="w-full px-3 py-2 border-2 border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-card text-foreground"
-                  >
-                    <option value="">All agents</option>
-                    {agents.map(agent => (
-                      <option key={agent.id} value={agent.id}>
-                        {agent.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Enabled */}
-                <div className="flex items-center">
-                  <input
-                    type="checkbox"
-                    id="enabled"
-                    checked={formData.enabled}
-                    onChange={e => handleInputChange('enabled', e.target.checked)}
-                    className="mr-2 h-4 w-4 text-primary border-primary/40 rounded focus:ring-primary"
-                  />
-                  <label htmlFor="enabled" className="text-sm font-medium text-foreground">
-                    Enable alert rule immediately
-                  </label>
-                </div>
-              </div>
-            )}
+        {values.triggerType === 'interval' && (
+          <SelectField
+            label="Report every"
+            name="ruleInterval"
+            value={values.interval}
+            options={INTERVALS.map((i) => ({ value: i.value, label: i.label }))}
+            error={errorFor('interval')}
+            onChange={(value) => set({ interval: value as AlertInterval })}
+          />
+        )}
+        {values.triggerType === 'daily_summary' && (
+          <Field label="Time of day (UTC)" description="HH:mm, 24-hour, in UTC." error={errorFor('scheduleTimeUtc')}>
+            <Input
+              name="ruleScheduleTime"
+              placeholder="09:00"
+              value={values.scheduleTimeUtc}
+              invalid={Boolean(errorFor('scheduleTimeUtc'))}
+              onChange={(e) => set({ scheduleTimeUtc: e.target.value })}
+            />
+          </Field>
+        )}
+        <Field
+          label="Window (minutes)"
+          description={
+            values.triggerType === 'daily_summary'
+              ? 'What each report measures, 1 to 1,440. Under 60 measures the whole day. Empty: the whole day.'
+              : 'What each evaluation measures, 1 to 1,440. Empty: 5 minutes.'
+          }
+          error={errorFor('windowMinutes')}
+        >
+          <Input
+            name="ruleWindow"
+            inputMode="numeric"
+            value={values.windowMinutes}
+            invalid={Boolean(errorFor('windowMinutes'))}
+            onChange={(e) => set({ windowMinutes: e.target.value })}
+          />
+        </Field>
+        <div className="flex items-start gap-2 rounded-lg border border-border p-3" aria-live="polite" data-testid="rule-schedule-preview">
+          <CalendarClock className="mt-0.5 size-4 shrink-0 text-content-subtle" aria-hidden />
+          <div className="flex flex-col gap-1 text-sm">
+            <p className="text-content-primary">{preview.summary}</p>
+            {preview.next && <p className="text-content-subtle">{preview.next}</p>}
           </div>
+        </div>
+      </fieldset>
 
-          {/* Webhook Selection */}
-          <div className="border-2 border-border rounded-lg">
-            <button
-              type="button"
-              onClick={() => toggleSection('webhooks')}
-              className="w-full flex items-center justify-between p-4 hover:bg-accent"
-            >
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-semibold">Webhooks</h3>
-                <Badge color="neutral">{formData.webhook_ids.length} selected</Badge>
-              </div>
-              {expandedSection === 'webhooks' ? (
-                <ChevronDown className="w-5 h-5" />
-              ) : (
-                <ChevronRight className="w-5 h-5" />
-              )}
-            </button>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-base font-semibold text-content-emphasized">What it measures</legend>
+        {errorFor('parameters') && <p className="text-sm text-content-danger">{errorFor('parameters')}</p>}
+        <div role="radiogroup" aria-label="Thresholds to exceed" className="flex flex-wrap gap-4 text-sm text-content-primary">
+          <label className="flex items-center gap-2">
+            <input type="radio" name="ruleMatch" value="any" checked={values.match === 'any'} onChange={() => set({ match: 'any' })} />
+            Alert when any threshold is exceeded
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="ruleMatch" value="all" checked={values.match === 'all'} onChange={() => set({ match: 'all' })} />
+            Only when all are
+          </label>
+        </div>
+        <h3 className="mt-2 text-sm font-semibold text-content-emphasized">Numbers</h3>
+        {thresholds.map((info) => (
+          <ParameterRow
+            key={info.parameter}
+            info={info}
+            field={values.parameters[info.parameter]}
+            onChange={(f) => setParameter(info, f)}
+            thresholdError={errorFor(paramKey(info.parameter, 'threshold'))}
+          />
+        ))}
+        <h3 className="mt-2 text-sm font-semibold text-content-emphasized">Lists in reports</h3>
+        {lists.map((info) => (
+          <ParameterRow
+            key={info.parameter}
+            info={info}
+            field={values.parameters[info.parameter]}
+            onChange={(f) => setParameter(info, f)}
+            limitError={errorFor(paramKey(info.parameter, 'limit'))}
+          />
+        ))}
+      </fieldset>
 
-            {expandedSection === 'webhooks' && (
-              <div className="p-4 border-t border-border">
-                {enabledWebhooks.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-4 text-center">
-                    No webhooks available. Create a webhook first.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {enabledWebhooks.map(webhook => (
-                      <label
-                        key={webhook.id}
-                        className="flex items-center p-3 border-2 border-border rounded-lg cursor-pointer hover:bg-accent"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={formData.webhook_ids.includes(webhook.id)}
-                          onChange={() => toggleWebhook(webhook.id)}
-                          className="mr-3 h-4 w-4 text-primary border-primary/40 rounded focus:ring-primary"
-                        />
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium">{webhook.name}</span>
-                            <Badge color={variantHue(webhook.type === 'discord' ? 'default' : 'secondary')}>
-                              {webhook.type}
-                            </Badge>
-                          </div>
-                          {webhook.description && (
-                            <p className="text-sm text-muted-foreground mt-1">{webhook.description}</p>
-                          )}
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                )}
-                {errors.webhooks && (
-                  <p className="mt-2 text-sm text-destructive">{errors.webhooks}</p>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Parameters */}
-          <div className="border-2 border-border rounded-lg">
-            <button
-              type="button"
-              onClick={() => toggleSection('parameters')}
-              className="w-full flex items-center justify-between p-4 hover:bg-accent"
-            >
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-semibold">Alert Parameters</h3>
-                <Badge color="neutral">{enabledParamsCount} enabled</Badge>
-              </div>
-              {expandedSection === 'parameters' ? (
-                <ChevronDown className="w-5 h-5" />
-              ) : (
-                <ChevronRight className="w-5 h-5" />
-              )}
-            </button>
-
-            {expandedSection === 'parameters' && (
-              <div className="p-4 border-t border-border">
-                <p className="text-sm text-muted-foreground mb-4">
-                  Select which metrics to include in alert notifications
-                </p>
-
-                <div className="space-y-3 max-h-96 overflow-y-auto">
-                  {PARAMETER_OPTIONS.map(option => {
-                    const param = formData.parameters.find(p => p.parameter === option.parameter);
-                    if (!param) return null;
-
-                    return (
-                      <div key={option.parameter} className="border-2 border-border rounded-lg p-3">
-                        <label className="flex items-start cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={param.enabled}
-                            onChange={e => updateParameter(option.parameter, { enabled: e.target.checked })}
-                            className="mt-1 mr-3 h-4 w-4 text-primary border-primary/40 rounded focus:ring-primary"
-                          />
-                          <div className="flex-1">
-                            <div className="font-medium">{option.label}</div>
-                            <div className="text-sm text-muted-foreground">{option.description}</div>
-
-                            {param.enabled && (
-                              <div className="mt-2 flex gap-4">
-                                {option.hasLimit && (
-                                  <div className="flex items-center gap-2">
-                                    <label className="text-sm text-foreground">Top:</label>
-                                    <input
-                                      type="number"
-                                      min="1"
-                                      max="20"
-                                      value={param.limit || 5}
-                                      onChange={e => updateParameter(option.parameter, {
-                                        limit: parseInt(e.target.value) || 5
-                                      })}
-                                      className="w-16 px-2 py-1 border-2 border-border rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-card text-foreground"
-                                    />
-                                  </div>
-                                )}
-                                {option.hasThreshold && formData.trigger_type === 'threshold' && (
-                                  <div className="flex items-center gap-2">
-                                    <label className="text-sm text-foreground">Threshold:</label>
-                                    <input
-                                      type="number"
-                                      step="0.1"
-                                      value={param.threshold || ''}
-                                      onChange={e => updateParameter(option.parameter, {
-                                        threshold: e.target.value === ''
-                                          ? undefined
-                                          : Number.parseFloat(e.target.value)
-                                      })}
-                                      placeholder="e.g., 5.0"
-                                      className="w-24 px-2 py-1 border-2 border-border rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-card text-foreground"
-                                    />
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </label>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {errors.parameters && (
-                  <p className="mt-2 text-sm text-destructive">{errors.parameters}</p>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Actions */}
-          <div className="flex gap-3 pt-4 border-t border-border">
-            <Button
-              type="button"
-              appearance="secondary"
-              onClick={onClose}
-              disabled={saving}
-              className="flex-1 border-2 border-border hover:border-primary"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={saving}
-              className="flex-1"
-            >
-              {saving ? 'Saving...' : alert ? 'Update Alert Rule' : 'Create Alert Rule'}
-            </Button>
-          </div>
-        </form>
+      <div className="flex justify-end gap-2">
+        <Dialog.Close render={<Button appearance="secondary">Cancel</Button>} />
+        <Button appearance="primary" type="submit" disabled={busy}>
+          {busy ? 'Saving…' : rule ? 'Save changes' : 'Add rule'}
+        </Button>
       </div>
-    </div>
+    </form>
+  );
+}
+
+export default function AlertRuleFormModal({ open, onOpenChange, rule, ...rest }: AlertRuleFormModalProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog.Popup width={720}>
+        <Dialog.Title>{rule ? `Edit “${rule.name}”` : 'Add an alert rule'}</Dialog.Title>
+        <Dialog.Body>
+          {open && <RuleForm key={rule?.id ?? 'new'} rule={rule} {...rest} onDone={() => onOpenChange(false)} />}
+        </Dialog.Body>
+      </Dialog.Popup>
+    </Dialog>
   );
 }

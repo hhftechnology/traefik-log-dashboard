@@ -170,6 +170,13 @@ func TestInterruptedMigrationRecovers(t *testing.T) {
 func TestLockContentionRetries(t *testing.T) {
 	ctx := context.Background()
 	o := options(t, t.TempDir(), pgtest.Schema(t))
+	// Create the schema with the default statement bound first: the 300 ms
+	// bound below is for the contended write, and on a busy machine the
+	// first migration alone can take longer than that.
+	migrated := mustOpen(t, o)
+	if err := migrated.Close(); err != nil {
+		t.Fatal(err)
+	}
 	o.StatementTimeout = 300 * time.Millisecond
 	s := mustOpen(t, o)
 	defer func() { _ = s.Close() }()
