@@ -67,8 +67,8 @@ type Message struct {
 	Event       store.AlertEvent
 }
 
-// Sender delivers notifications of one destination type. T13.3 adds the
-// Discord, Telegram and webhook senders.
+// Sender delivers notifications of one destination type; Channels.Senders
+// has one for each type.
 type Sender interface {
 	Send(ctx context.Context, m Message) Result
 }

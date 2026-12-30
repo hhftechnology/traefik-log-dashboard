@@ -2978,8 +2978,11 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @description Destination name. */
             name: string;
-            /** @enum {string} */
-            type: "webhook" | "discord" | "slack" | "telegram";
+            /**
+             * @description Destination type. A slack destination takes a Slack incoming-webhook URL; an apprise destination takes an Apprise API URL ending in /notify/<key>.
+             * @enum {string}
+             */
+            type: "webhook" | "discord" | "slack" | "telegram" | "apprise";
             /** @description Disabled destinations get nothing. */
             enabled: boolean;
             /** @description Redacted target for display, such as the webhook host; null when no secret is set. */
@@ -2994,11 +2997,14 @@ export interface components {
         DestinationCreate: {
             /** @description Destination name. */
             name: string;
-            /** @enum {string} */
-            type: "webhook" | "discord" | "slack" | "telegram";
+            /**
+             * @description Destination type. A slack destination takes a Slack incoming-webhook URL; an apprise destination takes an Apprise API URL ending in /notify/<key>.
+             * @enum {string}
+             */
+            type: "webhook" | "discord" | "slack" | "telegram" | "apprise";
             /** @default true */
             enabled: boolean;
-            /** @description Webhook URL. Stored encrypted and never returned. */
+            /** @description Webhook URL (Discord, Slack or generic webhook), or the Apprise API URL ending in /notify/<key>. Stored encrypted and never returned. */
             webhookUrl?: string;
             /** @description Telegram bot token. Stored encrypted and never returned. */
             botToken?: string;
@@ -3010,7 +3016,7 @@ export interface components {
             name?: string;
             /** @description Enable or disable it. */
             enabled?: boolean;
-            /** @description Webhook URL. Stored encrypted and never returned. */
+            /** @description Webhook URL (Discord, Slack or generic webhook), or the Apprise API URL ending in /notify/<key>. Stored encrypted and never returned. */
             webhookUrl?: string;
             /** @description Telegram bot token. Stored encrypted and never returned. */
             botToken?: string;
