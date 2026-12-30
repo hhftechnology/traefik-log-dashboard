@@ -67,7 +67,7 @@ func RenderBackends(services []logs.ServiceMetric, width int) string {
 			"Req: %s  Avg: %s  Err: %.1f%%",
 			formatNumber(svc.Count),
 			formatDuration(svc.AvgDuration),
-			svc.ErrorRate*100,
+			svc.ErrorRate,
 		)
 
 		// Create progress bar for request volume (relative to max)
@@ -79,7 +79,7 @@ func RenderBackends(services []logs.ServiceMetric, width int) string {
 		if barWidth > 30 {
 			barWidth = 30
 		}
-		requestBar := renderProgressBar(float64(svc.Count)/float64(maxRequests), barWidth, svc.ErrorRate > 0.05)
+		requestBar := renderProgressBar(float64(svc.Count)/float64(maxRequests), barWidth, svc.ErrorRate > 5)
 
 		// Service name cell
 		nameCell := styles.TableCellStyle.Copy().Width(nameWidth).Render(serviceName)

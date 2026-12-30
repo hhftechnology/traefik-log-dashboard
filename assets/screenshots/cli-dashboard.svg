@@ -146,7 +146,7 @@
 <text x="49.6" y="444" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">1.</text>
 <text x="74.8" y="444" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/users</text>
 <path d="M515.8 430V448" stroke="#6b7180" stroke-width="1.2" fill="none"/>
-<text x="772" y="444" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 47.7%</text>
+<text x="772" y="444" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 25.9%</text>
 <path d="M20.2 448V466" stroke="#6b7180" stroke-width="1.2" fill="none"/>
 <rect x="58" y="450" width="235.2" height="14" fill="#f9fafb"/>
 <text x="310" y="462" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">14 req  382 ms</text>
@@ -159,7 +159,7 @@
 <text x="49.6" y="498" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">2.</text>
 <text x="74.8" y="498" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/orders</text>
 <path d="M515.8 484V502" stroke="#6b7180" stroke-width="1.2" fill="none"/>
-<text x="772" y="498" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 58.9%</text>
+<text x="772" y="498" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 29.2%</text>
 <path d="M20.2 502V520" stroke="#6b7180" stroke-width="1.2" fill="none"/>
 <rect x="58" y="504" width="218.4" height="14" fill="#f9fafb"/>
 <rect x="276.4" y="504" width="16.8" height="14" fill="#6b7180" opacity="0.25"/>
@@ -174,7 +174,7 @@
 <text x="49.6" y="552" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">3.</text>
 <text x="74.8" y="552" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/products</text>
 <path d="M515.8 538V556" stroke="#6b7180" stroke-width="1.2" fill="none"/>
-<text x="772" y="552" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 68.8%</text>
+<text x="772" y="552" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 42.1%</text>
 <path d="M20.2 556V574" stroke="#6b7180" stroke-width="1.2" fill="none"/>
 <rect x="58" y="558" width="201.6" height="14" fill="#f9fafb"/>
 <rect x="259.6" y="558" width="33.6" height="14" fill="#6b7180" opacity="0.25"/>
@@ -189,7 +189,7 @@
 <text x="49.6" y="606" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">4.</text>
 <text x="74.8" y="606" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/health</text>
 <path d="M515.8 592V610" stroke="#6b7180" stroke-width="1.2" fill="none"/>
-<text x="772" y="606" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 61.8%</text>
+<text x="772" y="606" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 29.4%</text>
 <path d="M20.2 610V628" stroke="#6b7180" stroke-width="1.2" fill="none"/>
 <rect x="58" y="612" width="184.8" height="14" fill="#f9fafb"/>
 <rect x="242.8" y="612" width="50.4" height="14" fill="#6b7180" opacity="0.25"/>
@@ -204,7 +204,7 @@
 <text x="49.6" y="660" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#6b7180">5.</text>
 <text x="74.8" y="660" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">/api/settings</text>
 <path d="M515.8 646V664" stroke="#6b7180" stroke-width="1.2" fill="none"/>
-<text x="772" y="660" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 58.1%</text>
+<text x="772" y="660" textLength="84" lengthAdjust="spacingAndGlyphs" fill="#c0caf5">Err: 40.0%</text>
 <path d="M20.2 664V682" stroke="#6b7180" stroke-width="1.2" fill="none"/>
 <rect x="58" y="666" width="168" height="14" fill="#f9fafb"/>
 <rect x="226" y="666" width="67.2" height="14" fill="#6b7180" opacity="0.25"/>

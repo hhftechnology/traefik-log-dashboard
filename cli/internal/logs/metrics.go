@@ -36,7 +36,7 @@ type ServiceMetric struct {
 	Name        string
 	Count       int
 	AvgDuration float64
-	ErrorRate   float64
+	ErrorRate   float64 // 4xx and 5xx answers, in percent of Count
 }
 
 // RouterMetric represents metrics for a router
@@ -165,30 +165,24 @@ func calculateTopRoutes(logs []TraefikLog, limit int) []RouteMetric {
 func calculateTopServices(logs []TraefikLog, limit int) []ServiceMetric {
 	serviceMap := make(map[string]*ServiceMetric)
 	timed := make(map[string]int)
+	failed := make(map[string]int)
 
 	for _, log := range logs {
 		if log.ServiceName == "" {
 			continue
 		}
 
-		if sm, exists := serviceMap[log.ServiceName]; exists {
-			sm.Count++
-			sm.AvgDuration = runningAverage(sm.AvgDuration, timed, log.ServiceName, log)
-			if log.DownstreamStatus >= 400 {
-				sm.ErrorRate = (sm.ErrorRate*float64(sm.Count-1) + 1) / float64(sm.Count)
-			}
-		} else {
-			errorRate := 0.0
-			if log.DownstreamStatus >= 400 {
-				errorRate = 1.0
-			}
-			serviceMap[log.ServiceName] = &ServiceMetric{
-				Name:        log.ServiceName,
-				Count:       1,
-				AvgDuration: runningAverage(0, timed, log.ServiceName, log),
-				ErrorRate:   errorRate * 100,
-			}
+		sm, exists := serviceMap[log.ServiceName]
+		if !exists {
+			sm = &ServiceMetric{Name: log.ServiceName}
+			serviceMap[log.ServiceName] = sm
 		}
+		sm.Count++
+		sm.AvgDuration = runningAverage(sm.AvgDuration, timed, log.ServiceName, log)
+		if log.DownstreamStatus >= 400 && log.DownstreamStatus < 600 {
+			failed[log.ServiceName]++
+		}
+		sm.ErrorRate = float64(failed[log.ServiceName]) / float64(sm.Count) * 100
 	}
 
 	services := make([]ServiceMetric, 0, len(serviceMap))

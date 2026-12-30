@@ -149,7 +149,7 @@ func RenderErrorSummary(metrics *logs.Metrics, width int) string {
 	}
 
 	// Error rate
-	errorRate := metrics.ErrorRate * 100
+	errorRate := metrics.ErrorRate
 	errorRateText := fmt.Sprintf("Error Rate: %.2f%%", errorRate)
 	var errorRateStyle lipgloss.Style
 	if errorRate > 5.0 {
