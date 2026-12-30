@@ -35,7 +35,7 @@ export const DEFAULT_CLIENT_SETTINGS: ClientSettings = {
     servicePatterns: ['dashboard', 'agent', 'traefik-log-dashboard', 'log-dashboard'],
   },
   appearance: { density: 'comfortable', chartPalette: null, themeTokens: {} },
-  features: { geography: true, systemMonitoring: true, alerts: true },
+  features: { geography: true, systemMonitoring: true, alerts: true, countryOutlines: false },
   map: {
     enabled: true,
     lightStyleUrl: 'https://tiles.openfreemap.org/styles/positron',
@@ -145,7 +145,7 @@ export function parseClientSettings(raw: unknown, fallbackBasePath = '/'): Parse
         pick(
           v,
           d.features,
-          { geography: field(isBool), systemMonitoring: field(isBool), alerts: field(isBool) },
+          { geography: field(isBool), systemMonitoring: field(isBool), alerts: field(isBool), countryOutlines: field(isBool) },
           'features.',
           bad,
         ),
