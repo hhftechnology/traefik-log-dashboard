@@ -123,7 +123,7 @@ function CommandBlock({ command }: { command: UpgradeCommand }) {
           {state === 'copied' ? 'Copied' : 'Copy'}
         </Button>
       </div>
-      <pre className="whitespace-pre-wrap break-all rounded-button bg-surface-canvas-overlay p-2 font-mono text-sm text-content-primary">
+      <pre className="whitespace-pre-wrap break-all rounded-button bg-surface-background-subtle p-2 font-mono text-sm text-content-primary">
         <code ref={code}>{command.text}</code>
       </pre>
       <p className="text-xs text-content-subtle">{command.hint}</p>

@@ -74,7 +74,7 @@ describe('ReleaseInfoCard', () => {
     const screen = await setup(valid).view();
     await expect
       .element(screen.getByRole('alert'))
-      .toHaveTextContent('Agent edge-02 runs v3.9.0, older than v4.0.0, the oldest agent release without a known security problem. Upgrade it.');
+      .toMatchTextContent('Agent edge-02 runs v3.9.0, older than v4.0.0, the oldest agent release without a known security problem. Upgrade it.');
     await expect.element(screen.getByRole('table', { name: 'Versions' }).getByRole('row', { name: /Agent edge-02/ })).toMatchTextContent(/Below minimum safe/);
   });
 
