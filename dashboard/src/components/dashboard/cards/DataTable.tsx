@@ -180,7 +180,7 @@ export function DataTable<TData>({
                           key={header.id}
                           role="columnheader"
                           data-column={header.column.id}
-                          aria-sort={!header.column.getCanSort() ? undefined : sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}
+                          aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
                           className="h-10 px-1 py-1 text-sm text-content-subtle"
                           style={columnWidth(header.getSize())}
                         >
