@@ -563,15 +563,22 @@ func TestOneCheckAtATime(t *testing.T) {
 		t.Fatal("status does not show the running check")
 	}
 	// A scheduled check while one runs does nothing; a second refresh
-	// joins the running check.
+	// joins the running check: with its context already ended it returns
+	// at once, with no cooldown error and no request of its own.
 	c.Check(ctx)
-	second := make(chan error, 1)
-	go func() { _, err := c.Refresh(ctx); second <- err }()
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if st, err := c.Refresh(gone); err != nil || !st.Checking {
+		t.Fatalf("second refresh during the check: %v, checking %v; want to join it", err, st.Checking)
+	}
+	// The held request is recorded only once released; a second check's
+	// requests would pass the hold and be recorded at once.
+	if n := ft.count(); n != 0 {
+		t.Fatalf("%d requests recorded while the first check is held; want none", n)
+	}
 	close(bt.release)
-	for _, ch := range []chan error{first, second} {
-		if err := <-ch; err != nil {
-			t.Fatalf("refresh: %v", err)
-		}
+	if err := <-first; err != nil {
+		t.Fatalf("refresh: %v", err)
 	}
 	if ft.count() != 4 {
 		t.Fatalf("%d requests; want one check of 4", ft.count())
