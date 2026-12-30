@@ -106,7 +106,7 @@ describe('DeliveryHistory', () => {
     await expect.element(list.getByText('Retrying')).toBeVisible();
     await expect.element(list.getByText('3 attempts · last error: timed out')).toBeVisible();
     await expect.element(screen.getByText('Part of the window had no data')).toBeVisible();
-    await expect.element(screen.getByText('Synthetic edge')).toBeVisible();
+    await expect.element(screen.getByRole('table', { name: 'Alert history' }).getByText('Synthetic edge')).toBeVisible();
     await expect
       .element(screen.getByText('6 deliveries: 4 delivered, 1 failed, 1 waiting or retrying, 0 uncertain, 0 cancelled.'))
       .toBeVisible();
