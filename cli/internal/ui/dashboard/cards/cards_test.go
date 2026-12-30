@@ -147,7 +147,7 @@ func TestTimelineBuckets(t *testing.T) {
 		t.Errorf("the buckets hold %d records, want the 4 with a time", total)
 	}
 	wants(t, RenderTimeline(entries, &logs.Metrics{RequestsPerSec: 1.5}, 80), "Peak: 2 req/5min", "Current: 1.5 req/sec", "12:00 → 14:35 (2h 35m)")
-	wants(t, RenderRequestDistribution(buckets, 80), "14:30     1", strings.Repeat("█", 40))
+	wants(t, RenderRequestDistribution(buckets, 80), "14:30     1", strings.Repeat("█", 20)+strings.Repeat("░", 20))
 	wants(t, RenderRequestDistribution(buckets[:2], 80), "12:00     1", "12:05     2")
 
 	if got := groupByTimeBucket(nil, time.Minute); got != nil {
