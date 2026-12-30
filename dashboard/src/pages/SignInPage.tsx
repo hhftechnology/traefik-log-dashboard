@@ -17,6 +17,7 @@ const REASONS: Record<string, string> = {
   expired: 'Your session ended. Sign in again to carry on.',
   'other-tab': 'You signed out in another tab.',
   'signed-out': 'You are signed out.',
+  'sign-out-failed': 'The server didn’t confirm your sign-out.',
 };
 
 // The same words for a wrong password and an unknown user, so the page never
@@ -53,6 +54,16 @@ export default function SignInPage() {
       .catch(() => setMethods(null));
     return () => controller.abort();
   });
+
+  const signOutFailed = reason === 'sign-out-failed' && !search.oidc_error;
+  const retrySignOut = async () => {
+    setBusy(true);
+    try {
+      await sessionStore().signOut();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const done = () => navigate({ href: next, replace: true });
 
@@ -148,7 +159,23 @@ export default function SignInPage() {
   return (
     <AuthLayout title="Sign in" description="Sign in to see your Traefik traffic.">
       <form className="flex flex-col gap-4" onSubmit={submitPassword} noValidate>
-        {notice && <Banner type={search.oidc_error ? 'warning' : 'info'} title={notice} />}
+        {notice && (
+          <Banner
+            type={search.oidc_error || signOutFailed ? 'warning' : 'info'}
+            title={notice}
+            action={
+              signOutFailed ? (
+                <Button size="small" type="button" onClick={() => void retrySignOut()} disabled={busy}>
+                  Try again
+                </Button>
+              ) : undefined
+            }
+          >
+            {signOutFailed
+              ? 'Your data is gone from this page, but reloading may sign you back in. Try again before you leave this device.'
+              : undefined}
+          </Banner>
+        )}
         {error && <Banner type="danger" title={error} />}
         <Field label="Username">
           <Input

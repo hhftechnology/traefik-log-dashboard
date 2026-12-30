@@ -24,7 +24,11 @@ export interface SessionSnapshot {
   status: SessionStatus;
   user: SessionUser | null;
   /** Why the user is signed out, for the sign-in page's message. */
-  reason: 'signed-out' | 'expired' | 'other-tab' | null;
+  /**
+   * 'sign-out-failed': this browser forgot the user, but the server did not
+   * confirm that the session ended, so its cookie may still work.
+   */
+  reason: 'signed-out' | 'sign-out-failed' | 'expired' | 'other-tab' | null;
   error: ApiError | null;
 }
 
@@ -92,7 +96,11 @@ export function createSessionStore(env: SessionStoreEnv) {
         if (!(error instanceof ApiError)) throw error;
         if (error.status === 401) {
           if (snapshot.status === 'signed-in') await signedOut('expired', true);
-          else set({ status: 'signed-out', user: null, reason: snapshot.reason, error: null });
+          else {
+            // A 401 also settles a sign-out the server had not confirmed.
+            const reason = snapshot.reason === 'sign-out-failed' ? 'signed-out' : snapshot.reason;
+            set({ status: 'signed-out', user: null, reason, error: null });
+          }
         } else if (error.status === 403 && error.code === 'setup_required') {
           set({ status: 'setup-required', user: null, reason: null, error: null });
         } else {
@@ -163,13 +171,20 @@ export function createSessionStore(env: SessionStoreEnv) {
       return user;
     },
 
+    /**
+     * Ends the session. The client forgets everything whatever the server
+     * says; reason tells whether the server confirmed. Call it again to
+     * retry.
+     */
     async signOut(): Promise<void> {
+      let ended = true;
       try {
         await env.request('DELETE', '/sessions/current', undefined, { public: true });
-      } catch {
-        // Already ended or unreachable: the client still forgets everything.
+      } catch (error) {
+        // 401: the session had already ended.
+        ended = error instanceof ApiError && error.status === 401;
       }
-      await signedOut('signed-out', true);
+      await signedOut(ended ? 'signed-out' : 'sign-out-failed', true);
     },
 
     /** A 401 from an authenticated call: the session ended on the server. */

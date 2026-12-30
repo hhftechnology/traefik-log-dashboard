@@ -224,6 +224,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **A failed sign-out looked like a successful one**: When the server cannot confirm a sign-out, the sign-in page now says so and offers **Try again**. Your data is still cleared from the page at once, but the session may live on at the server, so a reload could sign you back in.
+
 - **Agent settings could show the previous account's agents after a sign-out**: An agent change, import or health check still under way when you signed out could write its answer into the page after the next person signed in. Such late answers are now dropped.
 
 - **An agent that answers only its liveness route no longer shows as online**: The dashboard's health check now also needs a usable answer from the agent's authenticated status route. When that route answers with an error such as `503`, times out, drops the connection or sends something other than a JSON object, the agent shows as offline with the reason; before, it showed as online with no error. Agents too old to have the route, and an agent whose rate limiter answers `429`, still show as online.

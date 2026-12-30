@@ -113,6 +113,31 @@ describe('session store', () => {
     expect(resets).toHaveLength(1);
   });
 
+  it('clears this browser but says so when the server did not end the session', async () => {
+    let answer: () => unknown = () => fail(0, 'network_error');
+    const { store, resets, namespaces } = setup((method) => (method === 'DELETE' ? answer() : session(userA)));
+    await store.load();
+    await store.signOut();
+    expect(store.getSnapshot()).toMatchObject({ status: 'signed-out', user: null, reason: 'sign-out-failed' });
+    expect(resets).toHaveLength(1);
+    expect(namespaces.at(-1)).toBeNull();
+
+    answer = () => fail(503, 'unavailable');
+    await store.signOut();
+    expect(store.getSnapshot().reason).toBe('sign-out-failed');
+
+    answer = () => undefined;
+    await store.signOut();
+    expect(store.getSnapshot()).toMatchObject({ status: 'signed-out', reason: 'signed-out' });
+  });
+
+  it('counts a session the server already ended as signed out', async () => {
+    const { store } = setup((method) => (method === 'DELETE' ? fail(401, 'unauthorized') : session(userA)));
+    await store.load();
+    await store.signOut();
+    expect(store.getSnapshot().reason).toBe('signed-out');
+  });
+
   it('signs out every tab when one tab signs out', async () => {
     const [one, two] = pairedChannels();
     const a = setup((method) => (method === 'DELETE' ? undefined : session(userA)), one);
