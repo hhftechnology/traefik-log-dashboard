@@ -10,7 +10,8 @@
 //     PUT or DELETE) outside the jobs in RELEASE_JOBS
 //   - write-all, or contents: write or packages: write anywhere but in the
 //     jobs in WRITE_JOBS (never at the top level); in a workflow that a pull
-//     request starts, a dev candidate job also needs its push-only if:
+//     request starts, a dev candidate job also needs its push-only if:, and
+//     the release job an if: that runs it on a push to main alone
 //   - a reference to secrets in a workflow that a pull request starts,
 //     except in the dev candidate jobs (PUBLISH_JOBS below) when their if:
 //     runs them only on a push to dev-dashboard
@@ -23,18 +24,21 @@ import { pathToFileURL } from 'node:url';
 
 // Jobs that publish or release, and so may write to the repository or the
 // registry. candidate, cli-dist and publish-dev build and publish the dev
-// candidate (main.yml); release is the v4 promotion; tag is today's
-// release.yml job, which leaves this list when the release packet replaces
-// it.
-export const WRITE_JOBS = ['candidate', 'cli-dist', 'publish-dev', 'release', 'tag'];
+// candidate (main.yml); release promotes a dev-dashboard merge into main
+// (main.yml calls release.yml, whose one job is also named release). Only
+// release may write the repository's contents.
+export const WRITE_JOBS = ['candidate', 'cli-dist', 'publish-dev', 'release'];
+// Jobs that may ask for contents: write.
+export const CONTENT_JOBS = ['release'];
 // The dev candidate jobs, which may read a secret in a workflow that a pull
 // request also starts, but only when their if: runs them on a push to
 // dev-dashboard alone.
 export const PUBLISH_JOBS = ['candidate', 'cli-dist', 'publish-dev'];
 const PUSH_ONLY = /github\.event_name == 'push'/;
 const DEV_ONLY = /github\.ref == 'refs\/heads\/dev-dashboard'/;
+const MAIN_ONLY = /github\.ref == 'refs\/heads\/main'/;
 // Jobs whose documented release step may create a tag or call a writing API.
-export const RELEASE_JOBS = ['release', 'tag'];
+export const RELEASE_JOBS = ['release'];
 // The owner's shared workflows, followed on their branch on purpose so every
 // repository picks up a fix at once (forum-sync.yml).
 export const OWN_SHARED = /^hhftechnology\/\.github\/\.github\/workflows\/[\w.-]+\.ya?ml@[\w.-]+$/;
@@ -116,6 +120,8 @@ export function checkWorkflow(file, text) {
   const fromPullRequest = triggers.has('pull_request');
   const ifs = conditions(lines);
   const pushOnly = (name) => PUBLISH_JOBS.includes(name) && PUSH_ONLY.test(ifs[name] ?? '') && DEV_ONLY.test(ifs[name] ?? '');
+  const mainOnly = (name) => RELEASE_JOBS.includes(name) && PUSH_ONLY.test(ifs[name] ?? '') && MAIN_ONLY.test(ifs[name] ?? '') &&
+    !/pull_request/.test(ifs[name] ?? '');
 
   let job = ''; // the job a line belongs to, '' outside jobs:
   let inJobs = false;
@@ -135,22 +141,25 @@ export function checkWorkflow(file, text) {
     if (permsIndent !== -1 && ind <= permsIndent) permsIndent = -1;
 
     const where = job ? `job ${job}` : 'the top level';
-    // A dev candidate job in a workflow that a pull request starts may only
-    // write when its if: keeps it to a push to dev-dashboard.
-    const mayWrite = WRITE_JOBS.includes(job) && (!fromPullRequest || !PUBLISH_JOBS.includes(job) || pushOnly(job));
+    // In a workflow that a pull request starts, a dev candidate job may only
+    // write when its if: keeps it to a push to dev-dashboard, and the release
+    // job when its if: keeps it to a push to main.
+    const mayWrite = WRITE_JOBS.includes(job) &&
+      (!fromPullRequest || (PUBLISH_JOBS.includes(job) ? pushOnly(job) : mainOnly(job)));
+    const allowed = (scope) => mayWrite && (scope !== 'contents' || CONTENT_JOBS.includes(job));
     const perms = /^\s*permissions:\s*(.*)$/.exec(l);
     if (perms) {
       const value = perms[1].trim();
       if (value === '') permsIndent = ind;
       if (/write-all/.test(value)) add(n, `${where} asks for write-all`);
       for (const scope of ['contents', 'packages']) {
-        if (new RegExp(`\\b${scope}:\\s*write\\b`).test(value) && !mayWrite) {
+        if (new RegExp(`\\b${scope}:\\s*write\\b`).test(value) && !allowed(scope)) {
           add(n, `${where} asks for ${scope}: write`);
         }
       }
     } else if (permsIndent !== -1) {
       const m = /^\s*(contents|packages):\s*write\b/.exec(l);
-      if (m && !mayWrite) add(n, `${where} asks for ${m[1]}: write`);
+      if (m && !allowed(m[1])) add(n, `${where} asks for ${m[1]}: write`);
     }
 
     const uses = /^\s*(?:- )?uses:\s*(.+)$/.exec(lines[i]);

@@ -3,8 +3,9 @@ name: Check and build
 # Routes every pull request into dev-dashboard or main, and every push to
 # them, to the reusable checks workflow on the exact revision.
 #
-# Pull requests and pushes to main only run the checks: nothing they start
-# reads a secret, asks for write access or publishes anything.
+# Pull requests only run the checks: nothing they start reads a secret, asks
+# for write access or publishes anything. A push to main runs the checks,
+# then the release job below.
 #
 # A push to dev-dashboard runs the same checks (dev-build), then builds the
 # dev candidate once:
@@ -17,10 +18,15 @@ name: Check and build
 #   cli-dist     builds the 11 CLI binaries with SHA256SUMS and an attestation
 #   publish-dev  moves the floating dev-dashboard tags to those digests, only
 #                while dev-dashboard still points at this commit
-# These are the only jobs that read a secret or ask for write access, and each
-# runs only on a push to dev-dashboard (scripts/ci/workflow-policy.mjs and
-# scripts/tests/workflow-policy.test.sh check both). Nothing here moves
-# latest, stable or a version tag; nothing builds on a tag push.
+# These jobs run only on a push to dev-dashboard (scripts/ci/workflow-policy.mjs
+# and scripts/tests/workflow-policy.test.sh check both). Nothing builds on a
+# tag push.
+#
+# A push to main runs the same checks, then release (release.yml), which
+# promotes the dev candidate of a dev-dashboard merge by digest to vX.Y.Z,
+# stable and latest and publishes the GitHub release. It runs only on a push
+# to main, waits for the release environment's approval, and writes nothing
+# for a push that is not a dev-dashboard merge.
 # Artifacts are kept 90 days, so a release needs a dev build from inside that
 # window.
 on:
@@ -392,3 +398,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/ci/publish-dev.sh "$RUNNER_TEMP/digests"
+
+  # Releases a dev-dashboard merge into main, once the checks pass on the
+  # merged commit. The permissions are the ones release.yml's job needs.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: checks
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: read
+      packages: write
+      attestations: read
+    uses: ./.github/workflows/release.yml

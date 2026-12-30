@@ -20,16 +20,19 @@
 # reading one is not.
 # A workflow whose pull_request trigger lists only the closed type runs on
 # the merged commit, not on the pull request's code; it is still checked,
-# since it is started by a pull request. One job may be listed in EXEMPT
-# below: such a job may use the GitHub token and write permissions, only when
-# its workflow's pull_request trigger lists the closed type alone. Secrets,
-# logins and pushes are never exempt.
+# since it is started by a pull request.
 #
 # The dev candidate jobs of main.yml (PUSH_ONLY below) may read secrets, log
 # in, push and ask for write access, but only while their if: runs them on a
 # push to dev-dashboard alone: a condition that names a pull request, or
 # lacks the push or the branch, gets every finding back. The checkout rule
 # still applies to them.
+#
+# The release job of main.yml (MAIN_ONLY below) may ask for write access and
+# call the release workflow, but only while its if: runs it on a push to main
+# alone. The workflow it calls is then not one that a pull request calls, so
+# it is not checked by these rules; scripts/ci/workflow-policy.mjs still
+# checks it.
 #
 # Paths given are read relative to the repository root.
 #
@@ -81,15 +84,6 @@ SECRET_REF = re.compile(r"\bsecrets\b")
 TOKEN_REF = re.compile(r"\bgithub\s*(?:\.\s*token\b|\[\s*['\"]token['\"])", re.I)
 # A SHA in a uses: line is written in lower case, as GitHub shows it.
 
-# Jobs that may use the GitHub token and write permissions on a closed pull
-# request, keyed on (workflow file name, job id).
-EXEMPT = {
-    # Tags a merged dev-* pull request into main and starts the image build
-    # on the tag; its if: requires a merged pull request from this repository.
-    ("release.yml", "tag"): "tags merged releases",
-}
-
-
 # Jobs that build and publish the dev candidate, keyed on (workflow file
 # name, job id). Exempt only when their if: needs a push to dev-dashboard.
 PUSH_ONLY = {
@@ -100,13 +94,34 @@ PUSH_ONLY = {
 PUSH_EVENT = re.compile(r"github\.event_name\s*==\s*'push'")
 DEV_REF = re.compile(r"github\.ref\s*==\s*'refs/heads/dev-dashboard'")
 
+# Jobs that release a merge into main, keyed on (workflow file name, job id).
+# Exempt only when their if: needs a push to main.
+MAIN_ONLY = {
+    ("main.yml", "release"): "calls the release workflow",
+}
+MAIN_REF = re.compile(r"github\.ref\s*==\s*'refs/heads/main'")
+
+
+def condition_of(job):
+    return str(job.get("if", "")) if isinstance(job, dict) else ""
+
 
 def push_only(name, job_id, job):
-    condition = str((job or {}).get("if", "")) if isinstance(job, dict) else ""
+    condition = condition_of(job)
     return (
         (name, job_id) in PUSH_ONLY
         and bool(PUSH_EVENT.search(condition))
         and bool(DEV_REF.search(condition))
+        and "pull_request" not in condition
+    )
+
+
+def main_only(name, job_id, job):
+    condition = condition_of(job)
+    return (
+        (name, job_id) in MAIN_ONLY
+        and bool(PUSH_EVENT.search(condition))
+        and bool(MAIN_REF.search(condition))
         and "pull_request" not in condition
     )
 
@@ -185,14 +200,6 @@ def action(uses):
     return uses.split("@", 1)[0].lower() if isinstance(uses, str) else ""
 
 
-def closed_only(on):
-    spec = on.get("pull_request")
-    types = spec.get("types") if isinstance(spec, dict) else None
-    if isinstance(types, str):
-        types = [types]
-    return types == ["closed"] and "pull_request_target" not in on
-
-
 def references(node, where, findings):
     for value in strings(node):
         for expression in EXPRESSION.findall(value):
@@ -205,12 +212,13 @@ def references(node, where, findings):
 PR_TRIGGERS = {"pull_request", "pull_request_target", "workflow_run"}
 
 
-def local_calls(doc):
-    """Yields the repository paths of the local workflows a workflow calls."""
+def local_calls(doc, name=""):
+    """Yields the repository paths of the local workflows a workflow calls,
+    leaving out the calls of a release job that runs on a push to main only."""
     jobs = doc.get("jobs") if isinstance(doc, dict) else None
-    for job in (jobs or {}).values() if isinstance(jobs, dict) else ():
+    for job_id, job in (jobs or {}).items() if isinstance(jobs, dict) else ():
         uses = job.get("uses") if isinstance(job, dict) else None
-        if isinstance(uses, str) and uses.startswith("./"):
+        if isinstance(uses, str) and uses.startswith("./") and not main_only(name, job_id, job):
             yield os.path.normpath(uses[2:].split("@", 1)[0])
 
 
@@ -231,7 +239,8 @@ def pr_called(root="."):
     frontier = [path for path, doc in docs.items() if isinstance(doc, dict) and PR_TRIGGERS & set(triggers(doc))]
     called = set()
     while frontier:
-        for target in local_calls(docs.get(frontier.pop())):
+        path = frontier.pop()
+        for target in local_calls(docs.get(path), os.path.basename(path)):
             if target not in called:
                 called.add(target)
                 frontier.append(target)
@@ -259,18 +268,16 @@ def check(text, name="workflow.yml", called=False):
     publishing = {job_id for job_id, job in jobs.items() if push_only(name, job_id, job)}
     for job_id in sorted(publishing):
         exempt.append(f"jobs.{job_id} {PUSH_ONLY[(name, job_id)]} on a dev-dashboard push only")
+    releasing = {job_id for job_id, job in jobs.items() if main_only(name, job_id, job)}
+    for job_id in sorted(releasing):
+        exempt.append(f"jobs.{job_id} {MAIN_ONLY[(name, job_id)]} on a main push only")
     for job_id, job in jobs.items():
         if job_id in publishing:
             continue
         job_findings = []
         references(job, f" (jobs.{job_id})", job_findings)
-        if isinstance(job, dict) and grants_write(job.get("permissions")):
+        if isinstance(job, dict) and grants_write(job.get("permissions")) and job_id not in releasing:
             job_findings.append(f"grants write access (jobs.{job_id}): {job['permissions']}")
-        if (name, job_id) in EXEMPT and closed_only(on):
-            kept = [f for f in job_findings if "secret" in f]
-            if kept != job_findings:
-                exempt.append(f"jobs.{job_id} {EXEMPT[(name, job_id)]}")
-            job_findings = kept
         findings.extend(job_findings)
     checked = {**doc, "jobs": {k: v for k, v in jobs.items() if k not in publishing}}
     for path, key, value in walk(checked):
@@ -386,11 +393,21 @@ BAD = {
 }
 
 
-RELEASE = GOOD.replace("    branches: [main]", "    types: [closed]\n    branches: [main]").replace(
-    "  build:", "  tag:"
-).replace("    runs-on:", "    permissions:\n      contents: write\n    runs-on:").replace(
-    "echo ok", "echo ${{ github.token }}"
-)
+RELEASE_CALLER = """\
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/release.yml
+"""
 
 
 CALLED = GOOD.replace("  pull_request:\n    branches: [main]", "  workflow_call:\n    secrets:\n      TOKEN:\n        required: false")
@@ -411,6 +428,17 @@ def called_paths():
     inner = CALLED.replace("  build:", "  inner:")
     outer = CALLER.replace("  pull_request:", "  workflow_call:").replace("called.yml", "inner.yml")
     files = {"main.yml": CALLER, "called.yml": outer, "inner.yml": inner, "spare.yml": CALLED}
+    with tempfile.TemporaryDirectory() as root:
+        os.makedirs(os.path.join(root, ".github", "workflows"))
+        for name, text in files.items():
+            with open(os.path.join(root, ".github", "workflows", name), "w", encoding="utf-8") as handle:
+                handle.write(text)
+        return sorted(pr_called(root))
+
+
+def release_called_paths(caller):
+    """Lays out main.yml with a release job and the release workflow it calls."""
+    files = {"main.yml": caller, "release.yml": CALLED.replace("echo ok", "echo ${{ secrets.TOKEN }}")}
     with tempfile.TemporaryDirectory() as root:
         os.makedirs(os.path.join(root, ".github", "workflows"))
         for name, text in files.items():
@@ -447,12 +475,16 @@ def self_test():
             CALLED.replace("echo ok", "echo ${{ secrets.TOKEN }}"), called=True)[1], 1),
         ("called workflow fails on a push", check(
             CALLED.replace("push: false", "push: true"), called=True)[1], 1),
-        ("exempt job on a closed pull request passes", check(RELEASE, "release.yml")[1], 0),
-        ("exempt job still fails on a secret", check(
-            RELEASE.replace("github.token", "secrets.TOKEN"), "release.yml")[1], 1),
-        ("exempt job fails on an opened pull request", check(
-            RELEASE.replace("types: [closed]", "types: [closed, opened]"), "release.yml")[1], 2),
-        ("unlisted job is not exempt", check(RELEASE, "other.yml")[1], 2),
+        ("release job on a main push passes", check(RELEASE_CALLER, "main.yml")[1], 0),
+        ("release job also run for pull requests fails", check(RELEASE_CALLER.replace(
+            "if: github.event_name == 'push' &&", "if: github.event_name == 'pull_request' || github.event_name == 'push' &&"),
+            "main.yml")[1], 1),
+        ("release job on any push fails", check(RELEASE_CALLER.replace(
+            " && github.ref == 'refs/heads/main'", ""), "main.yml")[1], 1),
+        ("release job in another workflow fails", check(RELEASE_CALLER, "other.yml")[1], 1),
+        ("release job still fails on a secret", check(RELEASE_CALLER.replace(
+            "    uses: ./.github/workflows/release.yml", "    uses: ./.github/workflows/release.yml\n    secrets: inherit"),
+            "main.yml")[1], 1),
     ]
     for name, findings, expected in cases:
         if len(findings) == expected:
@@ -478,6 +510,13 @@ def self_test():
     else:
         print(f"FAIL called workflows: expected {expected}, got {reached}")
         failed += 1
+    gated = release_called_paths(RELEASE_CALLER)
+    ungated = release_called_paths(RELEASE_CALLER.replace(" && github.ref == 'refs/heads/main'", ""))
+    if gated == [] and ungated == [".github/workflows/release.yml"]:
+        print("ok   the release workflow called on a main push only is not a pull request call")
+    else:
+        print(f"FAIL release calls: gated {gated}, ungated {ungated}")
+        failed += 1
     on_pr, findings, _ = check(GOOD.replace("  pull_request:", "  push:"))
     if not on_pr and not findings:
         print("ok   push-only workflow is not checked")
@@ -495,7 +534,7 @@ def self_test():
         else:
             print(f"FAIL {name}: expected one finding, got {findings}")
             failed += 1
-    total = len(BAD) + 4 + len(cases)
+    total = len(BAD) + 5 + len(cases)
     print(f"{total - failed} passed, {failed} failed")
     return 1 if failed else 0
 
