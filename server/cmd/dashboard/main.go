@@ -159,6 +159,9 @@ func run() int {
 		// Summaries older than the retention are pruned in short batches.
 		a.StartPruning(s)
 		a.UseAgents(s)
+		// The settings payload carries the migration notice the web app
+		// shows (T08.1); its dismissal is kept in the store.
+		a.UseSettings(s, st.LegacyDetected(), st.LegacyDetectedAt())
 		key := loadSecretKey(ctx, cfg.SecretKeyFile(), st.Dir, s, a.RegisterReadiness, log)
 		// Alert rules are evaluated on the server from the summaries, with
 		// or without a browser open; one process at a time holds the lease.

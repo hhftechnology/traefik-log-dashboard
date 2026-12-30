@@ -196,6 +196,7 @@ type Config struct {
 	geoip               GeoIPSettings
 	auditRetention      time.Duration
 	ui                  UISettings
+	uiFixed             []string
 	warnings            []string
 }
 
@@ -393,6 +394,11 @@ func (c Config) Store() StoreSettings { return c.store }
 
 // UI returns a copy of the web app settings.
 func (c Config) UI() UISettings { return c.ui.clone() }
+
+// UIFixed names, as the API contract spells them (refreshIntervalMs,
+// maxLogRows), the web client settings an environment variable sets. An
+// administrator can change the others through PATCH /api/v1/settings.
+func (c Config) UIFixed() []string { return slices.Clone(c.uiFixed) }
 
 // Warnings lists retired settings that were set and are now ignored, and
 // deprecated ones that are still read, such as PORT. Log them at start so
@@ -1181,6 +1187,17 @@ func Load(env func(string) (string, bool)) (Config, error) {
 			InternalNoisePathPrefixes:    l.list(defaultNoisePathPrefixes, "DASHBOARD_INTERNAL_NOISE_PATH_PREFIXES"),
 			InternalNoiseServicePatterns: l.list(defaultNoiseServicePatterns, "DASHBOARD_INTERNAL_NOISE_SERVICE_PATTERNS"),
 		},
+	}
+	for _, f := range []struct {
+		field string
+		names []string
+	}{
+		{"maxLogRows", []string{"DASHBOARD_MAX_LOGS_DISPLAY", "MAX_LOGS_DISPLAY"}},
+		{"refreshIntervalMs", []string{"DASHBOARD_REFRESH_INTERVAL_MS", "REFRESH_INTERVAL_MS"}},
+	} {
+		if _, _, ok := l.lookup(f.names...); ok {
+			c.uiFixed = append(c.uiFixed, f.field)
+		}
 	}
 	c.warnings = append(c.warnings, l.warnings...)
 	for _, r := range retired {
