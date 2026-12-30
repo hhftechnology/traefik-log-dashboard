@@ -507,3 +507,52 @@ func TestLatestEnd(t *testing.T) {
 		}
 	}
 }
+
+// TestLateCoverageRemeasured (T21.4): coverage for a closed minute often
+// lands a few seconds after the first evaluation, with the next commit or
+// heartbeat. The window reads as unknown at first and is measured again
+// on the next tick, within the grace, so a real breach still fires, once.
+// Before this, the window stayed unknown for good and the rehearsal's
+// threshold rule never fired.
+func TestLateCoverageRemeasured(t *testing.T) {
+	each(t, func(t *testing.T, e *env) {
+		e.clock.Set(at(12, 0, 0))
+		r := e.errorRule(1, 10)
+		for range 10 {
+			e.sums.add(e.agent, at(12, 0, 0), rec(500, 40)) // not covered yet
+		}
+		s := e.scheduler("p1")
+		e.step(s, at(12, 1, 0).Add(settled))
+		if st := e.state(r.ID); st.Status != store.AlertUnknown || st.Reason != ReasonIncomplete || len(e.events(r.ID)) != 0 {
+			t.Fatalf("first evaluation = %+v, %d events; want unknown, incomplete, none", st, len(e.events(r.ID)))
+		}
+		e.sums.cover(e.agent, at(12, 0, 0), at(12, 1, 0))
+		e.step(s, at(12, 1, 0).Add(settled+20*time.Second))
+		st := e.state(r.ID)
+		if st.Status != store.AlertBreached || !st.WindowEnd.Equal(at(12, 1, 0)) || st.Skipped != 0 {
+			t.Fatalf("second evaluation = %+v, want breached for the window ending 12:01", st)
+		}
+		e.step(s, at(12, 1, 0).Add(settled+40*time.Second))
+		if evs := e.events(r.ID); len(evs) != 1 || !evs[0].WindowEnd.Equal(at(12, 1, 0)) || !evs[0].Complete {
+			t.Fatalf("events = %+v, want one complete event for 12:01", evs)
+		}
+	})
+}
+
+// TestIncompleteWindowNotRemeasuredAfterGrace: past the grace an
+// incomplete window is left as it is, and the next window goes on.
+func TestIncompleteWindowNotRemeasuredAfterGrace(t *testing.T) {
+	each(t, func(t *testing.T, e *env) {
+		e.clock.Set(at(12, 0, 0))
+		r := e.errorRule(1, 10)
+		e.sums.add(e.agent, at(12, 0, 0), rec(500, 40))
+		s := e.scheduler("p1")
+		s.Grace = 30 * time.Second
+		e.step(s, at(12, 1, 0).Add(settled))
+		e.sums.cover(e.agent, at(12, 0, 0), at(12, 1, 0))
+		e.step(s, at(12, 1, 0).Add(settled+40*time.Second))
+		if st := e.state(r.ID); st.Status != store.AlertUnknown || len(e.events(r.ID)) != 0 {
+			t.Fatalf("after the grace = %+v, %d events; want it left unknown", st, len(e.events(r.ID)))
+		}
+	})
+}
