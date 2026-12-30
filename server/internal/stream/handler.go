@@ -46,6 +46,9 @@ const (
 	retryAfter = time.Second
 	// batchEvents is how many events one read takes before a flush.
 	batchEvents = 256
+	// MaxTail is the most recent records a stream may ask for (the
+	// contract's StreamTailQuery).
+	MaxTail = 5000
 )
 
 // Agent is an agent the dashboard streams from.
@@ -149,6 +152,7 @@ const (
 	codeAgentIncompatible = "agent_incompatible"
 	codeUnavailable       = "unavailable"
 	codeSlowConsumer      = "slow_consumer"
+	codeValidationFailed  = "validation_failed"
 )
 
 // StreamAgentLogs implements httpapi.StreamHandler.
@@ -193,6 +197,16 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 		so.from, so.issued = &c, issued
 	}
 
+	tail := 0
+	if params.Tail != nil {
+		tail = *params.Tail
+	}
+	if tail < 0 || tail > MaxTail {
+		httpapi.WriteError(w, r, http.StatusBadRequest, codeValidationFailed,
+			"tail must be between 0 and "+strconv.Itoa(MaxTail)+".", map[string]any{"field": "tail"})
+		return
+	}
+
 	// A stream outlives the server's write timeout; each write gets its own.
 	if err := httpapi.LiftWriteDeadline(w); err != nil {
 		httpapi.WriteError(w, r, http.StatusInternalServerError, "internal", "The server cannot stream on this connection.", nil)
@@ -215,6 +229,9 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 		o:       h.o,
 		signer:  h.hubs.signer,
 		sub:     sub,
+		open:    agent.opener(),
+		tail:    tail,
+		resumed: so.from != nil,
 		agentID: agent.ID,
 		reqID:   httpapi.RequestIDFrom(r.Context()),
 		buf:     make([]event, 0, batchEvents),
@@ -311,6 +328,9 @@ type session struct {
 	o       Options
 	signer  *signer
 	sub     *Subscriber
+	open    opener
+	tail    int  // recent records asked for
+	resumed bool // the client sent a cursor
 	agentID string
 	reqID   string
 	buf     []event
@@ -320,6 +340,7 @@ type session struct {
 	gaps   int    // gap events sent
 	lastID string // last cursor sent as a frame id
 	wrote  bool   // an event was written since the last ping tick
+	sent   sentHistory
 
 	userID  string          // the caller, whose changes wake the stream
 	changed <-chan struct{} // closed when the caller's access may have changed
@@ -345,6 +366,11 @@ func (s *session) run(ctx context.Context) string {
 	s.checkpoint(at)
 	if s.flush() != nil {
 		return "client-gone"
+	}
+	if s.tail > 0 && (expired || !s.resumed) {
+		if s.history(ctx, at) != nil {
+			return "client-gone"
+		}
 	}
 
 	ping := time.NewTicker(s.o.PingInterval)
@@ -422,6 +448,9 @@ func (s *session) drain() string {
 			ev := &evs[i]
 			switch ev.kind {
 			case kindLog:
+				if s.sent.has(ev) {
+					continue
+				}
 				s.seq++
 				id := s.cursor(ev.seq)
 				s.raw("log", id, `{"seq":`+strconv.FormatInt(s.seq, 10), ev.body)

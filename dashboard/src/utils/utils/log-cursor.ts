@@ -10,7 +10,7 @@ import type { GapEvent, LogEvent, StreamEvent } from '@/api/log-stream';
 
 export interface CursorState {
   agentId: string;
-  /** Opaque resume token for this agent; null starts at the end of the log. */
+  /** Opaque resume token for this agent; null starts with the most recent records. */
   cursor: string | null;
   /** seq of the last log event on the current connection; 0 before any. */
   lastSeq: number;

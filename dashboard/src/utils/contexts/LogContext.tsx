@@ -136,7 +136,7 @@ export function LogProvider({ children }: { children: React.ReactNode }) {
   return (
     <LogContext.Provider value={value}>
       <AgentView key={`${agentId}:${limit}`} agentId={agentId} limit={limit} />
-      {/* "Load recent" bumps resets, so the runner restarts at the end of the log. */}
+      {/* "Load recent" bumps resets, so the runner reads the most recent records again. */}
       {agentId && userId && wanted && <LogStreamRunner key={`${userId}:${agentId}:${state.resets}`} agentId={agentId} />}
       {children}
     </LogContext.Provider>

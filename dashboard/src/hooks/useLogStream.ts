@@ -42,6 +42,8 @@ export async function runLogStream(options: RunLogStreamOptions): Promise<void> 
       fetchImpl: options.fetchImpl,
       sleep: options.sleep,
       cursor: () => store.cursorOf(agentId),
+      // As many recent records as the view shows, so it doesn't start empty (#198).
+      tail: () => store.getState().limit,
       dropCursor: () => store.dropCursor(agentId),
       onEvent: (event) => store.ingest(agentId, event),
       onStatus: (status) => {

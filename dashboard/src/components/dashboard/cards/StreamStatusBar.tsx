@@ -21,7 +21,7 @@ const GAP_REASON: Record<GapNotice['reason'], string> = {
   truncated: 'the log file shrank',
   source_missing: 'the log file went away',
   buffer_overflow: 'the browser read too slowly and the server dropped records',
-  cursor_expired: 'the place to resume from was no longer held, so reading restarted at the oldest record',
+  cursor_expired: 'the place to resume from was no longer held, so reading restarted with the most recent records',
   missing_seq: 'records were missing from the stream',
   paused_overflow: 'more records arrived while paused than the view keeps',
 };

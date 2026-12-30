@@ -118,6 +118,11 @@ export interface FollowOptions {
   agentId: string;
   /** The agent's latest cursor, read again before every connection. */
   cursor: () => string | null;
+  /**
+   * How many recent records to ask for when there is no cursor to resume
+   * from (or it expired), read again before every connection; none when left out.
+   */
+  tail?: () => number;
   /** Forgets the agent's cursor after the server refused it. */
   dropCursor: () => void;
   onEvent: (event: StreamEvent) => void;
@@ -126,6 +131,9 @@ export interface FollowOptions {
   fetchImpl?: typeof fetch;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
+
+/** The most recent records one stream may ask for (StreamTailQuery). */
+export const MAX_TAIL = 5000;
 
 /** Waits after the nth failure in a row: 1 s, 2 s, 4 s … up to 30 s. */
 export function backoffMs(failures: number): number {
@@ -163,13 +171,15 @@ export async function followLogStream(options: FollowOptions): Promise<void> {
   const { agentId, signal, onEvent, onStatus } = options;
   const fetchImpl = options.fetchImpl ?? fetch;
   const sleep = options.sleep ?? defaultSleep;
-  const url = apiUrl(`/agents/${encodeURIComponent(agentId)}/logs/stream`);
+  const base = apiUrl(`/agents/${encodeURIComponent(agentId)}/logs/stream`);
   let failures = 0;
   let cursorRefused = false;
 
   while (!signal.aborted) {
     onStatus({ state: 'connecting' });
     const cursor = options.cursor();
+    const tail = Math.min(MAX_TAIL, options.tail?.() ?? 0);
+    const url = tail > 0 ? `${base}?tail=${tail}` : base;
     let response: Response | null = null;
     let error: ApiError | null = null;
     try {
@@ -188,7 +198,7 @@ export async function followLogStream(options: FollowOptions): Promise<void> {
     if (response && !response.ok) {
       error = await errorOf(response);
       if (error.code === 'cursor_invalid' && cursor && !cursorRefused) {
-        // Never a cursor of another agent: drop it and start at the end.
+        // Never a cursor of another agent: drop it and start afresh.
         cursorRefused = true;
         options.dropCursor();
         continue;

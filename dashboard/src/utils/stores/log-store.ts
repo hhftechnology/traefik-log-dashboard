@@ -251,7 +251,7 @@ export function createLogStore(options: LogStoreOptions = {}) {
       emit();
     },
 
-    /** "Load recent": drop this agent's records and cursor and start at the end. */
+    /** "Load recent": drop this agent's records and cursor, so the stream starts again with the most recent ones. */
     reset(agentId: string) {
       buffers.delete(agentId);
       resets += 1;

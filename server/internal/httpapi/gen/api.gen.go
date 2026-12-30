@@ -4732,6 +4732,9 @@ type StatusQuery = string
 // StreamCursorQuery Opaque page or resume position. Clients store and send it back unchanged and never parse it. The server binds it to one agent and one resource and authenticates it.
 type StreamCursorQuery = Cursor
 
+// StreamTailQuery defines model for StreamTailQuery.
+type StreamTailQuery = int
+
 // ToQuery RFC 3339 time in UTC with millisecond precision.
 //
 // Examples: 2026-01-02T03:04:05.678Z
@@ -5093,6 +5096,9 @@ type ListErrorLogsParamsLevel string
 type StreamAgentLogsParams struct {
 	// Cursor Where to resume a stream: the id of the last log or checkpoint frame received. For clients that cannot set Last-Event-ID, which wins when both are sent.
 	Cursor *StreamCursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Tail How many recent records to send before new ones when the stream has no cursor to resume from. Defaults to 0; values above 5000 are rejected with validation_failed.
+	Tail *StreamTailQuery `form:"tail,omitempty" json:"tail,omitempty"`
 
 	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
@@ -7647,6 +7653,19 @@ func (siw *ServerInterfaceWrapper) StreamAgentLogs(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tail" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tail", r.URL.Query(), &params.Tail, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tail"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tail", Err: err})
 		}
 		return
 	}
