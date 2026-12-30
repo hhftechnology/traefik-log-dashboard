@@ -10,9 +10,7 @@ const alias = {
 };
 
 // Two projects:
-//   unit        *.test.ts in Node: pure functions, stores and the server
-//               (dashboard/server/** stays here until it moves out of the
-//               dashboard package).
+//   unit        *.test.ts in Node: pure functions and stores.
 //   components  *.test.tsx in a real Chromium through Playwright, so tests
 //               see layout, focus and real events instead of a DOM emulation.
 // Each project sets its own settings (extends: false), so nothing from one
@@ -29,7 +27,7 @@ export default defineConfig({
           environment: 'node',
           globals: true,
           include: ['**/*.test.ts'],
-          exclude: ['**/node_modules/**', 'dist/**', 'dist-server/**', 'dist-e2e/**'],
+          exclude: ['**/node_modules/**', 'dist/**', 'dist-e2e/**'],
         },
       },
       {

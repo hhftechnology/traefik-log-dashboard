@@ -6,7 +6,7 @@
 # api/tools/check-legacy-routes.sh checks this file against the source.
 #
 # Field notes:
-#   service      dashboard (Express server) or agent (Go agent)
+#   service      dashboard (the v3 Express server, retired) or agent (Go agent)
 #   method       the methods the handler serves; agent handlers do not filter
 #                methods unless noted, so match_method ANY is set for them
 #   source       file:line of the registration in the v3 source
@@ -31,6 +31,13 @@
 
 version: 1
 baseline: dev-dashboard bffe87b
+
+# Sources removed in v4. Their entries stay as the record of what each route
+# became, checked as written; source: lines point at the baseline above.
+retired_sources:
+  dashboard:
+    removed_by: T24.4
+    note: The Express server (dashboard/server) and the Node runtime are gone; the Go server answers every replace entry.
 
 routes:
   # ---------------------------------------------------------------- dashboard

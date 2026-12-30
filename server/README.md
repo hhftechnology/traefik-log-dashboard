@@ -1100,12 +1100,13 @@ repository root:
 ```bash
 docker build -f dashboard/Dockerfile --build-context server=server \
   --build-arg VERSION=4.0.0-dev --build-arg REVISION="$(git rev-parse --short HEAD)" \
-  --target v4 -t traefik-log-dashboard:v4 dashboard
+  -t traefik-log-dashboard:v4 dashboard
 bash scripts/tests/image-node-free.test.sh traefik-log-dashboard:v4
 ```
 
-The default target is still the Node image; the publishing workflow builds
-that one until the Node server is retired.
+This is the only dashboard image: the Node server and its image were
+retired, so the final stage is the default target (`--target v4` still
+names it).
 
 The image is distroless static (Debian 13) and runs as user `65532`. The
 web build is in `/app/web` (the `DASHBOARD_WEB_DIR` default) and `/data`

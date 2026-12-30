@@ -7,6 +7,11 @@ captures. Everything runs against synthetic data on loopback only.
 The committed captures were made from dev-dashboard at `00ac440`, which is v3
 with the build and CI changes of the v4 preparation and no product changes.
 
+The Node server these scripts start was removed from the tree in v4 (T24.4).
+To capture again, run them from a worktree of a v3 revision, such as `00ac440`
+or the `v3.1.1` tag; on the current tree `run-stack.sh` has no server to
+start, and `check-captures.sh` skips its route comparison.
+
 ## Run
 
 ```sh
