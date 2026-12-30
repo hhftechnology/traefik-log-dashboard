@@ -52,7 +52,8 @@ var (
 // Telegram chat beside it.
 type Settings struct {
 	Type string
-	// URL is the webhook URL of a webhook or Discord destination.
+	// URL is the webhook URL of a webhook, Discord or Slack destination,
+	// or the Apprise API's /notify/<key> URL.
 	URL string
 	// BotToken and ChatID are a Telegram destination's.
 	BotToken string
@@ -91,6 +92,9 @@ func (s Settings) secrets() []string {
 var (
 	botTokenPattern = regexp.MustCompile(`^[0-9]{1,20}:[A-Za-z0-9_-]{20,200}$`)
 	chatIDPattern   = regexp.MustCompile(`^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,62})$`)
+	// apprisePath is the Apprise API's stateful endpoint, /notify/<key>,
+	// behind any path prefix; the key is Apprise's own pattern.
+	apprisePath = regexp.MustCompile(`^(/[^?#]*)?/notify/[A-Za-z0-9_-]{1,128}/?$`)
 )
 
 // ValidationError is a setting that can't be used; Field names it.
@@ -105,18 +109,21 @@ func invalidSetting(field, reason string) error {
 }
 
 // Validate checks s as the API takes it: an https URL with a host and no
-// user name for webhook and Discord, a bot token and a chat for Telegram.
-// It contacts nothing.
+// user name for webhook, Discord, Slack and Apprise (whose URL also ends in
+// /notify/<key>), a bot token and a chat for Telegram. It contacts nothing.
 func (s Settings) Validate() error {
 	switch s.Type {
-	case store.DestinationWebhook, store.DestinationDiscord:
+	case store.DestinationWebhook, store.DestinationDiscord, store.DestinationSlack, store.DestinationApprise:
 		if s.BotToken != "" {
 			return invalidSetting("botToken", "Only Telegram destinations take a bot token.")
 		}
 		if s.ChatID != "" {
 			return invalidSetting("chatId", "Only Telegram destinations take a chat ID.")
 		}
-		return checkURL(s.URL, false)
+		if err := checkURL(s.URL, false); err != nil {
+			return err
+		}
+		return checkApprise(s)
 	case store.DestinationTelegram:
 		switch {
 		case s.URL != "":
@@ -148,6 +155,20 @@ func checkURL(raw string, allowHTTP bool) error {
 	return invalidSetting("webhookUrl", "The webhook URL must start with https://.")
 }
 
+// checkApprise refuses an Apprise URL that isn't the stateful endpoint
+// /notify/<key>: the stateless one needs the services' URLs in the body,
+// which the dashboard doesn't hold. Other types pass.
+func checkApprise(s Settings) error {
+	if s.Type != store.DestinationApprise {
+		return nil
+	}
+	u, err := url.Parse(s.URL)
+	if err != nil || u.RawQuery != "" || u.Fragment != "" || u.RawPath != "" || !apprisePath.MatchString(u.Path) {
+		return invalidSetting("webhookUrl", "The Apprise URL must end in /notify/<key>, the Apprise API's endpoint for a saved configuration, with no query.")
+	}
+	return nil
+}
+
 // Display is the redacted target the API shows for s: the scheme and
 // host and a masked path, such as https://discord.com/…/****, or the bot
 // API for Telegram. It never holds a secret.
@@ -166,7 +187,7 @@ func (s Settings) Display() string {
 	return out
 }
 
-// Channels sends notifications to Discord, Telegram and generic webhooks
+// Channels sends notifications to Discord, Telegram, Slack, Apprise and generic webhooks
 // over a guarded HTTP client, and seals and opens destination secrets.
 type Channels struct {
 	Guard *Guard
@@ -316,6 +337,16 @@ func Body(typ string, n Notification, now time.Time) []byte {
 			{"parse_mode", "Markdown"},
 			{"disable_web_page_preview", true},
 		}
+	case store.DestinationSlack:
+		// Incoming webhooks read text as mrkdwn: &, < and > are escaped
+		// so a name can't make a mention (<!channel>) or a link.
+		o = Object{
+			{"text", "*" + slackEscape(n.Title) + "*\n" + slackEscape(n.Message)},
+			{"unfurl_links", false},
+			{"unfurl_media", false},
+		}
+	case store.DestinationApprise:
+		o = Object{{"title", n.Title}, {"body", n.Message}, {"type", "warning"}, {"format", "text"}}
 	default:
 		meta := n.Metadata
 		if meta == nil {
@@ -327,6 +358,11 @@ func Body(typ string, n Notification, now time.Time) []byte {
 	return b
 }
 
+var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
+// slackEscape escapes the three characters Slack's formatting reserves.
+func slackEscape(s string) string { return slackEscaper.Replace(s) }
+
 // usable checks s before a send. A URL is https, or http while private
 // targets are allowed (as v3 allowed it).
 func (c *Channels) usable(s Settings) error {
@@ -334,7 +370,7 @@ func (c *Channels) usable(s Settings) error {
 	var ve *ValidationError
 	if err != nil && errors.As(err, &ve) && ve.Field == "webhookUrl" && s.Type != store.DestinationTelegram &&
 		c.allowPrivate() && checkURL(s.URL, true) == nil {
-		return nil
+		return checkApprise(s)
 	}
 	return err
 }
@@ -432,12 +468,14 @@ func retryAfter(v string, now time.Time) time.Duration {
 	return 0
 }
 
-// Senders are the outbox senders of the three channels.
+// Senders are the outbox senders of the channels.
 func (c *Channels) Senders() map[string]Sender {
 	return map[string]Sender{
 		store.DestinationDiscord:  channelSender{c},
 		store.DestinationTelegram: channelSender{c},
 		store.DestinationWebhook:  channelSender{c},
+		store.DestinationSlack:    channelSender{c},
+		store.DestinationApprise:  channelSender{c},
 	}
 }
 
