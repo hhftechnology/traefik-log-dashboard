@@ -10,6 +10,12 @@
 #   dashboard/src/**/*.ts(x) (not tests, not utils/demo.ts): "/api/..." literals
 #   dashboard/server/routes/mobile.test.ts: it('<case>') names
 #
+# The Express server (dashboard/server) was removed in v4 (T24.4). The map
+# names it under retired_sources; its entries, and the mobile test cases
+# mapped under tests, are then checked as written but no longer compared with
+# the source, which is gone. A retired source that is back, or a missing
+# source the map does not name as retired, fails.
+#
 # It fails when a declared route has no entry, a route call is written in a
 # form the checker cannot read (so it cannot be skipped by accident), an entry
 # lacks a required field or a disposition, an entry names a route the source no
@@ -60,6 +66,7 @@ import yaml
 root, mode = sys.argv[1], sys.argv[2]
 MAP = os.path.join(root, "api", "legacy-routes.yaml")
 MOBILE_TESTS = "dashboard/server/routes/mobile.test.ts"
+DASHBOARD_INDEX = "dashboard/server/index.ts"
 METHODS = ("get", "post", "put", "patch", "delete", "options", "head", "all")
 APP_IGNORED = ("listen", "set", "enable", "disable", "engine")
 REQUIRED = ("id", "method", "path", "service", "source", "auth", "consumers",
@@ -262,7 +269,7 @@ def router_routes(rel, prefix, found, unparsed):
 
 def dashboard_routes(unparsed):
     found = []
-    index_rel = "dashboard/server/index.ts"
+    index_rel = DASHBOARD_INDEX
     index = blank_comments(read(index_rel))
     imports = {}
     for m in re.finditer(r"""import\s+(\w+)(?:\s*,\s*\{[^}]*\})?\s+from\s+['"]\./routes/(\w+)['"]""", index):
@@ -379,7 +386,8 @@ def as_list(value, what):
 
 def main():
     unparsed = []
-    declared = dashboard_routes(unparsed) + agent_routes(unparsed)
+    dashboard_present = os.path.exists(os.path.join(root, DASHBOARD_INDEX))
+    declared = (dashboard_routes(unparsed) if dashboard_present else []) + agent_routes(unparsed)
     if mode == "list":
         for service, method, path, where in declared:
             print("%-9s %-6s %-40s %s" % (service, method, path, where))
@@ -410,6 +418,10 @@ def main():
     if not isinstance(doc, dict):
         raise SetupError("api/legacy-routes.yaml must be a mapping at the top level")
     entries = as_list(doc.get("routes"), "routes")
+    retired = doc.get("retired_sources") or {}
+    if not isinstance(retired, dict) or not all(
+            isinstance(v, dict) and isinstance(v.get("removed_by"), str) for v in retired.values()):
+        raise SetupError("retired_sources must map a service to {removed_by: <packet>, ...}")
     tests = as_list(doc.get("tests"), "tests")
     skips_list = as_list(doc.get("not_calls"), "not_calls")
     issue_list = as_list(doc.get("issues"), "issues")
@@ -439,6 +451,14 @@ def main():
         return e.get("id") or "<entry without id: %s %s %s>" % (e.get("service"), e.get("method"), e.get("path"))
 
     problems = ["unparsed route call: " + u for u in unparsed]
+    unknown_retired = sorted(set(retired) - {"dashboard"})
+    if unknown_retired:
+        problems.append("retired_sources names a service whose source cannot be retired: %s" % ", ".join(unknown_retired))
+    dashboard_retired = "dashboard" in retired
+    if dashboard_present and dashboard_retired:
+        problems.append("retired_sources names dashboard, but %s is back" % DASHBOARD_INDEX)
+    if not dashboard_present and not dashboard_retired:
+        problems.append("%s does not exist and retired_sources does not name dashboard" % DASHBOARD_INDEX)
     ids = set()
     for e in entries:
         rid = label(e)
@@ -498,6 +518,8 @@ def main():
     for e in entries:
         if id(e) in matched or (e.get("match") == "manual" and e.get("manual_reason")):
             continue
+        if e.get("service") in retired:
+            continue  # checked as written; its source is gone
         problems.append("%s: %s %s %s is not declared in the source" % (
             label(e), e.get("service"), e.get("method"), e.get("path")))
 
@@ -528,15 +550,23 @@ def main():
         if not resolves(path, {"web", "web-direct"}):
             problems.append("web literal %s (%s) has no entry listing consumer web or web-direct" % (path, where))
 
-    cases = mobile_cases()
     mapped = {t.get("case"): t for t in tests}
-    for case in cases:
-        t = mapped.get(case)
-        if not t or not t.get("maps_to"):
-            problems.append("mobile test %r is not mapped to a planned v4 test" % case)
-    for case in mapped:
-        if case not in cases:
-            problems.append("tests item %r matches no case in %s" % (case, MOBILE_TESTS))
+    if dashboard_retired:
+        # The mobile test file went with the server; every recorded case
+        # keeps the v4 test it maps to.
+        cases = list(mapped)
+        for case, t in mapped.items():
+            if not t.get("maps_to"):
+                problems.append("tests item %r maps to no v4 test" % case)
+    else:
+        cases = mobile_cases() if dashboard_present else []
+        for case in cases:
+            t = mapped.get(case)
+            if not t or not t.get("maps_to"):
+                problems.append("mobile test %r is not mapped to a planned v4 test" % case)
+        for case in mapped:
+            if case not in cases:
+                problems.append("tests item %r matches no case in %s" % (case, MOBILE_TESTS))
 
     streams = doc.get("streams")
     if not isinstance(streams, dict) or not streams.get("comparison"):

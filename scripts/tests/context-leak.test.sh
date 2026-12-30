@@ -184,7 +184,7 @@ else
 		# allowlist that is too tight fails here too.
 		case "$ctx" in
 		agent) needed=(go.mod go.sum cmd/agent internal pkg) ;;
-		dashboard) needed=(package.json pnpm-lock.yaml pnpm-workspace.yaml runtime/package.json runtime/pnpm-lock.yaml index.html vite.config.ts src public server docker-entrypoint.sh) ;;
+		dashboard) needed=(package.json pnpm-lock.yaml pnpm-workspace.yaml index.html vite.config.ts src public) ;;
 		server) needed=(go.mod go.sum cmd/dashboard internal) ;;
 		*) needed=() ;;
 		esac

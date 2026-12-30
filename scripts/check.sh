@@ -255,7 +255,7 @@ scope_web() {
 	local tracked_before tracked_changed
 	tracked_before="$(modified_tracked)"
 	run_suite web:install "$dir" pnpm install --frozen-lockfile
-	for script in type-check type-check:server lint test:unit test:components build test:e2e; do
+	for script in type-check lint test:unit test:components build test:e2e; do
 		if has_script "$dir/package.json" "$script"; then
 			run_suite "web:$script" "$dir" pnpm run "$script"
 		else

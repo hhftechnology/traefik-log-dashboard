@@ -13,9 +13,17 @@
 //   - every uses: is a local workflow or a full commit SHA with a # vX.Y.Z
 //     comment, and every checkout keeps no credentials (and, in checks.yml,
 //     checks out the revision it was given),
-//   - neither workflow reads a secret, asks for write access or pushes,
+//   - checks.yml reads no secret, asks for no write access and pushes
+//     nothing, and in main.yml only the dev candidate jobs do, each only on
+//     a push to dev-dashboard,
 //   - main.yml cancels superseded pull request and dev-dashboard runs and
-//     never cancels a run on main,
+//     never cancels a run on main, and runs the checks on a dev-dashboard
+//     push through dev-build with publish: true,
+//   - the dev candidate builds both images for the three platforms once,
+//     pushes them by dev-<sha> to both registries with an SBOM and max
+//     provenance, scans every platform and records each digest, cli-dist
+//     builds and attests the 11 CLI targets, and publish-dev moves the
+//     dev-dashboard tags through scripts/ci/publish-dev.sh,
 //   - the gate job waits for every other job,
 //   - every suite in scripts/check-pending.txt is really still missing.
 import { test } from 'node:test';
@@ -33,13 +41,13 @@ const CHECKS = '.github/workflows/checks.yml';
 const WEB_SCRIPTS = ['type-check', 'lint', 'test:unit', 'test:components', 'build', 'test:e2e'];
 const PLATFORMS = {
   agent: ['linux/amd64', 'linux/arm64', 'linux/arm/v7'],
-  // Node 24 publishes no linux/arm/v7 image, so the dashboard image is
-  // built for amd64 and arm64 only.
-  dashboard: ['linux/amd64', 'linux/arm64'],
   // The v4 dashboard (Go server and web app) has no Node runtime and builds
   // for every platform the agent does.
   'dashboard-v4': ['linux/amd64', 'linux/arm64', 'linux/arm/v7'],
 };
+// The jobs in main.yml that build and publish the dev candidate.
+const PUBLISH_JOBS = ['candidate', 'cli-dist', 'publish-dev'];
+const DEV_PUSH = "if: github.event_name == 'push' && github.ref == 'refs/heads/dev-dashboard'";
 const CLI_TARGETS = [
   'linux/amd64', 'linux/arm64', 'linux/arm/7', 'linux/386',
   'darwin/amd64', 'darwin/arm64', 'freebsd/amd64', 'freebsd/arm64',
@@ -188,7 +196,7 @@ test('the deps and secrets jobs check every project with nothing ignored', () =>
     assert.ok(deps.includes(`scripts/ci/${script}`), `the deps job does not run ${script}`);
   }
   const projects = deps.match(/^\s*PROJECTS: (.*)$/m)?.[1].trim().split(/\s+/) ?? [];
-  for (const project of ['dashboard', 'dashboard/runtime', 'tests/baseline/capture']) {
+  for (const project of ['dashboard', 'tests/baseline/capture']) {
     assert.ok(projects.includes(project), `the deps job does not check ${project}`);
   }
   assert.match(deps, /pnpm install --frozen-lockfile/);
@@ -227,15 +235,74 @@ test('every checkout keeps no credentials and checks.yml checks out its revision
   }
 });
 
-test('no secret, write permission or push in either workflow', () => {
-  for (const file of [MAIN, CHECKS]) {
-    const text = read(file);
+test('no secret, write permission or push outside the dev candidate jobs', () => {
+  const main = jobs(read(MAIN));
+  for (const id of PUBLISH_JOBS) {
+    assert.ok(main[id], `main.yml has no ${id} job`);
+    assert.ok(main[id].includes(`    ${DEV_PUSH}`), `main.yml ${id} does not run on a dev-dashboard push alone`);
+  }
+  const mainRest = Object.entries(main).filter(([id]) => !PUBLISH_JOBS.includes(id)).map(([, l]) => l.join('\n')).join('\n');
+  const header = read(MAIN).split('\njobs:\n')[0];
+  for (const [file, text] of [[MAIN, `${header}\n${mainRest}`], [CHECKS, read(CHECKS)]]) {
     assert.doesNotMatch(text, /\$\{\{[^}]*\bsecrets\b/, `${file} reads a secret`);
     assert.doesNotMatch(text, /secrets:\s*inherit/, `${file} passes secrets on`);
     assert.doesNotMatch(text, /:\s*write\b|write-all/, `${file} asks for write access`);
     assert.doesNotMatch(text, /\bpull_request_target\b|\bworkflow_run\b/, `${file} uses a privileged trigger`);
     assert.doesNotMatch(text, /docker\/login-action|docker push|continue-on-error/, `${file} logs in, pushes or ignores a failure`);
     assert.match(text, /^permissions:\n {2}contents: read$/m, `${file} has no read-only top-level permissions`);
+  }
+  assert.doesNotMatch(main['cli-dist'].join('\n'), /secrets|packages: write/, 'cli-dist needs no secret or registry access');
+});
+
+test('the dev candidate is built once, pushed to both registries, scanned and recorded', () => {
+  const main = jobs(read(MAIN));
+  const candidate = main.candidate.join('\n');
+  assert.match(candidate, /needs: dev-build/);
+  assert.match(candidate, /environment: dev-candidates/);
+  assert.match(candidate, /fetch-depth: 0/);
+  assert.match(candidate, /node scripts\/version\.mjs --source "\$SOURCE"/);
+  assert.match(candidate, /RELEASE_ALLOW_MAJOR: \$\{\{ vars\.RELEASE_ALLOW_MAJOR \}\}/);
+  assert.match(candidate, /platforms: linux\/amd64,linux\/arm64,linux\/arm\/v7/);
+  assert.match(candidate, /provenance: mode=max/);
+  assert.match(candidate, /sbom: true/);
+  assert.match(candidate, /docker\.io\/hhftechnology\/\$\{\{ matrix\.image \}\}:dev-\$\{\{ github\.sha \}\}/);
+  assert.match(candidate, /ghcr\.io\/hhftechnology\/\$\{\{ matrix\.image \}\}:dev-\$\{\{ github\.sha \}\}/);
+  assert.doesNotMatch(candidate, /:latest|:stable|cache-from|cache-to/, 'the candidate moves a release tag or reads a build cache');
+  for (const image of ['traefik-log-dashboard-agent', 'traefik-log-dashboard']) {
+    assert.match(candidate, new RegExp(`image: ${image}$`, 'm'), `the candidate does not build ${image}`);
+  }
+  assert.match(candidate, /target: v4/, 'the dashboard candidate is not the v4 image');
+  const text = commands(main.candidate);
+  for (const arch of ['amd64', 'arm64', 'armv7']) assert.ok(text.includes(`"${arch}=`), `the ${arch} image is not scanned`);
+  assert.ok(text.includes('scripts/ci/scan-image.sh'), 'the candidate is not scanned');
+  assert.ok(text.includes('for registry in docker.io ghcr.io'), 'both registries are not checked');
+  assert.ok(text.includes('version)'), 'the image version is not checked');
+  assert.ok(text.includes('echo "$COMPONENT $DIGEST $TAG"'), 'the digest line is not written');
+  assert.match(candidate, /name: digest-\$\{\{ matrix\.component \}\}/);
+  assert.match(candidate, /retention-days: 90/);
+
+  const cli = main['cli-dist'].join('\n');
+  assert.match(cli, /make -C cli build-all VERSION="\$VERSION"/);
+  assert.match(cli, /-ne 11/);
+  assert.match(cli, /sha256sum --check --strict SHA256SUMS/);
+  assert.match(cli, /uses: actions\/attest-build-provenance@[0-9a-f]{40} # v4\.2\.2/);
+  assert.match(cli, /name: cli-dist/);
+
+  const publish = main['publish-dev'].join('\n');
+  assert.match(publish, /needs: \[candidate, cli-dist\]/);
+  assert.match(publish, /timeout-minutes: 10/);
+  assert.match(publish, /bash scripts\/ci\/publish-dev\.sh "\$RUNNER_TEMP\/digests"/);
+
+  const devBuild = main['dev-build'].join('\n');
+  assert.ok(main['dev-build'].includes(`    ${DEV_PUSH}`), 'dev-build does not run on a dev-dashboard push alone');
+  assert.match(devBuild, /uses: \.\/\.github\/workflows\/checks\.yml/);
+  assert.match(devBuild, /publish: true/);
+  assert.ok(main.checks.includes("    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'"),
+    'the plain checks still run on a dev-dashboard push');
+  assert.ok(!exists('.github/workflows/build-and-publish.yml'), 'the old publishing workflow is back');
+  for (const file of readdirSync(join(root, '.github/workflows'))) {
+    const on = read(`.github/workflows/${file}`).split('\njobs:')[0];
+    assert.doesNotMatch(on, /^\s+tags:/m, `${file} runs on a tag push`);
   }
 });
 
