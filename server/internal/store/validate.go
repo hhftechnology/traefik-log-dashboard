@@ -168,7 +168,7 @@ func ValidateDestination(in DestinationInput) error {
 	switch {
 	case strings.TrimSpace(in.Name) == "":
 		return invalid("destination name is empty")
-	case in.Type != DestinationDiscord && in.Type != DestinationTelegram && in.Type != DestinationWebhook:
+	case !knownDestinationType(in.Type):
 		return invalid("destination type %q", in.Type)
 	case strings.TrimSpace(in.URL) == "":
 		return invalid("destination URL is empty")
@@ -318,4 +318,14 @@ func validRole(role string) error {
 func EnvAgentUnchanged(cur Agent, token string, e EnvAgent) bool {
 	return cur.Name == e.Name && cur.URL == e.URL && cur.ConfiguredURL == e.URL && token == e.Token &&
 		cur.Location == e.Location && cur.Description == e.Description && slices.Equal(cur.Tags, e.Tags)
+}
+
+// knownDestinationType reports whether t is a destination type the store
+// keeps.
+func knownDestinationType(t string) bool {
+	switch t {
+	case DestinationDiscord, DestinationTelegram, DestinationWebhook, DestinationSlack, DestinationApprise:
+		return true
+	}
+	return false
 }

@@ -67,7 +67,7 @@ warning.
 | `GET /api/v1/agents/{agentId}/archive/records`, `GET /api/v1/agents/{agentId}/archive/records/export` | search and export of the opt-in raw archive, by grant only; see "Raw archive" |
 | `GET` and `PATCH /api/v1/settings/archive`, `DELETE /api/v1/settings/archive/records?confirm=purge` | the raw archive's settings, state and purge, administrators only; see "Raw archive" |
 | `GET` and `POST /api/v1/alerts/rules`, `GET`, `PATCH` and `DELETE /api/v1/alerts/rules/{ruleId}`, `POST /api/v1/alerts/rules/{ruleId}/test`, `POST /api/v1/alerts/runs`, `GET /api/v1/alerts/runs/{runId}` | alert rules, a rule's test and manual runs; see "Alerts" |
-| `GET` and `POST /api/v1/notifications/destinations`, `GET`, `PATCH` and `DELETE /api/v1/notifications/destinations/{destinationId}`, `POST /api/v1/notifications/destinations/test`, `POST /api/v1/notifications/destinations/{destinationId}/test` | Discord, Telegram and webhook destinations with write-only secrets, and test messages; see "Destinations" |
+| `GET` and `POST /api/v1/notifications/destinations`, `GET`, `PATCH` and `DELETE /api/v1/notifications/destinations/{destinationId}`, `POST /api/v1/notifications/destinations/test`, `POST /api/v1/notifications/destinations/{destinationId}/test` | Discord, Telegram, Slack, Apprise and webhook destinations with write-only secrets, and test messages; see "Destinations" |
 | `GET /api/v1/alerts/history`, `GET /api/v1/alerts/history/stats` | triggered alerts with their deliveries, and their counts, for the agents the caller may see; see "Alert history" |
 | `GET /api/v1/geography/status`, `POST /api/v1/geography/lookup` | the GeoIP database's state, and locations for up to 100 addresses; see "GeoIP" |
 | `GET /api/v1/audit-events` | the audit log, administrators only; see "Audit log" |
@@ -773,12 +773,19 @@ history.
 ### Destinations
 
 Notifications go to Discord webhooks, Telegram bots and generic webhooks
-with the request bodies v3 sent, byte for byte: Discord gets an embed from
+with the request bodies v3 sent, byte for byte, and to Slack incoming
+webhooks and the Apprise API: Discord gets an embed from
 `Traefik Log Dashboard` with mentions turned off, Telegram gets
 `*title*` and the message in Markdown with link previews off, and a
 generic webhook gets `title`, `message`, `timestamp` and `metadata` (the
-rule, agent, window and metrics). The message is v3's, written by the
-server; its time is in UTC. A request gets 10 s.
+rule, agent, window and metrics). Slack gets `text` with the title in
+bold and `&`, `<` and `>` escaped, so no name can mention a channel or
+make a link, and link previews off. Apprise gets `title`, `body`, type
+`warning` and format `text` at its `/notify/<key>` endpoint, the one for a
+configuration saved in Apprise, which then reaches the services that
+configuration names (ntfy, Matrix, email and the others Apprise supports).
+The message is v3's, written by the server; its time is in UTC. A request
+gets 10 s.
 
 - A destination's webhook URL or bot token is write-only. It is encrypted
   at rest with AES-256-GCM under the server's secret key (the one
@@ -789,7 +796,10 @@ server; its time is in UTC. A request gets 10 s.
   Without the key, destinations can't be saved and sends wait; while a
   stored secret is under another key, the optional `destination_secrets`
   readiness check fails.
-- A webhook URL must be `https://`, with a host and no user name. A
+- A webhook URL must be `https://`, with a host and no user name. A Slack
+  destination takes its incoming-webhook URL; an Apprise destination takes
+  the Apprise API's URL ending in `/notify/<key>` (behind any path prefix,
+  with no query), and the URL is its secret like any other. A
   Telegram destination takes a bot token and a chat ID; messages go to the
   bot API's `sendMessage` with the chat in the query.
 - Every connection is checked against the address it really reaches, for
@@ -814,7 +824,9 @@ server; its time is in UTC. A request gets 10 s.
   nothing. A failed test answers `200` with `ok: false`, the receiver's
   status, and an error of `delivery_refused`, `delivery_unreachable`,
   `delivery_blocked`, `gateway_timeout` or `delivery_unusable`.
-- Slack destinations are not taken yet (`422` on `type`).
+- Apprise answers `424` when some of its services failed; that fails at
+  once like another 4xx, since sending again would repeat the message to
+  the services that took it.
 
 The agent's `/api/notify` relay, which sent to any URL a caller gave it, is
 removed.
