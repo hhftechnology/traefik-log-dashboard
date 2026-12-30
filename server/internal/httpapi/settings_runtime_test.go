@@ -55,7 +55,7 @@ func TestSettingsMigrationNotice(t *testing.T) {
 	if code != http.StatusOK || !got.Migration.LegacyDetected || got.Migration.Dismissed {
 		t.Fatalf("first read = %d %+v, want v3 data detected and the notice shown", code, got.Migration)
 	}
-	if v, err := got.Migration.DetectedAt.Get(); err != nil || !v.Time.Equal(at) {
+	if v, err := got.Migration.DetectedAt.Get(); err != nil || !v.Equal(at) {
 		t.Fatalf("detectedAt = %v %v, want %v", v, err, at)
 	}
 	if got.Client.RefreshIntervalMs != 5000 || len(got.Fixed) != 0 {

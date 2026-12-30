@@ -56,7 +56,7 @@ msg() { echo "$*" >>"$work/messages.txt"; }
 # seconds; prints what it showed, without escape codes.
 run_tui() {
   local out
-  out=$(timeout 8 script -qec "$(printf '%q ' "$@")" /dev/null 2>&1 || true)
+  out=$(TERM=xterm-256color timeout 12 script -qec "stty cols 120 rows 40; $(printf '%q ' "$@")" /dev/null 2>&1 || true)
   sed -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' -e 's/\x1b[()][A-Z0-9]//g' -e 's/\r/\n/g' <<<"$out" | grep -v '^\s*$' | head -40
 }
 
@@ -117,10 +117,13 @@ order_v4_agent_first() {
   if [[ $(restarts traefik-dashboard) == 0 && $(restarts traefik-agent) == 0 ]]; then ok "$rh_name: no restarts on either side after 75 s"
   else fail "$rh_name: restarts: dashboard $(restarts traefik-dashboard), agent $(restarts traefik-agent)"; fi
   if [[ -n ${cli_v3:-} ]]; then
-    local out
-    out=$(TRAEFIK_AGENT_URL=$(agent_url) run_tui "$cli_v3" --url "$(agent_url)")
+    local out since reqs
+    since=$(date -u +%FT%TZ)
+    out=$(AGENT_URL=$(agent_url) AGENT_TOKEN=$agent_token run_tui "$cli_v3" --url "$(agent_url)")
+    reqs=$(docker logs --since "$since" "$(cid traefik-agent)" 2>&1 | grep -E 'GET /api/' | sed 's/.*logger.go:[0-9]*: //' | sort | uniq -c)
     msg "v3 CLI against the v4 agent (screen): $out"
-    ok "$rh_name: recorded the v3 CLI against the v4 agent ($(grep -ciE 'error|fail|unauthor|401|404' <<<"$out") error lines on its screen)"
+    msg "v3 CLI requests the v4 agent logged: $reqs"
+    ok "$rh_name: recorded the v3 CLI against the v4 agent: $(tr '\n' ';' <<<"$reqs" | tr -s ' ')"
   else note "no v3 CLI binary; CLI check skipped"; fi
   dc3 stop --timeout 30 traefik-dashboard >/dev/null 2>&1
   dc4 stop --timeout 30 traefik-agent >/dev/null 2>&1

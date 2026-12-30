@@ -6,8 +6,9 @@
 // (https, for v4, which only accepts https webhooks). Every POST adds one
 // JSON line to /receiver/out/deliveries.jsonl:
 //   {"at", "path", "version", "rule", "windowStart", "windowEnd", "bytes"}
-// version is v4 when the body has v4's ruleName, v3 when it has v3's
-// metadata.alert_rule_name, and other when it has neither.
+// version is the path the destination was given (/v3 or /v4), since v4's
+// generic webhook body keeps v3's shape; rule and window come from v4's
+// ruleName and windowStart/End or from v3's metadata.
 'use strict';
 
 const fs = require('fs');
@@ -24,15 +25,16 @@ function record(path, raw) {
     body = {};
   }
   const meta = body && typeof body.metadata === 'object' && body.metadata ? body.metadata : {};
-  let entry;
-  if (typeof body.ruleName === 'string') {
-    entry = { version: 'v4', rule: body.ruleName, windowStart: body.windowStart, windowEnd: body.windowEnd };
-  } else if (typeof meta.alert_rule_name === 'string') {
-    entry = { version: 'v3', rule: meta.alert_rule_name, windowStart: meta.window_start, windowEnd: meta.window_end };
-  } else {
-    entry = { version: 'other', rule: null, windowStart: null, windowEnd: null };
-  }
-  entry = { at: new Date().toISOString(), path, ...entry, bytes: raw.length };
+  const version = path.startsWith('/v4') ? 'v4' : path.startsWith('/v3') ? 'v3' : 'other';
+  const entry = {
+    at: new Date().toISOString(),
+    path,
+    version,
+    rule: body.ruleName ?? meta.alert_rule_name ?? meta.ruleName ?? null,
+    windowStart: body.windowStart ?? meta.window_start ?? meta.windowStart ?? null,
+    windowEnd: body.windowEnd ?? meta.window_end ?? meta.windowEnd ?? null,
+    bytes: raw.length,
+  };
   fs.appendFileSync(out, JSON.stringify(entry) + '\n');
 }
 
