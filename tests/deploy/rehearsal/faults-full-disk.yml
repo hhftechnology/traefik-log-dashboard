@@ -1,0 +1,10 @@
+# faults.sh full_disk: the dashboard's state on a tmpfs too small for its
+# database, in place of its volume. v3's volume stays mounted read-only.
+services:
+  traefik-dashboard:
+    volumes: !override
+      - dashboard-data:/v3:ro
+      - ./receiver/tls/cert.pem:/receiver-ca/cert.pem:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /data/v4/dashboard:size=96k,uid=65532,gid=65532,mode=0700
