@@ -161,7 +161,7 @@ func (m Model) fetchData() tea.Cmd {
 			return errMsg{err: startErr, gen: gen}
 		}
 		if handshake {
-			if _, err := agent.Handshake(ctx, buildinfo.Version); err != nil {
+			if _, err := agent.Handshake(ctx, buildinfo.Get().Version); err != nil {
 				var ie *agentclient.IncompatibleError
 				if errors.As(err, &ie) {
 					return incompatibleMsg{err}

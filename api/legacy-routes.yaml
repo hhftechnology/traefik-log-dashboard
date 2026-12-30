@@ -1229,7 +1229,7 @@ routes:
     auth: any valid agent credential (X-Agent-Token or Bearer); host paths and parser counters only with the system scope
     request: {}
     responses:
-      - "200 {status, monitoring, authEnabled, legacyDetected, migrationNotice, checkpoints, sources: [{kind, state reading|waiting|checkpoint_corrupt, files, paths (system scope)}], parserMetrics (system scope)}"
+      - "200 {status, version, revision, apiVersion, monitoring, authEnabled, legacyDetected, migrationNotice, checkpoints, sources: [{kind, state reading|waiting|checkpoint_corrupt, files, paths (system scope)}], parserMetrics (system scope)}"
       - "401 {error: unauthorized | token_conflict, message}"
     timeout_ms: none
     consumers: [dashboard-server]

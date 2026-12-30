@@ -39,12 +39,14 @@ var implemented = map[string]bool{
 	http.MethodGet + " " + BaseURL + "/health/live":     true,
 	http.MethodGet + " " + BaseURL + "/health/ready":    true,
 	http.MethodGet + " " + BaseURL + "/settings/client": true,
+	http.MethodGet + " " + BaseURL + "/version":         true,
 }
 
-// noStore lists operations whose answers carry settings that change with
-// the server's configuration, so no cache may keep them.
+// noStore lists operations whose answers change with the server's
+// configuration or its upgrade, so no cache may keep them.
 var noStore = map[string]bool{
 	http.MethodGet + " " + BaseURL + "/settings/client": true,
+	http.MethodGet + " " + BaseURL + "/version":         true,
 }
 
 // apiServer implements the operations in implemented. The embedded

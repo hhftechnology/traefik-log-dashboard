@@ -108,17 +108,15 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
 
       # Stops here, on purpose, when the version is a new major and the
-      # repository variable RELEASE_ALLOW_MAJOR does not name it. The build
-      # time is the commit time in UTC, so two builds of one commit match.
+      # repository variable RELEASE_ALLOW_MAJOR does not name it. Builds
+      # embed only the version and the revision, so two builds of one
+      # commit match.
       - name: Work out the version
         id: version
         env:
           SOURCE: ${{ github.sha }}
           RELEASE_ALLOW_MAJOR: ${{ vars.RELEASE_ALLOW_MAJOR }}
-          TZ: UTC
-        run: |
-          node scripts/version.mjs --source "$SOURCE" >> "$GITHUB_OUTPUT"
-          echo "build_time=$(git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ "$SOURCE")" >> "$GITHUB_OUTPUT"
+        run: node scripts/version.mjs --source "$SOURCE" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -153,8 +151,6 @@ jobs:
           build-args: |
             VERSION=${{ steps.version.outputs.tag }}
             REVISION=${{ github.sha }}
-            COMMIT=${{ github.sha }}
-            BUILD_TIME=${{ steps.version.outputs.build_time }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -310,7 +306,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.tag }}
           SOURCE: ${{ github.sha }}
         run: |
-          make -C cli build-all VERSION="$VERSION" COMMIT="${SOURCE::7}" GOFLAGS=
+          make -C cli build-all VERSION="$VERSION" REVISION="$SOURCE" GOFLAGS=
           cd cli/bin
           count="$(find . -maxdepth 1 -name 'traefik-log-dashboard-cli-*' | wc -l)"
           if [ "$count" -ne 11 ]; then
@@ -319,6 +315,20 @@ jobs:
           fi
           sha256sum --check --strict SHA256SUMS
           cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+
+      # The linux/amd64 binary must report the version and revision it was
+      # built as, like the images do.
+      - name: Check the version the CLI reports
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          SOURCE: ${{ github.sha }}
+        run: |
+          reported="$(cli/bin/traefik-log-dashboard-cli-"$TAG"-linux-amd64 version --json)"
+          echo "$reported"
+          if [ "$(jq -r .version <<< "$reported")" != "$TAG" ] || [ "$(jq -r .revision <<< "$reported")" != "$SOURCE" ]; then
+            echo "::error::The CLI reports '$reported', not $TAG at $SOURCE"
+            exit 1
+          fi
 
       - name: Attest the binaries and checksums
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

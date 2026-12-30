@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -264,9 +265,11 @@ func TestRequestTimeoutBelowRefresh(t *testing.T) {
 	}
 }
 
-// TestVersionFlag: --version prints the values the build set with -ldflags
-// at the buildinfo path the Makefile uses, without contacting an agent.
-func TestVersionFlag(t *testing.T) {
+// TestCLIVersionFlag (#227): --version, the version subcommand and their
+// --json form print the version and revision the build set with -ldflags at
+// the buildinfo path the Makefile uses, and the agent API version this CLI
+// speaks, without contacting an agent.
+func TestCLIVersionFlag(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the binary")
 	}
@@ -275,24 +278,46 @@ func TestVersionFlag(t *testing.T) {
 		t.Fatal(err)
 	}
 	const pkg = "github.com/hhftechnology/traefik-log-dashboard/cli/internal/buildinfo"
-	if !strings.Contains(string(makefile), "BUILDINFO="+pkg+"\n") || !strings.Contains(string(makefile), "-X $(BUILDINFO).Version=$(VERSION)") {
-		t.Errorf("Makefile LDFLAGS do not set %s.Version", pkg)
+	for _, v := range []string{"version=$(VERSION)", "revision=$(REVISION)"} {
+		if !strings.Contains(string(makefile), "BUILDINFO="+pkg+"\n") || !strings.Contains(string(makefile), "-X $(BUILDINFO)."+v) {
+			t.Errorf("Makefile LDFLAGS do not set %s.%s", pkg, v)
+		}
+	}
+	if strings.Contains(string(makefile), "BUILD_TIME") {
+		t.Error("Makefile still embeds a build time")
 	}
 
+	const version, revision = "v9.9.9-test", "0123456789abcdef0123456789abcdef01234567"
 	bin := filepath.Join(t.TempDir(), "tld")
 	build := exec.Command("go", "build", "-o", bin,
-		"-ldflags", "-X "+pkg+".Version=4.0.0-test -X "+pkg+".Commit=abc1234 -X "+pkg+".BuildTime=2026-01-15T12:00:00Z", ".")
+		"-ldflags", "-X "+pkg+".version="+version+" -X "+pkg+".revision="+revision, ".")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
-	cmd := exec.Command(bin, "--version", "--url", "http://127.0.0.1:1")
-	cmd.Env = append(os.Environ(), "AGENT_URL=http://127.0.0.1:1")
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatal(err)
+	text := "traefik-log-dashboard " + version + " (revision " + revision + ", API 1.0.0, "
+	for _, args := range [][]string{{"--version"}, {"version"}, {"--version", "--url", "http://127.0.0.1:1"}} {
+		cmd := exec.Command(bin, args...)
+		cmd.Env = append(os.Environ(), "AGENT_URL=http://127.0.0.1:1")
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		if !strings.HasPrefix(string(out), text) || strings.Count(string(out), "\n") != 1 {
+			t.Errorf("%v printed %q, want one line starting %q", args, out, text)
+		}
 	}
-	if want := "traefik-log-dashboard 4.0.0-test (commit abc1234, built 2026-01-15T12:00:00Z)\n"; string(out) != want {
-		t.Errorf("--version printed %q, want %q", out, want)
+	for _, args := range [][]string{{"--version", "--json"}, {"version", "--json"}} {
+		out, err := exec.Command(bin, args...).Output()
+		if err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		var got map[string]string
+		if err := json.Unmarshal(out, &got); err != nil {
+			t.Fatalf("%v: %v: %s", args, err, out)
+		}
+		if got["version"] != version || got["revision"] != revision || got["apiVersion"] != "1.0.0" || !strings.HasPrefix(got["goVersion"], "go") || len(got) != 4 {
+			t.Errorf("%v = %v", args, got)
+		}
 	}
 }
 

@@ -581,7 +581,6 @@ jobs:
           build-args: |
             VERSION=0.0.0-ci
             REVISION=${{ inputs.revision }}
-            COMMIT=${{ inputs.revision }}
           cache-from: type=gha,scope=${{ matrix.component }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}-${{ matrix.arch }}
 
