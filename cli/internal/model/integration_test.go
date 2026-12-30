@@ -12,6 +12,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -206,20 +207,52 @@ func (a *candidateAgent) commitOtherReader(t *testing.T, next int) {
 			appended = true
 		case ev == "checkpoint" && sawRecord:
 			cancel()
-			// Give the agent's checkpoint flush time to write.
-			deadline := time.Now().Add(5 * time.Second)
-			for time.Now().Before(deadline) {
-				if b, err := os.ReadFile(a.checkpoint); err == nil && strings.Contains(string(b), `"other"`) {
-					return
-				}
-				time.Sleep(50 * time.Millisecond)
-			}
-			t.Fatal("the other reader's checkpoint was never written")
+			a.waitForOtherCheckpoint(t)
+			return
 		case appended && ev != "checkpoint" && ev != "heartbeat":
 			sawRecord = true
 		}
 	}
 	t.Fatalf("stream ended before a checkpoint after records: %v", sc.Err())
+}
+
+// waitForOtherCheckpoint waits until the agent has written the other
+// reader's checkpoint at the end of the access log and no checkpoint write
+// is still in progress. The reader's first checkpoint (before the appended
+// records) is flushed too, so a file that merely names the reader does not
+// show that the agent is done writing: the commit after the appended
+// records can still be on its way to disk.
+func (a *candidateAgent) waitForOtherCheckpoint(t *testing.T) {
+	t.Helper()
+	info, err := os.Stat(a.accessLog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	end := info.Size()
+	var last string
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		temps, _ := filepath.Glob(filepath.Join(a.stateDir, "checkpoints-*.tmp"))
+		b, err := os.ReadFile(a.checkpoint)
+		if err == nil {
+			last = string(b)
+			var f struct {
+				Checkpoints []struct {
+					Reader string `json:"reader"`
+					Offset int64  `json:"offset"`
+				} `json:"checkpoints"`
+			}
+			if json.Unmarshal(b, &f) == nil && len(temps) == 0 {
+				for _, cp := range f.Checkpoints {
+					if cp.Reader == "other" && cp.Offset == end {
+						return
+					}
+				}
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("the other reader's checkpoint never reached offset %d; last file:\n%s", end, last)
 }
 
 // stateSnapshot reads every file in the agent's state directory.

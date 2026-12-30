@@ -251,12 +251,17 @@ func runWindow(t *testing.T, engine string, v variant) {
 	logPath := filepath.Join(t.TempDir(), "access.log")
 	agent := fileagent.New(logPath, fileagent.Options{Overlap: 50})
 	t.Cleanup(agent.Close)
-	clock := harness.NewClock(windowStart.Add(-30*time.Second), clockSpeed)
+	var clock *harness.Clock
 
 	var st store.Store
 	var srv *harness.Server
 	var first, second *child
 	if v.crash == "" {
+		// The clock stands still until ingestion has recorded its first
+		// coverage, so a slow store open or a busy machine cannot push the
+		// start of ingestion past 10:00 and leave the first minute only
+		// partly covered.
+		clock = harness.NewHeldClock(windowStart.Add(-30*time.Second), clockSpeed)
 		var err error
 		if st, err = harness.OpenStore(ctx, engine, dir, dsn, schema); err != nil {
 			t.Fatal(err)
@@ -265,7 +270,10 @@ func runWindow(t *testing.T, engine string, v variant) {
 		if srv, err = harness.Start(harness.Options{Store: st, AgentID: windowAgent, AgentURL: agent.URL(), Clock: clock, Archive: true}); err != nil {
 			t.Fatal(err)
 		}
+		waitCovered(t, st, clock.Base)
+		clock.Release()
 	} else {
+		clock = harness.NewClock(windowStart.Add(-30*time.Second), clockSpeed)
 		first = startChild(t, bin, childArgs(engine, dir, schema, agent.URL(), clock, "-crash", v.crash, "-at", strconv.Itoa(crashAt))...)
 	}
 
@@ -348,6 +356,26 @@ func runWindow(t *testing.T, engine string, v variant) {
 	t.Logf("run time %s (clock x%.0f)", time.Since(began).Round(time.Millisecond), clockSpeed)
 }
 
+// waitCovered waits until ingestion has recorded coverage at at.
+func waitCovered(t *testing.T, st store.Store, at time.Time) {
+	t.Helper()
+	ctx := context.Background()
+	deadline := time.Now().Add(time.Minute)
+	for time.Now().Before(deadline) {
+		spans, err := st.Summaries().Coverage(ctx, []string{windowAgent}, at.Add(-time.Minute), at.Add(time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, sp := range spans {
+			if !sp.From.After(at) && !sp.To.Before(at) {
+				return
+			}
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("ingestion recorded no coverage at %s", at.Format("15:04:05"))
+}
+
 // checkWindow compares the server's report of the window with the oracle.
 func checkWindow(t *testing.T, st store.Store, v variant, events []oracle.Event, lost map[int]bool, clock *harness.Clock, from, to time.Time) {
 	t.Helper()
@@ -409,7 +437,12 @@ func checkWindow(t *testing.T, st store.Store, v variant, events []oracle.Event,
 			t.Fatalf("gaps %+v, want none", gaps)
 		}
 		if v.crash == "" && !res.Complete {
-			t.Errorf("the window reads incomplete: %s", strings.Join(states, " "))
+			spans, _ := st.Summaries().Coverage(ctx, []string{windowAgent}, from, to.Add(analytics.Settle))
+			var cov []string
+			for _, sp := range spans {
+				cov = append(cov, sp.From.Format("15:04:05.000")+"-"+sp.To.Format("15:04:05.000"))
+			}
+			t.Errorf("the window reads incomplete: %s; coverage %s", strings.Join(states, " "), strings.Join(cov, ", "))
 		}
 	}
 	t.Logf("buckets: %s", strings.Join(states, " "))
