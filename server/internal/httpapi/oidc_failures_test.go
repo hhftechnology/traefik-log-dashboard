@@ -73,6 +73,7 @@ func TestOIDCCallbackReportsAStoreFailure(t *testing.T) {
 	signedIn := func(w *httptest.ResponseRecorder) bool { return sessionCookie(w) != nil }
 	roles := map[string]string{"ops": store.RoleOperator}
 	t.Run("new user", func(t *testing.T) {
+		t.Parallel()
 		x := newOIDCSite(t, oidcOptions{autoCreate: true, roleMap: roles})
 		callbackSweep(t, x, func(t *testing.T, n int) (*flow, []*http.Cookie) {
 			x.idp.SignInAs(newcomer(n))
@@ -80,6 +81,7 @@ func TestOIDCCallbackReportsAStoreFailure(t *testing.T) {
 		}, signedIn)
 	})
 	t.Run("changed role", func(t *testing.T) {
+		t.Parallel()
 		x := newOIDCSite(t, oidcOptions{autoCreate: true, roleMap: roles})
 		callbackSweep(t, x, func(t *testing.T, n int) (*flow, []*http.Cookie) {
 			x.idp.SignInAs(newcomer(n))
@@ -89,6 +91,7 @@ func TestOIDCCallbackReportsAStoreFailure(t *testing.T) {
 		}, signedIn)
 	})
 	t.Run("mobile", func(t *testing.T) {
+		t.Parallel()
 		x := newOIDCSite(t, oidcOptions{autoCreate: true})
 		x.idp.SignInAs(alice)
 		_, challenge := pkcePair("a")
@@ -99,6 +102,7 @@ func TestOIDCCallbackReportsAStoreFailure(t *testing.T) {
 			})
 	})
 	t.Run("link", func(t *testing.T) {
+		t.Parallel()
 		x := newOIDCSite(t, oidcOptions{})
 		admin := x.signIn(t, adminName, adminPassword)
 		callbackSweep(t, x, func(t *testing.T, n int) (*flow, []*http.Cookie) {

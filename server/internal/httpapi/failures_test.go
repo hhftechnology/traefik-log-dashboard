@@ -506,6 +506,7 @@ func sweep(t *testing.T, x *site, name string, build func(t *testing.T) (*http.R
 func TestEveryRouteReportsAStoreFailure(t *testing.T) {
 	for i, r := range newEverything(t).routes() {
 		t.Run(r.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEverything(t)
 			r := e.routes()[i]
 			sweep(t, e.site, r.name, func(t *testing.T) (*http.Request, int) {
