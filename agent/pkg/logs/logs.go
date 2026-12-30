@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -266,60 +267,31 @@ func tailLogFile(filePath string, numLines int) (LogResult, error) {
 
 	fileSize := fileInfo.Size()
 
-	// Pre-allocate slice with capacity to avoid reallocations
-	rawLines := make([]string, 0, numLines)
-	var offset int64 = 0
-	bufferSize := int64(8192)
-
-	for offset < fileSize && len(rawLines) < numLines {
-		// Calculate read position
-		readSize := bufferSize
-		if offset+bufferSize > fileSize {
-			readSize = fileSize - offset
-		}
-
-		startPos := fileSize - offset - readSize
-		if startPos < 0 {
-			startPos = 0
-			readSize = fileSize - offset
-		}
-
-		// Read chunk
-		buffer := make([]byte, readSize)
-		_, err := file.ReadAt(buffer, startPos)
-		if err != nil && err != io.EOF {
-			break
-		}
-
-		// Split into lines (reading backwards)
-		lines := strings.Split(string(buffer), "\n")
-
-		// PERFORMANCE FIX: Collect lines in reverse order, then reverse once at the end
-		// instead of prepending each line (which causes O(n²) allocations)
-		for i := len(lines) - 1; i >= 0; i-- {
-			if lines[i] != "" {
-				rawLines = append(rawLines, lines[i])
-				if len(rawLines) >= numLines {
-					break
-				}
-			}
-		}
-
-		offset += readSize
-		if startPos == 0 {
-			break
-		}
+	// The lines, newest first. A last line without its newline yet counts
+	// too; ScanBackward then reads the complete lines before it, joining
+	// the ones that cross its blocks.
+	var rawLines []string
+	boundary, err := LiveBoundary(file, fileSize)
+	if err != nil {
+		return LogResult{}, err
 	}
-
-	// Reverse the slice once (O(n) instead of O(n²))
-	for i, j := 0, len(rawLines)-1; i < j; i, j = i+1, j-1 {
-		rawLines[i], rawLines[j] = rawLines[j], rawLines[i]
+	if n := fileSize - boundary; numLines > 0 && n > 0 && n <= int64(MaxLineBytes()) {
+		last := make([]byte, n)
+		if err := readFull(file, last, boundary); err != nil {
+			return LogResult{}, err
+		}
+		rawLines = append(rawLines, string(last))
 	}
-
-	// Trim to exact number of lines requested
-	if len(rawLines) > numLines {
-		rawLines = rawLines[len(rawLines)-numLines:]
+	if _, err := ScanBackward(file, boundary, 0, func(line []byte, _ int64) bool {
+		if len(rawLines) >= numLines {
+			return false
+		}
+		rawLines = append(rawLines, string(line))
+		return true
+	}); err != nil {
+		return LogResult{}, err
 	}
+	slices.Reverse(rawLines)
 
 	// Parse raw lines into structured logs
 	parsedLogs := make([]*TraefikLog, 0, len(rawLines))
