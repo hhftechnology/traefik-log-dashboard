@@ -25,6 +25,12 @@
 # its workflow's pull_request trigger lists the closed type alone. Secrets,
 # logins and pushes are never exempt.
 #
+# The dev candidate jobs of main.yml (PUSH_ONLY below) may read secrets, log
+# in, push and ask for write access, but only while their if: runs them on a
+# push to dev-dashboard alone: a condition that names a pull request, or
+# lacks the push or the branch, gets every finding back. The checkout rule
+# still applies to them.
+#
 # Paths given are read relative to the repository root.
 #
 # Usage:
@@ -82,6 +88,27 @@ EXEMPT = {
     # on the tag; its if: requires a merged pull request from this repository.
     ("release.yml", "tag"): "tags merged releases",
 }
+
+
+# Jobs that build and publish the dev candidate, keyed on (workflow file
+# name, job id). Exempt only when their if: needs a push to dev-dashboard.
+PUSH_ONLY = {
+    ("main.yml", "candidate"): "builds and pushes the dev candidate images",
+    ("main.yml", "cli-dist"): "builds and attests the CLI binaries",
+    ("main.yml", "publish-dev"): "moves the dev-dashboard tags",
+}
+PUSH_EVENT = re.compile(r"github\.event_name\s*==\s*'push'")
+DEV_REF = re.compile(r"github\.ref\s*==\s*'refs/heads/dev-dashboard'")
+
+
+def push_only(name, job_id, job):
+    condition = str((job or {}).get("if", "")) if isinstance(job, dict) else ""
+    return (
+        (name, job_id) in PUSH_ONLY
+        and bool(PUSH_EVENT.search(condition))
+        and bool(DEV_REF.search(condition))
+        and "pull_request" not in condition
+    )
 
 
 class Loader(yaml.SafeLoader):
@@ -229,7 +256,12 @@ def check(text, name="workflow.yml", called=False):
     jobs = doc.get("jobs") or {}
     references({k: v for k, v in doc.items() if k != "jobs"}, "", findings)
     exempt = []
+    publishing = {job_id for job_id, job in jobs.items() if push_only(name, job_id, job)}
+    for job_id in sorted(publishing):
+        exempt.append(f"jobs.{job_id} {PUSH_ONLY[(name, job_id)]} on a dev-dashboard push only")
     for job_id, job in jobs.items():
+        if job_id in publishing:
+            continue
         job_findings = []
         references(job, f" (jobs.{job_id})", job_findings)
         if isinstance(job, dict) and grants_write(job.get("permissions")):
@@ -240,7 +272,8 @@ def check(text, name="workflow.yml", called=False):
                 exempt.append(f"jobs.{job_id} {EXEMPT[(name, job_id)]}")
             job_findings = kept
         findings.extend(job_findings)
-    for path, key, value in walk(doc):
+    checked = {**doc, "jobs": {k: v for k, v in jobs.items() if k not in publishing}}
+    for path, key, value in walk(checked):
         if key == "secrets" and value == "inherit":
             findings.append(f"passes every secret on ({path})")
         if key == "uses" and isinstance(value, str):
@@ -386,9 +419,29 @@ def called_paths():
         return sorted(pr_called(root))
 
 
+PUBLISHER = GOOD.replace("  build:\n", """  candidate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev-dashboard'
+    permissions:
+      packages: write
+""").replace("push: false", "push: true").replace("echo ok", "echo ${{ secrets.TOKEN }} ${{ github.token }}").replace(
+    "      - run:",
+    "      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0\n      - run:",
+)
+
+
 def self_test():
     failed = 0
     cases = [
+        ("dev candidate job on a dev-dashboard push passes", check(PUBLISHER, "main.yml")[1], 0),
+        ("dev candidate job also run for pull requests fails", check(PUBLISHER.replace(
+            "if: github.event_name == 'push' &&",
+            "if: github.event_name == 'pull_request' || github.event_name == 'push' &&"), "main.yml")[1], 5),
+        ("dev candidate job on any push fails", check(PUBLISHER.replace(
+            " && github.ref == 'refs/heads/dev-dashboard'", ""), "main.yml")[1], 5),
+        ("unlisted job with the push condition fails", check(PUBLISHER.replace("  candidate:", "  other:"), "main.yml")[1], 5),
+        ("dev candidate job in another workflow fails", check(PUBLISHER, "other.yml")[1], 5),
+        ("dev candidate job still keeps no credentials", check(
+            PUBLISHER.replace("persist-credentials: false", "persist-credentials: true"), "main.yml")[1], 1),
         ("called workflow passes", check(CALLED, called=True)[1], 0),
         ("called workflow fails on a secret", check(
             CALLED.replace("echo ok", "echo ${{ secrets.TOKEN }}"), called=True)[1], 1),
