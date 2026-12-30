@@ -1,61 +1,112 @@
 name: Release
 
-# Tags a merge into main and starts the image build and release on the tag.
+# Releases a dev-dashboard merge into main. main.yml calls it on a push to
+# main, after the checks pass; it has no trigger of its own.
 #
-# A pull request from a dev-* branch into main bumps the minor version by
-# default. The labels release:major and release:patch change the bump, and
-# the version in dashboard/package.json is the lowest the new tag can be.
-# Running this workflow by hand on main tags the head of main.
+# scripts/release.mjs does the work (its header lists each step): it proves
+# the push merges a tested dev-dashboard commit, works out the version from
+# the commits, checks the dev build's digests, scans and CLI files, writes
+# release.json and the notes into a draft, records every image tag's digest
+# in release-journal.txt, re-tags the dev build's image indexes as vX.Y.Z,
+# stable and latest on Docker Hub and GHCR, checks all 12 tags and publishes
+# the release last. A push that is not a dev-dashboard merge writes nothing.
 #
-# A tag created with the GitHub token starts no workflow, so the script starts
-# build-and-publish.yml on the new tag itself.
+# Nothing is built here: the only image writes are docker buildx imagetools
+# create, by digest. The job waits for the release environment, so its
+# reviewer approves each release before anything is written. The Docker Hub
+# login reads DOCKERHUB_USERNAME and DOCKERHUB_TOKEN from that environment.
+#
+# When a run stops, the Releases part of CONTRIBUTING.md says what to check
+# and when to run it again. Rolling back the tags is the owner's, from release-journal.txt.
 on:
-  pull_request:
-    types: [closed]
-    branches: [main]
-  workflow_dispatch:
-    inputs:
-      bump:
-        description: Which part of the version to raise
-        type: choice
-        options: [minor, patch, major]
-        default: minor
+  workflow_call:
 
 permissions:
   contents: read
 
-concurrency:
-  group: release
-  cancel-in-progress: false
+env:
+  NODE_VERSION: '24.24.0'
+  GIT_CLIFF_VERSION: '2.14.2'
+  # SHA-512 of git-cliff-2.14.2-x86_64-unknown-linux-gnu.tar.gz, as published
+  # with the v2.14.2 release.
+  GIT_CLIFF_SHA512: 26d1f7c8ea2400f2ccb0b2e7f321635f600b583bf4cd1f7afaa5e8c24068ad1088a2504e0a4d9f4333d4bb20a80329327d9462634343ee3af91e1a7fbdc6f18a
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  tag:
-    name: Tag the release
-    if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.merged == true &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       startsWith(github.event.pull_request.head.ref, 'dev-'))
+  release:
+    name: release
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: release
+    # One release at a time, and a waiting one is never cancelled.
+    concurrency:
+      group: release-main
+      cancel-in-progress: false
     permissions:
       contents: write
-      actions: write
+      pull-requests: read
+      actions: read
+      packages: write
+      attestations: read
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check the version script
-        run: .github/scripts/check-next-version.sh
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
 
-      - name: Tag and start the build
+      - name: Install git-cliff
+        run: |
+          file="git-cliff-$GIT_CLIFF_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$file" \
+            "https://github.com/orhun/git-cliff/releases/download/v$GIT_CLIFF_VERSION/$file"
+          echo "$GIT_CLIFF_SHA512  $RUNNER_TEMP/$file" | sha512sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/git-cliff-$GIT_CLIFF_VERSION" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/git-cliff-$GIT_CLIFF_VERSION/git-cliff" --version
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Release
         env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
-          BUMP: ${{ inputs.bump }}
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-        run: .github/scripts/next-version.sh
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROMOTE_IMAGES: 'true'
+          BEFORE_SHA: ${{ github.event.before }}
+          RELEASE_ALLOW_MAJOR: ${{ vars.RELEASE_ALLOW_MAJOR }}
+          RELEASE_JOURNAL: ${{ runner.temp }}/release-journal.txt
+        run: node scripts/release.mjs
+
+      # The digest each tag held before this run, also attached to the
+      # release; kept per attempt so a re-run never replaces the first one.
+      - name: Keep the journal
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-journal-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-journal.txt
+          if-no-files-found: ignore
+          retention-days: 90
