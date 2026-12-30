@@ -435,3 +435,22 @@ func TestDemoAndFileModesNeverContactAgent(t *testing.T) {
 		})
 	}
 }
+
+// A failure of the UI, or a setting that only turns out wrong with the
+// flags applied, ends with exit status 1 and says why.
+func TestRunFailures(t *testing.T) {
+	cleanEnv(t)
+	var stderr bytes.Buffer
+	broken := func(m model.Model) (model.Model, error) { return m, io.ErrClosedPipe }
+	if code := run([]string{"--demo"}, io.Discard, &stderr, broken); code != 1 || !strings.Contains(stderr.String(), "Error running program") {
+		t.Errorf("a UI that fails: exit %d, stderr %q", code, stderr.String())
+	}
+	stderr.Reset()
+	t.Setenv("AGENT_TOKEN", "example-token")
+	if code := run([]string{"--token-file", "/nonexistent"}, io.Discard, &stderr, noTUI(t)); code != 1 || !strings.Contains(stderr.String(), "not both") {
+		t.Errorf("a token and a token file: exit %d, stderr %q", code, stderr.String())
+	}
+	if code := run([]string{"--help"}, io.Discard, io.Discard, noTUI(t)); code != 0 {
+		t.Errorf("--help: exit %d", code)
+	}
+}
