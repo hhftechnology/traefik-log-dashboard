@@ -127,8 +127,11 @@ A run that stops leaves a draft release carrying `<!-- hhf-dev-merge <merge comm
 3. Otherwise run the same `main` run again: `gh run rerun <run-id> --failed`. It finds the draft by its marker, uploads the files again, re-tags (the same digest again is harmless), checks every tag and publishes. "Already published" means an earlier attempt finished; the rerun only checks it.
 4. If the dev run's artifacts have expired (90 days), run the `dev-dashboard` build of the same commit again first, then step 3.
 5. "Behind the latest release" means a newer release already exists: stop; an older merge is never released.
+6. "main has moved on" on the rerun means the next `dev-dashboard` merge reached `main` before the interrupted release finished. Neither run can finish it: the old run stops there, and the new merge's run stops at the draft that already holds the version. Put every alias back from the old draft's `release-journal.txt` (as below), delete the `vX.Y.Z` image tags the interrupted run wrote (journaled as `none`) on Docker Hub and GHCR, delete the old draft, then run the new merge's `main` run again. The release rehearsal (case `X11`) walks through this.
 
-Rolling tags back is a maintainer step, not automated: point each tag back to its digest in `release-journal.txt` with `docker buildx imagetools create`, then mark the release as not latest.
+Rolling tags back is a maintainer step, not automated: point each tag back to its digest in `release-journal.txt` with `docker buildx imagetools create`, then mark the release as not latest. A tag journaled as `none` did not exist before the release (for v4.0.0, `stable`, since v3 had none): delete it on Docker Hub and as a GHCR package version, because `imagetools create` cannot remove a tag. A published `vX.Y.Z` tag stays.
+
+`tests/release/rehearse.sh` rehearses every stop, resume and rollback above against two disposable local registries and a stand-in for GitHub, and never reaches Docker Hub, GHCR or GitHub. Run it after a change to `scripts/release.mjs` or `release.yml`: `tests/release/rehearse.sh up`, then `seed` (copies the v3.1.1 pair by digest, read-only), `all`, and `down` to remove the registries and their volumes. It needs Docker with Compose and Buildx, Git, `flock` and git-cliff 2.14.2.
 
 ## Test data
 
