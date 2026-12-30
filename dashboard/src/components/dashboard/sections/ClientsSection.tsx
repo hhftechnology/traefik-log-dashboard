@@ -24,6 +24,8 @@ import type { SummaryRange, SummaryState } from '@/hooks/useSummaries';
 import { liveClientAddresses, namedCountries, type ClientMetrics } from '@/utils/client-metrics';
 import type { TopList } from '@/utils/top-n';
 import type { TraefikLog } from '@/utils/types';
+import { useConfig } from '@/utils/contexts/ConfigContext';
+import { locationCache } from '@/utils/stores/location-cache';
 
 export interface ClientsSectionProps {
   clients: ClientMetricsState;
@@ -46,6 +48,10 @@ interface AddressRow {
 
 function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs']; limit: number }) {
   const live = useMemo(() => liveClientAddresses(logs), [logs]);
+  // With outlines on (T18.4), an address's country comes from the places the
+  // log table already looked up this session; this list asks for none.
+  const { countryOutlines } = useConfig().config;
+  const countryOf = (address: string) => (countryOutlines ? (locationCache.get(address)?.countryCode ?? null) : undefined);
   const shown = live.items.slice(0, limit);
   const rest = live.items.slice(limit);
   const rows: AddressRow[] = shown.map((item) => ({ key: item.address, address: item.address, label: item.address, requests: item.requests }));
@@ -63,7 +69,7 @@ function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs'];
     {
       key: 'label',
       header: 'Client address',
-      renderCell: (row) => (row.address ? <ClientAddress address={row.address} /> : <span className="text-muted-foreground">{row.label}</span>),
+      renderCell: (row) => (row.address ? <ClientAddress address={row.address} countryCode={countryOf(row.address)} /> : <span className="text-muted-foreground">{row.label}</span>),
     },
     { key: 'requests', header: 'Records', numeric: true, align: 'right', renderCell: (row) => formatFullNumber(row.requests) },
     {

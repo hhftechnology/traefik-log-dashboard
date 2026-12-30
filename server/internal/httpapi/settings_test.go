@@ -264,6 +264,17 @@ func TestClientSettingsMap(t *testing.T) {
 	}
 }
 
+// TestClientSettingsCountryOutlines (T18.4): the outline prototype is off
+// unless DASHBOARD_COUNTRY_OUTLINES turns it on.
+func TestClientSettingsCountryOutlines(t *testing.T) {
+	if ClientSettings(loadUI(t, nil)).Features.CountryOutlines {
+		t.Error("country outlines on by default")
+	}
+	if !ClientSettings(loadUI(t, map[string]string{"DASHBOARD_COUNTRY_OUTLINES": "true"})).Features.CountryOutlines {
+		t.Error("DASHBOARD_COUNTRY_OUTLINES=true left country outlines off")
+	}
+}
+
 func TestMapSettingsRefuseBadValues(t *testing.T) {
 	for name, vars := range map[string]map[string]string{
 		"relative style":     {"DASHBOARD_MAP_STYLE_LIGHT": "/styles/light.json"},

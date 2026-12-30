@@ -40,7 +40,8 @@
         "features": {
           "geography": true,
           "systemMonitoring": true,
-          "alerts": true
+          "alerts": true,
+          "countryOutlines": false
         },
         "map": {
           "enabled": true,

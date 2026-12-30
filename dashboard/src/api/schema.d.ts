@@ -3247,6 +3247,8 @@ export interface components {
                 systemMonitoring: boolean;
                 /** @description Alerting is enabled. */
                 alerts: boolean;
+                /** @description Country tables and client addresses show a small country outline before the text. A prototype, off unless configured. */
+                countryOutlines: boolean;
             };
             map: components["schemas"]["MapSettings"];
         };
