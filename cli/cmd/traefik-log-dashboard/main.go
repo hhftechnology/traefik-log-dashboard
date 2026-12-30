@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -54,6 +55,11 @@ func runProgram(m model.Model) (model.Model, error) {
 // run is main without the process: it returns the exit status. runTUI
 // runs the terminal UI.
 func run(args []string, stdout, stderr io.Writer, runTUI func(model.Model) (model.Model, error)) int {
+	// "version" is also a subcommand, so a script or an image check can ask
+	// for it the same way as from the agent and the dashboard.
+	if len(args) > 0 && args[0] == "version" {
+		args = append([]string{"--version"}, args[1:]...)
+	}
 	// CLI flags. An empty string flag means "not provided", so we only
 	// override the environment when the user actually passed a value. The
 	// token has no flag, so it never appears in argv or shell history.
@@ -63,7 +69,8 @@ func run(args []string, stdout, stderr io.Writer, runTUI func(model.Model) (mode
 	demo := fs.Bool("demo", false, "Start in demo mode")
 	file := fs.String("file", "", "Read the access log from this file instead of the agent (and ERROR_LOG_PATH when set)")
 	tokenFile := fs.String("token-file", "", "File holding the agent token (overrides AGENT_TOKEN_FILE env)")
-	showVersion := fs.Bool("version", false, "Print the version and exit")
+	showVersion := fs.Bool("version", false, "Print the version, source revision and agent API version, and exit")
+	asJSON := fs.Bool("json", false, "With --version, print the version as JSON")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
@@ -72,7 +79,11 @@ func run(args []string, stdout, stderr io.Writer, runTUI func(model.Model) (mode
 	}
 
 	if *showVersion {
-		say(stdout, "traefik-log-dashboard %s (commit %s, built %s)\n", buildinfo.Version, buildinfo.Commit, buildinfo.BuildTime)
+		if *asJSON {
+			_ = json.NewEncoder(stdout).Encode(buildinfo.Get())
+		} else {
+			say(stdout, "traefik-log-dashboard %s\n", buildinfo.Get())
+		}
 		return exitOK
 	}
 
@@ -119,7 +130,7 @@ func run(args []string, stdout, stderr io.Writer, runTUI func(model.Model) (mode
 	// the first fetch, and r retries. Demo and file modes never contact
 	// the agent.
 	if !cfg.DemoMode && !cfg.FileMode {
-		_, err := agent.Handshake(context.Background(), buildinfo.Version)
+		_, err := agent.Handshake(context.Background(), buildinfo.Get().Version)
 		var ie *agentclient.IncompatibleError
 		switch {
 		case errors.As(err, &ie) || errors.Is(err, agentclient.ErrCredentialRejected):

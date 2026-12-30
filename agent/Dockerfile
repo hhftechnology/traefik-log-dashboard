@@ -17,21 +17,20 @@ RUN go mod download && go mod verify
 
 COPY . .
 
-# The release build passes the version, commit and build time; a local
-# build keeps the defaults in internal/buildinfo. TARGETVARIANT is v7 for
+# The release build passes the version and the full source revision; a
+# local build keeps the defaults in internal/buildinfo. No build time or
+# host detail is embedded, so two builds of one commit match. TARGETVARIANT is v7 for
 # linux/arm/v7, so GOARM becomes 7; it is empty, and unused, elsewhere.
 ARG TARGETOS
 ARG TARGETARCH
 ARG TARGETVARIANT
 ARG VERSION=dev
-ARG COMMIT=unknown
-ARG BUILD_TIME=unknown
+ARG REVISION=
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETVARIANT#v} go build \
     -trimpath -mod=readonly \
     -ldflags="-s -w \
-      -X github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo.Version=${VERSION} \
-      -X github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo.Commit=${COMMIT} \
-      -X github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo.BuildTime=${BUILD_TIME}" \
+      -X github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo.version=${VERSION} \
+      -X github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo.revision=${REVISION}" \
     -o /out/agent ./cmd/agent \
   && mkdir -p /out/data/v4/agent
 
@@ -42,12 +41,12 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${TARGETVARIANT#v}
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
 ARG VERSION=dev
-ARG COMMIT=unknown
+ARG REVISION=unknown
 LABEL org.opencontainers.image.title="traefik-log-dashboard-agent" \
       org.opencontainers.image.source="https://github.com/hhftechnology/traefik-log-dashboard" \
       org.opencontainers.image.licenses="AGPL-3.0" \
       org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.revision="${COMMIT}"
+      org.opencontainers.image.revision="${REVISION}"
 
 COPY --from=builder --chown=65532:65532 /out/agent /usr/local/bin/agent
 # An empty /data with the v4 state directory (/data/v4/agent), owned by the
