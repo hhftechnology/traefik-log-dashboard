@@ -37,6 +37,12 @@
         "geography": true,
         "systemMonitoring": true,
         "alerts": true
+      },
+      "map": {
+        "enabled": true,
+        "lightStyleUrl": "https://tiles.example.test/styles/light",
+        "darkStyleUrl": "https://tiles.example.test/styles/dark",
+        "attribution": "Example Tiles"
       }
     }
   }

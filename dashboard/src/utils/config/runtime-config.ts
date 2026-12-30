@@ -36,6 +36,12 @@ export const DEFAULT_CLIENT_SETTINGS: ClientSettings = {
   },
   appearance: { density: 'comfortable', chartPalette: null, themeTokens: {} },
   features: { geography: true, systemMonitoring: true, alerts: true },
+  map: {
+    enabled: true,
+    lightStyleUrl: 'https://tiles.openfreemap.org/styles/positron',
+    darkStyleUrl: 'https://tiles.openfreemap.org/styles/dark',
+    attribution: 'OpenFreeMap',
+  },
 };
 
 type Check<T> = (value: unknown) => value is T;
@@ -57,6 +63,7 @@ const isBasePath: Check<string> = (v): v is string => str(0, 256)(v) && BASE_PAT
 const isDensity: Check<'comfortable' | 'compact'> = (v): v is 'comfortable' | 'compact' =>
   v === 'comfortable' || v === 'compact';
 const isPalette: Check<string | null> = (v): v is string | null => v === null || str(0, 64)(v);
+const isStyleUrl: Check<string> = (v): v is string => str(8, 2048)(v) && /^https?:\/\//.test(v);
 const isTokens: Check<Record<string, string>> = (v): v is Record<string, string> =>
   isRecord(v) && Object.keys(v).length <= 200 && Object.values(v).every(str(0, 256));
 
@@ -140,6 +147,19 @@ export function parseClientSettings(raw: unknown, fallbackBasePath = '/'): Parse
           d.features,
           { geography: field(isBool), systemMonitoring: field(isBool), alerts: field(isBool) },
           'features.',
+          bad,
+        ),
+      map: (v) =>
+        pick(
+          v,
+          d.map,
+          {
+            enabled: field(isBool),
+            lightStyleUrl: field(isStyleUrl),
+            darkStyleUrl: field(isStyleUrl),
+            attribution: field(str(0, 512)),
+          },
+          'map.',
           bad,
         ),
     },

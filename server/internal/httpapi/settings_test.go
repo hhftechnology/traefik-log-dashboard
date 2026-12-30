@@ -238,3 +238,45 @@ func TestClientSettingsGeographyFeature(t *testing.T) {
 		t.Errorf("runtime config features = %v, want geography true", cfg["features"])
 	}
 }
+
+func TestClientSettingsMap(t *testing.T) {
+	def := ClientSettings(loadUI(t, nil)).Map
+	if !def.Enabled || def.LightStyleUrl != config.DefaultMapStyleLight || def.DarkStyleUrl != config.DefaultMapStyleDark || def.Attribution != config.DefaultMapAttribution {
+		t.Errorf("default map = %+v", def)
+	}
+	own := ClientSettings(loadUI(t, map[string]string{
+		"DASHBOARD_MAP_STYLE_LIGHT": "https://maps.example.test/light.json",
+		"DASHBOARD_MAP_STYLE_DARK":  "http://10.0.0.2:8080/dark.json",
+	})).Map
+	if own.LightStyleUrl != "https://maps.example.test/light.json" || own.DarkStyleUrl != "http://10.0.0.2:8080/dark.json" || own.Attribution != "" {
+		t.Errorf("own styles = %+v; the OpenFreeMap credit must not follow other styles", own)
+	}
+	credited := ClientSettings(loadUI(t, map[string]string{"DASHBOARD_MAP_ATTRIBUTION": "Example Maps", "DASHBOARD_MAP_ENABLED": "false"})).Map
+	if credited.Enabled || credited.Attribution != "Example Maps" {
+		t.Errorf("configured map = %+v", credited)
+	}
+	cfg, err := RuntimeConfig(loadUI(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := cfg["map"].(map[string]any); m["lightStyleUrl"] != config.DefaultMapStyleLight {
+		t.Errorf("runtime config map = %v", cfg["map"])
+	}
+}
+
+func TestMapSettingsRefuseBadValues(t *testing.T) {
+	for name, vars := range map[string]map[string]string{
+		"relative style":     {"DASHBOARD_MAP_STYLE_LIGHT": "/styles/light.json"},
+		"other scheme":       {"DASHBOARD_MAP_STYLE_DARK": "javascript:alert(1)"},
+		"user in URL":        {"DASHBOARD_MAP_STYLE_DARK": "https://user:secret@maps.example.test/dark.json"},
+		"control character":  {"DASHBOARD_MAP_ATTRIBUTION": "Example\nMaps"},
+		"not a boolean":      {"DASHBOARD_MAP_ENABLED": "sometimes"},
+		"attribution length": {"DASHBOARD_MAP_ATTRIBUTION": strings.Repeat("a", 513)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := config.Load(func(k string) (string, bool) { v, ok := vars[k]; return v, ok }); err == nil {
+				t.Errorf("%v accepted", vars)
+			}
+		})
+	}
+}

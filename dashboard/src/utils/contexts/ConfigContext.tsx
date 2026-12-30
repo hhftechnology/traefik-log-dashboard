@@ -23,6 +23,8 @@ export interface DashboardConfig {
   themeTokens: Record<string, string>;
   /** The server places requests by country (features.geography). */
   geography: boolean;
+  /** The basemap the geography map loads (map). */
+  map: ClientSettings['map'];
 }
 
 export function toDashboardConfig(s: ClientSettings): DashboardConfig {
@@ -40,6 +42,7 @@ export function toDashboardConfig(s: ClientSettings): DashboardConfig {
     internalNoiseServicePatterns: s.internalTraffic.servicePatterns,
     themeTokens: s.appearance.themeTokens,
     geography: s.features.geography,
+    map: s.map,
   };
 }
 

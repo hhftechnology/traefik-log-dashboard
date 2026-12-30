@@ -75,12 +75,20 @@ export default tseslint.config(
                 '@radix-ui/react-select',
                 '@radix-ui/react-tabs',
                 '@radix-ui/react-tooltip',
+                '@radix-ui/*',
+                'class-variance-authority',
+                'cmdk',
               ],
               message: 'Use YADS primitives from src/yads.',
+            },
+            {
+              group: ['leaflet', 'leaflet-draw', 'react-leaflet', 'react-leaflet-markercluster'],
+              message: 'The geography map uses MapLibre (src/components/maps, T18.3).',
             },
             { group: ['@nivo/*'], message: 'Charts use the YADS chart components (T18).' },
             {
               group: [
+                '@/components/ui/*',
                 '@/components/ui/AgentSelector',
                 '@/components/ui/Card',
                 '@/components/ui/Footer',

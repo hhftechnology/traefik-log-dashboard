@@ -7689,6 +7689,7 @@ components:
       - internalTraffic
       - appearance
       - features
+      - map
       properties:
         apiVersion:
           type: string
@@ -7798,6 +7799,42 @@ components:
             alerts:
               type: boolean
               description: Alerting is enabled.
+        map:
+          $ref: '#/components/schemas/MapSettings'
+    MapSettings:
+      type: object
+      description: >-
+        The basemap the geography map draws countries on: MapLibre style
+        documents for the light and dark themes. Visitors' browsers load the
+        style and its tiles from these addresses. When enabled is false the
+        map draws no basemap and loads nothing from a tile provider.
+      required:
+      - enabled
+      - lightStyleUrl
+      - darkStyleUrl
+      - attribution
+      properties:
+        enabled:
+          type: boolean
+          description: The interactive map loads a basemap.
+        lightStyleUrl:
+          type: string
+          minLength: 8
+          maxLength: 2048
+          pattern: ^https?://
+          description: Style document for the light theme.
+        darkStyleUrl:
+          type: string
+          minLength: 8
+          maxLength: 2048
+          pattern: ^https?://
+          description: Style document for the dark theme.
+        attribution:
+          type: string
+          maxLength: 512
+          description: >-
+            Plain-text credit shown beside the credits the style's own
+            sources carry; empty for none. Never HTML.
     Settings:
       type: object
       required:

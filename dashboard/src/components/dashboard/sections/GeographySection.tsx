@@ -2,7 +2,8 @@
 
 // Geography: requests by country for the selected range, from the server's
 // summaries (getGeographyCountries). The table is the main view; the map
-// card draws the same countries until T18.3 replaces it. The browser looks
+// card (T18.3) draws the same countries and shares the table's selection,
+// so a country picked in either is highlighted in both. The browser looks
 // nothing up and never retries on refresh (issue 232): what may be missing is
 // explained from the server's own status, not guessed from failed lookups.
 //
@@ -86,7 +87,7 @@ function Figures({ data }: { data: GeographySummary }) {
             </div>
           )}
         >
-          <InteractiveGeoMap locations={locations} />
+          <InteractiveGeoMap locations={locations} selected={selected} onSelectCountry={setSelected} />
         </Suspense>
       )}
     </>
