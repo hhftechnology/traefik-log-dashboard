@@ -404,7 +404,7 @@ func (c *Checker) get(ctx context.Context, url string) ([]byte, error) {
 		}
 		return nil, err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
 		if until, ok := rateLimitUntil(res, c.o.Now()); ok {
