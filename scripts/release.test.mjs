@@ -529,6 +529,18 @@ test('a major release carries the clean-break block with the previous digests', 
     commits: '- fix', credits: [], previous: null, major: false, images: [], traefik: { tag: 'v3.8.2', digest: dig('t') },
   });
   assert.doesNotMatch(notes, /new major release/i);
+  // Notes too long for a release page are cut at a line, never past 125,000.
+  const long = renderNotes({
+    repository: REPO, version: 'v4.0.1', last: 'v4.0.0', merge: MERGE, source: SOURCE,
+    section: Array.from({ length: 4000 }, (_, i) => `- change number ${i} with some words to make it long`).join('\n'),
+    commits: Array.from({ length: 4000 }, (_, i) => `- commit ${i}`).join('\n'), credits: [], previous: null, major: false,
+    images: [], traefik: { tag: 'v3.8.2', digest: dig('t') },
+  });
+  assert.ok(long.length <= 125000, String(long.length));
+  assert.match(long, /CHANGELOG\.md, attached below, has all of it/);
+  assert.match(long, /## Images/);
+  assert.match(long, /All changes since v4\.0\.0/);
+  assert.doesNotMatch(long, /- change number 3999/);
 });
 
 test('missing dev artifacts, scans or bad CLI checksums stop', () => {

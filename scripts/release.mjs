@@ -229,33 +229,46 @@ export function renderNotes(o) {
     }
     lines.push('');
   }
-  lines.push('## What changed', '', inert(o.section.replace(/^### /gm, '#### ').replace(/^## /gm, '### ')).trim(), '');
+  const top = lines.join('\n');
+  const rest = [];
   if (o.credits.length) {
-    lines.push('## Credits', '');
-    for (const c of o.credits) lines.push(`- ${inert(c)}`);
-    lines.push('');
+    rest.push('## Credits', '');
+    for (const c of o.credits) rest.push(`- ${inert(c)}`);
+    rest.push('');
   }
-  lines.push('## Images', '', 'Each tag below points to the same image index the dev build tested, on both registries.', '');
-  lines.push('| Image | Tags | Index digest |', '|---|---|---|');
+  rest.push('## Images', '', 'Each tag below points to the same image index the dev build tested, on both registries.', '');
+  rest.push('| Image | Tags | Index digest |', '|---|---|---|');
   for (const img of o.images) {
     for (const repo of img.repositories) {
-      lines.push(`| \`${repo}\` | \`${o.version}\` \`stable\` \`latest\` | \`${img.digest}\` |`);
+      rest.push(`| \`${repo}\` | \`${o.version}\` \`stable\` \`latest\` | \`${img.digest}\` |`);
     }
   }
-  lines.push('');
-  lines.push('## CLI', '', 'The CLI files and `SHA256SUMS` are attached below. Check a download with `sha256sum --check --ignore-missing SHA256SUMS` ' +
+  rest.push('');
+  rest.push('## CLI', '', 'The CLI files and `SHA256SUMS` are attached below. Check a download with `sha256sum --check --ignore-missing SHA256SUMS` ' +
     `and its build provenance with \`gh attestation verify <file> --repo ${o.repository}\`. \`release.json\` lists every digest and checksum.`, '');
-  lines.push(`Tested with Traefik \`${o.traefik.tag}\` (\`${o.traefik.digest}\`). ` +
+  rest.push(`Tested with Traefik \`${o.traefik.tag}\` (\`${o.traefik.digest}\`). ` +
     `Built from [\`${o.source.slice(0, 12)}\`](${url}/commit/${o.source}) on ${o.devBranch ?? 'dev-dashboard'}, ` +
     `merged as [\`${o.merge.slice(0, 12)}\`](${url}/commit/${o.merge}).`, '');
-  const head = lines.join('\n');
+  const middle = rest.join('\n');
   const compare = o.last ? `\n[All changes since ${o.last}](${url}/compare/${o.last}...${o.version})\n` : '\n';
-  let commits = inert(o.commits.replace(/^## /gm, '### ')).trim();
-  const room = NOTES_LIMIT - head.length - compare.length - 200;
-  if (commits.length > room) {
-    commits = `${commits.slice(0, Math.max(0, room)).replace(/\n[^\n]*$/, '')}\n\n_The list is cut here; the comparison link below has every commit._`;
-  }
-  return `${head}\n## Commits\n\n${commits}\n${compare}`;
+  // GitHub refuses a body over 125,000 characters: the changelog section
+  // gets the room first, then the commit list; each is cut at a line with a
+  // pointer to where the rest is.
+  let room = NOTES_LIMIT - top.length - middle.length - compare.length - 600;
+  const cut = (text, note) => {
+    if (text.length <= room) {
+      room -= text.length;
+      return text;
+    }
+    const kept = text.slice(0, Math.max(0, room)).replace(/\n[^\n]*$/, '');
+    room = 0;
+    return `${kept}\n\n_${note}_`;
+  };
+  const section = cut(inert(o.section.replace(/^### /gm, '#### ').replace(/^## /gm, '### ')).trim(),
+    'The list is cut here to fit the release page; CHANGELOG.md, attached below, has all of it.');
+  const commits = cut(inert(o.commits.replace(/^## /gm, '### ')).trim(),
+    'The list is cut here to fit the release page; the comparison link below has every commit.');
+  return `${top}\n## What changed\n\n${section}\n\n${middle}\n## Commits\n\n${commits}\n${compare}`;
 }
 
 // The section of CHANGELOG.md for a version (without the v), or null.
