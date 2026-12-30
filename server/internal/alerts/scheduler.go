@@ -321,25 +321,43 @@ func (s *Scheduler) Measure(ctx context.Context, r store.Rule, agentID string, e
 	return out, nil
 }
 
+// remeasure reports whether a threshold rule's window ending at end, which
+// prev already holds, is still unknown for want of coverage and within the
+// grace, so it is measured again rather than left unknown for good.
+func (s *Scheduler) remeasure(r store.Rule, prev *store.AlertState, end, now time.Time) bool {
+	return r.TriggerType == store.TriggerThreshold && end.Equal(prev.WindowEnd) &&
+		prev.Status == store.AlertUnknown && prev.Reason == ReasonIncomplete &&
+		now.Sub(end.Add(analytics.Settle)) <= s.Grace
+}
+
 // evaluate decides one rule on one agent for its latest closed window and
 // commits the outcome. It reports whether an event was raised.
 func (s *Scheduler) evaluate(ctx context.Context, now time.Time, r store.Rule, agentID string, prev *store.AlertState) (bool, error) {
 	end := LatestEnd(r, now)
 	next := store.AlertState{RuleID: r.ID, AgentID: agentID, WindowEnd: end}
 	var prevEnd time.Time
+	again := false
 	if prev != nil {
 		prevEnd = prev.WindowEnd
 		next.Since, next.FiredWindowEnd, next.Skipped = prev.Since, prev.FiredWindowEnd, prev.Skipped
 		if !end.After(prevEnd) {
-			return false, nil
+			// A window that was incomplete when it closed is measured
+			// again on later ticks, within the grace, since its coverage
+			// arrives with the next commit or heartbeat (T21.4). Any
+			// other window that was already evaluated is done.
+			if !s.remeasure(r, prev, end, now) {
+				return false, nil
+			}
+			again = true
+		} else {
+			// Windows between the last one and this one were never seen.
+			next.Skipped += max(int64(end.Sub(prevEnd)/Period(r))-1, 0)
 		}
-		// Windows between the last one and this one were never seen.
-		next.Skipped += max(int64(end.Sub(prevEnd)/Period(r))-1, 0)
 	} else if !end.After(r.CreatedAt) {
 		return false, nil // a new rule starts with its first window after it was made
 	}
 	commit := store.AlertCommit{State: next, Prev: prevEnd, EvaluatedAt: now}
-	if now.Sub(end.Add(analytics.Settle)) > s.Grace {
+	if !again && now.Sub(end.Add(analytics.Settle)) > s.Grace {
 		commit.State.Status, commit.State.Reason = store.AlertSkipped, ReasonMissed
 		commit.State.Skipped++
 		s.Logger.Info("alert window skipped", "rule", r.ID, "agent", agentID, "window_end", end,

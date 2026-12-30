@@ -99,6 +99,23 @@ func run() int {
 			defer release()
 		}
 	}
+	if st != nil && cfg.Store().Engine == config.StoreSQLite {
+		// One dashboard per SQLite state: a second container on the same
+		// volume stays unready and says why, instead of running beside the
+		// first (T21.4).
+		release, err := statedir.HoldEngine(st)
+		if err != nil {
+			log.Error("v4 state is in use by another dashboard", "err", err)
+			msg := err.Error()
+			if !errors.Is(err, statedir.ErrEngineInUse) {
+				msg = statedir.PublicMessage(err)
+			}
+			a.RegisterReadiness("state_lock", func(context.Context) error { return errors.New(msg) })
+			st = nil
+		} else {
+			defer release()
+		}
+	}
 	s, err := openStore(ctx, cfg.Store(), st, a.RegisterReadiness, log)
 	if err != nil {
 		log.Error("store settings can't be used", "err", err)
@@ -159,6 +176,9 @@ func run() int {
 		// Summaries older than the retention are pruned in short batches.
 		a.StartPruning(s)
 		a.UseAgents(s)
+		// The settings payload carries the migration notice the web app
+		// shows (T08.1); its dismissal is kept in the store.
+		a.UseSettings(s, st.LegacyDetected(), st.LegacyDetectedAt())
 		key := loadSecretKey(ctx, cfg.SecretKeyFile(), st.Dir, s, a.RegisterReadiness, log)
 		// Alert rules are evaluated on the server from the summaries, with
 		// or without a browser open; one process at a time holds the lease.

@@ -55,6 +55,7 @@ type App struct {
 	agentOps    agentOpsSlot
 	audit       auditSlot
 	releases    *releases.Checker
+	settings    settingsSlot
 }
 
 // Option changes how New builds the process.
@@ -165,6 +166,7 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		AuditLog:       a.audit.get,
 		Releases:       a.releases,
 		AgentVersions:  a.agentVersions,
+		Settings:       a.settings.get,
 	})
 	return a, nil
 }

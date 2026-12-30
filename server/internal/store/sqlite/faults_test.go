@@ -510,8 +510,9 @@ func TestCorruptV4DatabaseNoReset(t *testing.T) {
 	before := storetest.Manifest(t, dir)
 	for range 2 {
 		s, err := open(t, dir, installID)
-		if s != nil || !errors.Is(err, store.ErrUnavailable) || store.PublicMessage(err) != store.ErrUnavailable.Error() {
-			t.Fatalf("open of a corrupt database = %v, %v; want ErrUnavailable and no store", s, err)
+		// Readiness names the damage, without a path (T21.4).
+		if s != nil || !errors.Is(err, store.ErrUnavailable) || store.PublicMessage(err) != store.ErrDamaged.Error() {
+			t.Fatalf("open of a corrupt database = %v, %v; want ErrDamaged (an ErrUnavailable) and no store", s, err)
 		}
 		t.Logf("open: %v", err)
 	}

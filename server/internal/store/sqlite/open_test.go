@@ -166,8 +166,14 @@ func TestStoreOpenFailureNoFallback(t *testing.T) {
 		if err := os.WriteFile(path, []byte("not a database, just text that is long enough to be read"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := open(t, dir, installID); !errors.Is(err, store.ErrUnavailable) {
+		_, err := open(t, dir, installID)
+		if !errors.Is(err, store.ErrUnavailable) {
 			t.Fatalf("open = %v, want ErrUnavailable", err)
+		}
+		// The readiness report names the damage, not only "unavailable"
+		// (T21.4).
+		if !errors.Is(err, store.ErrDamaged) || store.PublicMessage(err) != store.ErrDamaged.Error() {
+			t.Fatalf("open = %v, public message %q, want ErrDamaged", err, store.PublicMessage(err))
 		}
 		if got := entries(t, dir); slices.Contains(got, sqlite.RecordName) {
 			t.Fatalf("store.json written for an unusable database: %v", got)

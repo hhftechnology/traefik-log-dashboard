@@ -1,0 +1,5 @@
+# faults.sh read_only: the dashboard's state volume mounted read-only.
+services:
+  traefik-dashboard:
+    volumes:
+      - dashboard-state:/data/v4/dashboard:ro
