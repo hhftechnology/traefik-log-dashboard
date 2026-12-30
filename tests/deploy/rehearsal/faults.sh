@@ -92,8 +92,9 @@ fault_two_dashboards() {
   n=0
   for c in "$(cid traefik-dashboard)" "$other"; do
     if ready_in "$c"; then n=$((n + 1)); fi
-    docker run --rm --network "container:$c" --entrypoint wget "$V3_AGENT_IMAGE" -qO- \
-      http://127.0.0.1:3000/api/v1/health/ready 2>&1 | evidence "$rh_name/readiness-${c:0:12}.json"
+    # wget exits non-zero on the 503 of the one that is not ready.
+    { docker run --rm --network "container:$c" --entrypoint wget "$V3_AGENT_IMAGE" -qO- \
+      http://127.0.0.1:3000/api/v1/health/ready 2>&1 || true; } | evidence "$rh_name/readiness-${c:0:12}.json"
   done
   ids=$(state_listing)
   echo "$ids" | evidence "$rh_name/state.txt"
