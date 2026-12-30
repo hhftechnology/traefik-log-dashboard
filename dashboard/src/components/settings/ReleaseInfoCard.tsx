@@ -218,7 +218,7 @@ export function ReleaseInfoCard({ canRefresh, load = getReleaseStatus, refresh =
         {line}
       </p>
 
-      {status.error && !data && (
+      {status.error != null && !data && (
         <Button appearance="secondary" size="small" onClick={() => void status.reload()}>
           Try again
         </Button>
