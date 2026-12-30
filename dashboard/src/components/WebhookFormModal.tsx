@@ -41,14 +41,29 @@ export interface WebhookFormModalProps {
  * The types offered. The contract's enum also drives the server; a type the
  * server can't send yet is refused there with a message on the type field.
  */
-export const DESTINATION_TYPES: readonly DestinationType[] = ['discord', 'slack', 'telegram', 'webhook'];
+export const DESTINATION_TYPES: readonly DestinationType[] = ['apprise', 'discord', 'slack', 'telegram', 'webhook'];
 
 const TYPE_HELP: Record<DestinationType, string> = {
+  apprise: 'The Apprise API URL for a saved configuration, ending in /notify/<key>. Apprise passes the alert on to its own services, such as ntfy.',
   discord: 'The webhook URL from the Discord channel’s Integrations settings.',
   slack: 'The incoming webhook URL from your Slack app.',
   telegram: 'The bot token from BotFather and the chat that receives the messages.',
   webhook: 'Any https endpoint. It receives a JSON body with title, message, timestamp and metadata.',
 };
+
+/** The Apprise API's endpoint for a saved configuration, behind any path prefix. */
+const APPRISE_PATH = /^(\/[^?#]*)?\/notify\/[A-Za-z0-9_-]{1,128}\/?$/;
+
+/** Why an Apprise API URL can't be saved, or null. Mirrors the server's checks. */
+export function appriseUrlError(raw: string): string | null {
+  const base = webhookUrlError(raw);
+  if (base) return base.replace('webhook URL', 'Apprise URL');
+  const url = new URL(raw.trim());
+  if (url.search !== '' || url.hash !== '' || !APPRISE_PATH.test(url.pathname)) {
+    return 'The Apprise URL must end in /notify/<key>, with no query.';
+  }
+  return null;
+}
 
 const BOT_TOKEN = /^[0-9]{1,20}:[A-Za-z0-9_-]{20,200}$/;
 const CHAT_ID = /^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,62})$/;
@@ -129,9 +144,17 @@ function DestinationForm({
   const [testResult, setTestResult] = useState<DeliveryTestResult | 'failed' | null>(null);
 
   const telegram = type === 'telegram';
+  const apprise = type === 'apprise';
+  const urlName = apprise ? 'Apprise URL' : 'Webhook URL';
   const secretField = telegram ? 'botToken' : 'webhookUrl';
   const stored = editing && destination.secretSet;
-  const secretLabel = telegram ? (stored ? 'Replace bot token' : 'Bot token') : stored ? 'Replace webhook URL' : 'Webhook URL';
+  const secretLabel = telegram
+    ? stored
+      ? 'Replace bot token'
+      : 'Bot token'
+    : stored
+      ? `Replace ${apprise ? 'Apprise URL' : 'webhook URL'}`
+      : urlName;
 
   const checks = (): Record<string, string> => {
     const out: Record<string, string> = {};
@@ -139,7 +162,7 @@ function DestinationForm({
     if (n === '') out.name = 'Enter a name.';
     else if ([...n].length > 256) out.name = 'Use at most 256 characters.';
     if (secret.trim() !== '' || !stored) {
-      const e = telegram ? botTokenError(secret) : webhookUrlError(secret);
+      const e = telegram ? botTokenError(secret) : apprise ? appriseUrlError(secret) : webhookUrlError(secret);
       if (e) out[secretField] = e;
     }
     if (telegram) {
@@ -272,7 +295,7 @@ function DestinationForm({
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 flex items-center gap-2 text-base font-semibold text-content-emphasized">
-          <KeyRound className="size-4" aria-hidden /> {telegram ? 'Bot token' : 'Webhook URL'}
+          <KeyRound className="size-4" aria-hidden /> {telegram ? 'Bot token' : urlName}
         </legend>
         {editing && (
           <p className="text-sm text-content-subtle">

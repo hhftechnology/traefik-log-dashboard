@@ -8,7 +8,7 @@ import { ApiError } from '@/api/client';
 import { textContrast } from '@/test/contrast';
 import { setTheme } from '@/test/theme';
 import type { DeliveryTestResult, Destination, DestinationCreate, DestinationUpdate } from '@/utils/types/alerting';
-import WebhookFormModal, { botTokenError, chatIdError, webhookUrlError } from './WebhookFormModal';
+import WebhookFormModal, { appriseUrlError, botTokenError, chatIdError, webhookUrlError } from './WebhookFormModal';
 
 const T0 = '2026-01-02T03:04:05.678Z';
 
@@ -52,6 +52,12 @@ describe('destination checks', () => {
     expect(webhookUrlError('https://hooks.example.test/abc')).toBeNull();
     expect(webhookUrlError('http://hooks.example.test/abc')).toBe('The webhook URL must start with https://.');
     expect(webhookUrlError('https://user:pw@hooks.example.test')).toBe('The URL must not hold a user name or password.');
+    expect(appriseUrlError('https://apprise.example.test/notify/alerts')).toBeNull();
+    expect(appriseUrlError('https://apprise.example.test/base/notify/alerts/')).toBeNull();
+    expect(appriseUrlError('https://apprise.example.test/notify')).toBe('The Apprise URL must end in /notify/<key>, with no query.');
+    expect(appriseUrlError('https://apprise.example.test/notify/alerts?tag=x')).toBe('The Apprise URL must end in /notify/<key>, with no query.');
+    expect(appriseUrlError('http://apprise.example.test/notify/alerts')).toBe('The Apprise URL must start with https://.');
+    expect(appriseUrlError('')).toBe('Enter the Apprise URL.');
     expect(botTokenError('123456:ABCDEFGHIJKLMNOPQRSTUVWX')).toBeNull();
     expect(botTokenError('not-a-token')).toMatch(/BotFather/);
     expect(chatIdError('-1001234567890')).toBeNull();

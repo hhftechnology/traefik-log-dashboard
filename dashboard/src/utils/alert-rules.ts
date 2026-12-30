@@ -94,6 +94,7 @@ export const DESTINATION_TYPE_LABELS: Record<DestinationType, string> = {
   discord: 'Discord',
   slack: 'Slack',
   telegram: 'Telegram',
+  apprise: 'Apprise',
 };
 
 export type Tone = 'green' | 'red' | 'amber' | 'orange' | 'neutral' | 'blue';
