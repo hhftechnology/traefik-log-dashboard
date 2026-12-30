@@ -449,3 +449,20 @@ func TestSecretKeyFile(t *testing.T) {
 		t.Fatalf("relative path = %v, want an error naming the variable", err)
 	}
 }
+
+func TestUpdateChecks(t *testing.T) {
+	c, err := Load(env(map[string]string{}))
+	if err != nil || !c.UpdateChecks() {
+		t.Fatalf("default = %v, %v; want on", c.UpdateChecks(), err)
+	}
+	for v, want := range map[string]bool{"off": false, "on": true, "false": false, "0": false, "true": true} {
+		c, err := Load(env(map[string]string{"DASHBOARD_UPDATE_CHECKS": v}))
+		if err != nil || c.UpdateChecks() != want {
+			t.Fatalf("%q = %v, %v; want %v", v, c.UpdateChecks(), err, want)
+		}
+	}
+	_, err = Load(env(map[string]string{"DASHBOARD_UPDATE_CHECKS": "sometimes"}))
+	if err == nil || !strings.Contains(err.Error(), "DASHBOARD_UPDATE_CHECKS") {
+		t.Fatalf("bad value = %v, want an error naming the variable", err)
+	}
+}

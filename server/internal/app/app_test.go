@@ -20,8 +20,12 @@ import (
 func testConfig(t *testing.T, shutdown string) config.Config {
 	t.Helper()
 	c, err := config.Load(func(k string) (string, bool) {
-		if k == "DASHBOARD_SHUTDOWN_TIMEOUT" {
+		switch k {
+		case "DASHBOARD_SHUTDOWN_TIMEOUT":
 			return shutdown, true
+		case "DASHBOARD_UPDATE_CHECKS":
+			// No test reaches GitHub.
+			return "off", true
 		}
 		return "", false
 	})
@@ -176,8 +180,11 @@ func TestShutdownDrainsInFlight(t *testing.T) {
 		}
 		defer func() { _ = ln.Close() }()
 		c, err := config.Load(func(k string) (string, bool) {
-			if k == "DASHBOARD_LISTEN_ADDR" {
+			switch k {
+			case "DASHBOARD_LISTEN_ADDR":
 				return ln.Addr().String(), true
+			case "DASHBOARD_UPDATE_CHECKS":
+				return "off", true
 			}
 			return "", false
 		})
@@ -228,7 +235,13 @@ func mustNew(t *testing.T, c config.Config) *App {
 
 func loadWith(t *testing.T, vars map[string]string) config.Config {
 	t.Helper()
-	c, err := config.Load(func(k string) (string, bool) { v, ok := vars[k]; return v, ok })
+	c, err := config.Load(func(k string) (string, bool) {
+		v, ok := vars[k]
+		if !ok && k == "DASHBOARD_UPDATE_CHECKS" {
+			return "off", true // no test reaches GitHub
+		}
+		return v, ok
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

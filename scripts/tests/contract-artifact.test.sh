@@ -181,9 +181,9 @@ version_block='    Version:
       properties:
         version:
           type: string
-          description: Dashboard release, such as 4.0.0.
+          description: Dashboard release as tagged, such as v4.0.0, or dev for a local build.
           examples:
-          - 4.0.0
+          - v4.0.0
         apiVersion:'
 edit_spec() { # edit_spec <python replacement expression on block>
   python3 -I - "$work/openapi.base" "$spec" "$version_block" "$1" << 'PY'
@@ -199,7 +199,7 @@ PY
 compat 0 "an unchanged contract passes"
 edit_spec 'block.replace("      properties:\n", "      properties:\n        buildNote:\n          type: string\n")'
 compat 0 "an added optional response field passes"
-edit_spec 'block.replace("      - version\n", "").replace("        version:\n          type: string\n          description: Dashboard release, such as 4.0.0.\n          examples:\n          - 4.0.0\n", "")'
+edit_spec 'block.replace("      - version\n", "").replace("        version:\n          type: string\n          description: Dashboard release as tagged, such as v4.0.0, or dev for a local build.\n          examples:\n          - v4.0.0\n", "")'
 cp "$spec" "$work/breaking.yaml"
 compat 1 "a removed required response field fails"
 compat 0 "the same change passes before v4.0.0 with an api-breaking note" \

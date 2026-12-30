@@ -1,0 +1,21 @@
+{
+  "description": "A refresh within 15 minutes of the last check is refused until retryAt.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/releases/refresh",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 429,
+    "body": {
+      "error": "rate_limited",
+      "message": "Updates were checked moments ago; try again later.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "retryAt": "2026-12-30T06:15:00.000Z"
+      }
+    }
+  }
+}

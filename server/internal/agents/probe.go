@@ -92,7 +92,7 @@ func (p *HTTPProber) Probe(ctx context.Context, t Target) Result {
 		r.Latency, r.LatencyOK = latency, true
 		return r
 	case code == http.StatusOK:
-		ok.Version = reportedVersion(body)
+		ok.Version, ok.APIVersion = reportedVersion(body)
 	}
 	return ok
 }
@@ -101,24 +101,39 @@ func (p *HTTPProber) Probe(ctx context.Context, t Target) Result {
 // version; the rest is drained and dropped.
 const maxStatusBody = 64 << 10
 
-// maxVersionLen is the contract's maxLength for an agent's version.
-const maxVersionLen = 64
+// maxVersionLen and maxAPIVersionLen are the contract's maxLength for an
+// agent's version and API version.
+const (
+	maxVersionLen    = 64
+	maxAPIVersionLen = 32
+)
 
-// reportedVersion is the version an agent's status answer reports (T23.1),
-// or "" when it reports none or one that is not a short printable word.
-func reportedVersion(body []byte) string {
+// reportedVersion is the version and API version an agent's status answer
+// reports (T23.1, T23.2). Each is "" when the agent reports none or one
+// that is not a short printable word.
+func reportedVersion(body []byte) (version, apiVersion string) {
 	var st struct {
-		Version string `json:"version"`
+		Version    string `json:"version"`
+		APIVersion string `json:"apiVersion"`
 	}
-	if json.Unmarshal(body, &st) != nil || len(st.Version) > maxVersionLen {
+	if json.Unmarshal(body, &st) != nil {
+		return "", ""
+	}
+	return printable(st.Version, maxVersionLen), printable(st.APIVersion, maxAPIVersionLen)
+}
+
+// printable returns s when it is at most limit bytes of printable ASCII
+// without spaces, and "" otherwise.
+func printable(s string, limit int) string {
+	if len(s) > limit {
 		return ""
 	}
-	for _, c := range st.Version {
+	for _, c := range s {
 		if c <= ' ' || c > '~' {
 			return ""
 		}
 	}
-	return st.Version
+	return s
 }
 
 // get sends one GET and returns the status code and up to maxStatusBody

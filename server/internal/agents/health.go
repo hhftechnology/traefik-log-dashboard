@@ -42,8 +42,11 @@ type Result struct {
 	Latency   time.Duration
 	LatencyOK bool
 	Version   string // from its status route; empty when it reports none
-	Code      string // empty when the check passed
-	Message   string // empty when the check passed
+	// APIVersion is the agent API version its status route reports;
+	// empty when it reports none.
+	APIVersion string
+	Code       string // empty when the check passed
+	Message    string // empty when the check passed
 }
 
 // Target is what a probe needs. Token is a credential: never log it.

@@ -51,6 +51,7 @@ func TestNonRootWritableState(t *testing.T) {
 			"-v", logs + ":/logs:ro",
 			"-p", "127.0.0.1::3000",
 			"-e", "DATA_DIR=/data", "-e", "PORT=3000", "-e", "DASHBOARD_WEB_DIR=/nonexistent",
+			"-e", "DASHBOARD_UPDATE_CHECKS=off", // no test reaches GitHub
 		},
 	})
 	base := "http://" + c.Port(t, "3000/tcp") + "/api/v1"

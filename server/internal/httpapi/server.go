@@ -27,6 +27,7 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/httpapi/gen"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/policy"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/proxyheaders"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/releases"
 )
 
 // BaseURL is the prefix of every v1 operation, the contract's server URL.
@@ -148,6 +149,12 @@ type Options struct {
 	TrustedProxies proxyheaders.Trusted
 	// AuditLog serves the audit log; nil leaves it at 501.
 	AuditLog AuditProvider
+	// Releases serves the update check status and refresh; nil leaves
+	// them at 501.
+	Releases ReleasesSource
+	// AgentVersions lists the versions each agent reports, for the
+	// versions report; nil leaves it at 501.
+	AgentVersions releases.AgentSource
 	// Settings serves the runtime settings and the migration notice
 	// (GET and PATCH /settings), and the stored client settings on GET
 	// /settings/client; nil leaves /settings at 501 and the client
@@ -282,6 +289,9 @@ func NewHandler(o Options) http.Handler {
 		for route, h := range (auditHandlers{src: o.AuditLog, log: o.Logger}).routes() {
 			direct[route] = h
 		}
+	}
+	for route, h := range (releaseHandlers{src: o.Releases, versions: o.AgentVersions, log: o.Logger}).routes() {
+		direct[route] = h
 	}
 	if o.Settings != nil {
 		for route, h := range (settingsHandlers{svc: o.Settings, ui: o.UI, log: o.Logger}).routes() {
