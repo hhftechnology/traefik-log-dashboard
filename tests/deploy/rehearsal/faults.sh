@@ -39,6 +39,12 @@ state_listing() { # the dashboard state volume, for the evidence
   docker run --rm --network none -v "${project}_dashboard-state:/s:ro" --entrypoint sh "$V3_AGENT_IMAGE" -c 'ls -la /s; cat /s/state.json 2>/dev/null' 2>&1
 }
 
+# ready_in CONTAINER: the dashboard in that container answers readiness 200.
+ready_in() {
+  docker run --rm --network "container:$1" --entrypoint wget "$V3_AGENT_IMAGE" -q -O /dev/null \
+    http://127.0.0.1:3000/api/v1/health/ready >/dev/null 2>&1
+}
+
 # not_ready LABEL SECONDS: readiness answers 503 with a failed required
 # check that has a message; the message goes to the evidence.
 not_ready() {
@@ -81,9 +87,14 @@ fault_two_dashboards() {
   logs1=$(dc4 logs --no-color traefik-dashboard 2>&1)
   logs2=$(docker logs "$other" 2>&1)
   { echo "# first"; echo "$logs1"; echo "# second"; echo "$logs2"; } | evidence "$rh_name/logs.txt"
+  # Readiness from inside each container's network: the image's own
+  # health check is liveness only, and the second publishes no port.
   n=0
-  if wait_healthy traefik-dashboard 30; then n=$((n + 1)); fi
-  if docker exec "$other" /usr/local/bin/dashboard healthcheck >/dev/null 2>&1; then n=$((n + 1)); fi
+  for c in "$(cid traefik-dashboard)" "$other"; do
+    if ready_in "$c"; then n=$((n + 1)); fi
+    docker run --rm --network "container:$c" --entrypoint wget "$V3_AGENT_IMAGE" -qO- \
+      http://127.0.0.1:3000/api/v1/health/ready 2>&1 | evidence "$rh_name/readiness-${c:0:12}.json"
+  done
   ids=$(state_listing)
   echo "$ids" | evidence "$rh_name/state.txt"
   if [[ $n == 1 ]]; then ok "$rh_name: exactly one of the two dashboards is ready"
