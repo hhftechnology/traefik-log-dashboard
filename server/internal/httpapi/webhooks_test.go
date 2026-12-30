@@ -120,13 +120,25 @@ func TestWebhookURLNeverReturned(t *testing.T) {
 		{map[string]any{"name": "x", "type": "webhook", "webhookUrl": "http://hooks.example.test/" + hookSecret}, "webhookUrl"},
 		{map[string]any{"name": "x", "type": "webhook", "webhookUrl": "https://127.0.0.1/" + hookSecret}, "webhookUrl"},
 		{map[string]any{"name": "x", "type": "telegram", "botToken": "nope/" + hookSecret, "chatId": "1"}, "botToken"},
-		{map[string]any{"name": "x", "type": "slack", "webhookUrl": "https://hooks.example.test/" + hookSecret}, "type"},
+		{map[string]any{"name": "x", "type": "apprise", "webhookUrl": "https://apprise.example.test/" + hookSecret}, "webhookUrl"},
+		{map[string]any{"name": "x", "type": "slack", "botToken": "1:" + hookSecret}, "botToken"},
 		{map[string]any{"name": "", "type": "webhook", "webhookUrl": "https://hooks.example.test/" + hookSecret}, "name"},
 	} {
 		w := x.do(t, http.MethodPost, "/api/v1/notifications/destinations", c.body, admin)
 		noSecret(t, "refusal", w)
 		if e := decodeErrorBody(t, w.Body.Bytes()); w.Code != http.StatusUnprocessableEntity || e.Details == nil || (*e.Details)["field"] != c.field {
 			t.Fatalf("create %v = %d %s, want 422 on %s", c.body, w.Code, w.Body, c.field)
+		}
+	}
+	// Slack and Apprise URLs are write-only too.
+	for _, b := range []map[string]any{
+		{"name": "ops slack", "type": "slack", "webhookUrl": "https://hooks.slack.example.test/services/T0/B0/" + hookSecret},
+		{"name": "ops apprise", "type": "apprise", "webhookUrl": "https://apprise.example.test/notify/" + hookSecret},
+	} {
+		w := x.do(t, http.MethodPost, "/api/v1/notifications/destinations", b, admin)
+		noSecret(t, "create", w)
+		if d := decodeDest(t, w); w.Code != http.StatusCreated || string(d.Type) != b["type"] || !strings.HasSuffix(d.Target.MustGet(), "/…/****") {
+			t.Fatalf("create %v = %d %s", b["name"], w.Code, w.Body)
 		}
 	}
 	if w := x.do(t, http.MethodPost, "/api/v1/notifications/destinations",

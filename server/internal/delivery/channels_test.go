@@ -1,6 +1,7 @@
 package delivery_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -75,6 +76,7 @@ func newHook(t *testing.T, h func(w http.ResponseWriter, r *http.Request)) *hook
 		s.heads = append(s.heads, r.Header.Clone())
 		s.paths = append(s.paths, r.URL.RequestURI())
 		s.mu.Unlock()
+		r.Body = io.NopCloser(bytes.NewReader(b))
 		if h != nil {
 			h(w, r)
 			return
@@ -481,7 +483,8 @@ func TestSettingsValidation(t *testing.T) {
 		{"telegram URL", delivery.Settings{Type: "telegram", URL: "https://api.telegram.org/x"}, "webhookUrl"},
 		{"bad token", delivery.Settings{Type: "telegram", BotToken: "123/../x", ChatID: "1"}, "botToken"},
 		{"bad chat", delivery.Settings{Type: "telegram", BotToken: "123456:" + secretToken, ChatID: "1&x=2"}, "chatId"},
-		{"slack", delivery.Settings{Type: "slack", URL: "https://hooks.slack.example.test/x"}, "type"},
+		{"unknown type", delivery.Settings{Type: "email", URL: "https://hooks.example.test/x"}, "type"},
+		{"token on slack", delivery.Settings{Type: "slack", URL: "https://hooks.slack.example.test/x", BotToken: "1:abc"}, "botToken"},
 	} {
 		var ve *delivery.ValidationError
 		if err := tc.s.Validate(); !errors.As(err, &ve) || ve.Field != tc.field {
