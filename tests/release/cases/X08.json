@@ -1,0 +1,12 @@
+{
+  "id": "X08",
+  "title": "main moved on after the push: stop",
+  "source": "brief extras",
+  "runs": [
+    {
+      "status": 1,
+      "message": "main has moved on to [0-9a-f]{40} since [0-9a-f]{40} was pushed",
+      "writes": 0
+    }
+  ]
+}

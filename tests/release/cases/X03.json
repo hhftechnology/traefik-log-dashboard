@@ -1,0 +1,17 @@
+{
+  "id": "X03",
+  "title": "Version mismatch: draft name or built version differs: stop",
+  "source": "brief extras",
+  "runs": [
+    {
+      "status": 1,
+      "message": "The draft for this merge is v4\\.0\\.1, but its commits give v4\\.0\\.0",
+      "writes": 0
+    },
+    {
+      "status": 1,
+      "message": "The agent candidate was built as v4\\.0\\.1, but this release is v4\\.0\\.0",
+      "writes": 0
+    }
+  ]
+}

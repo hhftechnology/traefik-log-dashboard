@@ -182,12 +182,21 @@ func TestSearchCursorPagination(t *testing.T) {
 		}
 		// A cursor continues only its own search.
 		c := h.svc.Cursor("a1", key, page[len(page)-1])
+		// Change one character in the middle, which always changes the
+		// decoded bytes. The last character also carries padding bits, so
+		// replacing the end could leave the cursor as it was.
+		mid := len(c) / 2
+		swap := byte('A')
+		if c[mid] == swap {
+			swap = 'B'
+		}
+		tampered := c[:mid] + string(swap) + c[mid+1:]
 		other := q
 		other.AgentID = "a2"
 		for name, try := range map[string]func() error{
 			"other agent":   func() error { return h.svc.ParseCursor(c, key, &other) },
 			"other filters": func() error { return h.svc.ParseCursor(c, archive.FilterKey(fq), &q) },
-			"tampered":      func() error { return h.svc.ParseCursor(c[:len(c)-2]+"AA", key, &q) },
+			"tampered":      func() error { return h.svc.ParseCursor(tampered, key, &q) },
 			"not a cursor":  func() error { return h.svc.ParseCursor("u1.abc", key, &q) },
 		} {
 			if err := try(); !errors.Is(err, archive.ErrCursor) {

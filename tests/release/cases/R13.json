@@ -1,0 +1,22 @@
+{
+  "id": "R13",
+  "title": "Killed after each of the 12 tag writes; resume; an older run cannot overwrite; restore from the journal",
+  "source": "09 draft resume, stale replay and rollback",
+  "runs": [
+    {
+      "status": "killed",
+      "note": "creates equals the write it was killed after"
+    },
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.[01]",
+      "note": "creates equals the writes left"
+    },
+    {
+      "status": 1,
+      "message": "main has moved on to [0-9a-f]{40} since [0-9a-f]{40} was pushed",
+      "writes": 0,
+      "note": "the v4.0.0 job run again after v4.0.1 is on main: refused before any read of the release, 0 writes"
+    }
+  ]
+}

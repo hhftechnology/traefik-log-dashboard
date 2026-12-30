@@ -1,0 +1,17 @@
+{
+  "id": "R08",
+  "title": "Rerun after full success: verify only, no write",
+  "source": "02 §26 reruns",
+  "runs": [
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 12
+    },
+    {
+      "status": 0,
+      "message": "Already published v4\\.0\\.0; every tag and file checked, nothing written",
+      "writes": 0
+    }
+  ]
+}

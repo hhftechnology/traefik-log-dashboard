@@ -1,0 +1,12 @@
+{
+  "id": "R06",
+  "title": "Candidate missing linux/arm/v7: stop",
+  "source": "02 §26 failed platforms",
+  "runs": [
+    {
+      "status": 1,
+      "message": "lists the platforms linux/amd64, linux/arm64, not linux/amd64, linux/arm64, linux/arm/v7",
+      "writes": 0
+    }
+  ]
+}
