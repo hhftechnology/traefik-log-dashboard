@@ -25,6 +25,8 @@ export interface DashboardConfig {
   geography: boolean;
   /** The basemap the geography map loads (map). */
   map: ClientSettings['map'];
+  /** Country outlines before country names and client addresses (features.countryOutlines, T18.4). */
+  countryOutlines: boolean;
 }
 
 export function toDashboardConfig(s: ClientSettings): DashboardConfig {
@@ -43,6 +45,7 @@ export function toDashboardConfig(s: ClientSettings): DashboardConfig {
     themeTokens: s.appearance.themeTokens,
     geography: s.features.geography,
     map: s.map,
+    countryOutlines: s.features.countryOutlines,
   };
 }
 

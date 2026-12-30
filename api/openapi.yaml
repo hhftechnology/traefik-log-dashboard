@@ -7789,6 +7789,7 @@ components:
           - geography
           - systemMonitoring
           - alerts
+          - countryOutlines
           properties:
             geography:
               type: boolean
@@ -7799,6 +7800,11 @@ components:
             alerts:
               type: boolean
               description: Alerting is enabled.
+            countryOutlines:
+              type: boolean
+              description: >-
+                Country tables and client addresses show a small country
+                outline before the text. A prototype, off unless configured.
         map:
           $ref: '#/components/schemas/MapSettings'
     MapSettings:

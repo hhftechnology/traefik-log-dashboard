@@ -117,6 +117,7 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_MAP_STYLE_LIGHT` | none | `https://tiles.openfreemap.org/styles/positron` | absolute `http` or `https` URL of a MapLibre style document, no user name or password |
 | `DASHBOARD_MAP_STYLE_DARK` | none | `https://tiles.openfreemap.org/styles/dark` | as `DASHBOARD_MAP_STYLE_LIGHT`, for the dark theme |
 | `DASHBOARD_MAP_ATTRIBUTION` | none | `OpenFreeMap` while both styles are the defaults, otherwise none | plain text up to 512 bytes, shown beside the credits the style's sources carry |
+| `DASHBOARD_COUNTRY_OUTLINES` | none | `false` | boolean; `true` draws a small country outline before country names and client addresses (prototype, see the changelog) |
 | `DASHBOARD_AGENT_URL` | none (see below) | none | `http` or `https` URL with no user, query or fragment |
 | `DASHBOARD_AGENT_TOKEN` | none | none | a credential the agent accepts (its `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN`, or a secret in its credential file with the `stream` scope); sent in `X-Agent-Token`; needs `DASHBOARD_AGENT_URL` |
 | `DASHBOARD_AGENT_ID` | none | `agent-1` | 1 to 64 letters, digits, `_` or `-` |

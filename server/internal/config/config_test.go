@@ -136,6 +136,7 @@ func TestConfigLoad(t *testing.T) {
 			"DASHBOARD_MAP_STYLE_LIGHT":                 "https://maps.example.test/light.json",
 			"DASHBOARD_MAP_STYLE_DARK":                  "https://maps.example.test/dark.json",
 			"DASHBOARD_MAP_ATTRIBUTION":                 "Example Maps",
+			"DASHBOARD_COUNTRY_OUTLINES":                "true",
 		}))
 		if err != nil {
 			t.Fatalf("Load: %v", err)
@@ -162,6 +163,7 @@ func TestConfigLoad(t *testing.T) {
 			InternalNoisePathPrefixes:    []string{"/a", "/b"},
 			InternalNoiseServicePatterns: []string{"svc"},
 			Map:                          MapSettings{LightStyleURL: "https://maps.example.test/light.json", DarkStyleURL: "https://maps.example.test/dark.json", Attribution: "Example Maps"},
+			CountryOutlines:              true,
 		})
 	})
 
