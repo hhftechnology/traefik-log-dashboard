@@ -110,12 +110,25 @@ A maintainer reviews every pull request, and continuous integration must pass be
 
 ## Releases
 
-Maintainers promote `dev-dashboard` to `main` with a pull request from a `dev-*` branch. Contributors never merge into `main`.
+Maintainers promote `dev-dashboard` to `main` with a pull request from `dev-dashboard`, merged with a merge commit (not squash or rebase), so `main` holds exactly the files the dev build tested. Contributors never merge into `main`.
 
-- **Version**: merging that pull request tags the next release. The minor number goes up by one (3.1.1 to 3.2.0) unless the pull request has the `release:major` or `release:patch` label. The version in `dashboard/package.json` is a floor that the tag never undercuts, so a new major release starts by raising it there.
-- **Release check**: before the merge, the pull request must carry the new version in `dashboard/package.json` and as the first section of `CHANGELOG.md`. Nothing is tagged when the two differ.
-- **Release notes**: the GitHub release body is the `CHANGELOG.md` section for that version, followed by the image names, the CLI binaries and the merged pull requests. This is why every change needs a clear changelog entry.
-- **Publishing**: the tag builds and publishes the agent and dashboard images and the CLI binaries with their checksums.
+- **Version**: the latest `vX.Y.Z` tag raised by the Conventional Commits since it: a `!` after the type or a `BREAKING CHANGE:` footer raises the major, any `feat` the minor, anything else the patch (`scripts/version.mjs`). The dev build of each `dev-dashboard` commit is built as that version, and the release recomputes it and stops if the two differ. A new major also needs the repository variable `RELEASE_ALLOW_MAJOR` set to it. `node scripts/print-version.mjs origin/dev-dashboard` prints the version the next release will get. Labels no longer choose the version.
+- **Release check**: the pull request into `main` must have that version as the first section of `CHANGELOG.md` (`.github/scripts/check-release-prep.sh`).
+- **What the merge does**: the `release` job (`.github/workflows/release.yml`, `scripts/release.mjs`) waits for the `release` environment's approval, checks that the push merges a tested `dev-dashboard` commit, and promotes that commit's dev build by digest: nothing is rebuilt. It writes a draft release with the notes, `release.json`, `CHANGELOG.md`, the 11 CLI files and `SHA256SUMS`, records the digest every image tag held in `release-journal.txt`, moves `vX.Y.Z`, `stable` and `latest` on Docker Hub and GHCR for the agent and then the dashboard, checks all 12 tags, and publishes the release last.
+- **Release notes**: the `CHANGELOG.md` section for that version, the commit list (git-cliff with `cliff.toml`), the image digests and how to check the CLI files. A new major release opens with the previous release's images pinned by digest. This is why every change needs a clear changelog entry.
+- **Release data**: `release/minimum-safe.json` (the oldest safe release of each component) and `release/compatibility.txt` go into `release.json`; change them in a pull request into `dev-dashboard` before the release.
+
+### Resume an interrupted release
+
+A run that stops leaves a draft release carrying `<!-- hhf-dev-merge <merge commit> -->` and, once it got that far, `release-journal.txt` (also kept as the run's `release-journal-<attempt>` artifact). Never create a tag, edit the draft or move an image tag by hand.
+
+1. Read the failed run's summary and the draft's `release-journal.txt`: each tag with the digest it held before the release.
+2. If a tag now points to a digest that is neither its journaled one nor this release's, or `vX.Y.Z` exists on another digest or commit, stop and find out why first.
+3. Otherwise run the same `main` run again: `gh run rerun <run-id> --failed`. It finds the draft by its marker, uploads the files again, re-tags (the same digest again is harmless), checks every tag and publishes. "Already published" means an earlier attempt finished; the rerun only checks it.
+4. If the dev run's artifacts have expired (90 days), run the `dev-dashboard` build of the same commit again first, then step 3.
+5. "Behind the latest release" means a newer release already exists: stop; an older merge is never released.
+
+Rolling tags back is a maintainer step, not automated: point each tag back to its digest in `release-journal.txt` with `docker buildx imagetools create`, then mark the release as not latest.
 
 ## Test data
 
