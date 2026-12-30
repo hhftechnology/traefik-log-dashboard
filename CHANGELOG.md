@@ -224,6 +224,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **Agent settings could show the previous account's agents after a sign-out**: An agent change, import or health check still under way when you signed out could write its answer into the page after the next person signed in. Such late answers are now dropped.
+
 - **An agent that answers only its liveness route no longer shows as online**: The dashboard's health check now also needs a usable answer from the agent's authenticated status route. When that route answers with an error such as `503`, times out, drops the connection or sends something other than a JSON object, the agent shows as offline with the reason; before, it showed as online with no error. Agents too old to have the route, and an agent whose rate limiter answers `429`, still show as online.
 
 - **Threshold alerts almost never fired**: The server evaluated each closed window once, about ten seconds after it closed, but the coverage that marks a minute complete arrives with the next ingest commit or the 30-second heartbeat, often a few seconds later. So most windows read as unknown (`incomplete_window`) and were never looked at again, and the rehearsal's threshold rule never fired even with steady traffic. A threshold window that is still incomplete is now measured again on later ticks, within the five-minute grace, so a real breach fires once its minute is covered. It still fires only once, and a window that is never covered stays unknown.

@@ -131,6 +131,8 @@ export function createAgentStore(env: AgentStoreEnv) {
 
   let snapshot: AgentSnapshot = empty;
   let userId: string | null = null;
+  // Goes up on reset. Every answer that arrives for an older generation
+  // belongs to the last user and is dropped.
   let generation = 0;
   let watchers = 0;
   let timer: unknown = null;
@@ -332,7 +334,9 @@ export function createAgentStore(env: AgentStoreEnv) {
         description: values.description === '' ? null : values.description,
       };
       if (values.token) body.token = values.token;
+      const mine = generation;
       const created = await env.request<ApiAgent>('POST', '/agents', body);
+      if (mine !== generation) return toUiAgent(created, 0);
       const agents = renumber([...snapshot.agents, toUiAgent(created, snapshot.agents.length)]);
       set({ agents, selectedId: snapshot.selectedId ?? created.id });
       return agents[agents.length - 1];
@@ -357,13 +361,16 @@ export function createAgentStore(env: AgentStoreEnv) {
         ...(body.description !== undefined ? { description: body.description ?? undefined } : null),
         ...(body.token !== undefined ? { tokenSet: body.token !== null } : null),
       };
+      const mine = generation;
       set({ agents: snapshot.agents.map((a) => (a.id === id ? optimistic : a)) });
       try {
         const saved = await env.request<ApiAgent>('PATCH', `/agents/${encodeURIComponent(id)}`, body);
+        if (mine !== generation) return optimistic;
         const agents = snapshot.agents.map((a, i) => (a.id === id ? toUiAgent(saved, i) : a));
         set({ agents });
         return agents.find((a) => a.id === id) ?? optimistic;
       } catch (error) {
+        if (mine !== generation) throw error;
         set({ agents: snapshot.agents.map((a) => (a.id === id ? existing : a)) });
         env.notifyError(`Couldn’t save “${existing.name}”`, errorText(error));
         throw error;
@@ -376,6 +383,7 @@ export function createAgentStore(env: AgentStoreEnv) {
       if (index === -1) return;
       const existing = snapshot.agents[index];
       const selectedBefore = snapshot.selectedId;
+      const mine = generation;
       const remaining = renumber(snapshot.agents.filter((a) => a.id !== id));
       set({
         agents: remaining,
@@ -383,10 +391,12 @@ export function createAgentStore(env: AgentStoreEnv) {
       });
       try {
         await env.request('DELETE', `/agents/${encodeURIComponent(id)}`);
+        if (mine !== generation) return;
         const health = { ...snapshot.health };
         delete health[id];
         set({ health });
       } catch (error) {
+        if (mine !== generation) throw error;
         const restored = [...snapshot.agents];
         restored.splice(Math.min(index, restored.length), 0, existing);
         set({ agents: renumber(restored), selectedId: selectedBefore });
@@ -396,8 +406,9 @@ export function createAgentStore(env: AgentStoreEnv) {
     },
 
     async bulk(action: 'enable' | 'disable' | 'delete', agentIds: string[]): Promise<ApiAgentBulkResult> {
+      const mine = generation;
       const result = await env.request<ApiAgentBulkResult>('POST', '/agents/bulk', { action, agentIds });
-      await load();
+      if (mine === generation) await load();
       return result;
     },
 
@@ -411,15 +422,18 @@ export function createAgentStore(env: AgentStoreEnv) {
     },
 
     async applyImport(request: Pick<ApiAgentImportRequest, 'format' | 'agents' | 'onConflict'>): Promise<ApiAgentImportResult> {
+      const mine = generation;
       const result = await env.request<ApiAgentImportResult>('POST', '/agents/import', { ...request, dryRun: false });
-      await load();
+      if (mine === generation) await load();
       return result;
     },
 
     /** The server's last check for one agent. Cheap and not rate limited. */
     async fetchHealth(id: string): Promise<ApiAgentHealth | null> {
+      const mine = generation;
       try {
         const result = await env.request<ApiAgentHealth>('GET', `/agents/${encodeURIComponent(id)}/health`);
+        if (mine !== generation) return null;
         applyHealth(id, result);
         return result;
       } catch {
@@ -429,17 +443,20 @@ export function createAgentStore(env: AgentStoreEnv) {
 
     /** Asks the server to check the agent now (rate limited per agent). */
     async checkNow(id: string): Promise<ApiAgentHealth | null> {
+      const mine = generation;
       set({ checking: { ...snapshot.checking, [id]: true } });
       try {
         const result = await env.request<ApiAgentHealth>('POST', `/agents/${encodeURIComponent(id)}/health/check`);
+        if (mine !== generation) return null;
         applyHealth(id, result);
         return result;
       } catch (error) {
+        if (mine !== generation) return null;
         const name = store.getAgentById(id)?.name ?? id;
         env.notifyError(`Couldn’t check “${name}”`, errorText(error));
         return null;
       } finally {
-        set({ checking: { ...snapshot.checking, [id]: false } });
+        if (mine === generation) set({ checking: { ...snapshot.checking, [id]: false } });
       }
     },
 

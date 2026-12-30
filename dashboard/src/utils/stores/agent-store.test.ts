@@ -392,3 +392,51 @@ describe('auto refresh (#209)', () => {
     expect(server.calls.length).toBe(before);
   });
 });
+
+describe('answers that arrive after the account changed', () => {
+  const mutations: Array<[string, string, unknown, (s: ReturnType<typeof createAgentStore>) => Promise<unknown>]> = [
+    ['create', 'POST /agents', apiAgent('agent-a2'), (s) =>
+      s.create({ name: 'a2', url: 'http://agent-a2.example.test:5000', description: '', enabled: true })],
+    ['update', 'PATCH /agents/agent-001', apiAgent('agent-001', { name: 'from-account-a' }), (s) => s.update('agent-001', { name: 'from-account-a' })],
+    ['remove', 'DELETE /agents/agent-001', undefined, (s) => s.remove('agent-001')],
+    ['bulk', 'POST /agents/bulk', { results: [] }, (s) => s.bulk('disable', ['agent-001'])],
+    ['fetchHealth', 'GET /agents/agent-001/health', { agentId: 'agent-001', status: 'offline', checkedAt: T0 }, (s) => s.fetchHealth('agent-001')],
+    ['checkNow', 'POST /agents/agent-001/health/check', { agentId: 'agent-001', status: 'offline', checkedAt: T0 }, (s) => s.checkNow('agent-001')],
+  ];
+
+  for (const outcome of ['answered', 'refused'] as const) {
+    it.each(mutations)(`%s ${outcome} for the last user leaves the next user's state alone`, async (_name, route, answer, run) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      // Both accounts can see an agent with the same id.
+      let agents = [apiAgent('agent-001', { name: 'account-a' })];
+      const server = fakeServer({
+        ...baseRoutes([]),
+        'GET /agents': () => ({ items: agents, nextCursor: null }),
+        [route]: () =>
+          held.then(() => {
+            if (outcome === 'refused') throw new ApiError(500, { error: 'internal', message: 'refused' });
+            return answer;
+          }),
+      });
+      const notifyError = vi.fn();
+      const store = createAgentStore({ request: server.request, notifyError });
+      await store.load();
+      const pending = run(store).catch(() => undefined);
+
+      store.reset();
+      agents = [apiAgent('agent-001', { name: 'account-b' })];
+      await store.load();
+      const before = store.getSnapshot();
+      const calls = server.calls.length;
+      release();
+      await pending;
+
+      expect(store.getSnapshot()).toBe(before);
+      expect(server.calls).toHaveLength(calls);
+      expect(notifyError).not.toHaveBeenCalled();
+    });
+  }
+});
