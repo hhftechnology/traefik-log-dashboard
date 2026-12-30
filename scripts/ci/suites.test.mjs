@@ -41,9 +41,6 @@ const CHECKS = '.github/workflows/checks.yml';
 const WEB_SCRIPTS = ['type-check', 'lint', 'test:unit', 'test:components', 'build', 'test:e2e'];
 const PLATFORMS = {
   agent: ['linux/amd64', 'linux/arm64', 'linux/arm/v7'],
-  // Node 24 publishes no linux/arm/v7 image, so the dashboard image is
-  // built for amd64 and arm64 only.
-  dashboard: ['linux/amd64', 'linux/arm64'],
   // The v4 dashboard (Go server and web app) has no Node runtime and builds
   // for every platform the agent does.
   'dashboard-v4': ['linux/amd64', 'linux/arm64', 'linux/arm/v7'],
@@ -199,7 +196,7 @@ test('the deps and secrets jobs check every project with nothing ignored', () =>
     assert.ok(deps.includes(`scripts/ci/${script}`), `the deps job does not run ${script}`);
   }
   const projects = deps.match(/^\s*PROJECTS: (.*)$/m)?.[1].trim().split(/\s+/) ?? [];
-  for (const project of ['dashboard', 'dashboard/runtime', 'tests/baseline/capture']) {
+  for (const project of ['dashboard', 'tests/baseline/capture']) {
     assert.ok(projects.includes(project), `the deps job does not check ${project}`);
   }
   assert.match(deps, /pnpm install --frozen-lockfile/);

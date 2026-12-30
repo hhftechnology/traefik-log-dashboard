@@ -2,7 +2,7 @@
 # Starts a freshly built image and checks that it answers.
 #
 #   check-image.sh agent IMAGE VERSION      the agent answers at / and reports VERSION
-#   check-image.sh dashboard IMAGE          the dashboard serves its config and its page
+#   check-image.sh dashboard IMAGE          the dashboard serves its client settings and its page
 #
 # The container is removed afterwards whatever the result.
 set -euo pipefail
@@ -15,7 +15,7 @@ env=()
 case "$component" in
   # The agent does not start without a credential; this one is synthetic.
   agent) port=5000 path=/ env=(-e TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN=check-image-synthetic-token) ;;
-  dashboard) port=3000 path=/api/dashboard-config ;;
+  dashboard) port=3000 path=/api/v1/settings/client ;;
   *) echo "Unknown component: $component" >&2; exit 1 ;;
 esac
 
@@ -53,5 +53,5 @@ else
   page="$(curl -fsS "http://127.0.0.1:${host_port}/")" || page=""
   grep -q '<div id="root"' <<< "$page" \
     || { echo "The dashboard did not serve its page at /." >&2; exit 1; }
-  echo "The dashboard image starts and serves its configuration and page."
+  echo "The dashboard image starts and serves its client settings and page."
 fi

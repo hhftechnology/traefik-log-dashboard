@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   {
     ignores: [
-      'dist', 'dist-server', 'dist-e2e', 'node_modules', 'test-results', 'playwright-report',
+      'dist', 'dist-e2e', 'node_modules', 'test-results', 'playwright-report',
       // Vendored YADS source: pinned and hash-checked by scripts/yads-verify.mjs,
       // never edited here, so the app's lint rules do not apply to it.
       'src/yads/components', 'src/yads/lib', 'src/yads/styles',

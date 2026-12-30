@@ -114,7 +114,6 @@ cat >"$seed/dashboard/package.json" <<'EOF'
   "private": true,
   "scripts": {
     "type-check": "true",
-    "type-check:server": "true",
     "lint": "true",
     "test:unit": "true",
     "test:components": "true",

@@ -433,9 +433,6 @@ jobs:
       - name: Type check the client
         run: bash ../scripts/ci/run-suite.sh web:type-check
 
-      - name: Type check the server
-        run: bash ../scripts/ci/run-suite.sh web:type-check:server
-
       - name: Lint
         run: bash ../scripts/ci/run-suite.sh web:lint
 
@@ -508,10 +505,10 @@ jobs:
   # the images itself. One job per image and platform. Each builds the image
   # once, scans that build for vulnerabilities and keeps the report.
   # scripts/ci/scan-image.sh fails on any HIGH, CRITICAL or UNKNOWN finding,
-  # and the gate checks that every report is there. The agent and the v4
-  # dashboard (the Go server and the web app, target v4 of
+  # and the gate checks that every report is there. Both images, the agent
+  # and the dashboard (the Go server and the web app, target v4 of
   # dashboard/Dockerfile with the Go sources as the named build context
-  # "server") are also held to tests/deploy/image-contract.sh: non-root,
+  # "server"), are also held to tests/deploy/image-contract.sh: non-root,
   # no shell, built-in health check, labels, and a binary for the image's
   # own platform. The Go images cross-compile, so their platforms build
   # without emulation; the amd64 image is also started.
@@ -539,16 +536,6 @@ jobs:
             arch: armv7
             context: agent
             contract: agent
-          # The default (Node) target. Node 24 publishes no linux/arm/v7
-          # image.
-          - component: dashboard
-            platform: linux/amd64
-            arch: amd64
-            context: dashboard
-          - component: dashboard
-            platform: linux/arm64
-            arch: arm64
-            context: dashboard
           - component: dashboard-v4
             platform: linux/amd64
             arch: amd64
@@ -578,11 +565,6 @@ jobs:
           ref: ${{ inputs.revision }}
           persist-credentials: false
 
-      # Only the Node image runs commands for its target platform.
-      - name: Set up QEMU
-        if: matrix.component == 'dashboard' && matrix.arch != 'amd64'
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -607,8 +589,8 @@ jobs:
         run: docker load --input "$RUNNER_TEMP/${{ matrix.component }}-${{ matrix.arch }}.tar"
 
       - name: Start the image and check that it answers
-        if: matrix.arch == 'amd64' && matrix.component != 'dashboard-v4'
-        run: .github/scripts/check-image.sh ${{ matrix.component }} tld-${{ matrix.component }}:check 0.0.0-ci
+        if: matrix.arch == 'amd64'
+        run: .github/scripts/check-image.sh ${{ matrix.contract }} tld-${{ matrix.component }}:check 0.0.0-ci
 
       - name: Check that the v4 dashboard image runs with no Node runtime
         if: matrix.component == 'dashboard-v4' && matrix.arch == 'amd64'
@@ -689,7 +671,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PROJECTS: dashboard dashboard/runtime tests/baseline/capture
+      PROJECTS: dashboard tests/baseline/capture
 
     steps:
       - name: Checkout code
@@ -1052,7 +1034,7 @@ jobs:
         if: ${{ !inputs.publish }}
         run: |
           missing=()
-          for report in agent-amd64 agent-arm64 agent-armv7 dashboard-amd64 dashboard-arm64 \
+          for report in agent-amd64 agent-arm64 agent-armv7 \
               dashboard-v4-amd64 dashboard-v4-arm64 dashboard-v4-armv7; do
             file="$RUNNER_TEMP/scan/$report.json"
             if ! jq -e --arg tar "/$report.tar" \

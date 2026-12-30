@@ -15,9 +15,6 @@ overrides:
 # Dependencies whose install scripts may run. pnpm fails the install when a
 # dependency with an install script is missing from this list.
 allowBuilds:
-  # Native SQLite module used by the server: downloads a prebuilt binary
-  # for the running Node, or compiles one with node-gyp.
-  better-sqlite3: true
   # Checks the platform binary and links it in place of the JavaScript shim.
   esbuild: true
   # Only copies its service worker into a folder named in package.json
