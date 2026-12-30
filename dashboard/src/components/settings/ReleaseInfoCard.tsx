@@ -232,11 +232,12 @@ export function ReleaseInfoCard({ canRefresh, load = getReleaseStatus, refresh =
 
       {warnings.length > 0 && (
         <Banner type="warning" title={warnings.length === 1 ? 'A component is below its minimum safe release' : 'Components are below their minimum safe release'}>
-          <ul className="flex flex-col gap-1">
-            {warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
+          {/* The banner sets its text in a <p>, so each warning is a line of its own, not a list. */}
+          {warnings.map((warning) => (
+            <span key={warning} className="block">
+              {warning}
+            </span>
+          ))}
         </Banner>
       )}
 
