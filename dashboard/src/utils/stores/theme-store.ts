@@ -102,7 +102,7 @@ export function themeStore(): ThemeStore {
 }
 
 // The theme in React: the header feeds `resolvedTheme` and `setTheme` to YADS
-// ThemeControl; the legacy map reads `resolvedTheme` until T18.3 replaces it.
+// ThemeControl. The geography map subscribes to the store itself (T18.3).
 export function useTheme() {
   const store = themeStore();
   const { theme, resolvedTheme } = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);

@@ -1,386 +1,106 @@
-'use client';
-
-import { useState, useMemo } from 'react';
-import { MapPin, Globe } from 'lucide-react';
+// The geography map card (T18.3). It places the listed countries at their
+// Natural Earth label points and draws them with MapLibre on the configured
+// basemap (OpenFreeMap by default; ClientSettings.map), loaded lazily so the
+// dashboard never waits for it. Clusters show the sum of their countries'
+// requests. Clicking a country selects it the same way the table does
+// (onSelectCountry), and the table and map highlight it together.
+//
+// When the browser has no WebGL2, is offline, the basemap is turned off or
+// the style or tiles fail, the card shows a static outline with the same
+// dots and a banner saying why; the table above always has the counts.
+// Private, unknown and "other" requests never get a place on the map.
+import { Suspense, lazy, memo, useMemo, useState } from 'react';
+import { Globe } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
-import { GeoLocation } from '@/utils/types';
-import { formatNumber } from '@/utils/utils';
-import {
-  Map,
-  MapTileLayer,
-  MapMarker,
-  MapPopup,
-  MapZoomControl,
-  MapMarkerClusterGroup,
-} from '@/components/ui/map';
-import type { LatLngExpression } from 'leaflet';
+import { Button } from '@/yads/components/Button';
+import { Skeleton } from '@/yads/components/Skeleton';
+import { useConfig } from '@/utils/contexts/ConfigContext';
+import { countryName } from '@/utils/geography';
+import { placeCountries } from '@/utils/geo-features';
+import type { GeoLocation } from '@/utils/types';
+import MapFallback, { type FallbackReason } from '@/components/maps/MapFallback';
+import type { MapFailure } from '@/components/maps/GeoMap';
+import { hasWebGL2 } from '@/components/maps/mapStyle';
+
+const GeoMap = lazy(() => import('@/components/maps/GeoMap'));
 
 interface Props {
+  /** The listed countries: country is the ISO code, count the requests. */
   locations: GeoLocation[];
+  selected?: string | null;
+  onSelectCountry?: (code: string | null) => void;
 }
 
-// Country coordinates for marker placement when lat/lng not available
-const COUNTRY_COORDS: Record<string, [number, number]> = {
-  'US': [37.0902, -95.7129],
-  'GB': [55.3781, -3.4360],
-  'DE': [51.1657, 10.4515],
-  'FR': [46.2276, 2.2137],
-  'ES': [40.4637, -3.7492],
-  'IT': [41.8719, 12.5674],
-  'NL': [52.1326, 5.2913],
-  'PL': [51.9194, 19.1451],
-  'CN': [35.8617, 104.1954],
-  'AU': [-25.2744, 133.7751],
-  'SG': [1.3521, 103.8198],
-  'JP': [36.2048, 138.2529],
-  'IN': [20.5937, 78.9629],
-  'KR': [35.9078, 127.7669],
-  'BR': [-14.2350, -51.9253],
-  'ZA': [-30.5595, 22.9375],
-  'EG': [26.8206, 30.8025],
-  'HK': [22.3193, 114.1694],
-  'CA': [56.1304, -106.3468],
-  'MX': [23.6345, -102.5528],
-  'TR': [38.9637, 35.2433],
-  'RU': [61.5240, 105.3188],
-  'SE': [60.1282, 18.6435],
-  'NO': [60.4720, 8.4689],
-  'FI': [61.9241, 25.7482],
-  'CH': [46.8182, 8.2275],
-  'AT': [47.5162, 14.5501],
-  'BE': [50.5039, 4.4699],
-  'PT': [39.3999, -8.2245],
-  'IE': [53.4129, -8.2439],
-  'TW': [23.6978, 120.9605],
-  'TH': [15.8700, 100.9925],
-  'VN': [14.0583, 108.2772],
-  'ID': [-0.7893, 113.9213],
-  'MY': [4.2105, 101.9758],
-  'PH': [12.8797, 121.7740],
-  'NZ': [-40.9006, 174.8860],
-};
+function startReason(enabled: boolean): FallbackReason | null {
+  if (!enabled) return 'disabled';
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+  return hasWebGL2() ? null : 'webgl';
+}
 
-export default function InteractiveGeoMap({ locations }: Props) {
-  const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
-
-  const validLocations = useMemo(() =>
-    locations.filter(
-      (loc) => loc.country !== 'Unknown' && loc.country !== 'Private' && loc.country !== 'Private Network'
-    ),
-    [locations]
+function InteractiveGeoMap({ locations, selected = null, onSelectCountry }: Props) {
+  const { config } = useConfig();
+  const provider = config.map;
+  const [failure, setFailure] = useState<FallbackReason | null>(() => startReason(provider.enabled));
+  const [attempt, setAttempt] = useState(0);
+  const { placed, unplaced } = useMemo(
+    () => placeCountries(locations.map((l) => ({ code: l.country, requests: l.count }))),
+    [locations],
   );
-
-  const totalRequests = useMemo(() =>
-    validLocations.reduce((sum, loc) => sum + loc.count, 0),
-    [validLocations]
-  );
-
-  const maxCount = useMemo(() =>
-    Math.max(...validLocations.map(loc => loc.count), 1),
-    [validLocations]
-  );
-
-  const topLocations = useMemo(() =>
-    validLocations.slice(0, 15),
-    [validLocations]
-  );
-
-  const selectedLocation = useMemo(() =>
-    selectedCountry ? validLocations.find(loc => loc.country === selectedCountry) : null,
-    [selectedCountry, validLocations]
-  );
-
-  const getCountryCode = (country: string): string => {
-    if (country && country.length === 2) {
-      return country.toUpperCase();
-    }
-    const codes: Record<string, string> = {
-      'United States': 'US',
-      'United Kingdom': 'GB',
-      'Germany': 'DE',
-      'France': 'FR',
-      'Japan': 'JP',
-      'China': 'CN',
-      'India': 'IN',
-      'Brazil': 'BR',
-      'Canada': 'CA',
-      'Australia': 'AU',
-      'Russia': 'RU',
-      'South Korea': 'KR',
-      'Spain': 'ES',
-      'Italy': 'IT',
-      'Netherlands': 'NL',
-      'Taiwan': 'TW',
-      'Singapore': 'SG',
-      'Hong Kong': 'HK',
-    };
-    return codes[country] || country.substring(0, 2).toUpperCase();
+  const select = (code: string | null) => onSelectCountry?.(code);
+  const retry = () => {
+    const next = startReason(provider.enabled);
+    setFailure(next);
+    if (next === null) setAttempt((n) => n + 1);
   };
-
-  const getHeatColor = (count: number): string => {
-    const intensity = (count / maxCount) * 100;
-    if (intensity > 75) return 'bg-primary border-primary';
-    if (intensity > 50) return 'bg-primary/80 border-primary/90';
-    if (intensity > 25) return 'bg-primary/60 border-primary/70';
-    return 'bg-primary/40 border-primary/50';
-  };
-
-  const getTextColor = (count: number): string => {
-    const intensity = (count / maxCount) * 100;
-    if (intensity > 75) return 'text-primary';
-    if (intensity > 50) return 'text-primary/80';
-    if (intensity > 25) return 'text-primary/60';
-    return 'text-primary/40';
-  };
-
-  // Markers for locations with coordinates
-  const markers = useMemo(() => {
-    return validLocations
-      .map(loc => {
-        const code = getCountryCode(loc.country);
-        const coords = loc.latitude && loc.longitude
-          ? [loc.latitude, loc.longitude] as [number, number]
-          : COUNTRY_COORDS[code];
-
-        if (!coords) return null;
-
-        return {
-          id: loc.country,
-          position: coords as LatLngExpression,
-          count: loc.count,
-          city: loc.city,
-          country: loc.country,
-          percentage: totalRequests > 0 ? ((loc.count / totalRequests) * 100).toFixed(1) : '0',
-        };
-      })
-      .filter((m): m is NonNullable<typeof m> => m !== null);
-  }, [validLocations, totalRequests]);
-
-  // Calculate map center based on markers
-  const mapCenter = useMemo((): LatLngExpression => {
-    if (markers.length === 0) return [20, 0];
-    const avgLat = markers.reduce((sum, m) => sum + (m.position as [number, number])[0], 0) / markers.length;
-    const avgLng = markers.reduce((sum, m) => sum + (m.position as [number, number])[1], 0) / markers.length;
-    return [avgLat, avgLng];
-  }, [markers]);
-
-  if (!locations || locations.length === 0) {
-    return (
-      <Card className="hover:shadow-md transition-shadow">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Geographic Distribution</CardTitle>
-          <div className="text-primary"><Globe className="w-5 h-5" /></div>
-        </CardHeader>
-        <CardContent>
-          <div className="w-full h-[350px] border rounded-lg overflow-hidden bg-muted flex items-center justify-center">
-            <div className="text-center text-muted-foreground">
-              <Globe className="w-12 h-12 mx-auto mb-2 opacity-50" />
-              <p>No geographic data available yet</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
 
   return (
-    <Card className="hover:shadow-md transition-shadow">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-semibold uppercase tracking-wide">Geographic Distribution</CardTitle>
-        <div className="text-primary"><Globe className="w-5 h-5" /></div>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          {/* Map Visualization */}
-          <div className="w-full h-[400px] border rounded-lg overflow-hidden relative">
-            <Map center={mapCenter} zoom={2} className="h-full w-full">
-              <MapTileLayer />
-              <MapZoomControl />
-              <MapMarkerClusterGroup
-                icon={(count) => (
-                  <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary text-primary-foreground font-bold text-sm border-2 border-white shadow-lg">
-                    {count}
-                  </div>
-                )}
-              >
-                {markers.map((marker) => (
-                  <MapMarker
-                    key={marker.id}
-                    position={marker.position}
-                    icon={
-                      <div
-                        className={`flex items-center justify-center w-8 h-8 rounded-full border-2 border-white shadow-lg cursor-pointer transition-transform hover:scale-110 ${
-                          selectedCountry === marker.id ? 'bg-primary/90 scale-110' : 'bg-primary'
-                        }`}
-                        onClick={() => setSelectedCountry(selectedCountry === marker.id ? null : marker.id)}
-                      >
-                        <MapPin className="w-4 h-4 text-white" />
-                      </div>
-                    }
-                    iconAnchor={[16, 16]}
-                    popupAnchor={[0, -16]}
-                  >
-                    <MapPopup>
-                      <div className="min-w-[180px]">
-                        <div className="font-bold text-base mb-1">{marker.country}</div>
-                        {marker.city && (
-                          <div className="text-sm text-muted-foreground mb-2">{marker.city}</div>
-                        )}
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Requests:</span>
-                          <span className="font-semibold">{formatNumber(marker.count)}</span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">Share:</span>
-                          <span className="font-semibold text-primary">{marker.percentage}%</span>
-                        </div>
-                      </div>
-                    </MapPopup>
-                  </MapMarker>
-                ))}
-              </MapMarkerClusterGroup>
-            </Map>
-          </div>
-
-          {/* Stats Summary */}
-          <div className="bg-gradient-to-br from-primary/10 to-background rounded-lg p-6 border border-primary/20">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <div className="text-sm text-muted-foreground">Total Locations</div>
-                <div className="text-3xl font-bold text-primary">{validLocations.length}</div>
-              </div>
-              <div className="text-right">
-                <div className="text-sm text-muted-foreground">Total Requests</div>
-                <div className="text-3xl font-bold text-foreground">{formatNumber(totalRequests)}</div>
-              </div>
-            </div>
-
-            {/* Country Grid */}
-            <div className="grid grid-cols-5 gap-2">
-              {topLocations.map((location, idx) => {
-                const percentage = (location.count / totalRequests) * 100;
-                const isSelected = selectedCountry === location.country;
-
-                return (
-                  <button
-                    key={idx}
-                    onClick={() => setSelectedCountry(isSelected ? null : location.country)}
-                    className={`
-                      relative group p-3 rounded-lg border-2 transition-all transform hover:scale-105
-                      ${isSelected
-                        ? 'bg-primary border-primary shadow-lg scale-105'
-                        : `${getHeatColor(location.count)} hover:shadow-md`
-                      }
-                    `}
-                    title={`${location.country}: ${formatNumber(location.count)} requests (${percentage.toFixed(1)}%)`}
-                  >
-                    <div className={`text-xs font-bold mb-1 ${isSelected ? 'text-white' : 'text-foreground/80'}`}>
-                      {getCountryCode(location.country)}
-                    </div>
-                    <div className={`text-lg font-bold ${isSelected ? 'text-white' : 'text-foreground'}`}>
-                      {(percentage).toFixed(0)}%
-                    </div>
-                    <div className={`text-xs ${isSelected ? 'text-white opacity-90' : 'text-muted-foreground'}`}>
-                      {formatNumber(location.count)}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Heat legend */}
-            <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
-              <span>Heat: </span>
-              <div className="flex-1 mx-3 h-2 rounded-full bg-gradient-to-r from-primary/40 via-primary/70 to-primary"></div>
-              <span>Low → High</span>
-            </div>
-          </div>
-
-          {/* Selected Location Details */}
-          {selectedLocation && (
-            <div className="bg-card rounded-lg p-4 border-2 border-primary shadow-md">
-              <div className="flex items-center gap-3 mb-3">
-                <MapPin className="w-5 h-5 text-primary" />
-                <div>
-                  <div className="text-lg font-bold text-foreground">{selectedLocation.country}</div>
-                  {selectedLocation.city && (
-                    <div className="text-sm text-muted-foreground">{selectedLocation.city}</div>
-                  )}
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <div className="text-muted-foreground">Requests</div>
-                  <div className="text-2xl font-bold text-foreground">{formatNumber(selectedLocation.count)}</div>
-                </div>
-                <div>
-                  <div className="text-muted-foreground">Percentage</div>
-                  <div className="text-2xl font-bold text-primary">
-                    {((selectedLocation.count / totalRequests) * 100).toFixed(2)}%
-                  </div>
-                </div>
-              </div>
-              {selectedLocation.latitude && selectedLocation.longitude && (
-                <div className="mt-3 pt-3 border-t border-border text-xs text-muted-foreground">
-                  Coordinates: {selectedLocation.latitude.toFixed(4)}°, {selectedLocation.longitude.toFixed(4)}°
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Location List */}
-          <div className="space-y-2">
-            {topLocations.map((location, idx) => {
-              const percentage = (location.count / totalRequests) * 100;
-              const isSelected = selectedCountry === location.country;
-
-              return (
-                <button
-                  key={idx}
-                  onClick={() => setSelectedCountry(isSelected ? null : location.country)}
-                  className={`
-                    w-full text-left p-3 rounded-lg border transition-all
-                    ${isSelected
-                      ? 'bg-primary/10 border-primary shadow-md'
-                      : 'bg-card border-border hover:bg-primary/5 hover:border-primary/30'
-                    }
-                  `}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className={`inline-flex items-center justify-center w-6 h-6 text-xs font-bold rounded ${
-                        isSelected ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'
-                      }`}>
-                        {idx + 1}
-                      </span>
-                      <span className={`font-semibold ${isSelected ? 'text-primary' : 'text-foreground'}`}>
-                        {location.country}
-                      </span>
-                      {location.city && (
-                        <span className="text-sm text-muted-foreground">• {location.city}</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span className="text-muted-foreground">{formatNumber(location.count)}</span>
-                      <span className={`font-bold ${getTextColor(location.count)}`}>
-                        {percentage.toFixed(1)}%
-                      </span>
-                    </div>
-                  </div>
-                  <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-500 ${
-                        isSelected ? 'bg-primary' : 'bg-primary/80'
-                      }`}
-                      style={{ width: `${(location.count / maxCount) * 100}%` }}
-                    />
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+    <Card className="hover:shadow-md transition-shadow" role="group" aria-label="Map of requests by country">
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+        <div>
+          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Map of requests by country</CardTitle>
+          <p className="text-xs text-muted-foreground mt-1">
+            Each country sits at its centre; nearby countries join into one circle with their summed requests.
+          </p>
         </div>
+        <Globe className="h-5 w-5 text-primary" aria-hidden />
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {failure ? (
+          <MapFallback
+            placed={placed}
+            reason={failure}
+            selected={selected}
+            action={
+              failure === 'disabled' ? undefined : (
+                <Button appearance="secondary" size="small" onClick={retry}>
+                  Try the map again
+                </Button>
+              )
+            }
+          />
+        ) : (
+          <div className="h-[420px] overflow-hidden rounded-lg border" data-testid="map-frame">
+            <Suspense fallback={<Skeleton className="h-full w-full" />}>
+              <GeoMap
+                key={attempt}
+                placed={placed}
+                provider={provider}
+                selected={selected}
+                onSelectCountry={select}
+                onFailure={(reason: MapFailure) => setFailure(reason)}
+                label="Map of requests by country"
+              />
+            </Suspense>
+          </div>
+        )}
+        {unplaced.length > 0 && (
+          <p className="text-xs text-muted-foreground" data-testid="map-unplaced">
+            Not on the map (no known centre): {unplaced.map((c) => `${countryName(c.code)} (${c.code})`).join(', ')}.
+          </p>
+        )}
       </CardContent>
     </Card>
   );
 }
+
+export default memo(InteractiveGeoMap);

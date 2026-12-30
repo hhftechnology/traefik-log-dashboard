@@ -58,13 +58,6 @@
     },
     {
       "check": "licenses",
-      "key": "dashboard: @react-leaflet/core@3.0.0 Hippocratic-2.1",
-      "expires": "2027-01-31",
-      "approvedBy": "",
-      "until": "T18.3"
-    },
-    {
-      "check": "licenses",
       "key": "dashboard: argparse@2.0.1 Python-2.0",
       "expires": "2027-01-31",
       "approvedBy": "",
@@ -83,13 +76,6 @@
       "expires": "2027-01-31",
       "approvedBy": "",
       "until": "owner license review"
-    },
-    {
-      "check": "licenses",
-      "key": "dashboard: react-leaflet@5.0.0 Hippocratic-2.1",
-      "expires": "2027-01-31",
-      "approvedBy": "",
-      "until": "T18.3"
     }
   ]
 }
