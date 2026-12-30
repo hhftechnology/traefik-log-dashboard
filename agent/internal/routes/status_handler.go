@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/auth"
+	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/buildinfo"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/state"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/utils"
 	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logs"
@@ -60,9 +61,14 @@ const (
 	SourceCheckpointCorrupt = "checkpoint_corrupt"
 )
 
-// statusV1 is the agent's authenticated status.
+// statusV1 is the agent's authenticated status. Version, Revision and
+// APIVersion are the build's (#227); a client checks APIVersion's major
+// before it reads anything else.
 type statusV1 struct {
 	Status          string                  `json:"status"`
+	Version         string                  `json:"version"`
+	Revision        string                  `json:"revision"`
+	APIVersion      string                  `json:"apiVersion"`
 	Monitoring      string                  `json:"monitoring"`
 	AuthEnabled     bool                    `json:"authEnabled"`
 	LegacyDetected  bool                    `json:"legacyDetected"`
@@ -93,8 +99,12 @@ func (h *Handler) HandleV1Status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	detail := auth.HasScope(r.Context(), auth.ScopeSystem)
+	build := buildinfo.Get()
 	out := statusV1{
 		Status:         "ok",
+		Version:        build.Version,
+		Revision:       build.Revision,
+		APIVersion:     build.APIVersion,
 		Monitoring:     "disabled",
 		AuthEnabled:    !h.config.AuthDisabled,
 		LegacyDetected: h.migration.LegacyDetected,

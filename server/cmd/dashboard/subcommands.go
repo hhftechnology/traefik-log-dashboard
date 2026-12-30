@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -10,16 +11,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/buildinfo"
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/config"
-)
-
-// version and revision are set at build time with
-// -ldflags "-X main.version=... -X main.revision=...". The image build
-// passes its VERSION and REVISION build arguments; a plain go build keeps
-// these defaults. Release metadata and the version endpoint come later.
-var (
-	version  = "dev"
-	revision = "unknown"
 )
 
 // healthTimeout bounds the whole health probe, connection included.
@@ -39,7 +32,13 @@ func subcommand(args []string, stdout, stderr io.Writer) int {
 	// checked for the subcommand without starting anything.
 	if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") &&
 		(args[0] == "healthcheck" || args[0] == "version") {
-		_, _ = fmt.Fprintln(stdout, "usage: dashboard [healthcheck | version | backup | restore | admin | help]")
+		_, _ = fmt.Fprintln(stdout, "usage: dashboard [healthcheck | version [--json] | backup | restore | admin | help]")
+		return 0
+	}
+	// The build's version, source revision and API version (internal/
+	// buildinfo, set by the image build); --json prints them as JSON.
+	if len(args) == 2 && args[0] == "version" && args[1] == "--json" {
+		_ = json.NewEncoder(stdout).Encode(buildinfo.Get())
 		return 0
 	}
 	if len(args) == 1 {
@@ -47,11 +46,11 @@ func subcommand(args []string, stdout, stderr io.Writer) int {
 		case "healthcheck":
 			return healthcheck(os.LookupEnv, stderr)
 		case "version":
-			_, _ = fmt.Fprintf(stdout, "dashboard %s (%s)\n", version, revision)
+			_, _ = fmt.Fprintln(stdout, "dashboard", buildinfo.Get())
 			return 0
 		}
 	}
-	_, _ = fmt.Fprintln(stderr, "usage: dashboard [healthcheck | version | backup | restore | admin | help]")
+	_, _ = fmt.Fprintln(stderr, "usage: dashboard [healthcheck | version [--json] | backup | restore | admin | help]")
 	return 2
 }
 

@@ -1121,7 +1121,7 @@ The image has no shell, curl or wget. The binary checks its own health:
 | Command | Does |
 | --- | --- |
 | `dashboard healthcheck` | `GET /api/v1/health/live` on this host's listen address (a wildcard address is reached on loopback, `DASHBOARD_BASE_PATH` doesn't matter); exit 0 on `200`, else 1 with one line on stderr |
-| `dashboard version` | prints the version and revision the image was built with |
+| `dashboard version` | prints one line with the version and full revision the image was built with, the API version and the Go version, such as `dashboard v4.0.0 (revision <commit>, API 1.0.0-draft, go1.27.5)`; `dashboard version --json` prints the same fields as JSON |
 
 The image's `HEALTHCHECK` runs `dashboard healthcheck`. In Compose:
 

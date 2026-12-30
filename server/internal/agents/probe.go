@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -62,7 +63,7 @@ func (p *HTTPProber) Probe(ctx context.Context, t Target) Result {
 	host := base.Hostname()
 
 	start := time.Now()
-	code, err := p.get(ctx, base, agentLivePath, "")
+	code, _, err := p.get(ctx, base, agentLivePath, "")
 	latency := time.Since(start)
 	if err != nil {
 		return classify(ctx, err, host)
@@ -80,7 +81,7 @@ func (p *HTTPProber) Probe(ctx context.Context, t Target) Result {
 	}
 
 	ok := Result{Status: StatusOnline, Latency: latency, LatencyOK: true}
-	code, err = p.get(ctx, base, agentStatusPath, t.Token)
+	code, body, err := p.get(ctx, base, agentStatusPath, t.Token)
 	switch {
 	case err != nil:
 		// The agent answered its liveness check; a failure here is
@@ -90,19 +91,46 @@ func (p *HTTPProber) Probe(ctx context.Context, t Target) Result {
 		r := failed(StatusUnauthorized, CodeUnauthorized, fmt.Sprintf("the agent at %s refused the dashboard's token", host))
 		r.Latency, r.LatencyOK = latency, true
 		return r
+	case code == http.StatusOK:
+		ok.Version = reportedVersion(body)
 	}
 	return ok
 }
 
-// get sends one GET and returns the status code. The body is drained up
-// to a small bound so the connection can be reused.
-func (p *HTTPProber) get(ctx context.Context, base *url.URL, path, token string) (int, error) {
+// maxStatusBody bounds how much of the status answer is read for the
+// version; the rest is drained and dropped.
+const maxStatusBody = 64 << 10
+
+// maxVersionLen is the contract's maxLength for an agent's version.
+const maxVersionLen = 64
+
+// reportedVersion is the version an agent's status answer reports (T23.1),
+// or "" when it reports none or one that is not a short printable word.
+func reportedVersion(body []byte) string {
+	var st struct {
+		Version string `json:"version"`
+	}
+	if json.Unmarshal(body, &st) != nil || len(st.Version) > maxVersionLen {
+		return ""
+	}
+	for _, c := range st.Version {
+		if c <= ' ' || c > '~' {
+			return ""
+		}
+	}
+	return st.Version
+}
+
+// get sends one GET and returns the status code and up to maxStatusBody
+// bytes of the body. The rest is drained up to a small bound so the
+// connection can be reused.
+func (p *HTTPProber) get(ctx context.Context, base *url.URL, path, token string) (int, []byte, error) {
 	u := *base
 	u.Path = strings.TrimRight(u.Path, "/") + path
 	u.RawQuery, u.Fragment = "", ""
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	req.Header.Set("Accept", "application/json")
 	if token != "" {
@@ -112,11 +140,12 @@ func (p *HTTPProber) get(ctx context.Context, base *url.URL, path, token string)
 	}
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxStatusBody))
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
 	_ = resp.Body.Close()
-	return resp.StatusCode, nil
+	return resp.StatusCode, body, nil
 }
 
 func failed(status, code, msg string) Result {

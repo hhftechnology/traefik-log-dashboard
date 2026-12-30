@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -21,7 +22,8 @@ const subcommandUsage = `usage: agent [healthcheck | version | help]
   (no argument)  start the agent
   healthcheck    exit 0 when the agent on this host answers on its listen
                  address (TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR, :5000 by default), else 1
-  version        print the version and the commit the binary was built from
+  version        print the version, the source revision and the API version;
+                 version --json prints them as JSON
   help           print this text`
 
 // subcommand runs "agent healthcheck", "agent version" or "agent help" and
@@ -34,12 +36,16 @@ func subcommand(args []string, getenv func(string) string, stdout, stderr io.Wri
 		_, _ = fmt.Fprintln(stdout, subcommandUsage)
 		return 0
 	}
+	if len(args) == 2 && args[0] == "version" && args[1] == "--json" {
+		_ = json.NewEncoder(stdout).Encode(buildinfo.Get())
+		return 0
+	}
 	if len(args) == 1 {
 		switch args[0] {
 		case "healthcheck":
 			return healthcheck(getenv, stderr)
 		case "version":
-			_, _ = fmt.Fprintf(stdout, "agent %s (%s, built %s)\n", buildinfo.Version, buildinfo.Commit, buildinfo.BuildTime)
+			_, _ = fmt.Fprintln(stdout, "agent", buildinfo.Get())
 			return 0
 		case "help", "-h", "--help":
 			_, _ = fmt.Fprintln(stdout, subcommandUsage)
