@@ -35,7 +35,11 @@ function timeOf(log: TraefikLog): number {
 export function sortLogsByTime(logs: TraefikLog[], limit?: number): TraefikLog[] {
   if (logs.length === 0) return [];
 
-  const sorted = [...logs].sort((a, b) => timeOf(b) - timeOf(a));
+  // Each time is read once, not once per comparison: on every stream update
+  // this sorts all loaded records (T18.5).
+  const keyed = logs.map((log) => ({ log, t: timeOf(log) }));
+  keyed.sort((a, b) => b.t - a.t);
+  const sorted = keyed.map((k) => k.log);
 
   if (limit !== undefined && limit > 0) {
     return sorted.slice(0, limit);

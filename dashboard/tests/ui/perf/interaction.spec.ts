@@ -93,10 +93,12 @@ async function singleMarker(page: Page): Promise<{ code: string; x: number; y: n
 async function markerSamples(page: Page): Promise<number[]> {
   await page.getByRole('tab', { name: 'Geography' }).click();
   await expect.poll(async () => page.getByTestId('map-places').locator('li').count(), { timeout: 20_000 }).toBeGreaterThan(0);
+  // The map card sits under the table; the mouse can only reach what is on screen.
+  await page.getByTestId('geo-map').scrollIntoViewIfNeeded();
   const marker = await singleMarker(page);
-  const box = (await page.getByTestId('geo-map').boundingBox())!;
   const samples: number[] = [];
   for (let i = 0; i < ITERATIONS; i += 1) {
+    const box = (await page.getByTestId('geo-map').boundingBox())!;
     const now = await page.getByTestId('geo-map').getAttribute('data-selected');
     const next = now === marker.code ? '' : marker.code;
     samples.push(

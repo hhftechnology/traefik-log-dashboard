@@ -1,4 +1,4 @@
-import { TraefikLog, DashboardMetrics, AddressMetric, HostMetric, ClientMetric, GeoLocation } from '@/utils/types';
+import { TraefikLog, ErrorLog, DashboardMetrics, AddressMetric, HostMetric, ClientMetric, GeoLocation } from '@/utils/types';
 import {
   calculateAverage,
   calculatePercentile,
@@ -19,6 +19,22 @@ function getPositiveDurations(logs: TraefikLog[]): number[] {
 function getAveragePositiveDuration(logs: TraefikLog[]): number {
   const durations = getPositiveDurations(logs);
   return calculateAverage(durations);
+}
+
+/** The first 50 records with a 4xx or 5xx status, in the order given (newest first when sorted). */
+export function recentErrors(logs: TraefikLog[]): (ErrorLog & { status: number })[] {
+  const errors: (ErrorLog & { status: number })[] = [];
+  for (const l of logs) {
+    if (l.DownstreamStatus < 400) continue;
+    errors.push({
+      timestamp: l.StartUTC || l.StartLocal,
+      level: l.DownstreamStatus >= 500 ? 'error' : 'warning',
+      message: `${l.RequestMethod} ${l.RequestPath} - ${l.DownstreamStatus}`,
+      status: l.DownstreamStatus,
+    });
+    if (errors.length === 50) break;
+  }
+  return errors;
 }
 
 export function calculateMetrics(logs: TraefikLog[], geoLocations: GeoLocation[] = [], topItemsLimit = 10): DashboardMetrics {
@@ -155,16 +171,7 @@ export function calculateMetrics(logs: TraefikLog[], geoLocations: GeoLocation[]
   // Timeline - keep latest data points
   const timeline = generateTimeline(logs);
 
-  // Recent errors - keep latest 50 errors
-  const errors = logs
-    .filter(l => l.DownstreamStatus >= 400)
-    .slice(0, 50)
-    .map(l => ({
-      timestamp: l.StartUTC || l.StartLocal,
-      level: l.DownstreamStatus >= 500 ? 'error' : 'warning',
-      message: `${l.RequestMethod} ${l.RequestPath} - ${l.DownstreamStatus}`,
-      status: l.DownstreamStatus,
-    }));
+  const errors = recentErrors(logs);
 
   return {
     requests: {

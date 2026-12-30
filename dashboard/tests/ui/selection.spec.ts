@@ -34,8 +34,9 @@ const body = (op: string, file = 'valid.json') => JSON.parse(readFileSync(path.j
 const clients = body('getClientMetrics');
 clients.top.countries = { ...clients.top.countries, items: [{ key: 'DE', requests: 6 }, { key: 'FR', requests: 3 }], otherRequests: 0 };
 
-// Records 1 to 10 are svc-00@docker, the first service in the traffic ranking.
-const svc = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, { serviceName: 'svc-00@docker' }]));
+// Records 31 to 40, the newest and so the rows on screen, are svc-00@docker,
+// the first service in the traffic ranking.
+const svc = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 31, { serviceName: 'svc-00@docker' }]));
 
 async function open(page: Page) {
   const server: FakeServer = { signedIn: viewer };
