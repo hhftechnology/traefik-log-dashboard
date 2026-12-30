@@ -44,7 +44,7 @@ describe('ReleaseInfoCard', () => {
   it('says everything is up to date', async () => {
     const screen = await setup(upToDate).view();
     const table = screen.getByRole('table', { name: 'Versions' });
-    await expect.element(table.getByRole('row', { name: /Dashboard/ })).toHaveTextContent(/v4\.0\.1.*Up to date/);
+    await expect.element(table.getByRole('row', { name: /Dashboard/ })).toMatchTextContent(/v4\.0\.1.*Up to date/);
     await expect.element(statusLine(screen)).toHaveTextContent('Last checked 19 minutes ago.');
     expect(screen.getByRole('alert').elements()).toHaveLength(0);
   });
@@ -52,13 +52,13 @@ describe('ReleaseInfoCard', () => {
   it('shows an available update with installed, available and minimum safe versions per component', async () => {
     const screen = await setup(valid).view();
     const table = screen.getByRole('table', { name: 'Versions' });
-    await expect.element(table.getByRole('row', { name: /Dashboard/ })).toHaveTextContent(/v4\.0\.0.*v4\.0\.1.*v4\.0\.0.*Update available/);
-    await expect.element(table.getByRole('row', { name: /Agent edge-01/ })).toHaveTextContent(/Up to date/);
-    await expect.element(table.getByRole('row', { name: /CLI/ })).toHaveTextContent(/traefik-log-dashboard --version/);
+    await expect.element(table.getByRole('row', { name: /Dashboard/ })).toMatchTextContent(/v4\.0\.0.*v4\.0\.1.*v4\.0\.0.*Update available/);
+    await expect.element(table.getByRole('row', { name: /Agent edge-01/ })).toMatchTextContent(/Up to date/);
+    await expect.element(table.getByRole('row', { name: /CLI/ })).toMatchTextContent(/traefik-log-dashboard --version/);
     const link = screen.getByRole('link', { name: 'Release notes for v4.0.1 on GitHub' });
     await expect.element(link).toHaveAttribute('href', 'https://github.com/hhftechnology/traefik-log-dashboard/releases/tag/v4.0.1');
     await expect.element(link).toHaveAttribute('rel', 'noopener noreferrer');
-    await expect.element(screen.getByTestId('upstream-traefik')).toHaveTextContent(/Latest Traefik release: v3\.9\.0.*External.*tested with v3\.8\.2/);
+    await expect.element(screen.getByTestId('upstream-traefik')).toMatchTextContent(/Latest Traefik release: v3\.9\.0.*External.*tested with v3\.8\.2/);
     await expect.element(screen.getByText('TLD_IMAGE_TAG=v4.0.1')).toBeVisible();
     await expect.element(screen.getByText(/--set dashboard\.image\.tag=v4\.0\.1/)).toBeVisible();
   });
@@ -68,14 +68,14 @@ describe('ReleaseInfoCard', () => {
     await expect
       .element(screen.getByRole('alert'))
       .toHaveTextContent('Agent edge-02 runs v3.9.0, older than v4.0.0, the oldest agent release without a known security problem. Upgrade it.');
-    await expect.element(screen.getByRole('table', { name: 'Versions' }).getByRole('row', { name: /Agent edge-02/ })).toHaveTextContent(/Below minimum safe/);
+    await expect.element(screen.getByRole('table', { name: 'Versions' }).getByRole('row', { name: /Agent edge-02/ })).toMatchTextContent(/Below minimum safe/);
   });
 
   it('says when update checks are off and offers no refresh', async () => {
     const screen = await setup(checksOff).view();
     await expect.element(screen.getByText('Update checks are turned off')).toBeVisible();
     await expect.element(statusLine(screen)).toHaveTextContent('Update checks are off.');
-    await expect.element(screen.getByRole('table', { name: 'Versions' }).getByRole('row', { name: /Dashboard/ })).toHaveTextContent(/v4\.0\.0/);
+    await expect.element(screen.getByRole('table', { name: 'Versions' }).getByRole('row', { name: /Dashboard/ })).toMatchTextContent(/v4\.0\.0/);
     expect(screen.getByRole('button', { name: /Check for updates|Check again/ }).elements()).toHaveLength(0);
   });
 
@@ -90,7 +90,7 @@ describe('ReleaseInfoCard', () => {
     const screen = await setup(offline, { now: Date.parse('2026-12-30T20:00:00.000Z') }).view();
     await expect.element(screen.getByText('The last update check failed')).toBeVisible();
     await expect.element(screen.getByText(/GitHub could not be reached.*Showing the last good check, from 13 hours ago\./)).toBeVisible();
-    await expect.element(screen.getByRole('table', { name: 'Versions' }).getByRole('row', { name: /Dashboard/ })).toHaveTextContent(/v4\.0\.1/);
+    await expect.element(screen.getByRole('table', { name: 'Versions' }).getByRole('row', { name: /Dashboard/ })).toMatchTextContent(/v4\.0\.1/);
   });
 
   it('waits out GitHub’s rate limit until retryAt', async () => {
@@ -109,8 +109,8 @@ describe('ReleaseInfoCard', () => {
   it('keeps unknown values unknown on a dev build before any good check', async () => {
     const screen = await setup(missingValues).view();
     const table = screen.getByRole('table', { name: 'Versions' });
-    await expect.element(table.getByRole('row', { name: /Dashboard/ })).toHaveTextContent(/dev.*Not known.*Unknown/);
-    await expect.element(table.getByRole('row', { name: /Agent edge-01/ })).toHaveTextContent(/Not reported yet/);
+    await expect.element(table.getByRole('row', { name: /Dashboard/ })).toMatchTextContent(/dev.*Not known.*Unknown/);
+    await expect.element(table.getByRole('row', { name: /Agent edge-01/ })).toMatchTextContent(/Not reported yet/);
     expect(screen.getByText('TLD_IMAGE_TAG=', { exact: false }).elements()).toHaveLength(0);
   });
 
