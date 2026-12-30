@@ -104,7 +104,7 @@ export default function SettingsAlertsPage() {
 
   if (!canRead || rules.state === 'denied') {
     return (
-      <DashboardShell title="Alerts">
+      <DashboardShell title="Alert Configuration">
         <div className="mx-auto max-w-6xl">
           <Banner type="warning" title="You don’t have permission to see alerts.">
             Ask an administrator for the alerts:read permission.
