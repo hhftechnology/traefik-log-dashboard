@@ -1,5 +1,5 @@
 {
-  "source": "GitHub Actions check runs on the head of pull request #250 (86a1cc1), and checks / go (api/tools/validate) on the head of pull request #252 (0ab2457), and checks / go (server) on the head of pull request #256 (31c0319), read 2026-12-17, and checks / images (dashboard-v4 amd64, arm64 and armv7) on pull request #284",
+  "source": "GitHub Actions check runs on the head of pull request #250 (86a1cc1), and checks / go (api/tools/validate) on the head of pull request #252 (0ab2457), and checks / go (server) on the head of pull request #256 (31c0319), read 2026-12-17, and checks / images (dashboard-v4 amd64, arm64 and armv7) on pull request #284, and checks / perf on pull request #343, which added the job",
   "integration_id": 15368,
   "names": [
     "attribution",
@@ -20,6 +20,7 @@
     "checks / images (dashboard-v4 amd64)",
     "checks / images (dashboard-v4 arm64)",
     "checks / images (dashboard-v4 armv7)",
+    "checks / perf",
     "checks / scanner",
     "checks / scripts",
     "checks / secrets",

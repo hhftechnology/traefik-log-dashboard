@@ -11,14 +11,20 @@ import { defineConfig } from '@playwright/test';
 // Browser: installed Google Chrome with its sandbox on. PLAYWRIGHT_CHANNEL
 // picks another installed channel; set it to "chromium" to use Playwright's
 // bundled build where Chrome is not installed.
+//
+// Performance tests (tests/ui/perf, T18.5) run only with TLD_PERF=1
+// (pnpm run test:perf): alone, one at a time, against the root build only,
+// so other tests and a second server do not share the machine with them.
 const channel = process.env.PLAYWRIGHT_CHANNEL || 'chrome';
 const ci = !!process.env.CI;
 const captureBaseline = process.env.TLD_CAPTURE_BASELINE === '1';
+const perf = process.env.TLD_PERF === '1';
 
-const targets = [
+const allTargets = [
   { name: 'root', base: '/', port: 4173 },
   { name: 'subpath', base: '/tld/', port: 4174 },
 ] as const;
+const targets = perf ? allTargets.filter((t) => t.name === 'root') : allTargets;
 
 function serve(base: string, port: number): string {
   const outDir = `dist-e2e/${base === '/' ? 'root' : base.replace(/\//g, '')}`;
@@ -35,12 +41,12 @@ function serve(base: string, port: number): string {
 
 export default defineConfig({
   testDir: 'tests/ui',
-  testMatch: '**/*.spec.ts',
+  testMatch: perf ? 'perf/**/*.spec.ts' : '**/*.spec.ts',
   outputDir: 'test-results',
-  fullyParallel: true,
+  fullyParallel: !perf,
   forbidOnly: true,
   retries: 0,
-  workers: ci ? 2 : undefined,
+  workers: perf ? 1 : ci ? 2 : undefined,
   reporter: ci ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]] : 'list',
   use: {
     channel,
@@ -54,7 +60,10 @@ export default defineConfig({
     use: { baseURL: `http://127.0.0.1:${t.port}${t.base}` },
     // Baseline screenshots are evidence, taken at the root only and only
     // when asked (test:e2e:baseline).
-    testIgnore: captureBaseline && t.name === 'root' ? [] : ['**/baseline.spec.ts'],
+    testIgnore: [
+      ...(captureBaseline && t.name === 'root' ? [] : ['**/baseline.spec.ts']),
+      ...(perf ? [] : ['**/perf/**']),
+    ],
   })),
   webServer: targets.map((t) => ({
     command: serve(t.base, t.port),

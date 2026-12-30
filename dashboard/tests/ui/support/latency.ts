@@ -81,3 +81,70 @@ export async function readLatency(page: Page): Promise<LatencySummary & { sample
   );
   return { ...summarize(samples), samples };
 }
+
+/** What the page shows once an interaction has taken effect. */
+export type Expectation =
+  /** The first element matching selector has this attribute value; null means the attribute is absent. */
+  | { selector: string; attribute: string; value: string | null }
+  /** The first element matching selector does (present) or does not contain this text. */
+  | { selector: string; text: string; present: boolean };
+
+declare global {
+  interface Window {
+    __tldResult?: { done: boolean; ms: number };
+  }
+}
+
+/**
+ * Times one interaction to the frame that shows its result (T18.5): from the
+ * timeStamp of the next `eventType` event, through animation frames until
+ * the expectation holds, then one more frame, so the change has been drawn.
+ * Unlike startLatencyProbe it waits for the result itself, which may come
+ * from a state update scheduled after the event (a map click, for example).
+ *
+ *   await armResultProbe(page, 'pointerdown', { selector: '[data-testid="geo-map"]', attribute: 'data-selected', value: 'US' });
+ *   await page.mouse.click(x, y);
+ *   const ms = await readResult(page);   // Infinity if it never showed
+ */
+export async function armResultProbe(page: Page, eventType: string, expectation: Expectation, timeoutMs = 5000): Promise<void> {
+  await page.evaluate(
+    ({ type, want, timeout }) => {
+      const result = { done: false, ms: Number.NaN };
+      window.__tldResult = result;
+      const holds = (): boolean => {
+        const el = document.querySelector(want.selector);
+        if (!el) return false;
+        if ('attribute' in want) return el.getAttribute(want.attribute) === want.value;
+        return (el.textContent ?? '').includes(want.text) === want.present;
+      };
+      window.addEventListener(
+        type,
+        (event) => {
+          const start = event.timeStamp;
+          const check = () => {
+            if (holds()) {
+              requestAnimationFrame(() => {
+                result.ms = performance.now() - start;
+                result.done = true;
+              });
+            } else if (performance.now() - start > timeout) {
+              result.ms = Number.POSITIVE_INFINITY;
+              result.done = true;
+            } else {
+              requestAnimationFrame(check);
+            }
+          };
+          requestAnimationFrame(check);
+        },
+        { capture: true, once: true },
+      );
+    },
+    { type: eventType, want: expectation, timeout: timeoutMs },
+  );
+}
+
+/** Waits for the armed probe and returns its time in ms (Infinity when the result never showed). */
+export async function readResult(page: Page): Promise<number> {
+  await page.waitForFunction(() => window.__tldResult?.done === true, undefined, { timeout: 30_000 });
+  return page.evaluate(() => window.__tldResult!.ms);
+}

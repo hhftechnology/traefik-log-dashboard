@@ -33,6 +33,8 @@ interface DataTableProps<TData> {
   /** A stable row id, so React keeps rows across re-sorts and streaming. */
   getRowId?: (row: TData, index: number) => string;
   virtualizeRows?: boolean;
+  /** Rows related to the dashboard's shared selection get a highlight (D#184); none are hidden. */
+  isRowLinked?: (row: TData) => boolean;
   rowHeight?: number;
   maxHeight?: string;
 }
@@ -50,6 +52,7 @@ export function DataTable<TData>({
   onColumnVisibilityChange,
   getRowId,
   virtualizeRows = false,
+  isRowLinked,
   rowHeight = 40,
   maxHeight = '500px',
 }: DataTableProps<TData>) {
@@ -148,6 +151,7 @@ export function DataTable<TData>({
                     <div
                       key={header.id}
                       role="columnheader"
+                      data-column={header.column.id}
                       aria-sort={
                         header.column.getIsSorted() === 'asc' ? 'ascending' : header.column.getIsSorted() === 'desc' ? 'descending' : undefined
                       }
@@ -194,13 +198,15 @@ export function DataTable<TData>({
               <div style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative' }}>
                 {virtualizer.getVirtualItems().map((virtualRow) => {
                   const row = rows[virtualRow.index];
+                  const linked = isRowLinked?.(row.original) ?? false;
                   return (
                     <div
                       key={row.id}
                       role="row"
+                      data-linked={linked || undefined}
                       className={`absolute top-0 left-0 w-full flex items-center border-b transition-colors ${
                         onRowClick ? 'cursor-pointer hover:bg-muted/50' : 'hover:bg-muted/30'
-                      }`}
+                      } ${linked ? 'bg-primary/10' : ''}`}
                       style={{
                         height: `${virtualRow.size}px`,
                         transform: `translateY(${virtualRow.start}px)`,
@@ -266,6 +272,8 @@ export function DataTable<TData>({
                 rows.map((row) => (
                   <Table.Row
                     key={row.id}
+                    data-linked={isRowLinked?.(row.original) || undefined}
+                    className={isRowLinked?.(row.original) ? 'bg-primary/10' : undefined}
                     hoverable
                     clickable={Boolean(onRowClick)}
                     onClick={onRowClick ? () => onRowClick(row.original) : undefined}
@@ -284,7 +292,7 @@ export function DataTable<TData>({
       </div>
 
       {/* Row count */}
-      <div className="text-xs text-muted-foreground">
+      <div className="text-xs text-muted-foreground" data-testid="row-count">
         {rows.length} of {data.length} row(s)
         {globalFilter && ` (filtered)`}
       </div>

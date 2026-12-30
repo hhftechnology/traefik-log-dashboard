@@ -20,6 +20,10 @@ import { tablePrefsStore } from '@/utils/stores/table-prefs-store';
 import { clientAddressOf, locationCache } from '@/utils/stores/location-cache';
 import { useSession } from '@/hooks/useSession';
 import { logTimeText, UNKNOWN_TIME, type StreamLog } from '@/utils/utils/log-utils';
+import { selectionStore, useSelected } from '@/utils/stores/selection-store';
+import { selectionMatcher } from '@/utils/selection-match';
+import { countryName } from '@/utils/geography';
+import { Button } from '@/yads/components/Button';
 
 interface LogsSectionProps {
   logs: TraefikLog[];
@@ -37,6 +41,13 @@ function formatDuration(ns: number): string {
 }
 
 type TimeText = (value: string) => string;
+
+/** A bucket's length in words: 30 s, 5 min, 1 h. */
+function span(ms: number): string {
+  if (ms < 60_000) return `${Math.round(ms / 1000)} s`;
+  if (ms < 3_600_000) return `${Math.round(ms / 60_000)} min`;
+  return `${Math.round(ms / 3_600_000)} h`;
+}
 
 /** Sorts by the time itself; a missing or unreadable time sorts as the oldest. */
 function timeValue(row: TraefikLog): number {
@@ -216,6 +227,19 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
     }
     void locationCache.ensure(addresses);
   }, [logs, canLocate, placesShown]);
+  // The dashboard's shared selection (D#184): related rows are highlighted,
+  // none hidden, and the line above the table says what is selected.
+  const country = useSelected('country');
+  const service = useSelected('service');
+  const bucket = useSelected('bucket');
+  const linked = useMemo(
+    () =>
+      selectionMatcher({ country, service, bucket }, (row) =>
+        placesVersion >= 0 ? placeOf(row)?.countryCode || row.geoCountry || null : null,
+      ),
+    [country, service, bucket, placesVersion],
+  );
+  const linkedCount = useMemo(() => (linked ? logs.reduce((n, row) => (linked(row) ? n + 1 : n), 0) : 0), [linked, logs]);
   const errorTime = (value: string) => {
     const text = formatTime(value);
     return text === NO_TIME ? UNKNOWN_TIME : text;
@@ -272,6 +296,24 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
         </CardHeader>
         <CardContent className="space-y-3">
           <StreamStatusBar stream={stream} shown={logs.length} />
+          {linked && (
+            <div className="flex flex-wrap items-center gap-2 text-xs" role="status" data-testid="linked-selection">
+              <span>
+                Highlighted:{' '}
+                {[
+                  service && `service ${service}`,
+                  country && `${countryName(country)} (${country})`,
+                  bucket && `${formatTime(new Date(bucket.start).toISOString())} for ${span(bucket.stepMs)}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                . {linkedCount.toLocaleString('en-US')} of {logs.length.toLocaleString('en-US')} loaded records match.
+              </span>
+              <Button appearance="secondary" size="small" onClick={() => selectionStore.clear()}>
+                Clear selection
+              </Button>
+            </div>
+          )}
           <DataTable
             columns={columns}
             data={tableData}
@@ -284,6 +326,7 @@ function LogsSection({ logs, errors }: LogsSectionProps) {
             columnVisibility={columnVisibility}
             onColumnVisibilityChange={(next) => user && prefsStore.setLogPrefs(user.id, { columns: next })}
             virtualizeRows
+            isRowLinked={linked ?? undefined}
             rowHeight={40}
             maxHeight="450px"
           />

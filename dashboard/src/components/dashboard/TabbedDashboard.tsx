@@ -12,7 +12,7 @@ import { hasPermission } from '@/utils/stores/session-store';
 import { useSystemStats } from '@/hooks/useSystemStats';
 import { useAgentStatus } from '@/hooks/useAgentStatus';
 import { useConfig } from '@/utils/contexts/ConfigContext';
-import { calculateMetrics, getEmptyMetrics } from '@/utils/utils/metric-calculator';
+import { recentErrors } from '@/utils/utils/metric-calculator';
 import { sortLogsByTime } from '@/utils/utils/log-utils';
 import { DEFAULT_RANGE, useSummaries, type SummaryRange, type SummaryState } from '@/hooks/useSummaries';
 import { fetchDemoSummaries } from '@/utils/demo-summaries';
@@ -158,13 +158,11 @@ export default function TabbedDashboard({
     return sortLogsByTime(logs);
   }, [logs]);
 
-  // Calculate metrics
-  const metrics = useMemo(() => {
-    if (sortedLogs.length === 0) {
-      return getEmptyMetrics();
-    }
-    return calculateMetrics(sortedLogs, [], config.trafficTopItemsLimit);
-  }, [sortedLogs, config.trafficTopItemsLimit]);
+  // The sections read only the records and the recent errors; the other
+  // figures come from the server's summaries. This runs on every stream
+  // update, so nothing else is derived here (T18.5).
+  const recent = useMemo(() => recentErrors(sortedLogs), [sortedLogs]);
+  const metrics = { logs: sortedLogs, errors: recent };
 
   const tabs = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },

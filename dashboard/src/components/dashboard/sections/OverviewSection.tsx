@@ -23,6 +23,7 @@ import { distinctLabel, topN } from '@/utils/top-n';
 import { errorRate, requestRate, statusBreakdown } from '@/utils/summary-figures';
 import { latencyTone } from '@/utils/latency';
 import { alignSeries } from '@/utils/series';
+import { selectionStore, useSelected } from '@/utils/stores/selection-store';
 
 interface OverviewSectionProps extends SummarySectionProps {
   /** Records from the live stream, for the live feed only; never counted. */
@@ -48,6 +49,8 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
   const statuses = statusBreakdown(data);
   const services = topN(traffic.top.services, topItemsLimit);
   const signals = useMemo(() => deriveSignals(data), [data]);
+  // A bucket picked on the timeline is highlighted in the log table (D#184).
+  const bucket = useSelected('bucket');
 
   // One row per bucket of the range: a bucket with no summary, sent or not,
   // stays null, so the chart, its table and the sparkline leave a gap instead
@@ -131,6 +134,8 @@ function OverviewFigures({ data, topItemsLimit, liveLogs }: { data: SummaryData;
           series={TIMELINE_SERIES}
           unit="requests"
           resetKey={`${traffic.interval.from}|${traffic.interval.to}|${traffic.bucketMs}`}
+          selection={bucket && bucket.stepMs === traffic.bucketMs ? bucket.start : null}
+          onSelect={(start) => selectionStore.select({ bucket: start === null ? null : { start, stepMs: traffic.bucketMs } })}
           footnote={
             unsummarized > 0 && (
               <p className="text-xs text-muted-foreground">

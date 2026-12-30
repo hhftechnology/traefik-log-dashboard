@@ -12,10 +12,13 @@ import { DEFAULT_RANGE } from '@/hooks/useSummaries';
 import type { GeographyState } from '@/hooks/useGeography';
 import type { GeoDiagnostic } from '@/hooks/useGeoLocation';
 import type { GeoLocation } from '@/utils/types';
+import { selectionStore } from '@/utils/stores/selection-store';
 import GeographySection from './GeographySection';
 
 // The map card (T18.3) loads MapLibre and tiles; here it only shows what it
 // got and selects France the way a click on the map does.
+const mapRenders = { count: 0 };
+
 vi.mock('../cards/InteractiveGeoMap', () => ({
   default: ({
     locations,
@@ -25,7 +28,9 @@ vi.mock('../cards/InteractiveGeoMap', () => ({
     locations: GeoLocation[];
     selected?: string | null;
     onSelectCountry?: (code: string | null) => void;
-  }) => (
+  }) => {
+    mapRenders.count += 1;
+    return (
     <div>
       <div data-testid="map">{locations.map((l) => `${l.country}:${l.count}`).join(' ')}</div>
       <div data-testid="map-selected">{selected ?? 'none'}</div>
@@ -33,7 +38,8 @@ vi.mock('../cards/InteractiveGeoMap', () => ({
         Select France on the map
       </button>
     </div>
-  ),
+    );
+  },
 }));
 
 function state(over: Partial<GeographyState> = {}): GeographyState {
@@ -70,6 +76,23 @@ describe('GeographySection', () => {
     await expect.element(screen.getByRole('button', { name: 'France' })).toHaveAttribute('aria-pressed', 'true');
     await expect.element(screen.getByRole('button', { name: 'Germany' })).toHaveAttribute('aria-pressed', 'false');
     await expect.element(screen.getByTestId('selected-country')).toMatchTextContent('France (FR): 3 requests,');
+  });
+
+  it('a country picked in another view shows in the table and the map, with one map render per pick (D#184)', async () => {
+    const screen = await renderSection(state({ data: geographyData() }));
+    await expect.element(screen.getByTestId('map-selected')).toHaveTextContent('none');
+    const before = mapRenders.count;
+    selectionStore.select({ country: 'GB' });
+    await expect.element(screen.getByTestId('map-selected')).toHaveTextContent('GB');
+    await expect.element(screen.getByRole('button', { name: 'United Kingdom' })).toHaveAttribute('aria-pressed', 'true');
+    expect(mapRenders.count - before).toBe(1);
+    // A service pick is not the map's business: no render.
+    selectionStore.select({ service: 'app@docker' });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(mapRenders.count - before).toBe(1);
+    // Another agent: the pick is gone.
+    selectionStore.setAgent('agt_other');
+    await expect.element(screen.getByTestId('map-selected')).toHaveTextContent('none');
   });
 
   it('draws no map when only private and unknown requests are known', async () => {

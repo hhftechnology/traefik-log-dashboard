@@ -16,6 +16,7 @@ import { useConfig } from '@/utils/contexts/ConfigContext';
 import { logStore } from '@/utils/stores/log-store';
 import { clearLogsFromIDB } from '@/utils/stores/log-persistence';
 import { tablePrefsStore } from '@/utils/stores/table-prefs-store';
+import { selectionStore } from '@/utils/stores/selection-store';
 import type { GapNotice } from '@/utils/utils/log-cursor';
 import type { StreamLog } from '@/utils/utils/log-utils';
 
@@ -68,6 +69,8 @@ function AgentView({ agentId, limit }: { agentId: string | null; limit: number }
   useMountEffect(() => {
     logStore.setLimit(limit);
     logStore.select(agentId);
+    // A pick made for one agent means nothing for another (D#184).
+    selectionStore.setAgent(agentId);
   });
   return null;
 }

@@ -17,6 +17,7 @@ import SummaryStatus from '@/components/dashboard/SummaryStatus';
 import type { SummaryData, SummarySectionProps, TrafficMetrics } from '@/hooks/useSummaries';
 import { distinctLabel, topN, type TopList } from '@/utils/top-n';
 import { statusGroups } from '@/utils/summary-figures';
+import { selectionStore, useSelected } from '@/utils/stores/selection-store';
 
 interface RankingProps {
   title: string;
@@ -30,9 +31,12 @@ interface RankingProps {
   /** Every request in the range, from the totals. */
   rangeTotal: number | null;
   mono?: boolean;
+  /** The selected row key, when the ranking is linked to the shared selection. */
+  selection?: string | null;
+  onSelect?: (key: string | null) => void;
 }
 
-export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, rangeTotal, mono = false }: RankingProps) {
+export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, rangeTotal, mono = false, selection, onSelect }: RankingProps) {
   const { rows, other, total, distinct } = topN(list, limit);
   const listTotal = total ?? rangeTotal;
   const hidden = distinct.count - rows.length;
@@ -64,6 +68,8 @@ export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, range
             unit="requests"
             keyHeader={keyHeader}
             mono={mono}
+            selection={selection}
+            onSelect={onSelect}
             testId="ranking"
           />
         )}
@@ -72,7 +78,11 @@ export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, range
   );
 }
 
+const selectService = (key: string | null) => selectionStore.select({ service: key });
+
 function TrafficFigures({ data, topItemsLimit }: { data: SummaryData; topItemsLimit: number }) {
+  // A service picked here is highlighted in the log table (D#184).
+  const service = useSelected('service');
   const traffic: TrafficMetrics = data.traffic;
   const groups = statusGroups(data);
   const rangeTotal = traffic.totals.requests;
@@ -91,7 +101,17 @@ function TrafficFigures({ data, topItemsLimit }: { data: SummaryData; topItemsLi
         ]}
       />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Ranking title="Top Services" keyHeader="Service" noun="services" icon={Server} list={traffic.top.services} limit={topItemsLimit} rangeTotal={rangeTotal} />
+        <Ranking
+          title="Top Services"
+          keyHeader="Service"
+          noun="services"
+          icon={Server}
+          list={traffic.top.services}
+          limit={topItemsLimit}
+          rangeTotal={rangeTotal}
+          selection={service}
+          onSelect={selectService}
+        />
         <Ranking title="Top Routers" keyHeader="Router" noun="routers" icon={Network} list={traffic.top.routers} limit={topItemsLimit} rangeTotal={rangeTotal} />
         <Ranking title="Top Routes" keyHeader="Path" noun="paths" icon={Route} list={traffic.top.paths} limit={topItemsLimit} rangeTotal={rangeTotal} mono />
         <Ranking title="Top Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={traffic.top.hosts} limit={topItemsLimit} rangeTotal={rangeTotal} />

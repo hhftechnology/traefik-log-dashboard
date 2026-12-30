@@ -49,6 +49,9 @@ export interface VisiblePlace {
   key: string;
   codes: string[];
   requests: number;
+  /** Where the place is drawn, in CSS pixels from the map's top left (browser tests click there). */
+  x: number;
+  y: number;
 }
 
 export interface GeoMapProps {
@@ -140,6 +143,9 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
       const found: Promise<VisiblePlace | null>[] = [];
       for (const f of map.queryRenderedFeatures({ layers: [CLUSTER_LAYER, POINT_LAYER] }) as MapGeoJSONFeature[]) {
         const p = f.properties ?? {};
+        const at = f.geometry.type === 'Point' ? map.project(f.geometry.coordinates as [number, number]) : { x: NaN, y: NaN };
+        const x = Math.round(at.x);
+        const y = Math.round(at.y);
         if (p.cluster) {
           const id = Number(p.cluster_id);
           const key = `cluster-${id}`;
@@ -152,6 +158,8 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
                 key,
                 codes: leaves.map((l) => String(l.properties?.code)).sort(),
                 requests: Number(p.requests),
+                x,
+                y,
               }))
               .catch(() => null),
           );
@@ -159,7 +167,7 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
           const key = String(p.code);
           if (seen.has(key)) continue;
           seen.add(key);
-          found.push(Promise.resolve({ key, codes: [key], requests: Number(p.requests) }));
+          found.push(Promise.resolve({ key, codes: [key], requests: Number(p.requests), x, y }));
         }
       }
       const list = (await Promise.all(found)).filter((x): x is VisiblePlace => x !== null);
@@ -286,7 +294,7 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
       <div ref={container} className="h-full w-full" role="region" aria-label={label} data-testid="geo-map" data-selected={selected ?? ''} />
       <ul className="sr-only" aria-label="Places on the map" data-testid="map-places">
         {places.map((p) => (
-          <li key={p.key} data-codes={p.codes.join(',')} data-requests={p.requests}>
+          <li key={p.key} data-codes={p.codes.join(',')} data-requests={p.requests} data-x={p.x} data-y={p.y}>
             {p.codes.map(countryName).join(', ')}: {p.requests.toLocaleString('en')} requests
           </li>
         ))}

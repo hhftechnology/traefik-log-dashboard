@@ -24,6 +24,7 @@ import type { SummaryRange, SummaryState } from '@/hooks/useSummaries';
 import { liveClientAddresses, namedCountries, type ClientMetrics } from '@/utils/client-metrics';
 import type { TopList } from '@/utils/top-n';
 import type { TraefikLog } from '@/utils/types';
+import { selectionStore, useSelected } from '@/utils/stores/selection-store';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 import { locationCache } from '@/utils/stores/location-cache';
 
@@ -108,6 +109,20 @@ function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs'];
 function ServerFigures({ data, hosts, topItemsLimit }: { data: ClientMetrics; hosts: TopList | null; topItemsLimit: number }) {
   const total = data.totals.requests;
   const countries = useMemo(() => namedCountries(data.top.countries), [data.top.countries]);
+  // The country ranking shares the dashboard's selection with the geography
+  // table and map (D#184); its rows are named, so codes are looked up by row.
+  const country = useSelected('country');
+  const codeOf = useMemo(() => {
+    const codes = new Map<string, string>();
+    data.top.countries.items.forEach((item, i) => {
+      if (/^[A-Z]{2}$/.test(item.key)) codes.set(countries.items[i].key, item.key);
+    });
+    return codes;
+  }, [data.top.countries, countries]);
+  const countryKey = useMemo(() => {
+    for (const [key, code] of codeOf) if (code === country) return key;
+    return null;
+  }, [codeOf, country]);
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="clients-totals">
@@ -124,7 +139,17 @@ function ServerFigures({ data, hosts, topItemsLimit }: { data: ClientMetrics; ho
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Ranking title="User Agents" keyHeader="User agent" noun="user agents" icon={Monitor} list={data.top.userAgents} limit={topItemsLimit} rangeTotal={total} />
-        <Ranking title="Countries" keyHeader="Country" noun="locations" icon={MapPin} list={countries} limit={topItemsLimit} rangeTotal={total} />
+        <Ranking
+          title="Countries"
+          keyHeader="Country"
+          noun="locations"
+          icon={MapPin}
+          list={countries}
+          limit={topItemsLimit}
+          rangeTotal={total}
+          selection={countryKey}
+          onSelect={(key) => selectionStore.select({ country: key === null ? null : codeOf.get(key) ?? null })}
+        />
         {hosts && <Ranking title="Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={hosts} limit={topItemsLimit} rangeTotal={total} />}
         {data.top.clientIps.items.length > 0 && (
           <Ranking title="Client IPs" keyHeader="Client IP" noun="addresses" icon={Users} list={data.top.clientIps} limit={topItemsLimit} rangeTotal={total} mono />
