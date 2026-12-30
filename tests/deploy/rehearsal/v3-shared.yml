@@ -1,0 +1,8 @@
+# v3's README layout: one folder at /data for both services.
+services:
+  traefik-agent:
+    volumes:
+      - ./data/v3-shared:/data
+  traefik-dashboard:
+    volumes:
+      - ./data/v3-shared:/data

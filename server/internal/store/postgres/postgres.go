@@ -513,6 +513,10 @@ func mapErr(err error) error {
 		typed = store.ErrConflict
 	case c == "23514" || c == "23502" || c == "22001": // check, not null, value too long
 		typed = store.ErrInvalid
+	case c == "53100": // disk_full
+		typed = store.ErrDiskFull
+	case c == "25006": // read_only_sql_transaction
+		typed = store.ErrReadOnly
 	default:
 		typed = store.ErrUnavailable
 	}
