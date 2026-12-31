@@ -95,6 +95,14 @@ func (w *TailWindow) Each(fn func(Line) error) error {
 	}
 }
 
+// Tail returns the bytes just before the boundary, or nil.
+func (w *TailWindow) Tail() []byte {
+	if w.f == nil {
+		return nil
+	}
+	return readTail(w.f, w.Boundary)
+}
+
 // Close closes the window's file.
 func (w *TailWindow) Close() error {
 	if w.f == nil {
@@ -225,17 +233,38 @@ func FollowedFiles(paths []string, maxFiles int) []string {
 }
 
 // ResumeAvailable reports whether a Follower can resume rp without a gap:
-// the file rp names is still at its path, or next to it after a rename, and
-// holds at least rp.Offset bytes.
+// the file rp names, or a copy of it, is still at its path or next to it
+// after a rename, and holds at least rp.Offset bytes.
 func ResumeAvailable(rp ResumePoint) bool {
-	want := fileKey{rp.Source.Device, rp.Source.Inode}
-	if want == (fileKey{}) {
-		return false
-	}
 	for _, p := range append([]string{rp.Source.Path}, siblings(rp.Source.Path)...) {
-		if fi, err := os.Stat(p); err == nil && keyOf(fi) == want && fi.Size() >= rp.Offset {
+		if ok, _ := resumeFile(rp, p); ok {
 			return true
 		}
 	}
 	return false
+}
+
+// ResumeTail returns the bytes just before rp.Offset when the file rp names
+// is still at its path, or nil.
+func ResumeTail(rp ResumePoint) []byte {
+	_, tail := resumeFile(rp, rp.Source.Path)
+	return tail
+}
+
+// resumeFile reports whether the file at path goes on from rp, and the bytes
+// before rp.Offset in it.
+func resumeFile(rp ResumePoint, path string) (bool, []byte) {
+	fi, err := os.Stat(path)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() < rp.Offset {
+		return false, nil
+	}
+	f, err := os.Open(path) // read-only
+	if err != nil {
+		return false, nil
+	}
+	defer func() { _ = f.Close() }()
+	if fi, err = f.Stat(); err != nil || !rp.heldBy(f, fi) {
+		return false, nil
+	}
+	return true, readTail(f, rp.Offset)
 }

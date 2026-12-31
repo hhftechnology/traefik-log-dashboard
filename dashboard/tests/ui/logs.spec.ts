@@ -184,7 +184,7 @@ test('sign-out clears the signed-in user’s cached records', async ({ page }) =
 
   await test.step('the records are cached under the user and agent', async () => {
     // Saves are debounced by 2 s.
-    await expect.poll(cacheKeys, { timeout: 10_000 }).toContain(`tld:v4:logs:${viewer.id}:${A.id}`);
+    await expect.poll(cacheKeys, { timeout: 10_000 }).toContain(`tld:v4:logs2:${viewer.id}:${A.id}`);
   });
 
   await test.step('sign out', async () => {

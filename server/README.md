@@ -927,6 +927,9 @@ Every enabled agent is ingested from start to shutdown, each on its own:
 - **New URL or token**: the same agent goes on from its position. When the
   URL leads to another agent, that agent is read from the end of its log
   and a `cursor_expired` gap is recorded.
+- **Log moved or copied**: ingestion goes on from the same place in the
+  copy. When the agent can't find that place, it goes on from the end of
+  the log and a `cursor_expired` gap is recorded.
 - **Deleted**: ingestion and open streams stop.
 - The registry is also read again every 30 seconds, for changes made by
   another dashboard on the same PostgreSQL database.

@@ -2,6 +2,7 @@ package stream
 
 import (
 	"context"
+	"hash/maphash"
 	"log/slog"
 	"strconv"
 	"time"
@@ -11,17 +12,31 @@ import (
 // goes on with new ones.
 const historyTimeout = 20 * time.Second
 
-// sentHistory is the newest record sent as history, by log file and
-// generation. The hub and the history are read over two agent streams, so
-// a record can come over both; offsets only grow within a generation.
-type sentHistory map[logSource]int64
+// sentHistory is the records sent as history: by log file and offset, a
+// hash of each. The hub and the history are read over two agent streams,
+// so a record can come over both.
+//
+// The generation is left out on purpose. The agent counts it per stream: a
+// hub that resumed a position keeps the file's count from before, while the
+// history of the same file starts again at one. A rotated file can hold
+// another record at the same offset, so the record itself is compared too.
+type sentHistory map[recordPlace]uint64
 
-func (m sentHistory) add(ev *event) { m[*ev.source] = max(m[*ev.source], ev.offset) }
+type recordPlace struct {
+	source string
+	offset int64
+}
 
-// has reports whether the history already covered a record of the hub.
+var recordSeed = maphash.MakeSeed()
+
+func recordHash(ev *event) uint64 { return maphash.Bytes(recordSeed, ev.body[ev.recordAt:]) }
+
+func (m sentHistory) add(ev *event) { m[recordPlace{ev.source.ID, ev.offset}] = recordHash(ev) }
+
+// has reports whether the history already held a record of the hub.
 func (m sentHistory) has(ev *event) bool {
-	last, ok := m[*ev.source]
-	return ok && ev.offset <= last
+	sum, ok := m[recordPlace{ev.source.ID, ev.offset}]
+	return ok && sum == recordHash(ev)
 }
 
 // history sends the agent's recent records before the hub's. The

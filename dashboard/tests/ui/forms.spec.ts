@@ -121,6 +121,43 @@ test('a part of the dashboard whose file fails once still appears', async ({ pag
   expect(failed).toBeGreaterThan(0);
 });
 
+// Safari answers a failed file from memory, also after a reload, until it is
+// downloaded past the cache. Chromium does not, so the route acts it out.
+test('a part whose failure the browser remembers appears after one reload', async ({ page }) => {
+  await signedIn(page);
+  await serveRuntimeConfig(page, { showDemoPage: true });
+  let fresh = false;
+  await page.route(/\/assets\/GeographySection-[^/]+\.js$/, (route) => {
+    if (route.request().resourceType() === 'fetch') fresh = true;
+    return fresh ? route.fallback() : route.abort('connectionreset');
+  });
+  let loads = 0;
+  page.on('load', () => (loads += 1));
+  await page.goto('dashboard/demo');
+  await page.getByRole('tab', { name: 'Geography' }).click();
+  await expect(page.getByRole('table', { name: 'Requests by location' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Something went wrong')).toHaveCount(0);
+  expect(loads).toBe(2);
+});
+
+test('a part that never arrives says so, after one reload and no more', async ({ page }) => {
+  await signedIn(page);
+  await serveRuntimeConfig(page, { showDemoPage: true });
+  let down = true;
+  await page.route(/\/assets\/GeographySection-[^/]+\.js$/, (route) => (down ? route.abort('connectionreset') : route.fallback()));
+  let loads = 0;
+  page.on('load', () => (loads += 1));
+  await page.goto('dashboard/demo');
+  await page.getByRole('tab', { name: 'Geography' }).click();
+  await expect(page.getByText('A part of this page could not be downloaded.')).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(1500);
+  expect(loads).toBe(2);
+  // Once the network is back, "Try again" is enough.
+  down = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('table', { name: 'Requests by location' })).toBeVisible({ timeout: 15_000 });
+});
+
 test('a flag sits beside each country, and none beside an unknown place', async ({ page }) => {
   await signedIn(page);
   await serveRuntimeConfig(page, { showDemoPage: true });

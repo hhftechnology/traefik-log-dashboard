@@ -7,12 +7,14 @@ import { useState, useEffect, useMemo } from 'react'; // eslint-disable-line no-
 import { api, ApiError, type Schemas } from '@/api/client';
 import { useAgents } from '@/utils/contexts/AgentContext';
 import { demoSystemStats } from '@/utils/demo-system';
+import { agentReachStore, isAgentUnreachable } from '@/utils/stores/agent-reach-store';
 import { useTabVisibility } from './useTabVisibility';
 
 export type AgentSystem = Schemas['AgentSystem'];
 
 export interface SystemStatsState {
   agentId: string | null;
+  /** The last answer. With `error` set it is old: the agent's state now is unknown. */
   data: AgentSystem | null;
   error: ApiError | null;
   loading: boolean;
@@ -38,13 +40,22 @@ export function useSystemStats(demoMode: boolean): SystemStatsState {
         const data = await api<AgentSystem>('GET', `/agents/${encodeURIComponent(agentId)}/system`, undefined, {
           signal: controller.signal,
         });
+        agentReachStore.report(agentId, true);
         setState({ agentId, data, error: null, loading: false });
       } catch (error) {
         if (controller.signal.aborted) return;
         const apiError = error instanceof ApiError ? error : new ApiError(0, null);
-        setState((previous) => ({ agentId, data: previous.agentId === agentId ? previous.data : null, error: apiError, loading: false }));
-        // Denied and unknown agents do not change by asking again.
-        if (apiError.status === 401 || apiError.status === 403 || apiError.status === 404) return;
+        agentReachStore.report(agentId, !isAgentUnreachable(apiError));
+        // Denied and unknown agents do not change by asking again, and what
+        // was read before is no longer the caller's to see.
+        const denied = apiError.status === 401 || apiError.status === 403 || apiError.status === 404;
+        setState((previous) => ({
+          agentId,
+          data: !denied && previous.agentId === agentId ? previous.data : null,
+          error: apiError,
+          loading: false,
+        }));
+        if (denied) return;
       }
       if (!controller.signal.aborted) timer = setTimeout(read, SYSTEM_REFRESH_MS);
     };
