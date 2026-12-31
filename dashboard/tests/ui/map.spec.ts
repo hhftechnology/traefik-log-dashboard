@@ -257,6 +257,9 @@ test('selecting a country on the map selects it in the table', async ({ page }) 
 });
 
 test('20 mounts and unmounts leave no WebGL context or canvas behind', async ({ page }) => {
+  // Drawing the map 21 times takes 23 to 30 s on a CI runner without a GPU,
+  // at the edge of the default 30 s limit.
+  test.slow();
   const seen = await open(page);
   await expect(page.getByTestId('geo-map').locator('canvas.maplibregl-canvas')).toBeVisible();
   for (let i = 0; i < 20; i += 1) {

@@ -71,7 +71,7 @@ export default function SavedFilterMenu({ userId, current, onApply, store = save
   };
 
   return (
-    <section aria-label="Saved filters" className="space-y-4">
+    <div className="space-y-4">
       {sets.length === 0 ? (
         <p className="text-sm text-muted-foreground">No saved filters yet. Save the filters that are on to use them again later.</p>
       ) : (
@@ -194,6 +194,6 @@ export default function SavedFilterMenu({ userId, current, onApply, store = save
       <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
         {notice ?? ''}
       </p>
-    </section>
+    </div>
   );
 }

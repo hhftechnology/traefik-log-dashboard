@@ -16,7 +16,7 @@ export default function SettingsAccountPage() {
   if (!user) return null;
   return (
     <DashboardShell title="Account">
-      <div className="mx-auto flex max-w-4xl flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
         <div className="flex flex-col gap-1">
           <p className="text-content-subtle">
             Signed in as <strong className="text-content-primary">{user.displayName ?? user.username}</strong>

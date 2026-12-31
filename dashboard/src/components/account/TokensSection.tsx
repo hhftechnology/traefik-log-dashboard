@@ -146,7 +146,7 @@ export function TokensSection({ permissions, canWrite }: { permissions: string[]
       header: 'Name',
       renderCell: (t) => (
         <span className="flex items-center gap-2">
-          <KeyRound className="size-4" aria-hidden />
+          <KeyRound className="size-4 shrink-0" aria-hidden />
           {t.name}
         </span>
       ),
