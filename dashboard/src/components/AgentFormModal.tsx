@@ -12,9 +12,11 @@ import { Dialog } from '@/yads/components/Dialog';
 import { Field } from '@/yads/components/Field';
 import { Input } from '@/yads/components/Input';
 import { ApiError, errorText } from '@/api/client';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { describeHealth } from '@/utils/agent-health';
 import type { AgentFormValues } from '@/utils/stores/agent-store';
 import type { Agent, ApiAgentHealth } from '@/utils/types/agent';
+import { agentUrlProblem, nameProblem, textProblem, tokenProblem } from '@/utils/validate';
 
 export interface AgentFormModalProps {
   open: boolean;
@@ -27,23 +29,6 @@ export interface AgentFormModalProps {
 }
 
 type TokenMode = 'keep' | 'replace' | 'remove';
-
-/** Why a URL can't be saved, or null. Plain http(s) with a host, no credentials. */
-export function agentUrlError(raw: string): string | null {
-  const value = raw.trim();
-  if (value === '') return 'Enter the agent URL.';
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return 'Enter a full URL, such as http://traefik-agent:5000.';
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'The URL must start with http:// or https://.';
-  if (!url.hostname) return 'The URL needs a host name.';
-  if (url.username || url.password) return 'Put the token in the token field, not in the URL.';
-  if (url.hash) return 'Remove the # part from the URL.';
-  return null;
-}
 
 function bannerType(tone: string): 'success' | 'warning' | 'danger' | 'info' {
   if (tone === 'success') return 'success';
@@ -64,40 +49,42 @@ function AgentForm({
   const [enabled, setEnabled] = useState(agent?.enabled ?? true);
   const [tokenMode, setTokenMode] = useState<TokenMode>(agent ? 'keep' : 'replace');
   const [token, setToken] = useState('');
-  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<ApiAgentHealth | 'failed' | null>(null);
 
-  const nameError = (touched && name.trim() === '' ? 'Enter a name.' : null) ?? fieldErrors.name;
-  const urlError = (touched ? agentUrlError(url) : null) ?? fieldErrors.url;
+  // A new agent may have no token; one being replaced needs its new value.
+  const tokenNeeded = agent !== null && tokenMode === 'replace';
+  const check = useFormCheck({
+    name: nameProblem(name),
+    url: agentUrlProblem(url),
+    description: textProblem(description, 500),
+    token: tokenMode === 'replace' && (tokenNeeded || token !== '') ? tokenProblem(token, 4096, 'the new token') : null,
+  });
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setTouched(true);
-    if (name.trim() === '' || agentUrlError(url)) return;
+    if (!check.passes(event.currentTarget)) return;
     const values: AgentFormValues = {
       name: name.trim(),
       url: url.trim(),
       description: description.trim(),
       enabled,
     };
-    if (tokenMode === 'replace' && token !== '') values.token = token;
+    if (tokenMode === 'replace' && token !== '') values.token = token.trim();
     if (tokenMode === 'remove') values.token = null;
     setBusy(true);
     setFormError(null);
-    setFieldErrors({});
     try {
       await onSubmit(values);
       setToken('');
       onDone();
     } catch (error) {
       if (error instanceof ApiError && error.code === 'agent_url_exists') {
-        setFieldErrors({ url: 'Another agent already has this URL.' });
+        check.refuse({ url: 'Another agent already has this URL.' });
       } else if (error instanceof ApiError && error.field && ['name', 'url', 'description', 'token'].includes(error.field)) {
-        setFieldErrors({ [error.field]: errorText(error) });
+        check.refuse({ [error.field]: errorText(error) });
       } else {
         setFormError(errorText(error, 'The agent could not be saved. Try again.'));
       }
@@ -125,25 +112,24 @@ function AgentForm({
   return (
     <form className="flex flex-col gap-4" onSubmit={submit} noValidate aria-label={agent ? `Edit ${agent.name}` : 'Add an agent'}>
       {formError && <Banner type="danger" title={formError} />}
-      <Field label="Name" error={nameError ?? undefined}>
-        <Input name="agentName" maxLength={128} value={name} invalid={Boolean(nameError)} onChange={(e) => setName(e.target.value)} />
+      <Field label="Name" error={check.error('name')}>
+        <Input name="agentName" maxLength={128} {...check.field('name', name, setName)} />
       </Field>
       <Field
         label="Agent URL"
         description="The address the dashboard server uses to reach the agent, such as http://traefik-agent:5000."
-        error={urlError ?? undefined}
+        error={check.error('url')}
       >
         <Input
           name="agentUrl"
           inputMode="url"
           spellCheck={false}
-          value={url}
-          invalid={Boolean(urlError)}
-          onChange={(e) => setUrl(e.target.value)}
+          maxLength={2048}
+          {...check.field('url', url, setUrl)}
         />
       </Field>
-      <Field label="Description" description="Optional." error={fieldErrors.description}>
-        <Input name="agentDescription" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} />
+      <Field label="Description" description="Optional." error={check.error('description')}>
+        <Input name="agentDescription" maxLength={500} {...check.field('description', description, setDescription)} />
       </Field>
       <Checkbox
         name="agentEnabled"
@@ -161,16 +147,15 @@ function AgentForm({
           <>
             <Field
               label={agent?.tokenSet ? 'New token' : 'Token'}
-              description="The agent’s TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN. Stored on the server and never shown again."
-              error={fieldErrors.token}
+              description={`The agent’s TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN.${agent ? '' : ' Leave empty if it has none.'} Stored on the server and never shown again.`}
+              error={check.error('token')}
             >
               <Input
                 name="agentToken"
                 type="password"
                 autoComplete="new-password"
                 spellCheck={false}
-                value={token}
-                onChange={(e) => setToken(e.target.value)}
+                {...check.field('token', token, setToken, /\S\s+\S/)}
               />
             </Field>
             {agent && (

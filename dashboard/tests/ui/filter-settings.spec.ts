@@ -44,7 +44,7 @@ test('keeps an address in one form and survives a reload', async ({ page }) => {
 });
 
 test('resets only once the dialog is confirmed', async ({ page }) => {
-  const bots = page.getByRole('checkbox', { name: 'Exclude bots & crawlers' });
+  const bots = page.getByRole('checkbox', { name: 'Exclude bots and crawlers' });
   await bots.click();
   await expect(bots).toBeChecked();
 

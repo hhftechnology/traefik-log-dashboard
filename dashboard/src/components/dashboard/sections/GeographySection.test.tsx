@@ -146,6 +146,7 @@ describe('GeographySection', () => {
     setTheme(theme);
     const screen = await renderSection(state({ data: geographyData() }), { reason: 'all_private_or_unknown', message: 'Every request in this range came from a private address.' });
     await expect.element(screen.getByText('Every request in this range came from a private address.')).toBeVisible();
+    expect(textContrast(screen.getByText('Every request in this range came from a private address.').element())).toBeGreaterThanOrEqual(4.5);
     const germany = screen.getByRole('button', { name: 'Germany' });
     await expect.element(germany).toBeVisible();
     expect(textContrast(germany.element())).toBeGreaterThanOrEqual(4.5);

@@ -33,6 +33,7 @@
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/react-virtual": "^3.13.16",
     "clsx": "2.1.1",
+    "country-flag-icons": "1.6.22",
     "date-fns": "^4.1.0",
     "idb-keyval": "^6.2.2",
     "lucide-react": "1.94.0",

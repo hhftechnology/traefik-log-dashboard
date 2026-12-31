@@ -10,7 +10,9 @@ import { Input } from '@/yads/components/Input';
 import { Table, type TableColumn } from '@/yads/components/Table';
 import { api, errorText, type ApiToken, type ApiTokenCreated, type Schemas } from '@/api/client';
 import { useApiResource } from '@/hooks/useApiResource';
+import { GROUP_ERROR, useFormCheck } from '@/hooks/useFormCheck';
 import { toast } from '@/utils/toast';
+import { nameProblem, wholeNumberProblem } from '@/utils/validate';
 import { AccountSection } from './AccountSection';
 import { formatWhen } from './format';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -28,8 +30,11 @@ function CreateTokenDialog({ permissions, onCreated }: { permissions: string[]; 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const daysNumber = Number(days);
-  const daysValid = Number.isInteger(daysNumber) && daysNumber >= 1 && daysNumber <= 365;
+  const check = useFormCheck({
+    name: nameProblem(name),
+    scopes: scopes.length === 0 ? 'Choose at least one permission.' : null,
+    days: wholeNumberProblem(days, 1, 365, 'days'),
+  });
   const choosable = permissions.filter((p) => !SESSION_ONLY.has(p)).sort();
 
   const close = (next: boolean) => {
@@ -41,19 +46,20 @@ function CreateTokenDialog({ permissions, onCreated }: { permissions: string[]; 
       setScopes([]);
       setDays('90');
       setError(null);
+      check.reset();
     }
   };
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (name.trim() === '' || scopes.length === 0 || !daysValid) return;
+    if (!check.passes(event.currentTarget)) return;
     setBusy(true);
     setError(null);
     try {
       const token = await api<ApiTokenCreated>('POST', '/me/tokens', {
         name: name.trim(),
         scopes,
-        expiresInDays: daysNumber,
+        expiresInDays: Number(days),
       });
       setCreated(token);
       onCreated();
@@ -88,11 +94,12 @@ function CreateTokenDialog({ permissions, onCreated }: { permissions: string[]; 
           ) : (
             <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
               {error && <Banner type="danger" title={error} />}
-              <Field label="Name" description="What the token is for, such as a script or the CLI.">
-                <Input name="tokenName" maxLength={128} value={name} onChange={(event) => setName(event.target.value)} />
+              <Field label="Name" description="What the token is for, such as a script or the CLI." error={check.error('name')}>
+                <Input name="tokenName" maxLength={128} {...check.field('name', name, setName)} />
               </Field>
               <Checkbox.Group
                 aria-label="Permissions"
+                aria-describedby={check.error('scopes') ? 'token-scopes-error' : undefined}
                 value={scopes}
                 onValueChange={(value: string[]) => setScopes(value)}
               >
@@ -100,21 +107,22 @@ function CreateTokenDialog({ permissions, onCreated }: { permissions: string[]; 
                 {choosable.map((permission) => (
                   <Checkbox key={permission} name="scopes" value={permission} label={permission} />
                 ))}
+                {check.error('scopes') && (
+                  <p id="token-scopes-error" {...GROUP_ERROR} className="text-sm text-content-danger italic outline-none">
+                    {check.error('scopes')}
+                  </p>
+                )}
               </Checkbox.Group>
               <Field
                 label="Expires after (days)"
                 description="1 to 365 days."
-                error={days !== '' && !daysValid ? 'Enter a whole number from 1 to 365.' : undefined}
+                error={check.error('days')}
               >
-                <Input name="expiresInDays" inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value)} />
+                <Input name="expiresInDays" inputMode="numeric" {...check.field('days', days, setDays, /[^0-9\s]/)} />
               </Field>
               <div className="flex justify-end gap-2">
                 <Dialog.Close render={<Button appearance="secondary">Cancel</Button>} />
-                <Button
-                  appearance="primary"
-                  type="submit"
-                  disabled={busy || name.trim() === '' || scopes.length === 0 || !daysValid}
-                >
+                <Button appearance="primary" type="submit" disabled={busy}>
                   Create token
                 </Button>
               </div>

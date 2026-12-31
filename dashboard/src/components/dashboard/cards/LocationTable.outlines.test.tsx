@@ -1,4 +1,4 @@
-// The location table with 5,000 rows, with and without country outlines
+// The location table with 5,000 rows, with flags and with country outlines
 // (T18.4): every row keeps its text, each country row draws one outline,
 // private and unknown rows none, the sprite is in the page once and
 // scrolling makes no request. Render time and scroll frame times are printed
@@ -7,11 +7,15 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import manifest from '@/assets/country-outlines.manifest.json';
+import { loadFlags } from '@/components/geo/flags';
 import { loadOutlineSprite } from '@/components/geo/outline-sprite';
 import type { LocationRow } from '@/utils/geography';
+import { ConfigContext, toDashboardConfig } from '@/utils/contexts/ConfigContext';
+import { getRuntimeConfig } from '@/utils/config/runtime-config';
 import LocationTable from './LocationTable';
 
 const ROWS = 5000;
+const config = toDashboardConfig(getRuntimeConfig());
 
 function rows(): LocationRow[] {
   const out: LocationRow[] = [];
@@ -46,10 +50,14 @@ async function run(outlines: boolean) {
   const data = rows();
   const total = data.reduce((sum, row) => sum + (row.requests ?? 0), 0);
   const start = performance.now();
-  const screen = await render(<LocationTable rows={data} total={total} outlines={outlines} />);
+  const screen = await render(
+    <ConfigContext.Provider value={{ config: { ...config, countryOutlines: outlines }, loading: false, error: null }}>
+      <LocationTable rows={data} total={total} />
+    </ConfigContext.Provider>,
+  );
   const table = screen.getByRole('table', { name: 'Requests by location' });
   await expect.element(table).toBeVisible();
-  if (outlines) await loadOutlineSprite();
+  await (outlines ? loadOutlineSprite() : loadFlags());
   const renderMs = Math.round(performance.now() - start);
   const box = screen.container.querySelector<HTMLElement>('[data-testid="location-table"] div.overflow-auto')!;
   const resourcesBefore = performance.getEntriesByType('resource').length;
@@ -59,6 +67,7 @@ async function run(outlines: boolean) {
   const result = {
     rows: bodyRows.length,
     outlines: screen.container.querySelectorAll('tbody use').length,
+    flags: screen.container.querySelectorAll('tbody img').length,
     rowsWithText: bodyRows.filter((row) => (row.querySelector('td')?.textContent ?? '').trim().length > 0).length,
     newResources,
     renderMs,
@@ -80,6 +89,8 @@ describe('LocationTable with 5,000 rows', () => {
       expect(result.newResources).toBe(0);
     }
     expect(without.outlines).toBe(0);
+    expect(without.flags).toBeGreaterThan(ROWS * 0.9);
+    expect(withOutlines.flags).toBe(0);
     expect(withOutlines.outlines).toBe(ROWS - 2);
     expect(document.querySelectorAll('[data-country-outlines]')).toHaveLength(1);
   }, 120_000);

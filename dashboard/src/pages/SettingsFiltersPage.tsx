@@ -5,6 +5,7 @@ import { Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import { useFilters } from '@/utils/contexts/FilterContext';
 import { FilterCondition } from '@/utils/types/filter';
 import { describeCondition, parseIPPattern } from '@/utils/utils/filter-utils';
+import { addressProblem, headerNameProblem, pathProblem, statusCodeProblem, traefikNameProblem, type Problem } from '@/utils/validate';
 import { useSession } from '@/hooks/useSession';
 import FilterBuilder from '@/components/filters/FilterBuilder';
 import SavedFilterMenu from '@/components/filters/SavedFilterMenu';
@@ -23,9 +24,7 @@ type Added<T> = { value: T } | { error: string };
 // Addresses and ranges are kept in canonical form, so one written two ways is added once.
 function parseAddress(raw: string, list: string[]): Added<string> {
   const pattern = parseIPPattern(raw);
-  if (!pattern) {
-    return { error: 'Enter an IPv4 or IPv6 address, or a range such as 198.51.100.0/24 or 2001:db8::/32.' };
-  }
+  if (!pattern) return { error: addressProblem(raw) ?? '' };
   if (list.some((entry) => (parseIPPattern(entry)?.canonical ?? entry) === pattern.canonical)) {
     return { error: `${pattern.canonical} is already in the list.` };
   }
@@ -33,14 +32,17 @@ function parseAddress(raw: string, list: string[]): Added<string> {
 }
 
 function parseStatusCode(raw: string, list: number[]): Added<number> {
+  const problem = statusCodeProblem(raw);
+  if (problem) return { error: problem };
   const code = Number(raw);
-  if (!Number.isInteger(code) || code < 100 || code > 599) return { error: 'Enter a status code from 100 to 599.' };
   if (list.includes(code)) return { error: `${code} is already in the list.` };
   return { value: code };
 }
 
-/** Any text, once. `ignoreCase` for names that mean the same in any case. */
-function parseText(raw: string, list: string[], ignoreCase = false): Added<string> {
+/** Text that passes `check`, once. `ignoreCase` for names that mean the same in any case. */
+function parseText(raw: string, list: string[], check: (raw: string) => Problem, ignoreCase = false): Added<string> {
+  const problem = check(raw);
+  if (problem) return { error: problem };
   const same = (a: string, b: string) => (ignoreCase ? a.toLowerCase() === b.toLowerCase() : a === b);
   if (list.some((entry) => same(entry, raw))) return { error: `${raw} is already in the list.` };
   return { value: raw };
@@ -72,14 +74,14 @@ function ListEditor<T extends string | number>({
 }) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
 
   const add = (event: FormEvent) => {
     event.preventDefault();
-    const raw = draft.trim();
-    if (!raw) return;
-    const added = parse(raw, items);
+    const added = parse(draft.trim(), items);
     if ('error' in added) {
       setError(added.error);
+      input.current?.focus();
       return;
     }
     setError(null);
@@ -93,6 +95,7 @@ function ListEditor<T extends string | number>({
         <Field label={label} description={description} error={error ?? undefined}>
           <div className="flex items-center gap-2">
             <Input
+              ref={input}
               className="min-w-0 flex-1"
               inputMode={numeric ? 'numeric' : undefined}
               value={draft}
@@ -100,6 +103,12 @@ function ListEditor<T extends string | number>({
               onChange={(event) => {
                 setDraft(event.target.value);
                 setError(null);
+              }}
+              onBlur={(event) => {
+                const raw = event.target.value.trim();
+                if (raw === '' || event.relatedTarget instanceof HTMLButtonElement) return;
+                const added = parse(raw, items);
+                if ('error' in added) setError(added.error);
               }}
             />
             <Button type="submit" appearance="secondary" startIcon={Plus} aria-label={addLabel}>
@@ -291,7 +300,7 @@ export default function FilterSettingsPage() {
           />
         </Section>
 
-        <Section id="addresses" title="IP Address Filtering" description="Leave out requests by the address they came from.">
+        <Section id="addresses" title="IP address filtering" description="Leave out requests by the address they came from.">
           <div className="flex flex-col gap-2">
             <Checkbox
               inContainer
@@ -308,13 +317,13 @@ export default function FilterSettingsPage() {
             />
             <Checkbox
               inContainer
-              label="Exclude unknown routers/services"
+              label="Exclude unknown routers and services"
               checked={settings.excludeUnknownRoutersServices}
               onCheckedChange={(excludeUnknownRoutersServices) => save({ excludeUnknownRoutersServices })}
             />
           </div>
           <ListEditor
-            label="Excluded IP Addresses"
+            label="Excluded IP addresses"
             placeholder="203.0.113.7 or 2001:db8::/32"
             addLabel="Add address to exclude"
             removeLabel={(ip) => `Stop excluding ${ip}`}
@@ -324,7 +333,7 @@ export default function FilterSettingsPage() {
             onChange={(excludedIPs) => save({ excludedIPs })}
           />
           <ListEditor
-            label="Internal IP Ranges"
+            label="Internal IP ranges"
             description="Left out while “Hide internal” is on in the dashboard’s header."
             placeholder="10.0.0.0/8 or fd00::/8"
             addLabel="Add internal range"
@@ -338,7 +347,7 @@ export default function FilterSettingsPage() {
 
         <Section
           id="proxy"
-          title="Proxy & Real IP Detection"
+          title="Proxy and real IP detection"
           description="Where to find the client’s real address when a proxy sits in front of Traefik. Headers are checked in this order: CF-Connecting-IP, X-Real-IP, X-Forwarded-For, then your own."
         >
           <div className="flex flex-col gap-2">
@@ -378,15 +387,15 @@ export default function FilterSettingsPage() {
             removeLabel={(header) => `Remove header ${header}`}
             empty="No custom headers"
             items={proxy.customHeaders}
-            parse={(raw, list) => parseText(raw, list, true)}
+            parse={(raw, list) => parseText(raw, list, headerNameProblem, true)}
             onChange={(customHeaders) => saveProxy({ customHeaders })}
           />
         </Section>
 
-        <Section id="requests" title="Status codes, paths & bots" description="Leave out requests by their answer, their path or who sent them.">
+        <Section id="requests" title="Status codes, paths and bots" description="Leave out requests by their answer, their path or who sent them.">
           <Checkbox
             inContainer
-            label="Exclude bots & crawlers"
+            label="Exclude bots and crawlers"
             description="By common bot user agents, such as GoogleBot and BingBot."
             checked={settings.excludeBots}
             onCheckedChange={(excludeBots) => save({ excludeBots })}
@@ -409,7 +418,7 @@ export default function FilterSettingsPage() {
             removeLabel={(path) => `Stop excluding ${path}`}
             empty="No paths excluded"
             items={settings.excludePaths}
-            parse={(raw, list) => parseText(raw, list)}
+            parse={(raw, list) => parseText(raw, list, pathProblem)}
             onChange={(excludePaths) => save({ excludePaths })}
           />
         </Section>
@@ -426,7 +435,7 @@ export default function FilterSettingsPage() {
             removeLabel={(service) => `Show service ${service} again`}
             empty="No services hidden"
             items={settings.hiddenServices}
-            parse={(raw, list) => parseText(raw, list, true)}
+            parse={(raw, list) => parseText(raw, list, traefikNameProblem, true)}
             onChange={(hiddenServices) => save({ hiddenServices })}
           />
         </Section>

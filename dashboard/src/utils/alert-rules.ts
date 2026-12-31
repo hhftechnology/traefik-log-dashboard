@@ -18,6 +18,7 @@ import type {
   DeliveryStatus,
   DestinationType,
 } from './types/alerting';
+import { nameProblem, textProblem } from './validate';
 
 export interface ParameterInfo {
   parameter: AlertParameter;
@@ -181,6 +182,7 @@ export const MAX_NAME = 256;
 export const MAX_DESCRIPTION = 2048;
 export const MAX_DESTINATIONS = 20;
 export const MAX_WINDOW = 1440;
+const MAX_THRESHOLD = 1_000_000_000;
 
 function emptyParameters(): Record<AlertParameter, ParameterField> {
   const out = {} as Record<AlertParameter, ParameterField>;
@@ -253,13 +255,24 @@ export type RuleErrors = Record<string, string>;
 
 export const paramKey = (parameter: AlertParameter, field: 'threshold' | 'limit') => `param:${parameter}.${field}`;
 
+/** Counts, rates and times are never negative, and a percent stops at 100. */
+export function thresholdProblem(raw: string, unit?: string): string | null {
+  const value = raw.trim();
+  if (value === '') return null;
+  if (!/^[0-9]+(\.[0-9]+)?$/.test(value)) return 'Enter a number, such as 5 or 2.5.';
+  const n = Number(value);
+  // A breach is a value above the threshold, so 100% could never be passed.
+  if (unit === '%') return n < 100 ? null : 'Enter a percent below 100.';
+  return n <= MAX_THRESHOLD ? null : 'This number is too large to ever be reached.';
+}
+
 /** What to fix before the rule can be saved; empty when nothing. */
 export function validateRuleForm(values: RuleFormValues): RuleErrors {
   const errors: RuleErrors = {};
-  const name = values.name.trim();
-  if (name === '') errors.name = 'Enter a name.';
-  else if ([...name].length > MAX_NAME) errors.name = `Use at most ${MAX_NAME} characters.`;
-  if ([...values.description.trim()].length > MAX_DESCRIPTION) errors.description = 'Use at most 2,048 characters.';
+  const name = nameProblem(values.name, MAX_NAME);
+  if (name) errors.name = name;
+  const description = textProblem(values.description, MAX_DESCRIPTION);
+  if (description) errors.description = description;
 
   if (values.destinationIds.length === 0) errors.destinationIds = 'Choose at least one destination.';
   else if (values.destinationIds.length > MAX_DESTINATIONS) errors.destinationIds = `Choose at most ${MAX_DESTINATIONS} destinations.`;
@@ -271,7 +284,8 @@ export function validateRuleForm(values: RuleFormValues): RuleErrors {
     if (!field.included && !field.stored) continue;
     if (info.kind === 'threshold') {
       const n = parseNumber(field.threshold);
-      if (Number.isNaN(n)) errors[paramKey(info.parameter, 'threshold')] = 'Enter a number.';
+      const problem = thresholdProblem(field.threshold, info.unit);
+      if (problem) errors[paramKey(info.parameter, 'threshold')] = problem;
       else if (n !== null && field.included) withThreshold += 1;
     } else if (field.limit.trim() !== '') {
       const t = field.limit.trim();

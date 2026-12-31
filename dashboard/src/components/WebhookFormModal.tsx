@@ -17,7 +17,9 @@ import { Field } from '@/yads/components/Field';
 import { Input } from '@/yads/components/Input';
 import { ApiError, errorText } from '@/api/client';
 import { SelectField } from '@/components/alerts/SelectField';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { DESTINATION_TYPE_LABELS } from '@/utils/alert-rules';
+import { nameProblem, type Problem } from '@/utils/validate';
 import type {
   DeliveryTestResult,
   Destination,
@@ -137,10 +139,8 @@ function DestinationForm({
   const [enabled, setEnabled] = useState(destination?.enabled ?? true);
   const [secret, setSecret] = useState('');
   const [chatId, setChatId] = useState(destination?.chatId ?? '');
-  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<DeliveryTestResult | 'failed' | null>(null);
 
@@ -157,24 +157,15 @@ function DestinationForm({
       ? `Replace ${apprise ? 'Apprise URL' : 'webhook URL'}`
       : urlName;
 
-  const checks = (): Record<string, string> => {
-    const out: Record<string, string> = {};
-    const n = name.trim();
-    if (n === '') out.name = 'Enter a name.';
-    else if ([...n].length > 256) out.name = 'Use at most 256 characters.';
-    if (secret.trim() !== '' || !stored) {
-      const e = telegram ? botTokenError(secret) : apprise ? appriseUrlError(secret) : webhookUrlError(secret);
-      if (e) out[secretField] = e;
-    }
-    if (telegram) {
-      const e = chatIdError(chatId);
-      if (e) out.chatId = e;
-    }
-    return out;
+  const secretProblem = (): Problem => {
+    if (secret.trim() === '' && stored) return null;
+    return telegram ? botTokenError(secret) : apprise ? appriseUrlError(secret) : webhookUrlError(secret);
   };
-
-  const localErrors = touched ? checks() : {};
-  const errorFor = (field: string): string | undefined => localErrors[field] ?? serverErrors[field];
+  const check = useFormCheck({
+    name: nameProblem(name, 256),
+    [secretField]: secretProblem(),
+    chatId: telegram ? chatIdError(chatId) : null,
+  });
 
   const createBody = (): DestinationCreate => {
     const body: DestinationCreate = { name: name.trim(), type, enabled };
@@ -201,7 +192,7 @@ function DestinationForm({
 
   const placeServerError = (error: unknown, fallback: string) => {
     if (error instanceof ApiError && error.field && ['name', 'type', 'webhookUrl', 'botToken', 'chatId'].includes(error.field)) {
-      setServerErrors({ [error.field]: errorText(error) });
+      check.refuse({ [error.field]: errorText(error) });
     } else if (error instanceof ApiError && error.status === 403) {
       setFormError('You don’t have permission to change notification destinations. Ask an administrator.');
     } else {
@@ -209,10 +200,9 @@ function DestinationForm({
     }
   };
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setTouched(true);
-    if (Object.keys(checks()).length > 0) return;
+    if (!check.passes(event.currentTarget)) return;
     const body = editing ? updateBody() : createBody();
     if (editing && Object.keys(body).length === 0) {
       onDone();
@@ -220,7 +210,6 @@ function DestinationForm({
     }
     setBusy(true);
     setFormError(null);
-    setServerErrors({});
     try {
       await onSubmit(body);
       setSecret('');
@@ -232,14 +221,11 @@ function DestinationForm({
     }
   };
 
-  const test = async () => {
+  const test = async (form: HTMLFormElement | null) => {
     setTestResult(null);
-    setServerErrors({});
     setFormError(null);
-    if (!editing) {
-      setTouched(true);
-      if (Object.keys(checks()).length > 0) return;
-    }
+    if (editing) check.refuse({});
+    else if (!check.passes(form)) return;
     setTesting(true);
     try {
       setTestResult(editing ? await onTest(destination.id) : await onTestDraft(createBody()));
@@ -262,13 +248,11 @@ function DestinationForm({
       aria-label={editing ? `Edit ${destination.name}` : 'Add a destination'}
     >
       {formError && <Banner type="danger" title={formError} />}
-      <Field label="Name" error={errorFor('name')}>
+      <Field label="Name" error={check.error('name')}>
         <Input
           name="destinationName"
           maxLength={256}
-          value={name}
-          invalid={Boolean(errorFor('name'))}
-          onChange={(e) => setName(e.target.value)}
+          {...check.field('name', name, setName)}
         />
       </Field>
       <SelectField
@@ -276,13 +260,13 @@ function DestinationForm({
         name="destinationType"
         value={type}
         disabled={editing}
-        error={errorFor('type')}
+        error={check.error('type')}
         description={editing ? 'The type can’t be changed. Add a new destination for another type.' : TYPE_HELP[type]}
         options={DESTINATION_TYPES.map((t) => ({ value: t, label: t === 'webhook' ? 'Generic webhook' : DESTINATION_TYPE_LABELS[t] }))}
         onChange={(value) => {
           setType(value as DestinationType);
           setSecret('');
-          setServerErrors({});
+          check.reset();
           setTestResult(null);
         }}
       />
@@ -308,7 +292,7 @@ function DestinationForm({
         <Field
           label={secretLabel}
           description={editing ? undefined : 'Stored encrypted on the server and never shown again.'}
-          error={errorFor(secretField)}
+          error={check.error(secretField)}
         >
           <Input
             name={secretField}
@@ -316,20 +300,16 @@ function DestinationForm({
             autoComplete="off"
             spellCheck={false}
             placeholder={stored ? 'Unchanged' : telegram ? '123456:ABC-DEF…' : 'https://…'}
-            value={secret}
-            invalid={Boolean(errorFor(secretField))}
-            onChange={(e) => setSecret(e.target.value)}
+            {...check.field(secretField, secret, setSecret)}
           />
         </Field>
         {telegram && (
-          <Field label="Chat ID" description="A number such as -1001234567890, or a channel name such as @alerts." error={errorFor('chatId')}>
+          <Field label="Chat ID" description="A number such as -1001234567890, or a channel name such as @alerts." error={check.error('chatId')}>
             <Input
               name="chatId"
               spellCheck={false}
               maxLength={64}
-              value={chatId}
-              invalid={Boolean(errorFor('chatId'))}
-              onChange={(e) => setChatId(e.target.value)}
+              {...check.field('chatId', chatId, setChatId)}
             />
           </Field>
         )}
@@ -337,7 +317,7 @@ function DestinationForm({
 
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Button appearance="secondary" size="small" startIcon={Send} onClick={test} disabled={testing || busy}>
+          <Button appearance="secondary" size="small" startIcon={Send} onClick={(event) => void test(event.currentTarget.form)} disabled={testing || busy}>
             {testing ? 'Sending…' : 'Send a test'}
           </Button>
           <span className="text-sm text-content-subtle">

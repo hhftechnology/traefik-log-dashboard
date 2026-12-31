@@ -52,7 +52,7 @@ describe('TimeRangeControl', () => {
     await userEvent.fill(from, '2026-01-02T10:00');
     await userEvent.fill(to, '2026-01-02T09:00');
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    await expect.element(screen.getByRole('alert')).toMatchTextContent('The start must be before the end.');
+    await expect.element(screen.getByText('The end must be after the start.')).toBeVisible();
     expect(onChange).not.toHaveBeenCalled();
 
     await userEvent.fill(to, '2026-01-02T11:00');

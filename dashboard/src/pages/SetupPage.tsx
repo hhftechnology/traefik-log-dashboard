@@ -7,7 +7,9 @@ import { Field } from '@/yads/components/Field';
 import { Input } from '@/yads/components/Input';
 import { ApiError, api, errorText, type Schemas } from '@/api/client';
 import { sessionStore } from '@/utils/stores/session-store';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { useMountEffect } from '@/hooks/useMountEffect';
+import { confirmProblem, newPasswordProblem, tokenProblem, usernameProblem } from '@/utils/validate';
 
 const MIN_PASSWORD = 15;
 
@@ -49,16 +51,16 @@ export default function SetupPage() {
     return () => controller.abort();
   });
 
-  const tooShort = password.length > 0 && password.length < MIN_PASSWORD;
-  const mismatch = confirm.length > 0 && confirm !== password;
+  const check = useFormCheck({
+    token: tokenProblem(token, 512, 'the setup token'),
+    username: usernameProblem(username),
+    password: newPasswordProblem(password, MIN_PASSWORD),
+    confirm: confirmProblem(confirm, password),
+  });
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (token.trim() === '') {
-      setError('Enter the setup token.');
-      return;
-    }
-    if (password.length < MIN_PASSWORD || confirm !== password) return;
+    if (!check.passes(event.currentTarget)) return;
     setBusy(true);
     setError(null);
     try {
@@ -109,56 +111,48 @@ export default function SetupPage() {
     >
       <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
         {error && <Banner type="danger" title={error} />}
-        <Field label="Setup token" description="It works once, then the server forgets it.">
+        <Field label="Setup token" description="It works once, then the server forgets it." error={check.error('token')}>
           <Input
             name="setupToken"
             autoComplete="off"
             spellCheck={false}
             required
             autoFocus
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
+            {...check.field('token', token, setToken, /\S\s+\S/)}
           />
         </Field>
-        <Field label="Administrator username">
+        <Field label="Administrator username" error={check.error('username')}>
           <Input
             name="username"
             autoComplete="username"
             required
             maxLength={128}
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            {...check.field('username', username, setUsername)}
           />
         </Field>
         <Field
           label="Password"
           description={`At least ${MIN_PASSWORD} characters.`}
-          error={tooShort ? `Use at least ${MIN_PASSWORD} characters.` : undefined}
+          error={check.error('password')}
         >
           <Input
             name="password"
             type="password"
             autoComplete="new-password"
             required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            {...check.field('password', password, setPassword)}
           />
         </Field>
-        <Field label="Confirm password" error={mismatch ? 'The passwords don’t match.' : undefined}>
+        <Field label="Confirm password" error={check.error('confirm')}>
           <Input
             name="confirmPassword"
             type="password"
             autoComplete="new-password"
             required
-            value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
+            {...check.field('confirm', confirm, setConfirm)}
           />
         </Field>
-        <Button
-          appearance="primary"
-          type="submit"
-          disabled={busy || username.trim() === '' || password.length < MIN_PASSWORD || confirm !== password}
-        >
+        <Button appearance="primary" type="submit" disabled={busy}>
           Create administrator
         </Button>
       </form>

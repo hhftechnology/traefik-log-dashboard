@@ -182,6 +182,16 @@ test('the map worker loads from the build with 200 and the credit is visible (#2
   expect(seen.errors).toEqual([]);
 });
 
+for (const [width, least] of [[1440, 600], [390, 400]]) {
+  test(`the globe has room at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await open(page);
+    const frame = page.getByTestId('map-frame');
+    await expect(frame).toBeVisible();
+    expect((await frame.boundingBox())!.height).toBeGreaterThanOrEqual(least);
+  });
+}
+
 test('the credit stays visible at 375 px', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   const seen = await open(page);
@@ -218,7 +228,7 @@ test('every circle shows the sum of its countries in the table', async ({ page }
       let sum = 0;
       for (const code of place.codes) {
         const row = table.getByRole('row').filter({ has: page.getByText(code, { exact: true }) });
-        sum += Number((await row.getByRole('cell').nth(2).innerText()).replace(/,/g, ''));
+        sum += Number((await row.getByRole('cell').nth(1).innerText()).replace(/,/g, ''));
         drawn.add(code);
       }
       expect(place.requests).toBe(sum);

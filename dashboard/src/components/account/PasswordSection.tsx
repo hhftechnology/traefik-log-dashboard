@@ -4,7 +4,9 @@ import { Button } from '@/yads/components/Button';
 import { Field } from '@/yads/components/Field';
 import { Input } from '@/yads/components/Input';
 import { ApiError, api, errorText } from '@/api/client';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { toast } from '@/utils/toast';
+import { confirmProblem, newPasswordProblem } from '@/utils/validate';
 import { AccountSection } from './AccountSection';
 
 export function PasswordSection({ minLength = 8, onChanged }: { minLength?: number; onChanged?: () => void }) {
@@ -14,12 +16,17 @@ export function PasswordSection({ minLength = 8, onChanged }: { minLength?: numb
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const tooShort = next.length > 0 && next.length < minLength;
-  const mismatch = confirm.length > 0 && confirm !== next;
+  const check = useFormCheck({
+    current: current === '' ? 'Enter your current password.' : null,
+    next:
+      newPasswordProblem(next, minLength) ??
+      (next === current ? 'Choose a password that differs from your current one.' : null),
+    confirm: confirmProblem(confirm, next),
+  });
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (next.length < minLength || confirm !== next || current === '') return;
+    if (!check.passes(event.currentTarget)) return;
     setBusy(true);
     setError(null);
     try {
@@ -27,13 +34,14 @@ export function PasswordSection({ minLength = 8, onChanged }: { minLength?: numb
       setCurrent('');
       setNext('');
       setConfirm('');
+      check.reset();
       toast.success('Password changed', { description: 'Your other devices were signed out.' });
       onChanged?.();
     } catch (err) {
       if (err instanceof ApiError && err.status === 422 && err.field === 'currentPassword') {
-        setError('Your current password is wrong.');
+        check.refuse({ current: 'Your current password is wrong.' });
       } else if (err instanceof ApiError && err.status === 422 && err.field === 'newPassword') {
-        setError(err.message || `Choose a password of at least ${minLength} characters.`);
+        check.refuse({ next: err.message || `Choose a password of at least ${minLength} characters.` });
       } else {
         setError(errorText(err));
       }
@@ -50,43 +58,36 @@ export function PasswordSection({ minLength = 8, onChanged }: { minLength?: numb
     >
       <form className="flex max-w-md flex-col gap-4" onSubmit={submit} noValidate>
         {error && <Banner type="danger" title={error} />}
-        <Field label="Current password">
+        <Field label="Current password" error={check.error('current')}>
           <Input
             name="currentPassword"
             type="password"
             autoComplete="current-password"
-            value={current}
-            onChange={(event) => setCurrent(event.target.value)}
+            {...check.field('current', current, setCurrent)}
           />
         </Field>
         <Field
           label="New password"
           description="At least 15 characters, or 8 once two-step sign-in is on."
-          error={tooShort ? `Use at least ${minLength} characters.` : undefined}
+          error={check.error('next')}
         >
           <Input
             name="newPassword"
             type="password"
             autoComplete="new-password"
-            value={next}
-            onChange={(event) => setNext(event.target.value)}
+            {...check.field('next', next, setNext)}
           />
         </Field>
-        <Field label="Confirm new password" error={mismatch ? 'The passwords don’t match.' : undefined}>
+        <Field label="Confirm new password" error={check.error('confirm')}>
           <Input
             name="confirmPassword"
             type="password"
             autoComplete="new-password"
-            value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
+            {...check.field('confirm', confirm, setConfirm)}
           />
         </Field>
         <div>
-          <Button
-            appearance="primary"
-            type="submit"
-            disabled={busy || current === '' || next.length < minLength || confirm !== next}
-          >
+          <Button appearance="primary" type="submit" disabled={busy}>
             Change password
           </Button>
         </div>
