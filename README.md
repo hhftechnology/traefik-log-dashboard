@@ -341,6 +341,14 @@ services:
 
 Then run `docker compose up -d`. The dashboard can also ask an outside service about single addresses the file doesn't know. That sends your visitors' addresses to the service, so it is off unless you name one of `ipwhois`, `internetdata` or `ip2location` in `DASHBOARD_GEOIP_PROVIDERS`. These answers are not used for the counts by country.
 
+## Roadmap
+
+Planned for v4.1.0: web pages for three things that v4.0.0 has only in its [API](server/README.md). They will be optional, and off until you turn them on in the env file.
+
+- **Users**: add people as a viewer or an admin
+- **Audit log**: see who changed what, and when
+- **Data retention**: choose how long the dashboard keeps its data
+
 ## Documentation
 
 The documentation is on the HHF forum: **[Traefik Log Dashboard Docs](https://forum.hhf.technology/c/docs/traefik-log-dashboard-docs)**. It covers setup, configuration, deployment, notifications and troubleshooting.
