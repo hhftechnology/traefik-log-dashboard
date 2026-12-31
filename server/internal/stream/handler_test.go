@@ -3,6 +3,7 @@ package stream
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -767,6 +768,79 @@ func TestAgentRemovedEndsStreams(t *testing.T) {
 		t.Errorf("error = %v", e)
 	}
 	c.expectEOF()
+}
+
+// A retired connection ends its streams with the reason, and opens no more.
+func TestRetiredAgentEndsStreams(t *testing.T) {
+	for _, c := range []struct {
+		why        error
+		code       string
+		status     int
+		refuseCode string
+	}{
+		{ErrAgentChanged, "unavailable", http.StatusServiceUnavailable, "unavailable"},
+		{ErrAgentDisabled, "agent_disabled", http.StatusBadGateway, "agent_disabled"},
+		{ErrAgentRemoved, "not_found", http.StatusNotFound, "not_found"},
+	} {
+		t.Run(c.code, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			agent := newFakeAgent(t)
+			h := newHarness(t, agent.srv.URL)
+			s := h.open(nil)
+			s.expect("checkpoint")
+			agent.next(t)
+			h.handler.Hubs().Retire(h.handler.o.Agent, c.why)
+			if e := s.expect("error"); e["error"] != c.code {
+				t.Errorf("error = %v", e)
+			}
+			s.expectEOF()
+			w := httptest.NewRecorder()
+			h.handler.writeUpstreamError(w, httptest.NewRequest(http.MethodGet, "/", nil), c.why)
+			if w.Code != c.status || !strings.Contains(w.Body.String(), `"`+c.refuseCode+`"`) {
+				t.Errorf("a new stream answers %d %s", w.Code, w.Body)
+			}
+			if _, err := h.handler.Hubs().Subscribe(context.Background(), h.handler.o.Agent, SubscribeOptions{}); err != c.why {
+				t.Errorf("subscribe = %v, want %v", err, c.why)
+			}
+		})
+	}
+}
+
+// A live reader that comes before ingestion waits for it, so the agent's
+// stream opens at the stored position and nothing in between is skipped.
+func TestLiveReaderWaitsForIngestion(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	var mu sync.Mutex
+	var resumes []string
+	a := &Agent{ID: testAgent, open: func(ctx context.Context, resume string, _ int) (frameSource, error) {
+		mu.Lock()
+		resumes = append(resumes, resume)
+		mu.Unlock()
+		return nil, errors.New("synthetic: not reachable")
+	}}
+	done := make(chan struct{})
+	hs := NewHubs(HubOptions{Done: done, MinBackoff: time.Minute})
+	defer func() { close(done); hs.Wait() }()
+	hs.AwaitDurable(a)
+	reader := make(chan struct{})
+	go func() {
+		defer close(reader)
+		_, _ = hs.Subscribe(context.Background(), a, SubscribeOptions{})
+	}()
+	select {
+	case <-reader:
+		t.Fatal("the reader did not wait")
+	case <-time.After(100 * time.Millisecond):
+	}
+	if _, err := hs.Subscribe(context.Background(), a, SubscribeOptions{Durable: true, AgentCursor: "stored"}); err != nil {
+		t.Fatal(err)
+	}
+	<-reader
+	mu.Lock()
+	defer mu.Unlock()
+	if len(resumes) != 1 || resumes[0] != "stored" {
+		t.Errorf("the agent's stream was opened after %q, want only the stored position", resumes)
+	}
 }
 
 func TestStreamTimeout(t *testing.T) {

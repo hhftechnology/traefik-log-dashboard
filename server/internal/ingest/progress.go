@@ -39,6 +39,8 @@ type progress struct {
 	seenAt     time.Time
 	firstAt    time.Time
 	duplicates int64
+	// restart: the pending batch replaces every stored position.
+	restart bool
 }
 
 func newProgress(st store.IngestState) *progress {
@@ -83,6 +85,11 @@ func (p *progress) add(it stream.Item, now time.Time) {
 		p.records = append(p.records, Record{Source: it.Source, Offset: it.Offset, Record: it.Record})
 		p.started(now)
 	case stream.ItemGap:
+		if it.Restart {
+			clear(p.committed)
+			clear(p.pending)
+			p.restart = true
+		}
 		from, to := it.GapFrom, it.GapTo
 		untimed := from.IsZero() && to.IsZero()
 		if untimed {
@@ -164,7 +171,7 @@ func (p *progress) due() bool {
 
 // batch builds what Commit stores, sources in a stable order.
 func (p *progress) batch(agentID string) (store.IngestBatch, *Batch) {
-	b := store.IngestBatch{AgentID: agentID, Gaps: p.gaps}
+	b := store.IngestBatch{AgentID: agentID, Restart: p.restart, Gaps: p.gaps}
 	if p.pendingCursor != p.cursor {
 		b.Cursor = p.pendingCursor
 	}
@@ -190,4 +197,5 @@ func (p *progress) reset() {
 	p.pendingCursor = ""
 	p.records, p.gaps, p.openGaps, p.untimed = nil, nil, 0, nil
 	p.firstAt = time.Time{}
+	p.restart = false
 }

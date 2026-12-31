@@ -75,6 +75,11 @@ func (x ingest) Commit(ctx context.Context, b store.IngestBatch, apply func(cont
 				return err
 			}
 		}
+		if b.Restart {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM ingest_progress WHERE agent_id = ?`, b.AgentID); err != nil {
+				return err
+			}
+		}
 		for _, p := range b.Progress {
 			// The update only matches a position ahead of the stored one.
 			res, err := tx.ExecContext(ctx, `INSERT INTO ingest_progress (agent_id, source, generation, "offset", seq, updated_at)

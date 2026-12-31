@@ -37,6 +37,9 @@ const (
 	// DefaultMinBackoff and DefaultMaxBackoff space reconnections.
 	DefaultMinBackoff = time.Second
 	DefaultMaxBackoff = time.Minute
+	// durableWait is short: while the store is down ingestion can't join,
+	// and live readers go on without it.
+	durableWait = 2 * time.Second
 )
 
 // HubOptions configure the per-agent hubs. Zero values take the defaults.
@@ -95,6 +98,12 @@ func (o *HubOptions) defaults() {
 var (
 	// ErrAgentRemoved: the agent was removed while the stream was open.
 	ErrAgentRemoved = errors.New("agent removed")
+	// ErrAgentChanged and ErrAgentDisabled are ErrAgentRemoved too: this
+	// connection of the agent is over, and a pipeline reading it stops.
+	// ErrAgentChanged: the agent has a new address or token, and so a new
+	// connection. ErrAgentDisabled: the agent is registered but not read.
+	ErrAgentChanged  = fmt.Errorf("%w: its registration changed", ErrAgentRemoved)
+	ErrAgentDisabled = fmt.Errorf("%w: it is disabled", ErrAgentRemoved)
 	// ErrShutdown: the server is stopping.
 	ErrShutdown = errors.New("server shutting down")
 )
@@ -151,6 +160,51 @@ func (hs *Hubs) RemoveAgent(id string) {
 	}
 }
 
+// Retire ends the agent's connection for good: its hub closes, and every
+// subscription, open or still to come, ends with why. Another Agent with
+// the same ID, such as one with a new address, is not affected.
+func (hs *Hubs) Retire(a *Agent, why error) {
+	hs.mu.Lock()
+	a.retired = why
+	h := hs.hubs[a.ID]
+	if h != nil && h.agent != a {
+		h = nil
+	}
+	hs.mu.Unlock()
+	if h != nil {
+		h.stop(why)
+	}
+}
+
+// AwaitDurable makes other subscribers wait, for at most durableWait, until
+// the agent's durable subscriber has joined for the first time. The hub
+// then opens the agent's stream at the durable subscriber's position; a
+// live reader that came first would open it at the end of the log.
+func (hs *Hubs) AwaitDurable(a *Agent) {
+	hs.mu.Lock()
+	defer hs.mu.Unlock()
+	if a.durable == nil {
+		a.durable = make(chan struct{})
+	}
+}
+
+// awaitDurable is the wait AwaitDurable asks for.
+func (hs *Hubs) awaitDurable(ctx context.Context, a *Agent) {
+	hs.mu.Lock()
+	joined := a.durable
+	hs.mu.Unlock()
+	if joined == nil {
+		return
+	}
+	t := time.NewTimer(durableWait)
+	defer t.Stop()
+	select {
+	case <-joined:
+	case <-t.C:
+	case <-ctx.Done():
+	}
+}
+
 // HubStats are a hub's diagnostics. They hold no record content.
 type HubStats struct {
 	AgentID        string
@@ -200,12 +254,19 @@ type SubscribeOptions struct {
 // when the hub is not connected; a hub retries on its own schedule, so
 // many callers never make the agent see more than one attempt at a time.
 func (hs *Hubs) Subscribe(ctx context.Context, a *Agent, so SubscribeOptions) (*Subscriber, error) {
+	if !so.Durable {
+		hs.awaitDurable(ctx, a)
+	}
 	hs.mu.Lock()
 	select {
 	case <-hs.o.Done:
 		hs.mu.Unlock()
 		return nil, ErrShutdown
 	default:
+	}
+	if err := a.retired; err != nil {
+		hs.mu.Unlock()
+		return nil, err
 	}
 	h := hs.hubs[a.ID]
 	var replaced *hub
@@ -218,6 +279,10 @@ func (hs *Hubs) Subscribe(ctx context.Context, a *Agent, so SubscribeOptions) (*
 		started = true
 	}
 	s := h.add(so, started)
+	if so.Durable && a.durable != nil && !a.joined {
+		a.joined = true
+		close(a.durable)
+	}
 	hs.mu.Unlock()
 	if replaced != nil {
 		replaced.stop(ErrAgentRemoved)
@@ -291,9 +356,12 @@ type event struct {
 	// everything after `{"seq":N`, for a gap everything after
 	// `{"reason":R,"afterSeq":N`.
 	body   []byte
-	reason string     // gap reason
-	source *logSource // log source, for gap reports
-	at     string     // record time of a log event, "" when unknown
+	reason string // gap reason
+	// restart marks the gap where the agent refused our position and
+	// reading began again at its live end.
+	restart bool
+	source  *logSource // log source, for gap reports
+	at      string     // record time of a log event, "" when unknown
 	// cursor is the agent cursor after a log or checkpoint event, "" when
 	// the agent sent none; offset and recordAt locate a log event's offset
 	// and record for durable readers.
@@ -536,7 +604,11 @@ func (h *hub) run(ctx context.Context, resume string) {
 			// The agent no longer knows our position (its state was reset):
 			// start again at its live end and tell every reader what was lost.
 			resume = ""
-			h.append(gapEvent("cursor_expired"))
+			// Its records from here on are new, whatever their offsets: they
+			// may even come from another agent at the same address.
+			g := gapEvent("cursor_expired")
+			g.restart = true
+			h.append(g)
 			src, err = h.open(ctx, resume, o.Tail)
 		}
 		if err == nil {

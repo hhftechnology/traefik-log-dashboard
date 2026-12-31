@@ -45,6 +45,9 @@ type Item struct {
 	GapSource      string
 	GapFrom, GapTo time.Time
 	GapApproxCount int64
+	// Restart is set on a gap after which the agent's sources are read
+	// anew: positions reached before it say nothing about records after it.
+	Restart bool
 }
 
 // ReadItems is the durable reader's form of the stream: it copies up to
@@ -95,7 +98,7 @@ func (s *Subscriber) ReadItems(buf []Item) []Item {
 
 // gapItem turns a gap event of the ring into an item.
 func gapItem(ev event) Item {
-	it := Item{Kind: ItemGap, GapReason: ev.reason}
+	it := Item{Kind: ItemGap, GapReason: ev.reason, Restart: ev.restart}
 	var g gapBody
 	if len(ev.body) > 1 && json.Unmarshal(append([]byte{'{'}, ev.body[1:]...), &g) == nil {
 		if g.Source != nil {

@@ -41,23 +41,22 @@ type App struct {
 	stopWork context.CancelFunc
 	workers  sync.WaitGroup
 
-	agent       *agentclient.Client
-	streamAgent *stream.Agent
-	stream      *stream.Handler
-	setup       *setupSlot
-	ingest      *ingest.Manager
-	accounts    *accountsSlot
-	metrics     metricsSlot
-	retention   retentionSlot
-	agents      agentsSlot
-	archive     archiveSlot
-	alerts      alertsSlot
-	health      *healthSlot
-	geo         *geo.Resolver
-	agentOps    agentOpsSlot
-	audit       auditSlot
-	releases    *releases.Checker
-	settings    settingsSlot
+	collector *collector
+	stream    *stream.Handler
+	setup     *setupSlot
+	ingest    *ingest.Manager
+	accounts  *accountsSlot
+	metrics   metricsSlot
+	retention retentionSlot
+	agents    agentsSlot
+	archive   archiveSlot
+	alerts    alertsSlot
+	health    *healthSlot
+	geo       *geo.Resolver
+	agentOps  agentOpsSlot
+	audit     auditSlot
+	releases  *releases.Checker
+	settings  settingsSlot
 }
 
 // Option changes how New builds the process.
@@ -116,19 +115,19 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 	if o.auth == nil {
 		o.auth = a.accounts
 	}
-	var agent *stream.Agent
-	if s := cfg.Agent(); s.Configured() {
-		client, err := agentclient.New(s.URL, s.Token, agentclient.Options{
-			ConnectTimeout: s.ConnectTimeout,
-			IdleTimeout:    s.StreamIdleTimeout,
-		})
-		if err != nil {
+	ac := cfg.Agent()
+	a.collector = newCollector(agentclient.Options{
+		ConnectTimeout: ac.ConnectTimeout,
+		IdleTimeout:    ac.StreamIdleTimeout,
+	}, log)
+	if ac.Configured() {
+		// This agent streams even while the store is not open.
+		e := a.collector.open(ac.ID, newTarget(ac.URL, ac.Token, true), ac.Token)
+		if e.err != nil {
 			stopWork()
-			return nil, fmt.Errorf("agent %s: %w", s.ID, err)
+			return nil, e.err
 		}
-		a.agent = client
-		agent = &stream.Agent{ID: s.ID, Client: client}
-		a.streamAgent = agent
+		a.collector.put(ac.ID, e)
 	}
 	a.geo = newGeo(cfg.GeoIP(), log, readiness)
 	a.Go(a.geo.Run)
@@ -138,11 +137,12 @@ func New(cfg config.Config, log *slog.Logger, opts ...Option) (*App, error) {
 		Auth:        o.auth,
 		Policy:      a.accounts,
 		Changes:     changes,
-		Agent:       agent,
+		Agents:      a.collector.lookup,
 		Logger:      log,
 		Done:        workCtx.Done(),
 		MaxDuration: cfg.StreamMaxDuration(),
 	})
+	a.collector.hubs = a.stream.Hubs()
 	a.handler = httpapi.NewHandler(httpapi.Options{
 		Logger:       log,
 		MaxBodyBytes: cfg.MaxRequestBodyBytes(),
@@ -299,29 +299,22 @@ func mapSources(m config.MapSettings) []string {
 	return out
 }
 
-// StartIngest starts one ingest pipeline per registered agent, writing
-// to st, and stops them when shutdown begins. Ingestion runs whether or
-// not anyone has the dashboard open. Call it once, before Run.
-func (a *App) StartIngest(st store.Ingest, sinks ...ingest.Sink) *ingest.Manager {
-	m := ingest.NewManager(a.workCtx, ingest.ManagerOptions{Store: st, Sinks: sinks, Logger: a.log})
+// StartIngest starts one ingest pipeline per enabled agent registered in
+// s, writing to s, and stops them when shutdown begins. Agents added,
+// changed or removed later are followed as they change. Ingestion runs
+// whether or not anyone has the dashboard open. Call it once, before Run.
+func (a *App) StartIngest(s store.Store, sinks ...ingest.Sink) *ingest.Manager {
+	m := ingest.NewManager(a.workCtx, ingest.ManagerOptions{Store: s.Ingest(), Sinks: sinks, Logger: a.log})
 	a.ingest = m
-	if a.streamAgent != nil {
-		m.Start(a.streamAgent.ID, ingest.HubSource{Hubs: a.stream.Hubs(), Agent: a.streamAgent})
-	}
-	a.Go(func(ctx context.Context) {
-		<-ctx.Done()
-		m.Wait()
-	})
+	a.collector.start(a.workCtx, s.Agents(), m)
+	a.Go(a.collector.run)
 	return m
 }
 
 // RemoveAgent stops the agent's ingest pipeline and closes its hub, so its
 // open streams end.
 func (a *App) RemoveAgent(id string) {
-	if a.ingest != nil {
-		a.ingest.Stop(id)
-	}
-	a.stream.Hubs().RemoveAgent(id)
+	a.collector.remove(id)
 	a.agentOps.forget(id)
 }
 
@@ -383,9 +376,7 @@ func (a *App) Serve(ctx context.Context, ln net.Listener) error {
 	// The hubs stopped when shutdown began; their agent requests are closed
 	// once they return.
 	a.stream.Hubs().Wait()
-	if a.agent != nil {
-		a.agent.CloseIdleConnections()
-	}
+	a.collector.closeIdle()
 	if err != nil {
 		a.log.Error("shutdown cut short", "err", err)
 		return err

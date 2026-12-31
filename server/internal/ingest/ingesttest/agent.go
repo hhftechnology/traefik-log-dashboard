@@ -30,7 +30,9 @@ const (
 // "c:<epoch>:<n>": resuming after it sends record n-Overlap+1 onwards, so
 // every resume replays Overlap records the reader already had, as a real
 // agent may after a crash. A cursor from another epoch is answered 400, as
-// an agent whose state was reset answers.
+// an agent whose state was reset answers. Without a cursor the agent of the
+// first epoch sends every record, and a later one starts at its live end, as
+// a real agent does.
 type Agent struct {
 	srv *httptest.Server
 
@@ -152,6 +154,8 @@ func (a *Agent) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		next = max(1, n+1-a.overlap)
+	} else if a.epoch > 1 {
+		next = a.total + 1
 	}
 	epoch := a.epoch
 	a.mu.Unlock()
