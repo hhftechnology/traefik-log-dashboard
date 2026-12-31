@@ -10,8 +10,10 @@ import { Divider } from '@/yads/components/Divider';
 import { ApiError, api, apiUrl, errorText, type AuthMethods, type SignInChallenge } from '@/api/client';
 import { sessionStore } from '@/utils/stores/session-store';
 import { useSession } from '@/hooks/useSession';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { useMountEffect } from '@/hooks/useMountEffect';
 import { basePath, safeNext } from '@/utils/base-path';
+import { recoveryCodeProblem, totpProblem, usernameProblem } from '@/utils/validate';
 
 const REASONS: Record<string, string> = {
   expired: 'Your session ended. Sign in again to carry on.',
@@ -46,6 +48,12 @@ export default function SignInPage() {
   const [busy, setBusy] = useState(false);
   const [methods, setMethods] = useState<AuthMethods | null>(null);
 
+  const signIn = useFormCheck({
+    username: usernameProblem(username),
+    password: password === '' ? 'Enter your password.' : null,
+  });
+  const secondFactor = useFormCheck({ code: useRecovery ? recoveryCodeProblem(code) : totpProblem(code) });
+
   useMountEffect(() => {
     const controller = new AbortController();
     api<AuthMethods>('GET', '/auth/methods', undefined, { public: true, signal: controller.signal })
@@ -56,8 +64,9 @@ export default function SignInPage() {
 
   const done = () => navigate({ href: next, replace: true });
 
-  const submitPassword = async (event: FormEvent) => {
+  const submitPassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!signIn.passes(event.currentTarget)) return;
     setBusy(true);
     setError(null);
     try {
@@ -65,6 +74,7 @@ export default function SignInPage() {
       if (result.kind === 'second-factor') {
         setChallenge(result.challenge);
         setPassword('');
+        signIn.reset();
       } else {
         await done();
       }
@@ -75,8 +85,9 @@ export default function SignInPage() {
     }
   };
 
-  const submitCode = async (event: FormEvent) => {
+  const submitCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!secondFactor.passes(event.currentTarget)) return;
     setBusy(true);
     setError(null);
     try {
@@ -113,18 +124,17 @@ export default function SignInPage() {
       >
         <form className="flex flex-col gap-4" onSubmit={submitCode} noValidate>
           {error && <Banner type="danger" title={error} />}
-          <Field label={useRecovery ? 'Recovery code' : 'Authenticator code'}>
+          <Field label={useRecovery ? 'Recovery code' : 'Authenticator code'} error={secondFactor.error('code')}>
             <Input
               name={useRecovery ? 'recoveryCode' : 'totpCode'}
               autoComplete="one-time-code"
               inputMode={useRecovery ? 'text' : 'numeric'}
               autoFocus
               required
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
+              {...secondFactor.field('code', code, setCode, useRecovery ? undefined : /[^0-9\s]/)}
             />
           </Field>
-          <Button appearance="primary" type="submit" disabled={busy || code.trim() === ''}>
+          <Button appearance="primary" type="submit" disabled={busy}>
             Verify
           </Button>
           {recoveryAllowed && (
@@ -135,6 +145,7 @@ export default function SignInPage() {
                 setUseRecovery(!useRecovery);
                 setCode('');
                 setError(null);
+                secondFactor.reset();
               }}
             >
               {useRecovery ? 'Use my authenticator instead' : 'Use a recovery code'}
@@ -150,27 +161,26 @@ export default function SignInPage() {
       <form className="flex flex-col gap-4" onSubmit={submitPassword} noValidate>
         {notice && <Banner type={search.oidc_error ? 'warning' : 'info'} title={notice} />}
         {error && <Banner type="danger" title={error} />}
-        <Field label="Username">
+        <Field label="Username" error={signIn.error('username')}>
           <Input
             name="username"
             autoComplete="username"
             autoFocus
             required
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            maxLength={128}
+            {...signIn.field('username', username, setUsername)}
           />
         </Field>
-        <Field label="Password">
+        <Field label="Password" error={signIn.error('password')}>
           <Input
             name="password"
             type="password"
             autoComplete="current-password"
             required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            {...signIn.field('password', password, setPassword)}
           />
         </Field>
-        <Button appearance="primary" type="submit" startIcon={LogIn} disabled={busy || username === '' || password === ''}>
+        <Button appearance="primary" type="submit" startIcon={LogIn} disabled={busy}>
           Sign in
         </Button>
       </form>

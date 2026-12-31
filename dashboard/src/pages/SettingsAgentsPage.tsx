@@ -11,7 +11,7 @@ import { Badge } from '@/yads/components/Badge';
 import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
 import { Card } from '@/yads/components/Card';
-import { Table, type TableColumn } from '@/yads/components/Table';
+import { Table, pixel, proportional, type TableColumn } from '@/yads/components/Table';
 import { Tabs } from '@/yads/components/Tabs';
 import { errorText } from '@/api/client';
 import AgentBulkOperations from '@/components/AgentBulkOperations';
@@ -126,10 +126,11 @@ export default function SettingsAgentsPage() {
     {
       key: 'name',
       header: 'Agent',
+      width: proportional(3, 260),
       renderCell: (a) => (
         <span className="flex flex-col gap-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-content-emphasized">{a.name}</span>
+          <span className="flex items-center gap-2">
+            <span className="min-w-24 font-semibold break-words text-content-emphasized">{a.name}</span>
             {isEnvironmentAgent(a) && (
               <Badge color="neutral" startIcon={Lock}>
                 Environment
@@ -141,28 +142,30 @@ export default function SettingsAgentsPage() {
         </span>
       ),
     },
-    { key: 'url', header: 'URL', renderCell: (a) => <code className="break-all text-sm">{a.url}</code> },
+    { key: 'url', header: 'URL', width: proportional(3, 220), renderCell: (a) => <code className="break-all text-sm">{a.url}</code> },
     {
       key: 'status',
       header: 'Status',
+      width: pixel(132),
       renderCell: (a) => {
         const d = describeHealth(a);
         return <Badge color={BADGE[d.tone]}>{d.label}</Badge>;
       },
     },
-    { key: 'token', header: 'Token', renderCell: (a) => (a.tokenSet ? 'Stored' : 'None') },
+    { key: 'token', header: 'Token', width: pixel(96), renderCell: (a) => (a.tokenSet ? 'Stored' : 'None') },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
+      width: pixel(canWrite ? 340 : 48),
       align: 'right',
       renderCell: (a) => {
         if (!canWrite) return null;
         const locked = isEnvironmentAgent(a);
         const reasonId = `agent-locked-${a.id}`;
         return (
-          <span className="flex flex-wrap items-center justify-end gap-2">
+          <span className="flex items-center justify-end gap-2">
             {locked && (
-              <span id={reasonId} className="flex items-center gap-1 text-sm text-content-subtle">
+              <span id={reasonId} className="flex items-center whitespace-nowrap gap-1 text-sm text-content-subtle">
                 <Icon icon={Lock} size="small" /> {ENV_REASON}
               </span>
             )}

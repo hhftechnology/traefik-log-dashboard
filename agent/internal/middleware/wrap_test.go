@@ -21,7 +21,7 @@ func TestRecoveryAnswers500(t *testing.T) {
 
 // The logging wrapper keeps connection upgrades working.
 func TestLoggerKeepsHijack(t *testing.T) {
-	srv := httptest.NewServer(Logger()(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	logged := Logger()(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		conn, _, err := w.(http.Hijacker).Hijack()
 		if err != nil {
 			t.Errorf("hijack: %v", err)
@@ -29,7 +29,14 @@ func TestLoggerKeepsHijack(t *testing.T) {
 		}
 		_, _ = io.WriteString(conn, "raw\n")
 		_ = conn.Close()
-	})))
+	}))
+	// The server doesn't wait for a hijacked connection when it closes, so
+	// wait here: the request line is logged after the client has its answer.
+	done := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer close(done)
+		logged.ServeHTTP(w, r)
+	}))
 	defer srv.Close()
 	conn, err := net.Dial("tcp", srv.Listener.Addr().String())
 	if err != nil {
@@ -42,6 +49,7 @@ func TestLoggerKeepsHijack(t *testing.T) {
 	if line, err := bufio.NewReader(conn).ReadString('\n'); err != nil || line != "raw\n" {
 		t.Errorf("read %q, %v", line, err)
 	}
+	<-done
 }
 
 type pusher struct {

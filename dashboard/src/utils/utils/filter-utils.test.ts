@@ -340,6 +340,13 @@ describe('validation', () => {
     [{ type: 'country', value: 'Germany' }, /two-letter/],
     [{ type: 'path', operator: 'regex', value: '(' }, /regular expression/],
     [{ type: 'path', value: '   ' }, /Enter a value/],
+    [{ type: 'path', operator: 'equals', value: 'health' }, /starts with \//],
+    [{ type: 'path', operator: 'contains', value: 'a b' }, /can’t contain spaces/],
+    [{ type: 'path', operator: 'contains', value: 'a'.repeat(501) }, /at most 500/],
+    [{ type: 'service', value: 'web app' }, /has no spaces/],
+    [{ type: 'router', value: 'web app' }, /has no spaces/],
+    [{ type: 'response-time', operator: 'greater_than', value: '86400001' }, /one day/],
+    [{ type: 'response-time', operator: 'less_than', value: '0' }, /less than 0 ms/],
   ] as [Partial<FilterCondition>, RegExp][])('refuses %o', (overrides, message) => {
     expect(validateCondition(condition(overrides))).toMatch(message);
   });
@@ -349,6 +356,9 @@ describe('validation', () => {
     expect(validateCondition(condition({ type: 'status', value: '5xx' }))).toBeNull();
     expect(validateCondition(condition({ type: 'response-time', operator: 'less_than', value: '12.5' }))).toBeNull();
     expect(validateCondition(condition({ type: 'missing-route', value: '' }))).toBeNull();
+    expect(validateCondition(condition({ type: 'path', operator: 'ends_with', value: '.js' }))).toBeNull();
+    expect(validateCondition(condition({ type: 'path', operator: 'regex', value: '^/a b' }))).toBeNull();
+    expect(validateCondition(condition({ type: 'service', value: 'web@docker' }))).toBeNull();
   });
 });
 

@@ -7,7 +7,9 @@ import { Field } from '@/yads/components/Field';
 import { Input } from '@/yads/components/Input';
 import { ApiError, api, errorText, type Schemas, type TotpEnrollment, type TotpStatus } from '@/api/client';
 import { useApiResource } from '@/hooks/useApiResource';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { toast } from '@/utils/toast';
+import { totpOrRecoveryProblem, totpProblem } from '@/utils/validate';
 import { AccountSection } from './AccountSection';
 import { formatWhen } from './format';
 import { CopyButton } from './CopyButton';
@@ -54,15 +56,29 @@ export function TotpSection() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const check = useFormCheck({
+    password: (step === 'password' || step === 'disable') && password === '' ? 'Enter your current password.' : null,
+    code: step === 'disable' ? totpOrRecoveryProblem(code) : step === 'scan' || step === 'regenerate' ? totpProblem(code) : null,
+  });
+
+  const goTo = (next: Step) => {
+    setStep(next);
+    check.reset();
+  };
+
   const reset = () => {
     setStep('idle');
     setPassword('');
     setCode('');
     setEnrollment(null);
     setError(null);
+    check.reset();
   };
 
-  const run = async (action: () => Promise<void>) => {
+  /** Runs the step's request once its fields hold what they should. */
+  const run = async (event: FormEvent<HTMLFormElement>, action: () => Promise<void>) => {
+    event.preventDefault();
+    if (!check.passes(event.currentTarget)) return;
     setBusy(true);
     setError(null);
     try {
@@ -74,19 +90,19 @@ export function TotpSection() {
     }
   };
 
-  const start = (event: FormEvent) => {
-    event.preventDefault();
-    void run(async () => {
+  const digits = code.replace(/\s/g, '');
+
+  const start = (event: FormEvent<HTMLFormElement>) => {
+    void run(event, async () => {
       setEnrollment(await api<TotpEnrollment>('POST', '/me/totp', { password }));
       setPassword('');
-      setStep('scan');
+      goTo('scan');
     });
   };
 
-  const confirm = (event: FormEvent) => {
-    event.preventDefault();
-    void run(async () => {
-      const result = await api<Schemas['RecoveryCodes']>('POST', '/me/totp/confirm', { totpCode: code.trim() });
+  const confirm = (event: FormEvent<HTMLFormElement>) => {
+    void run(event, async () => {
+      const result = await api<Schemas['RecoveryCodes']>('POST', '/me/totp/confirm', { totpCode: digits });
       setEnrollment(null);
       setCode('');
       setCodes(result.codes);
@@ -96,13 +112,11 @@ export function TotpSection() {
     });
   };
 
-  const disable = (event: FormEvent) => {
-    event.preventDefault();
-    const trimmed = code.trim();
-    void run(async () => {
+  const disable = (event: FormEvent<HTMLFormElement>) => {
+    void run(event, async () => {
       await api('POST', '/me/totp/disable', {
         password,
-        ...(/^\d{6}$/.test(trimmed) ? { totpCode: trimmed } : { recoveryCode: trimmed }),
+        ...(totpProblem(code) === null ? { totpCode: digits } : { recoveryCode: code.trim() }),
       });
       reset();
       toast.success('Two-step sign-in is off');
@@ -110,10 +124,9 @@ export function TotpSection() {
     });
   };
 
-  const regenerate = (event: FormEvent) => {
-    event.preventDefault();
-    void run(async () => {
-      const result = await api<Schemas['RecoveryCodes']>('POST', '/me/recovery-codes', { totpCode: code.trim() });
+  const regenerate = (event: FormEvent<HTMLFormElement>) => {
+    void run(event, async () => {
+      const result = await api<Schemas['RecoveryCodes']>('POST', '/me/recovery-codes', { totpCode: digits });
       setCode('');
       setCodes(result.codes);
       setStep('codes');
@@ -124,31 +137,29 @@ export function TotpSection() {
   const current = status.data;
   const badge = current?.enabled ? <Badge color="green" startIcon={ShieldCheck}>On</Badge> : <Badge color="neutral">Off</Badge>;
 
-  const codeField = (label: string, description?: string) => (
-    <Field label={label} description={description}>
+  const codeField = (label: string) => (
+    <Field label={label} error={check.error('code')}>
       <Input
         name="totpCode"
         autoComplete="one-time-code"
-        inputMode="numeric"
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
+        inputMode={step === 'disable' ? 'text' : 'numeric'}
+        {...check.field('code', code, setCode, step === 'disable' ? undefined : /[^0-9\s]/)}
       />
     </Field>
   );
   const passwordField = (
-    <Field label="Current password">
+    <Field label="Current password" error={check.error('password')}>
       <Input
         name="password"
         type="password"
         autoComplete="current-password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
+        {...check.field('password', password, setPassword)}
       />
     </Field>
   );
-  const actions = (label: string, disabled: boolean) => (
+  const actions = (label: string) => (
     <div className="flex gap-2">
-      <Button appearance="primary" type="submit" disabled={busy || disabled}>
+      <Button appearance="primary" type="submit" disabled={busy}>
         {label}
       </Button>
       <Button appearance="secondary" type="button" onClick={reset}>
@@ -166,7 +177,7 @@ export function TotpSection() {
     body = (
       <form className="flex max-w-md flex-col gap-4" onSubmit={start} noValidate>
         {passwordField}
-        {actions('Continue', password === '')}
+        {actions('Continue')}
       </form>
     );
   } else if (step === 'scan' && enrollment) {
@@ -186,7 +197,7 @@ export function TotpSection() {
           Open in an authenticator app on this device
         </a>
         {codeField('Code from your app')}
-        {actions('Turn on', !/^\d{6}$/.test(code.trim()))}
+        {actions('Turn on')}
       </form>
     );
   } else if (step === 'disable') {
@@ -194,7 +205,7 @@ export function TotpSection() {
       <form className="flex max-w-md flex-col gap-4" onSubmit={disable} noValidate>
         {passwordField}
         {codeField('Authenticator or recovery code')}
-        {actions('Turn off', password === '' || code.trim() === '')}
+        {actions('Turn off')}
       </form>
     );
   } else if (step === 'regenerate') {
@@ -202,7 +213,7 @@ export function TotpSection() {
       <form className="flex max-w-md flex-col gap-4" onSubmit={regenerate} noValidate>
         <p className="text-sm text-content-subtle">New codes replace your old ones, which stop working.</p>
         {codeField('Code from your app')}
-        {actions('Make new codes', !/^\d{6}$/.test(code.trim()))}
+        {actions('Make new codes')}
       </form>
     );
   } else if (current?.enabled) {
@@ -213,16 +224,16 @@ export function TotpSection() {
           {current.recoveryCodesRemaining === 1 ? ' code' : ' codes'} left.
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button appearance="secondary" onClick={() => setStep('regenerate')}>New recovery codes</Button>
-          <Button appearance="secondary" onClick={() => setStep('password')}>Change authenticator</Button>
-          <Button appearance="destructive" onClick={() => setStep('disable')}>Turn off</Button>
+          <Button appearance="secondary" onClick={() => goTo('regenerate')}>New recovery codes</Button>
+          <Button appearance="secondary" onClick={() => goTo('password')}>Change authenticator</Button>
+          <Button appearance="destructive" onClick={() => goTo('disable')}>Turn off</Button>
         </div>
       </div>
     );
   } else {
     body = (
       <div>
-        <Button appearance="primary" onClick={() => setStep('password')} disabled={status.loading}>
+        <Button appearance="primary" onClick={() => goTo('password')} disabled={status.loading}>
           Turn on two-step sign-in
         </Button>
       </div>

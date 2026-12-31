@@ -9,6 +9,7 @@ import {
   paramKey,
   ruleToForm,
   summarizeState,
+  thresholdProblem,
   validateRuleForm,
   type RuleFormValues,
 } from './alert-rules';
@@ -64,6 +65,16 @@ describe('validateRuleForm', () => {
     });
   });
 
+  it('refuses a threshold that can never be passed or measured', () => {
+    expect(thresholdProblem('')).toBeNull();
+    expect(thresholdProblem('2.5', '%')).toBeNull();
+    expect(thresholdProblem('1000000000')).toBeNull();
+    expect(thresholdProblem('-1')).toMatch(/Enter a number/);
+    expect(thresholdProblem('1e3')).toMatch(/Enter a number/);
+    expect(thresholdProblem('100', '%')).toBe('Enter a percent below 100.');
+    expect(thresholdProblem('1000000001')).toMatch(/too large/);
+  });
+
   it('needs a threshold on a threshold rule, but not on a report', () => {
     const v = filled();
     v.parameters.error_rate = { included: false, threshold: '', limit: '', stored: false };
@@ -77,7 +88,7 @@ describe('validateRuleForm', () => {
     v.parameters.error_rate.threshold = 'five';
     v.parameters.top_hosts = { included: true, threshold: '', limit: '51', stored: false };
     expect(validateRuleForm(v)).toMatchObject({
-      [paramKey('error_rate', 'threshold')]: 'Enter a number.',
+      [paramKey('error_rate', 'threshold')]: 'Enter a number, such as 5 or 2.5.',
       [paramKey('top_hosts', 'limit')]: 'Use a whole number from 1 to 50.',
       windowMinutes: 'Use a whole number of minutes from 1 to 1,440.',
       scheduleTimeUtc: 'Use HH:mm in UTC, such as 09:00.',

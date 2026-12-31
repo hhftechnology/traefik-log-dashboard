@@ -826,10 +826,10 @@
       "item": "select",
       "upstream": "src/components/Select/Select.tsx",
       "path": "src/yads/components/Select/Select.tsx",
-      "sha256": "d60a4856dfc34860177d790f66c7ba05fd4f37195ecd13f20a3641a5947cac97",
+      "sha256": "ae29c5ab048ba755b23ecfd3607d0dcbc7548c01e0a723afb6556af5fdbb45f1",
       "patched": true,
       "upstreamSha256": "10a7ccf8ff53f669e1cda7f3a5682f253601f75c847bd7afe05b51b347d5b7ad",
-      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs)"
+      "reason": "reworded references to the upstream contributor notes file (scripts/yads-vendor.mjs); opens below its trigger, because over it a list near the top of the window started with its first rows under the scroll arrow"
     },
     {
       "item": "select",

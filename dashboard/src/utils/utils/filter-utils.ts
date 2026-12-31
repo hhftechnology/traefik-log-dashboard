@@ -360,12 +360,26 @@ export function validateCondition(condition: FilterCondition): string | null {
       if (condition.operator !== 'greater_than' && condition.operator !== 'less_than') {
         return 'Response time works with "more than" or "less than".';
       }
-      return /^[0-9]+(\.[0-9]+)?$/.test(value) ? null : 'Enter a number of milliseconds.';
+      if (!/^[0-9]+(\.[0-9]+)?$/.test(value)) return 'Enter a number of milliseconds.';
+      if (Number(value) > 86_400_000) return 'Enter at most 86,400,000 milliseconds, which is one day.';
+      return condition.operator === 'less_than' && Number(value) === 0 ? 'No request takes less than 0 ms.' : null;
     case 'country':
       return /^[A-Za-z]{2}$/.test(value) ? null : 'Enter a two-letter country code such as DE.';
     default:
-      return null;
+      break;
   }
+  if (value.length > 500) return 'Use at most 500 characters.';
+  // A part of a name or a pattern can hold more than a whole one can.
+  if (condition.operator === 'regex') return null;
+  if (condition.type === 'path') {
+    if (/\s/.test(value)) return 'A path can’t contain spaces. Write a space as %20.';
+    const whole = condition.operator !== 'contains' && condition.operator !== 'ends_with';
+    return whole && !value.startsWith('/') ? 'A path starts with /, such as /health.' : null;
+  }
+  if ((condition.type === 'service' || condition.type === 'router') && /\s/.test(value)) {
+    return `A ${condition.type} name has no spaces, such as web@docker.`;
+  }
+  return null;
 }
 
 export const OPERATOR_TEXT: Record<FilterCondition['operator'], string> = {

@@ -1,8 +1,10 @@
 'use client';
 
-import { memo, useSyncExternalStore } from 'react';
+import { memo, useSyncExternalStore, type ReactNode } from 'react';
 import { Drawer } from '@/yads/components/Drawer';
 import { Badge } from '@/yads/components/Badge';
+import { CountryLabel } from '@/components/geo/CountryFlag';
+import { countryName } from '@/utils/geography';
 import { CopyButton } from '@/components/account/CopyButton';
 import { useTimeFormat } from '@/hooks/useTimeFormat';
 import { httpMethodHue, httpStatusHue } from '@/utils/status-badge';
@@ -26,12 +28,12 @@ function formatDuration(ns: number): string {
   return `${(ns / 1000000000).toFixed(2)}s`;
 }
 
-function Field({ label, value }: { label: string; value: string | number | undefined }) {
+function Field({ label, value }: { label: string; value: ReactNode }) {
   if (!value && value !== 0) return null;
   return (
     <div className="flex items-start justify-between gap-4 py-1.5">
       <span className="text-xs text-content-subtle shrink-0">{label}</span>
-      <span className="text-xs font-mono text-right break-all">{String(value)}</span>
+      <span className="text-xs font-mono text-right break-all">{value}</span>
     </div>
   );
 }
@@ -127,7 +129,7 @@ function LogDetailSheet({ log, open, onOpenChange }: LogDetailSheetProps) {
             <Field label="Host" value={log.ClientHost} />
             <Field label="Port" value={log.ClientPort} />
             <Field label="Username" value={log.ClientUsername} />
-            <Field label="Country" value={country} />
+            <Field label="Country" value={country && <CountryLabel code={country}>{countryName(country)}</CountryLabel>} />
             <Field label="City" value={city} />
           </Section>
 

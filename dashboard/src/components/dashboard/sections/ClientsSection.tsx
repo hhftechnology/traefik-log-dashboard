@@ -10,7 +10,7 @@
 // address list is counted from the live records in this browser and says
 // so. Each address is shown in full as the server reads it; an IPv6 address
 // is never cut at its last colon (issue 232).
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useSyncExternalStore } from 'react';
 import { Globe, MapPin, Monitor, Users } from 'lucide-react';
 import { Icon } from '@/yads/components/Icon';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
@@ -18,6 +18,7 @@ import { Table, type TableColumn } from '@/yads/components/Table';
 import { formatFullNumber } from '@/yads/components/Chart';
 import TimeRangeControl from '@/components/dashboard/TimeRangeControl';
 import SummaryStatus from '@/components/dashboard/SummaryStatus';
+import CountryFlag from '@/components/geo/CountryFlag';
 import ClientAddress from '@/components/dashboard/cards/ClientAddress';
 import { Ranking } from '@/components/dashboard/sections/TrafficSection';
 import type { ClientMetricsState } from '@/hooks/useClientMetrics';
@@ -27,7 +28,6 @@ import type { ExploreFilters } from '@/utils/explore';
 import type { TopList } from '@/utils/top-n';
 import type { TraefikLog } from '@/utils/types';
 import { selectionStore, useSelected } from '@/utils/stores/selection-store';
-import { useConfig } from '@/utils/contexts/ConfigContext';
 import { locationCache } from '@/utils/stores/location-cache';
 
 export interface ClientsSectionProps {
@@ -53,10 +53,11 @@ interface AddressRow {
 
 function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs']; limit: number }) {
   const live = useMemo(() => liveClientAddresses(logs), [logs]);
-  // With outlines on (T18.4), an address's country comes from the places the
-  // log table already looked up this session; this list asks for none.
-  const { countryOutlines } = useConfig().config;
-  const countryOf = (address: string) => (countryOutlines ? (locationCache.get(address)?.countryCode ?? null) : undefined);
+  // An address's country comes from the places the log table already looked
+  // up this session; this list asks for none, so with none there is no flag.
+  useSyncExternalStore(locationCache.subscribe, locationCache.getVersion, locationCache.getVersion);
+  const located = live.items.some((item) => locationCache.get(item.address));
+  const countryOf = (address: string) => (located ? (locationCache.get(address)?.countryCode ?? null) : undefined);
   const shown = live.items.slice(0, limit);
   const rest = live.items.slice(limit);
   const rows: AddressRow[] = shown.map((item) => ({ key: item.address, address: item.address, label: item.address, requests: item.requests }));
@@ -157,6 +158,7 @@ function ServerFigures({ data, hosts, topItemsLimit, onExplore }: ServerFiguresP
           limit={topItemsLimit}
           rangeTotal={total}
           selection={countryKey}
+          mark={(key) => <CountryFlag code={codeOf.get(key)} />}
           onSelect={(key) => selectionStore.select({ country: key === null ? null : codeOf.get(key) ?? null })}
         />
         {hosts && <Ranking title="Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={hosts} limit={topItemsLimit} rangeTotal={total} facet="host" onExplore={onExplore} />}

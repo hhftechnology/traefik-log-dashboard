@@ -7,9 +7,11 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '@/yads/components/Button';
 import { Field } from '@/yads/components/Field';
 import { Input } from '@/yads/components/Input';
-import { Select } from '@/yads/components/Select';
 import { Token } from '@/yads/components/Token';
+import { GROUP_ERROR, useFormCheck } from '@/hooks/useFormCheck';
+import { SelectField } from '@/components/alerts/SelectField';
 import type { FilterCondition } from '@/utils/types/filter';
+import { nameProblem } from '@/utils/validate';
 import {
   CONDITION_TYPE_TEXT,
   OPERATOR_TEXT,
@@ -67,7 +69,7 @@ export default function FilterBuilder({
   const [operator, setOperator] = useState<Operator>(editing?.operator ?? operatorsFor(editing?.type ?? 'status')[0]);
   const [value, setValue] = useState(editing?.value ?? '');
   const [name, setName] = useState(editing?.name ?? '');
-  const [error, setError] = useState<string | null>(null);
+  const [id] = useState(() => editing?.id ?? newId());
 
   // A kind this builder doesn't offer (an older custom condition) stays editable.
   const types = BUILDER_TYPES.some((b) => b.type === type)
@@ -78,40 +80,37 @@ export default function FilterBuilder({
   const needsValue = type !== 'missing-route';
   const suggestions = needsValue && facets ? facets(type).slice(0, 8) : [];
 
+  // A typed condition reads its own field; an older custom one keeps its field.
+  const field = editing && editing.type === type ? conditionField(editing) : conditionField({ type, field: '' });
+  const draft: FilterCondition = {
+    id,
+    name: '',
+    enabled: editing?.enabled ?? true,
+    type,
+    operator: needsValue ? operator : 'equals',
+    field,
+    value: needsValue ? value.trim() : '',
+    description: editing?.description,
+    mode,
+  };
+  const repeat = findDuplicateCondition(existing, draft, editing?.id);
+  const check = useFormCheck({
+    value: validateCondition(draft) ?? (repeat ? `This filter is already on: ${describeCondition(repeat)}.` : null),
+    name: name.trim() === '' ? null : nameProblem(name),
+  });
+
   const chooseType = (next: ConditionType) => {
     setType(next);
     if (!operatorsFor(next).includes(operator)) setOperator(operatorsFor(next)[0]);
-    setError(null);
+    check.reset();
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // A typed condition reads its own field; an older custom one keeps its field.
-    const field = editing && editing.type === type ? conditionField(editing) : conditionField({ type, field: '' });
-    const draft: FilterCondition = {
-      id: editing?.id ?? newId(),
-      name: '',
-      enabled: editing?.enabled ?? true,
-      type,
-      operator: needsValue ? operator : 'equals',
-      field,
-      value: needsValue ? value.trim() : '',
-      description: editing?.description,
-      mode,
-    };
-    const invalid = validateCondition(draft);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-    const repeat = findDuplicateCondition(existing, draft, editing?.id);
-    if (repeat) {
-      setError(`This filter is already on: ${describeCondition(repeat)}.`);
-      return;
-    }
-    setError(null);
-    onSubmit({ ...draft, name: name.trim() || describeCondition(draft) });
+    if (!check.passes(event.currentTarget)) return;
+    onSubmit({ ...draft, id: editing ? id : newId(), name: name.trim() || describeCondition(draft) });
     if (!editing) {
+      check.reset();
       setValue('');
       setName('');
     }
@@ -120,63 +119,35 @@ export default function FilterBuilder({
   return (
     <form
       onSubmit={submit}
+      noValidate
       aria-label={editing ? 'Edit filter' : 'Add a filter'}
       className="grid grid-cols-1 gap-3 md:grid-cols-4"
     >
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-semibold text-content-primary">Matching requests</span>
-        <Select
-          aria-label="Matching requests"
-          value={mode}
-          onValueChange={(v) => setMode(v === 'include' ? 'include' : 'exclude')}
-        >
-          <Select.Item value="exclude">Hide them</Select.Item>
-          <Select.Item value="include">Show only them</Select.Item>
-        </Select>
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-semibold text-content-primary">Filter by</span>
-        <Select
-          aria-label="Filter by"
-          value={type}
-          onValueChange={(v) => {
-            if (typeof v === 'string') chooseType(v as ConditionType);
-          }}
-        >
-          {types.map((b) => (
-            <Select.Item key={b.type} value={b.type}>
-              {CONDITION_TYPE_TEXT[b.type]}
-            </Select.Item>
-          ))}
-        </Select>
-      </div>
+      <SelectField
+        label="Matching requests"
+        value={mode}
+        options={[
+          { value: 'exclude', label: 'Hide them' },
+          { value: 'include', label: 'Show only them' },
+        ]}
+        onChange={(v) => setMode(v === 'include' ? 'include' : 'exclude')}
+      />
+      <SelectField
+        label="Filter by"
+        value={type}
+        options={types.map((b) => ({ value: b.type, label: CONDITION_TYPE_TEXT[b.type] }))}
+        onChange={(v) => chooseType(v as ConditionType)}
+      />
       {needsValue && (
         <>
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold text-content-primary">Comparison</span>
-            <Select
-              aria-label="Comparison"
-              value={operator}
-              onValueChange={(v) => {
-                if (typeof v === 'string') setOperator(v as Operator);
-              }}
-            >
-              {operators.map((o) => (
-                <Select.Item key={o} value={o}>
-                  {OPERATOR_TEXT[o]}
-                </Select.Item>
-              ))}
-            </Select>
-          </div>
-          <Field label="Value" error={error ?? undefined}>
-            <Input
-              value={value}
-              placeholder={placeholder}
-              onChange={(event: { target: { value: string } }) => {
-                setValue(event.target.value);
-                setError(null);
-              }}
-            />
+          <SelectField
+            label="Comparison"
+            value={operator}
+            options={operators.map((o) => ({ value: o, label: OPERATOR_TEXT[o] }))}
+            onChange={(v) => setOperator(v as Operator)}
+          />
+          <Field label="Value" error={check.error('value')}>
+            <Input placeholder={placeholder} {...check.field('value', value, setValue)} />
           </Field>
         </>
       )}
@@ -187,22 +158,19 @@ export default function FilterBuilder({
             <Token
               key={s.value}
               size="small"
-              onClick={() => {
-                setValue(s.value);
-                setError(null);
-              }}
+              onClick={() => setValue(s.value)}
             >
               {`${s.value} · ${formatNumber(s.count)} requests`}
             </Token>
           ))}
         </div>
       )}
-      <Field label="Name" description="Optional; the filter describes itself otherwise." className="md:col-span-2">
-        <Input value={name} onChange={(event: { target: { value: string } }) => setName(event.target.value)} />
+      <Field label="Name" description="Optional; the filter describes itself otherwise." className="md:col-span-2" error={check.error('name')}>
+        <Input maxLength={128} {...check.field('name', name, setName)} />
       </Field>
-      {!needsValue && error && (
-        <p role="alert" className="text-sm text-content-danger md:col-span-4">
-          {error}
+      {!needsValue && check.error('value') && (
+        <p {...GROUP_ERROR} className="text-sm text-content-danger italic outline-none md:col-span-4">
+          {check.error('value')}
         </p>
       )}
       <div className="flex items-end gap-2 md:col-span-2">

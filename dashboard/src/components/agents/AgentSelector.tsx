@@ -58,13 +58,19 @@ export function AgentPicker({ agents, selectedId, onSelect, checking = {}, class
       }}
       className={className ?? 'w-70'}
     >
-      <Select.Group label={`Available Agents (${agents.length})`}>
+      <Select.Group label={`Available agents (${agents.length})`}>
         {agents.map((agent) => (
           <Select.Item
             key={agent.id}
             value={agent.id}
             startIcon={agent.location === 'on-site' ? Server : MapPin}
-            description={describe(agent, Boolean(checking[agent.id]))}
+            description={
+              // A long description ends in dots; the settings page has all of it.
+              <span className="line-clamp-2 break-words" title={describe(agent, Boolean(checking[agent.id]))}>
+                {describe(agent, Boolean(checking[agent.id]))}
+              </span>
+            }
+            className="max-w-[min(28rem,calc(100vw-3rem))]"
           >
             {`Agent #${agent.number} · ${agent.name}`}
           </Select.Item>

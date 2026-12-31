@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/Se
 import { Badge } from '@/yads/components/Badge';
 import { httpMethodHue, httpStatusHue, variantHue } from '@/utils/status-badge';
 import { DataTable } from '@/components/dashboard/cards/DataTable';
+import { CountryLabel } from '@/components/geo/CountryFlag';
 import LogDetailSheet from '@/components/dashboard/cards/LogDetailSheet';
 import StreamStatusBar from '@/components/dashboard/cards/StreamStatusBar';
 import ArchiveSearch from '@/components/dashboard/cards/ArchiveSearch';
@@ -29,6 +30,16 @@ import { countryName } from '@/utils/geography';
 import { Button } from '@/yads/components/Button';
 import { cn } from '@/yads/lib/cn';
 import { focusRing } from '@/yads/lib/focus';
+
+/** A flag and the country's name; a dash when the country is not known. */
+function CountryCell({ code }: { code: string }) {
+  if (!code) return <span className="text-xs">-</span>;
+  return (
+    <CountryLabel code={code} className="text-xs">
+      {countryName(code)}
+    </CountryLabel>
+  );
+}
 
 interface LogsSectionProps {
   logs: TraefikLog[];
@@ -159,9 +170,11 @@ const columnsFor = (formatTime: TimeText, placesVersion: number): ColumnDef<Trae
     accessorFn: (row) => (placesVersion >= 0 ? placeOf(row)?.countryCode || row.geoCountry || '' : ''),
     id: 'geoCountry',
     header: 'Country',
-    size: 90,
+    size: 150,
     enableHiding: true,
-    cell: ({ getValue }) => <span className="text-xs">{(getValue() as string) || '-'}</span>,
+    // Sorted by the name that is shown, not by its code.
+    sortingFn: (a, b, id) => countryName(a.getValue<string>(id)).localeCompare(countryName(b.getValue<string>(id)), 'en'),
+    cell: ({ getValue }) => <CountryCell code={getValue<string>()} />,
   },
   {
     accessorFn: (row) => (placesVersion >= 0 ? placeOf(row)?.city || row.geoCity || '' : ''),

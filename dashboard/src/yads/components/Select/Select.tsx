@@ -641,14 +641,14 @@ export function Select({
         <SelectPrimitive.Portal>
           <SelectPrimitive.Positioner
             className={overlayLayer}
-            // The macOS behavior, and Base UI's default — see the header. It
-            // cannot mean anything with several values selected, so `multiple`
-            // falls back to a conventional dropdown 4px below the trigger,
-            // which is also what Base UI's own multi-select example does.
-            alignItemWithTrigger={!multiple}
+            // Patched for this dashboard (see YADS-MANIFEST.json): always a
+            // dropdown 4px below the trigger. Laid over the trigger, a list
+            // near the top of the window had no room above the chosen row, so
+            // its first rows started hidden under the scroll arrow.
+            alignItemWithTrigger={false}
             side="bottom"
             align="start"
-            sideOffset={multiple ? 4 : 0}
+            sideOffset={4}
           >
             <SelectPrimitive.Popup className={popup()}>
               <SelectPrimitive.ScrollUpArrow className={scrollArrow()}>

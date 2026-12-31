@@ -4,12 +4,15 @@
 // and the bytes sent in it (#19).
 import { useState } from 'react';
 import { SegmentedControl } from '@/yads/components/SegmentedControl';
+import { Field } from '@/yads/components/Field';
 import { Badge } from '@/yads/components/Badge';
 import { Button } from '@/yads/components/Button';
 import { Input } from '@/yads/components/Input';
 import type { Schemas } from '@/api/client';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { RANGE_PRESETS, rangeKey, type RangePreset, type SummaryRange } from '@/hooks/useSummaries';
 import { formatBytes } from '@/utils/utils';
+import { MAX_RANGE_DAYS, rangeProblems } from '@/utils/validate';
 
 type Interval = Schemas['Interval'];
 
@@ -25,9 +28,6 @@ const GRANULARITY_LABEL: Record<NonNullable<Interval['granularity']>, string> = 
   hour: 'hourly summaries',
   day: 'daily summaries',
 };
-
-/** The server's limit on one interval. */
-const MAX_RANGE_MS = 400 * 24 * 60 * 60_000;
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -59,14 +59,15 @@ export default function TimeRangeControl({ value, onChange, interval, sizeBytes,
   const [editing, setEditing] = useState(value.kind === 'custom');
   const [from, setFrom] = useState(() => toLocalInput(value.kind === 'custom' ? value.from : new Date(now().getTime() - 24 * 60 * 60_000).toISOString()));
   const [to, setTo] = useState(() => toLocalInput(value.kind === 'custom' ? value.to : now().toISOString()));
-  const [problem, setProblem] = useState<string | null>(null);
+  const problems = rangeProblems(from, to, { now: now().getTime(), required: true, maxDays: MAX_RANGE_DAYS });
+  const check = useFormCheck({ from: problems.from, to: problems.to });
 
   // The range also changes from outside (Back, a link): start over from it.
   const [shown, setShown] = useState(rangeKey(value));
   if (shown !== rangeKey(value)) {
     setShown(rangeKey(value));
     setEditing(value.kind === 'custom');
-    setProblem(null);
+    check.reset();
     if (value.kind === 'custom') {
       setFrom(toLocalInput(value.from));
       setTo(toLocalInput(value.to));
@@ -81,27 +82,12 @@ export default function TimeRangeControl({ value, onChange, interval, sizeBytes,
       return;
     }
     setEditing(false);
-    setProblem(null);
+    check.reset();
     onChange({ kind: 'preset', preset: next as RangePreset });
   }
 
   function apply() {
-    const start = new Date(from);
-    const end = new Date(to);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      setProblem('Enter both a start and an end.');
-      return;
-    }
-    if (start >= end) {
-      setProblem('The start must be before the end.');
-      return;
-    }
-    if (end.getTime() - start.getTime() > MAX_RANGE_MS) {
-      setProblem('A range can be at most 400 days.');
-      return;
-    }
-    setProblem(null);
-    onChange({ kind: 'custom', from: start.toISOString(), to: end.toISOString() });
+    onChange({ kind: 'custom', from: new Date(from).toISOString(), to: new Date(to).toISOString() });
   }
 
   return (
@@ -124,28 +110,23 @@ export default function TimeRangeControl({ value, onChange, interval, sizeBytes,
 
       {selected === 'custom' && (
         <form
-          className="flex flex-wrap items-end gap-2"
+          className="flex flex-wrap items-start gap-2"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            apply();
+            if (check.passes(event.currentTarget)) apply();
           }}
         >
-          <label className="flex flex-col gap-1 text-sm text-content-subtle">
-            From
-            <Input size="small" type="datetime-local" value={from} onChange={(event) => setFrom(event.currentTarget.value)} invalid={!!problem} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm text-content-subtle">
-            To
-            <Input size="small" type="datetime-local" value={to} onChange={(event) => setTo(event.currentTarget.value)} invalid={!!problem} />
-          </label>
-          <Button type="submit" size="small" appearance="secondary">
+          <Field label="From" className="w-full sm:w-52" error={check.error('from')}>
+            <Input size="small" type="datetime-local" {...check.field('from', from, setFrom)} />
+          </Field>
+          <Field label="To" className="w-full sm:w-52" error={check.error('to')}>
+            <Input size="small" type="datetime-local" {...check.field('to', to, setTo)} />
+          </Field>
+          {/* Level with the inputs, below their 24px labels and 8px gap. */}
+          <Button type="submit" size="small" appearance="secondary" className="sm:mt-8">
             Apply
           </Button>
-          {problem && (
-            <p role="alert" className="w-full text-sm text-content-danger">
-              {problem}
-            </p>
-          )}
         </form>
       )}
 

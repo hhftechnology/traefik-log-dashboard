@@ -5,7 +5,7 @@
 // "Other" row, so the rows always add up to every request in the range, not
 // only the ones listed (#188, #21). The number of rows comes from the
 // runtime config (trafficTopItemsLimit).
-import { memo, useState } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { Globe, Network, Route, Server } from 'lucide-react';
 import { Icon } from '@/yads/components/Icon';
 import type { LucideIcon } from 'lucide-react';
@@ -40,9 +40,11 @@ interface RankingProps {
   /** What the values filter requests by; without it the rows lead nowhere. */
   facet?: Facet;
   onExplore?: (filters: ExploreFilters) => void;
+  /** Drawn before a value, such as a country's flag. */
+  mark?: (key: string) => ReactNode;
 }
 
-export function Ranking({ title, noun, keyHeader, icon, list, limit, rangeTotal, mono = false, selection, onSelect, facet, onExplore }: RankingProps) {
+export function Ranking({ title, noun, keyHeader, icon, list, limit, rangeTotal, mono = false, selection, onSelect, facet, onExplore, mark }: RankingProps) {
   const [expanded, setExpanded] = useState(false);
   const { rows, other, total, distinct } = topN(list, expanded ? Infinity : limit);
   const listTotal = total ?? rangeTotal;
@@ -76,6 +78,7 @@ export function Ranking({ title, noun, keyHeader, icon, list, limit, rangeTotal,
             unit="requests"
             keyHeader={keyHeader}
             mono={mono}
+            mark={mark}
             selection={selection}
             onSelect={onSelect}
             testId="ranking"

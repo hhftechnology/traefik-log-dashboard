@@ -54,7 +54,8 @@ interface ConfigState {
   error: string | null;
 }
 
-const ConfigContext = createContext<ConfigState | null>(null);
+/** Exported for tests that need another configuration. */
+export const ConfigContext = createContext<ConfigState | null>(null);
 
 // One state object per runtime config object, so readers that compare the
 // config by identity see the same object on every render.

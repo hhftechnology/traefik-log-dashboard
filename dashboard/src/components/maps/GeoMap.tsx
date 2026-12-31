@@ -33,6 +33,10 @@ import { themeStore } from '@/utils/stores/theme-store';
 import { countryName } from '@/utils/geography';
 import type { CountryProperties, PlacedCountry } from '@/utils/geo-features';
 import { toFeatureCollection } from '@/utils/geo-features';
+import { cn } from '@/yads/lib/cn';
+import CountryFlag from '@/components/geo/CountryFlag';
+import { flagUrl } from '@/components/geo/flags';
+import { GLOBE_HEIGHT } from './globe-size';
 import { enableSwipe, prefersReducedMotion, startSpin, wholeGlobeZoom, type Spin } from './globe';
 import {
   APP_SOURCE,
@@ -82,6 +86,22 @@ const TOP_PLACES = 5;
 
 function busiest(placed: readonly PlacedCountry[]): PlacedCountry[] {
   return [...placed].sort((a, b) => b.requests - a.requests).slice(0, TOP_PLACES);
+}
+
+/** What the popup over a chosen country says, with its flag. */
+function popupContent(point: PlacedCountry): HTMLElement {
+  const line = document.createElement('span');
+  line.className = 'flex items-center gap-2';
+  const url = flagUrl(point.code);
+  if (url) {
+    const flag = document.createElement('img');
+    flag.src = url;
+    flag.alt = '';
+    flag.className = 'h-3.5 w-5 rounded-xs ring-1 ring-content-primary/20';
+    line.append(flag);
+  }
+  line.append(`${countryName(point.code)}: ${point.requests.toLocaleString('en')} requests`);
+  return line;
 }
 
 export default function GeoMap({ placed, provider, selected, onSelectCountry, onFailure, label }: GeoMapProps) {
@@ -366,7 +386,7 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
         spin.current?.stop();
         popup.current = new Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 20, locationOccludedOpacity: 0 })
           .setLngLat([point.lng, point.lat])
-          .setText(`${countryName(point.code)}: ${point.requests.toLocaleString('en')} requests`)
+          .setDOMContent(popupContent(point))
           .addTo(map);
         if (!pickedOnMap.current) {
           map.flyTo({
@@ -398,7 +418,7 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="globe-sky relative h-105 overflow-hidden rounded-lg border" data-testid="map-frame">
+      <div className={cn('globe-sky relative overflow-hidden rounded-lg border', GLOBE_HEIGHT)} data-testid="map-frame">
         <div ref={container} className="h-full w-full" role="region" aria-label={label} data-testid="geo-map" data-selected={selected ?? ''} />
         <div className="absolute right-2 top-2 flex flex-col gap-1">
           <Button appearance="secondary" startIcon={Plus} aria-label="Zoom in" onClick={() => zoomBy(1)} />
@@ -416,7 +436,10 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
             aria-pressed={place.code === selected}
             onClick={() => onSelectCountry(place.code === selected ? null : place.code)}
           >
-            {`${countryName(place.code)} · ${place.requests.toLocaleString('en')}`}
+            <span className="flex items-center gap-2">
+              <CountryFlag code={place.code} small />
+              {`${countryName(place.code)} · ${place.requests.toLocaleString('en')}`}
+            </span>
           </Button>
         ))}
       </div>

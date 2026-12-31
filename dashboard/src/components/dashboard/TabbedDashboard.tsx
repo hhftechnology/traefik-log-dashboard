@@ -1,6 +1,7 @@
 'use client';
 
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useMemo, useState } from 'react';
+import { lazyPart } from '@/utils/lazy-part';
 import { Tabs } from '@/yads/components/Tabs';
 import { SectionSkeleton } from './SectionSkeleton';
 import { TraefikLog } from '@/utils/types';
@@ -29,13 +30,13 @@ import {
 } from 'lucide-react';
 
 // Lazy load section components
-const OverviewSection = lazy(() => import('./sections/OverviewSection'));
-const TrafficSection = lazy(() => import('./sections/TrafficSection'));
-const ClientsSection = lazy(() => import('./sections/ClientsSection'));
-const GeographySection = lazy(() => import('./sections/GeographySection'));
-const SystemSection = lazy(() => import('./sections/SystemSection'));
-const LogsSection = lazy(() => import('./sections/LogsSection'));
-const ExplorePanel = lazy(() => import('./explore/ExplorePanel'));
+const OverviewSection = lazyPart(() => import('./sections/OverviewSection'));
+const TrafficSection = lazyPart(() => import('./sections/TrafficSection'));
+const ClientsSection = lazyPart(() => import('./sections/ClientsSection'));
+const GeographySection = lazyPart(() => import('./sections/GeographySection'));
+const SystemSection = lazyPart(() => import('./sections/SystemSection'));
+const LogsSection = lazyPart(() => import('./sections/LogsSection'));
+const ExplorePanel = lazyPart(() => import('./explore/ExplorePanel'));
 
 interface TabbedDashboardProps {
   logs: TraefikLog[];

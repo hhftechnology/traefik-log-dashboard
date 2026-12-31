@@ -1,12 +1,14 @@
 // The loaded requests, newest first. A row opens in place to show the whole
 // record, and each value there narrows the exploration to itself.
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Icon } from '@/yads/components/Icon';
 import { Badge } from '@/yads/components/Badge';
 import { Token } from '@/yads/components/Token';
 import { cn } from '@/yads/lib/cn';
 import { focusRing } from '@/yads/lib/focus';
+import { CountryLabel } from '@/components/geo/CountryFlag';
+import { countryName } from '@/utils/geography';
 import { useTimeFormat } from '@/hooks/useTimeFormat';
 import { httpMethodHue, httpStatusHue } from '@/utils/status-badge';
 import { FACETS, facetValue, isFilterable, type AccessLogRecord, type ExploreFilters, type Facet } from '@/utils/explore';
@@ -31,13 +33,13 @@ export function formatMs(value: number | null): string {
 
 function Fields({ record, filters, onNarrow }: { record: AccessLogRecord; filters: ExploreFilters; onNarrow: (facet: Facet, value: string) => void }) {
   const { formatDateTime } = useTimeFormat();
-  const plain: [string, string | null][] = [
+  const plain: [string, ReactNode][] = [
     ['Time', formatDateTime(record.time)],
     ['Client address', record.clientIp],
     ['Duration', record.durationMs === null ? null : formatMs(record.durationMs)],
     ['Response size', record.sizeBytes === null ? null : formatBytes(record.sizeBytes)],
     ['Entry point', record.entryPoint],
-    ['Country', record.countryCode],
+    ['Country', record.countryCode && <CountryLabel key="country" code={record.countryCode}>{countryName(record.countryCode)}</CountryLabel>],
   ];
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 pt-1 pb-4 pl-8 text-base">

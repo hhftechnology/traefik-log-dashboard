@@ -8,7 +8,7 @@ import { setTheme } from '@/test/theme';
 import { textContrast } from '@/test/contrast';
 import type { AgentFormValues } from '@/utils/stores/agent-store';
 import type { Agent } from '@/utils/types/agent';
-import AgentFormModal, { agentUrlError } from './AgentFormModal';
+import AgentFormModal from './AgentFormModal';
 
 const stored: Agent = {
   id: 'agent-001',
@@ -33,16 +33,6 @@ async function open(props: Partial<Props> = {}) {
   );
   return { screen, onSubmit, onOpenChange };
 }
-
-describe('agentUrlError', () => {
-  it('accepts http and https URLs with a host and refuses the rest', () => {
-    expect(agentUrlError('http://traefik-agent:5000')).toBeNull();
-    expect(agentUrlError('https://agent-01.example.test')).toBeNull();
-    expect(agentUrlError('')).toBe('Enter the agent URL.');
-    expect(agentUrlError('ftp://agent.example.test')).toBe('The URL must start with http:// or https://.');
-    expect(agentUrlError('http://user:secret@agent.example.test')).toBe('Put the token in the token field, not in the URL.');
-  });
-});
 
 describe('AgentFormModal', () => {
   it('adds an agent with its token, from the keyboard alone', async () => {
@@ -73,6 +63,38 @@ describe('AgentFormModal', () => {
     await userEvent.fill(screen.getByRole('textbox', { name: 'Agent URL' }), 'ftp://agent.example.test');
     await userEvent.click(screen.getByRole('button', { name: 'Add agent' }));
     await expect.element(screen.getByText('The URL must start with http:// or https://.')).toBeVisible();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('says what is wrong once a field is left, and follows the typing after that', async () => {
+    const { screen, onSubmit } = await open();
+    const url = screen.getByRole('textbox', { name: 'Agent URL' });
+    await userEvent.fill(url, 'traefik-agent');
+    await expect.element(screen.getByText(/Enter a full URL/)).not.toBeInTheDocument();
+    await userEvent.tab();
+    await expect.element(screen.getByText(/Enter a full URL/)).toBeVisible();
+    await expect.element(url).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.fill(url, 'http://traefik-agent:5000');
+    await expect.element(screen.getByText(/Enter a full URL/)).not.toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('takes the person to the first field that needs fixing', async () => {
+    const { screen, onSubmit } = await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Add agent' }));
+    await expect.element(screen.getByText('Enter a name.')).toBeVisible();
+    await expect.element(screen.getByText('Enter the agent URL.')).toBeVisible();
+    await expect.element(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('refuses a token with a space in it, and an empty replacement', async () => {
+    const { screen, onSubmit } = await open({ agent: stored });
+    await userEvent.click(screen.getByRole('button', { name: 'Replace token' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await expect.element(screen.getByText('Enter the new token.')).toBeVisible();
+    await userEvent.fill(screen.getByLabelText('New token'), 'synthetic token');
+    await expect.element(screen.getByText(/A token has no spaces/)).toBeVisible();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 

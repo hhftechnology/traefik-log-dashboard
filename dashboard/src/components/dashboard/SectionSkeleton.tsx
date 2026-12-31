@@ -3,6 +3,7 @@
 // the figures land. The skeletons say nothing to a screen reader; the region
 // around them is busy and says what is loading.
 import { Card, CardContent, CardHeader } from '@/components/layout/SectionCard';
+import { GLOBE_HEIGHT } from '@/components/maps/globe-size';
 import { Skeleton } from '@/yads/components/Skeleton';
 import type { DashboardTab } from '@/utils/explore';
 
@@ -88,7 +89,7 @@ function shape(tab: DashboardTab) {
       return (
         <>
           <Rows />
-          <Picture className="h-105" />
+          <Picture className={GLOBE_HEIGHT} />
         </>
       );
     case 'system':

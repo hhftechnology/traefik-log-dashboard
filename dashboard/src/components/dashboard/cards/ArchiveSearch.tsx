@@ -12,9 +12,11 @@ import { Input } from '@/yads/components/Input';
 import { Table } from '@/yads/components/Table';
 import { errorText } from '@/api/client';
 import { useArchiveSearch, type ArchiveFilters } from '@/hooks/useArchiveSearch';
+import { useFormCheck } from '@/hooks/useFormCheck';
 import { useMountEffect } from '@/hooks/useMountEffect';
 import { useTimeFormat } from '@/hooks/useTimeFormat';
 import { formatNumber } from '@/utils/utils';
+import { hostProblem, methodProblem, pathProblem, rangeProblems, singleAddressProblem, statusOrClassProblem, type Problem } from '@/utils/validate';
 
 const STATUS_TEXT: Record<string, string> = {
   recording: 'Recording',
@@ -30,33 +32,45 @@ function toTimestamp(local: string): string | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
+/** Every field is optional, so an empty one is never wrong. */
+const optional = (value: string, check: (value: string) => Problem): Problem => (value.trim() === '' ? null : check(value));
+
 export default function ArchiveSearch({ agentId }: { agentId: string }) {
   const archive = useArchiveSearch(agentId);
   const { formatTime, formatRange } = useTimeFormat();
   const [form, setForm] = useState({ from: '', to: '', status: '', method: '', host: '', pathPrefix: '', clientIp: '' });
+
+  const dates = rangeProblems(form.from, form.to, { now: Date.now() });
+  const check = useFormCheck({
+    from: dates.from,
+    to: dates.to,
+    status: optional(form.status, statusOrClassProblem),
+    method: optional(form.method, methodProblem),
+    host: optional(form.host, hostProblem),
+    pathPrefix: optional(form.pathPrefix, pathProblem),
+    clientIp: optional(form.clientIp, singleAddressProblem),
+  });
 
   // The first page with no filters also says whether the archive records and what it holds.
   useMountEffect(() => {
     void archive.search({});
   });
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!check.passes(event.currentTarget)) return;
     const filters: ArchiveFilters = {
       from: toTimestamp(form.from),
       to: toTimestamp(form.to),
-      status: form.status,
-      method: form.method.toUpperCase(),
-      host: form.host,
-      pathPrefix: form.pathPrefix,
-      clientIp: form.clientIp,
+      status: form.status.trim().toLowerCase(),
+      method: form.method.trim().toUpperCase(),
+      host: form.host.trim(),
+      pathPrefix: form.pathPrefix.trim(),
+      clientIp: form.clientIp.trim(),
     };
     void archive.search(filters);
   };
-  const field = (key: keyof typeof form) => ({
-    value: form[key],
-    onChange: (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value }),
-  });
+  const field = (key: keyof typeof form) => check.field(key, form[key], (value) => setForm((now) => ({ ...now, [key]: value })));
 
   const off = archive.status === 'off';
   const range = archive.range?.oldest && archive.range.newest ? formatRange(archive.range.oldest, archive.range.newest) : null;
@@ -77,27 +91,27 @@ export default function ArchiveSearch({ agentId }: { agentId: string }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {!off && (
-          <form onSubmit={submit} className="grid grid-cols-1 gap-3 md:grid-cols-4" aria-label="Archive filters">
-            <Field label="From">
+          <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-3 md:grid-cols-4" aria-label="Archive filters">
+            <Field label="From" error={check.error('from')}>
               <Input type="datetime-local" {...field('from')} />
             </Field>
-            <Field label="To">
+            <Field label="To" error={check.error('to')}>
               <Input type="datetime-local" {...field('to')} />
             </Field>
-            <Field label="Status" description="A code such as 404 or a class such as 5xx.">
-              <Input pattern="[1-5]([0-9]{2}|xx)" {...field('status')} />
+            <Field label="Status" description="A code such as 404 or a class such as 5xx." error={check.error('status')}>
+              <Input {...field('status')} />
             </Field>
-            <Field label="Method">
-              <Input {...field('method')} />
+            <Field label="Method" error={check.error('method')}>
+              <Input placeholder="GET" {...field('method')} />
             </Field>
-            <Field label="Host">
-              <Input {...field('host')} />
+            <Field label="Host" error={check.error('host')}>
+              <Input placeholder="app.example.com" {...field('host')} />
             </Field>
-            <Field label="Path starts with">
+            <Field label="Path starts with" error={check.error('pathPrefix')}>
               <Input placeholder="/" {...field('pathPrefix')} />
             </Field>
-            <Field label="Client address">
-              <Input {...field('clientIp')} />
+            <Field label="Client address" error={check.error('clientIp')}>
+              <Input placeholder="203.0.113.7" {...field('clientIp')} />
             </Field>
             <div className="flex items-end">
               <Button type="submit" startIcon={Search} disabled={archive.phase === 'loading'}>

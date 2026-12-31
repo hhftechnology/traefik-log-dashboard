@@ -9,7 +9,7 @@
 // the style or tiles fail, the card shows a static outline with the same
 // dots and a banner saying why; the table above always has the counts.
 // Private, unknown and "other" requests never get a place on the map.
-import { Suspense, lazy, memo, useMemo, useState } from 'react';
+import { Suspense, memo, useMemo, useState } from 'react';
 import { Globe } from 'lucide-react';
 import { Icon } from '@/yads/components/Icon';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
@@ -22,8 +22,9 @@ import type { GeoLocation } from '@/utils/types';
 import MapFallback, { type FallbackReason } from '@/components/maps/MapFallback';
 import type { MapFailure } from '@/components/maps/GeoMap';
 import { hasWebGL2 } from '@/components/maps/mapStyle';
+import { lazyPart } from '@/utils/lazy-part';
 
-const GeoMap = lazy(() => import('@/components/maps/GeoMap'));
+const GeoMap = lazyPart(() => import('@/components/maps/GeoMap'));
 
 interface Props {
   /** The listed countries: country is the ISO code, count the requests. */

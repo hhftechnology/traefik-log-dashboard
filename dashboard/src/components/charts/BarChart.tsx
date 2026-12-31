@@ -8,7 +8,7 @@
 // and onSelect hears it. A Chart | Table switch shows the same rows with
 // their shares and the total, and a text summary is linked to the chart.
 // Nothing animates.
-import { memo, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Icon } from '@/yads/components/Icon';
 import { Table, type TableColumn } from '@/yads/components/Table';
@@ -56,6 +56,8 @@ export interface BarChartProps {
   onExplore?: (key: string) => void;
   /** Rows onExplore takes; every row when omitted. */
   canExplore?: (key: string) => boolean;
+  /** Drawn before a row's name, such as a country's flag; decoration only. */
+  mark?: (key: string) => ReactNode;
   /** Start on the table instead of the bars. */
   defaultView?: ChartView;
   /** Prefix for test ids: `<id>-other`, `<id>-chart-summary`, `<id>-table`. */
@@ -78,6 +80,7 @@ interface TableRow {
   label: string;
   value: number | null;
   kind: 'row' | 'other' | 'total';
+  mark?: ReactNode;
 }
 
 /** The chart's text summary: the largest value (or every class), Other and the whole. */
@@ -116,6 +119,7 @@ function BarChart({
   onSelect,
   onExplore,
   canExplore,
+  mark,
   defaultView = 'chart',
   testId = 'bar',
 }: BarChartProps) {
@@ -153,7 +157,7 @@ function BarChart({
   };
 
   const tableRows: TableRow[] = [
-    ...rows.map((r): TableRow => ({ key: `row:${r.key}`, label: (r.label ?? r.key) || '(none)', value: r.value, kind: 'row' })),
+    ...rows.map((r): TableRow => ({ key: `row:${r.key}`, label: (r.label ?? r.key) || '(none)', value: r.value, kind: 'row', mark: mark?.(r.key) })),
     ...(otherRow ? [{ key: 'other', label: otherRow.label, value: otherRow.value, kind: 'other' as const }] : []),
     { key: 'total', label: 'Total', value: total, kind: 'total' },
   ];
@@ -165,7 +169,10 @@ function BarChart({
       key: 'label',
       header: keyHeader,
       renderCell: (r) => (
-        <span className={r.kind === 'total' ? 'font-semibold' : mono && r.kind === 'row' ? 'font-mono text-xs' : undefined}>{r.label}</span>
+        <span className={cn(r.mark && 'inline-flex items-center gap-2', r.kind === 'total' && 'font-semibold', mono && r.kind === 'row' && 'font-mono text-xs')}>
+          {r.mark}
+          {r.label}
+        </span>
       ),
     },
     { key: 'value', header: `${unit[0].toUpperCase()}${unit.slice(1)}`, numeric: true, align: 'right', renderCell: (r) => count(r.value) },
@@ -202,6 +209,7 @@ function BarChart({
                 >
                   <span className="flex items-center gap-2">
                     {colored && <ChartSwatch color={fill} aria-hidden className="shrink-0" />}
+                    {mark?.(row.key)}
                     <span className={`flex-1 min-w-0 truncate ${mono ? 'font-mono text-sm' : 'text-sm font-semibold'}`}>{name}</span>
                     <span className="text-sm font-semibold tabular-nums shrink-0">{count(row.value)}</span>
                     {opens && <Icon icon={ChevronRight} className="text-content-subtle" />}
