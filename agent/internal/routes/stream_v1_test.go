@@ -896,7 +896,7 @@ func TestCursorRoundTripAndKey(t *testing.T) {
 	}
 	s := cursorSigner{agentID: "0123456789abcdef0123456789abcdef", key: key}
 	in := streamCursor{IssuedAt: time.Unix(1767323045, 0), Positions: []cursorPos{
-		{ID: sourceID("/var/log/b.log"), Source: logs.RecordSource{Device: 66306, Inode: 1 << 40, Generation: 3}, Offset: 1 << 33},
+		{ID: sourceID("/var/log/b.log"), Source: logs.RecordSource{Device: 66306, Inode: 1 << 40, Generation: 3}, Offset: 1 << 33, Mark: s.mark([]byte("line\n"))},
 		{ID: sourceID("/var/log/a.log"), Source: logs.RecordSource{Device: 1, Inode: 2, Generation: 1}, Offset: 0},
 	}}
 	text := s.encode(in)

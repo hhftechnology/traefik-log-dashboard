@@ -211,6 +211,7 @@ func (p *Pipeline) attempt(ctx context.Context, prog **progress) error {
 func (p *Pipeline) consume(ctx context.Context, feed Feed, prog *progress) error {
 	o := p.o
 	defer prog.reset()
+	prog.unordered = false // the feed says so first when it is
 	buf := make([]stream.Item, readItems)
 	timer := time.NewTimer(time.Hour)
 	timer.Stop()

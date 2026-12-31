@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
@@ -76,6 +77,14 @@ func (x ingest) Commit(ctx context.Context, b store.IngestBatch, apply func(cont
 			}
 		}
 		if b.Restart {
+			var stored string
+			err := tx.QueryRowContext(ctx, `SELECT cursor FROM ingest_cursors WHERE agent_id = ?`, b.AgentID).Scan(&stored)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			if stored != b.After {
+				return fmt.Errorf("%w: %s was read on by another writer", store.ErrConflict, b.AgentID)
+			}
 			if _, err := tx.ExecContext(ctx, `DELETE FROM ingest_progress WHERE agent_id = ?`, b.AgentID); err != nil {
 				return err
 			}

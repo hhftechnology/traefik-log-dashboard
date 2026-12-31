@@ -64,7 +64,10 @@ type FollowBatch struct {
 	Lines  []Line
 	// End is the offset after the last line or skipped line of the batch.
 	End int64
-	Gap *Gap
+	// Tail holds the bytes just before End, as many as the follower keeps;
+	// nil when they are not known.
+	Tail []byte
+	Gap  *Gap
 }
 
 // ResumePoint is a reader's committed progress on one source generation, as
@@ -72,6 +75,23 @@ type FollowBatch struct {
 type ResumePoint struct {
 	Source RecordSource
 	Offset int64
+	// Verify reports whether a file holds the bytes the reader last read,
+	// just before Offset. It tells a copy of the log from another file, and
+	// the file read from one refilled under the same inode. nil when the
+	// reader kept nothing to compare: the device and inode then decide.
+	Verify func(io.ReaderAt) bool
+}
+
+// heldBy reports whether f, described by fi, goes on from the resume point.
+func (rp ResumePoint) heldBy(f io.ReaderAt, fi os.FileInfo) bool {
+	if !fi.Mode().IsRegular() || fi.Size() < rp.Offset {
+		return false
+	}
+	if rp.Verify != nil {
+		return rp.Verify(f)
+	}
+	key := keyOf(fi)
+	return key != (fileKey{}) && sameKey(rp.Source, key)
 }
 
 // FollowOptions configures a Follower.
@@ -300,7 +320,13 @@ func (fl *Follower) newTracked(p string) *tracked {
 	tr := &tracked{path: p}
 	for i := range fl.o.Resume {
 		rp := fl.o.Resume[i]
-		if rp.Source.Path == p && (tr.resume == nil || rp.Source.Generation > tr.resume.Source.Generation) {
+		if rp.Source.Path != p {
+			continue
+		}
+		// A copy of the log goes on in the same generation under another
+		// inode, so the generation alone does not name the newest.
+		if best := tr.resume; best == nil || rp.Source.Generation > best.Source.Generation ||
+			rp.Source.Generation == best.Source.Generation && rp.Offset > best.Offset {
 			tr.resume = &rp
 		}
 	}
@@ -367,22 +393,21 @@ func (fl *Follower) openCurrent(tr *tracked, fi os.FileInfo, emit func(FollowBat
 	}
 	key := keyOf(fi)
 	g := &generation{f: f, fi: fi, key: key}
+	if tr.old != nil {
+		if copying(f, fi.Size(), tr.old) {
+			_ = f.Close()
+			return nil // tried again next poll
+		}
+		g.off = copyStart(f, fi.Size(), tr.old)
+	}
 	rp := tr.resume
 	tr.resume = nil
-	var gerr error
-	switch {
-	case rp == nil:
-	case sameKey(rp.Source, key) && fi.Size() >= rp.Offset:
-		g.src, g.off = rp.Source, rp.Offset
-	case sameKey(rp.Source, key):
-		gerr = emitGap(emit, rp.Source, GapRotated, rp.Offset, -1)
-	default:
-		gerr = fl.drainMoved(tr, rp, emit)
-	}
-	if gerr != nil {
-		_ = f.Close()
-		tr.resume = rp
-		return gerr
+	if rp != nil {
+		if err := fl.resume(tr, rp, g, emit); err != nil {
+			_ = f.Close()
+			tr.resume = rp
+			return err
+		}
 	}
 	if g.src == (RecordSource{}) {
 		tr.gen++
@@ -394,6 +419,46 @@ func (fl *Follower) openCurrent(tr *tracked, fi os.FileInfo, emit func(FollowBat
 	g.tail = readTail(g.f, g.off)
 	tr.cur = g
 	return nil
+}
+
+// resume sets where g, the file now at tr.path, is read from after rp. The
+// file read before, or a copy of it, goes on in the same generation. For
+// any other file the rest of the old one is read first, or reported as a
+// gap, and g is left without a source: it starts a new generation.
+func (fl *Follower) resume(tr *tracked, rp *ResumePoint, g *generation, emit func(FollowBatch) error) error {
+	held := rp.heldBy(g.f, g.fi)
+	if held && sameKey(rp.Source, g.key) {
+		g.src, g.off = rp.Source, rp.Offset
+		return nil
+	}
+	old := fl.openMoved(tr.path, rp, held)
+	if old != nil {
+		defer func() { _ = old.f.Close() }()
+		old.tail = readTail(old.f, old.off)
+		held = held || holdsTail(g.f, g.fi.Size(), old)
+	}
+	if held {
+		end, whole := rp.Offset, true
+		if old != nil {
+			end, whole = sharedEnd(g.f, g.fi.Size(), old)
+		}
+		if whole {
+			g.src, g.off = rp.Source, rp.Offset
+			g.src.Device, g.src.Inode = g.key.dev, g.key.ino
+			return nil
+		}
+		// The old file went on after it was copied: its own lines are read
+		// from it, and the copy from where the two part.
+		g.off = end
+	}
+	if old != nil {
+		return fl.readToEnd(old, emit)
+	}
+	reason := GapRotatedWhileStopped
+	if sameKey(rp.Source, g.key) {
+		reason = GapRotated
+	}
+	return emitGap(emit, rp.Source, reason, rp.Offset, -1)
 }
 
 // takeOver moves a file that another path holds (renamed from one followed
@@ -416,27 +481,85 @@ func (fl *Follower) takeOver(tr *tracked, key fileKey) {
 	}
 }
 
-// drainMoved looks for the file a checkpoint names next to its path (for
-// example access.log.1 after a rename while no follower ran) and reads it
-// from the checkpoint. Without it, the rest of that file is a gap.
-func (fl *Follower) drainMoved(tr *tracked, rp *ResumePoint, emit func(FollowBatch) error) error {
-	want := fileKey{rp.Source.Device, rp.Source.Inode}
-	if want != (fileKey{}) {
-		for _, p := range siblings(tr.path) {
-			fi, err := os.Stat(p)
-			if err != nil || keyOf(fi) != want || fi.Size() < rp.Offset {
-				continue
-			}
-			f, err := fl.o.open(p)
-			if err != nil {
-				break
-			}
-			err = fl.readToEnd(&generation{f: f, fi: fi, key: want, src: rp.Source, off: rp.Offset}, emit)
-			_ = f.Close()
-			return err
+// openMoved opens the file a resume point names next to its path (for
+// example access.log.1 after a rename, or the copy made before a truncate,
+// while no follower ran), at the resume point. With sameFile only the file
+// itself counts, not a copy of it. nil when there is none.
+func (fl *Follower) openMoved(path string, rp *ResumePoint, sameFile bool) *generation {
+	for _, p := range siblings(path) {
+		fi, err := os.Stat(p)
+		if err != nil || fi.Size() < rp.Offset || sameFile && !sameKey(rp.Source, keyOf(fi)) {
+			continue
 		}
+		f, err := fl.o.open(p)
+		if err != nil {
+			continue
+		}
+		if rp.heldBy(f, fi) {
+			return &generation{f: f, fi: fi, key: keyOf(fi), src: rp.Source, off: rp.Offset}
+		}
+		_ = f.Close()
 	}
-	return emitGap(emit, rp.Source, GapRotatedWhileStopped, rp.Offset, -1)
+	return nil
+}
+
+// holdsTail reports whether f has the bytes g last read at the same place,
+// so f is a copy of g's file.
+func holdsTail(f io.ReaderAt, size int64, g *generation) bool {
+	return len(g.tail) > 0 && size >= g.off && bytes.Equal(readTail(f, g.off), g.tail)
+}
+
+// copyStart is where a file that took the place of old is read from: 0, or
+// for a copy of old's file the end of the lines both hold, which are read
+// from old.
+func copyStart(f io.ReaderAt, size int64, old *generation) int64 {
+	if !holdsTail(f, size, old) {
+		return 0
+	}
+	end, _ := sharedEnd(f, size, old)
+	return end
+}
+
+// copying reports whether f looks like a copy of old's file that is still
+// being written: shorter than what was read of old, and the same so far.
+func copying(f io.ReaderAt, size int64, old *generation) bool {
+	if size <= 0 || size >= old.off {
+		return false
+	}
+	tail := readTail(f, size)
+	return tail != nil && bytes.Equal(tail, readTail(old.f, size))
+}
+
+// sharedEnd compares f with old's file from old's offset on, where both are
+// the same so far. It returns the offset after the last line both hold, and
+// whether f holds all of old's file.
+func sharedEnd(f io.ReaderAt, size int64, old *generation) (end int64, whole bool) {
+	oldSize, err := fileSize(old.f)
+	if err != nil {
+		return old.off, false
+	}
+	a, b := make([]byte, historyChunkBytes), make([]byte, historyChunkBytes)
+	end = old.off
+	for pos := old.off; ; {
+		n := min(int64(len(a)), size-pos, oldSize-pos)
+		if n <= 0 {
+			return end, pos >= oldSize
+		}
+		if readFull(f, a[:n], pos) != nil || readFull(old.f, b[:n], pos) != nil {
+			return end, false
+		}
+		same := 0
+		for same < int(n) && a[same] == b[same] {
+			same++
+		}
+		if i := bytes.LastIndexByte(a[:same], '\n'); i >= 0 {
+			end = pos + int64(i) + 1
+		}
+		if same < int(n) {
+			return end, false
+		}
+		pos += n
+	}
 }
 
 func (fl *Follower) startDrain(tr *tracked, emit func(FollowBatch) error) error {
@@ -549,13 +672,14 @@ func (fl *Follower) emitLines(lr *LineReader, g *generation, emit func(FollowBat
 			lines = append(lines, line)
 		}
 		if end := lr.Committed(); end > g.off {
-			if err := emit(FollowBatch{Source: g.src, Lines: lines, End: end}); err != nil {
+			var tail []byte
+			if g.fi != nil {
+				tail = nextTail(g, lines, end)
+			}
+			if err := emit(FollowBatch{Source: g.src, Lines: lines, End: end, Tail: tail}); err != nil {
 				return err
 			}
-			if g.fi != nil {
-				g.tail = nextTail(g, lines, end)
-			}
-			g.off = end
+			g.off, g.tail = end, tail
 		}
 		if rerr != nil {
 			return nil // io.EOF, or a read error tried again on the next poll

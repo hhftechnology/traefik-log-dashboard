@@ -83,9 +83,14 @@ func testIngestProgress(t *testing.T, s store.Store) {
 	}
 
 	// A restarted agent's sources are stored anew, even at lower offsets,
-	// and the others are forgotten; other agents are not touched.
-	ok(t, in.Commit(ctx, store.IngestBatch{AgentID: "agent-001", Cursor: "n1", Restart: true,
-		Progress: []store.IngestProgress{progressRow("src-b", 1, 10, 1)}}, nil))
+	// and the others are forgotten; other agents are not touched. A second
+	// writer that restarted from the same cursor is refused.
+	restart := store.IngestBatch{AgentID: "agent-001", Cursor: "n1", Restart: true, After: "c1",
+		Progress: []store.IngestProgress{progressRow("src-b", 1, 10, 1)}}
+	ok(t, in.Commit(ctx, restart, nil))
+	if err := in.Commit(ctx, restart, nil); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("second restart from one cursor = %v, want conflict", err)
+	}
 	st = must(in.State(ctx, "agent-001"))(t)
 	if st.Cursor != "n1" || len(st.Progress) != 1 || st.Progress[0].Source != "src-b" || st.Progress[0].Offset != 10 {
 		t.Fatalf("restarted state = %+v", st)
