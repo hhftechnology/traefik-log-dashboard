@@ -10,7 +10,9 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 
@@ -261,7 +263,7 @@ func newWeb(cfg config.Config) (*web.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	o := web.Options{BasePath: cfg.UI().BasePath, RuntimeConfig: script}
+	o := web.Options{BasePath: cfg.UI().BasePath, RuntimeConfig: script, MapSources: mapSources(cfg.UI().Map)}
 	if dir := cfg.WebDir(); dir != "" {
 		o.Files = os.DirFS(dir)
 	}
@@ -270,6 +272,31 @@ func newWeb(cfg config.Config) (*web.Handler, error) {
 		return nil, fmt.Errorf("web app in %s: %w", cfg.WebDir(), err)
 	}
 	return h, nil
+}
+
+// mapSources lists the outside hosts the geography map may load from, as
+// Content-Security-Policy sources. The default styles keep everything on
+// their own host. A style of the operator's own may name tiles, fonts and
+// sprites on any host, so it allows its whole scheme.
+func mapSources(m config.MapSettings) []string {
+	if !m.Enabled {
+		return nil
+	}
+	var out []string
+	for _, style := range []string{m.LightStyleURL, m.DarkStyleURL} {
+		u, err := url.Parse(style)
+		if err != nil {
+			continue // config checked it at start
+		}
+		source := u.Scheme + ":"
+		if style == config.DefaultMapStyleLight || style == config.DefaultMapStyleDark {
+			source += "//" + u.Host
+		}
+		if !slices.Contains(out, source) {
+			out = append(out, source)
+		}
+	}
+	return out
 }
 
 // StartIngest starts one ingest pipeline per registered agent, writing
