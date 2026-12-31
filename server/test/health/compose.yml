@@ -1,0 +1,61 @@
+# Rehearsal for T11.3 (label tld-v4-test): renamed services and container
+# names, one environment file for both services, distinct ports, and one
+# agent at a host that does not resolve.
+#   docker compose -f server/test/health/compose.yml up -d --build --wait
+#   curl -s http://127.0.0.1:13000/api/v1/health/ready   # 200, agents: 2 configured, 1 unreachable
+#   curl -s http://127.0.0.1:15000/api/v1/health/live    # 200 {"status":"ok"}
+#   docker compose -f server/test/health/compose.yml down -v
+# The unresolvable agent's message is read with an administrator session
+# from GET /api/v1/agents/agent-env-2/health (see the kit evidence for T11.3).
+# Test only, never shipped: built from this checkout, synthetic tokens.
+name: tld-v4-health-test
+services:
+  logs-agent:
+    build:
+      context: ../../../agent
+    container_name: tld-test-logs-agent
+    labels:
+      tld-v4-test: "true"
+    env_file: health.env
+    environment:
+      TRAEFIK_LOG_DASHBOARD_ACCESS_PATH: /logs/access.log
+      TRAEFIK_LOG_DASHBOARD_ERROR_PATH: /logs/traefik.log
+      TRAEFIK_LOG_DASHBOARD_STATE_DIR: /data/v4/agent
+    tmpfs:
+      - /logs:mode=1777
+    ports:
+      - "127.0.0.1:15000:5000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - agent-state:/data/v4/agent
+
+  web-dashboard:
+    build:
+      context: ../../../dashboard
+      target: v4
+      additional_contexts:
+        server: ../..
+    container_name: tld-test-web-dashboard
+    labels:
+      tld-v4-test: "true"
+    env_file: health.env
+    environment:
+      DASHBOARD_STATE_DIR: /data/v4/dashboard
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    ports:
+      - "127.0.0.1:13000:3000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - dashboard-state:/data/v4/dashboard
+    depends_on:
+      logs-agent:
+        condition: service_healthy
+
+volumes:
+  agent-state:
+  dashboard-state:

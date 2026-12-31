@@ -1,0 +1,24 @@
+{
+  "description": "List roles: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/roles",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "name": "operator",
+          "description": "Synthetic description.",
+          "permissions": [
+            "logs:read"
+          ]
+        }
+      ]
+    }
+  }
+}

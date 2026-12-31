@@ -1,0 +1,53 @@
+{
+  "description": "List audit events: a page with a role change and a refused sign-in.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/audit-events",
+    "query": {
+      "limit": 50
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "aud_0123456789abcdef",
+          "at": "2026-01-02T03:04:05.678Z",
+          "actorKind": "user",
+          "actorId": "res_01",
+          "action": "user.role_changed",
+          "targetKind": "user",
+          "targetId": "res_02",
+          "outcome": "success",
+          "requestId": "01JF8ZQ3V6Y2N9C4K7M5T1R0XB",
+          "ipPrefix": "192.0.2.0/24",
+          "details": {
+            "role": "operator",
+            "oldRole": "viewer"
+          }
+        },
+        {
+          "id": "aud_1123456789abcdef",
+          "at": "2026-01-02T03:04:04.678Z",
+          "actorKind": "anonymous",
+          "actorId": null,
+          "action": "auth.login.failed",
+          "targetKind": "user",
+          "targetId": null,
+          "outcome": "failure",
+          "requestId": null,
+          "ipPrefix": "198.51.100.0/24",
+          "details": {
+            "reason": "credentials",
+            "suppressed": 3
+          }
+        }
+      ],
+      "nextCursor": "YTEuc3ludGhldGlj"
+    }
+  }
+}

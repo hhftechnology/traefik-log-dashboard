@@ -1,0 +1,5 @@
+HTTP/1.1 502 Bad Gateway
+Content-Type: application/json
+X-Request-Id: fixture-error-incompatible-peer
+
+{"error":"agent_incompatible","message":"The agent does not speak a supported API version.","requestId":"fixture-error-incompatible-peer","details":{"agentId":"agt-fixture-1","agentVersion":"3.2.0"}}

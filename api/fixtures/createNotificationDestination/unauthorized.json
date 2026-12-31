@@ -1,0 +1,23 @@
+{
+  "description": "Create a destination: no session or API token.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/notifications/destinations",
+    "body": {
+      "name": "edge-01",
+      "type": "webhook",
+      "enabled": true,
+      "webhookUrl": "https://hooks.example.test/notify/synthetic",
+      "botToken": "000000:synthetic-bot-token",
+      "chatId": "-1000000000001"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

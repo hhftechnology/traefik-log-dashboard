@@ -1,0 +1,18 @@
+# Allowlist: the build context holds only what the agent image build reads.
+# Everything else, including data/, stays out.
+*
+!cmd
+!internal
+!pkg
+!go.mod
+!go.sum
+
+# Never inside the allowed folders: hidden files and folders, Markdown notes,
+# skill folders and runtime databases.
+**/.*
+**/*.md
+**/skills
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite*

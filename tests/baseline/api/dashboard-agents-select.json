@@ -1,0 +1,10 @@
+{
+  "body": {
+    "success": true
+  },
+  "capture": "dashboard-agents-select",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

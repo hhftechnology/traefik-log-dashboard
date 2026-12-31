@@ -1,0 +1,15 @@
+{
+  "description": "List the caller's API tokens: no session or API token.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/tokens"
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

@@ -1,468 +1,546 @@
-import { useState, useEffect, useCallback } from 'react'; // eslint-disable-line no-restricted-syntax
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import {
-  Plus,
-  Trash2,
-  Edit,
-  Bell,
-  Webhook as WebhookIcon,
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  TestTube,
-  ChevronLeft,
-} from 'lucide-react';
-import { toast } from 'sonner';
-import { Link } from '@tanstack/react-router';
-import { Webhook, AlertRule } from '@/utils/types/alerting';
-import WebhookFormModal from '@/components/WebhookFormModal';
+// Alert settings on the v1 API: rules, notification destinations and the
+// history of what was sent. The server evaluates rules and delivers every
+// notification whether or not this page is open; the page only reads and
+// changes settings, asks for a test, and shows the outcome.
+//
+// What each role sees (permissions from the contract, enforced by the server):
+//   viewer    alerts:read             rules and history, read-only
+//   operator  + alerts:write          adds and changes rules on the agents it
+//             + notifications:read    can see (a rule over every agent needs
+//                                     access to every agent); sees destinations
+//   admin     + notifications:write   also manages destinations
+// Controls the user lacks are hidden or disabled with the reason; a 403 from
+// the server is still shown, and an optimistic change is put back.
+import { useState, useSyncExternalStore } from 'react';
+import { Bell, Lock, Pencil, Play, Plus, Send, TestTube, Trash2 } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
+import { Badge } from '@/yads/components/Badge';
+import { Banner } from '@/yads/components/Banner';
+import { Button } from '@/yads/components/Button';
+import { Card } from '@/yads/components/Card';
+import { Table, type TableColumn } from '@/yads/components/Table';
+import { Tabs } from '@/yads/components/Tabs';
+import { ApiError, errorText } from '@/api/client';
 import AlertRuleFormModal from '@/components/AlertRuleFormModal';
-import { alertApiClient } from '@/utils/alert-api-client';
+import WebhookFormModal from '@/components/WebhookFormModal';
+import { ConfirmDialog } from '@/components/account/ConfirmDialog';
+import DeliveryHistory from '@/components/alerts/DeliveryHistory';
+import RuleTestDialog from '@/components/alerts/RuleTestDialog';
+import { DashboardShell } from '@/components/layout/DashboardShell';
+import { useMountEffect } from '@/hooks/useMountEffect';
+import { useSession } from '@/hooks/useSession';
+import { useTimeFormat } from '@/hooks/useTimeFormat';
+import { DESTINATION_TYPE_LABELS, INTERVALS, STATE_LABELS, TRIGGER_LABELS, summarizeState } from '@/utils/alert-rules';
 import { useAgents } from '@/utils/contexts/AgentContext';
+import { createAlertStore } from '@/utils/stores/alert-store';
+import { createNotificationStore } from '@/utils/stores/notification-store';
+import { createWebhookStore } from '@/utils/stores/webhook-store';
+import { toast } from '@/utils/toast';
+import type { AlertRule, AlertRuleTestResult, Destination, DestinationCreate, DestinationUpdate } from '@/utils/types/alerting';
 
-type TabType = 'webhooks' | 'alerts';
+type Tab = 'rules' | 'destinations' | 'history';
 
-export default function AlertsSettingsPage() {
+const NO_PERMISSION = 'You don’t have permission for this.';
+
+function refusal(error: unknown, denied: string): string {
+  if (error instanceof ApiError && error.status === 403) return denied;
+  return errorText(error);
+}
+
+function useStore<S>(store: { subscribe: (l: () => void) => () => void; getSnapshot: () => S }): S {
+  return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+}
+
+function triggerDetail(rule: AlertRule): string {
+  if (rule.triggerType === 'interval') return `every ${INTERVALS.find((i) => i.value === rule.interval)?.label ?? rule.interval}`;
+  if (rule.triggerType === 'daily_summary') return `daily at ${rule.scheduleTimeUtc ?? '09:00'} UTC`;
+  return `${rule.windowMinutes}-minute window`;
+}
+
+export default function SettingsAlertsPage() {
+  const { can, user } = useSession();
   const { agents } = useAgents();
-  const [activeTab, setActiveTab] = useState<TabType>('webhooks');
-  const [webhooks, setWebhooks] = useState<Webhook[]>([]);
-  const [alerts, setAlerts] = useState<AlertRule[]>([]);
-  const [testingWebhook, setTestingWebhook] = useState<string | null>(null);
-  const [testingAlert, setTestingAlert] = useState<string | null>(null);
+  const { formatDateTime } = useTimeFormat();
+  const [stores] = useState(() => ({
+    rules: createAlertStore(),
+    destinations: createWebhookStore(),
+    history: createNotificationStore(),
+  }));
+  const rules = useStore(stores.rules);
+  const destinations = useStore(stores.destinations);
 
-  // Modal states
-  const [showWebhookModal, setShowWebhookModal] = useState(false);
-  const [showAlertModal, setShowAlertModal] = useState(false);
-  const [editingWebhook, setEditingWebhook] = useState<Webhook | null>(null);
-  const [editingAlert, setEditingAlert] = useState<AlertRule | null>(null);
+  const canRead = can('alerts:read');
+  const canWriteRules = can('alerts:write');
+  const canReadDestinations = can('notifications:read');
+  const canWriteDestinations = can('notifications:write');
+  const seesEveryAgent = user !== null && (user.role === 'admin' || user.agentAccess.all);
 
-  const [stats, setStats] = useState({ total: 0, last24h: 0, success: 0, failed: 0 });
+  const [tab, setTab] = useState<Tab>('rules');
+  const [ruleForm, setRuleForm] = useState<{ open: boolean; rule: AlertRule | null }>({ open: false, rule: null });
+  const [destinationForm, setDestinationForm] = useState<{ open: boolean; destination: Destination | null }>({
+    open: false,
+    destination: null,
+  });
+  const [ruleTest, setRuleTest] = useState<{ open: boolean; name: string; result: AlertRuleTestResult | null; error: unknown }>({
+    open: false,
+    name: '',
+    result: null,
+    error: null,
+  });
+  const [running, setRunning] = useState(false);
+  const [testingDestination, setTestingDestination] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    const [webhooksResponse, rulesResponse, statsResponse] = await Promise.all([
-      alertApiClient.listWebhooks(),
-      alertApiClient.listAlertRules(),
-      alertApiClient.getStats(),
-    ]);
+  useMountEffect(() => {
+    if (!canRead) return;
+    void stores.rules.load();
+    if (canReadDestinations) void stores.destinations.load();
+  });
 
-    setWebhooks(webhooksResponse);
-    setAlerts(rulesResponse);
-    setStats(statsResponse);
-  }, []);
+  const agentOptions = agents.map((a) => ({ id: a.id, name: a.name }));
+  const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? id;
+  const destinationName = (id: string) => destinations.items.find((d) => d.id === id)?.name ?? null;
 
-  // eslint-disable-next-line no-restricted-syntax -- initial data load on mount
-  useEffect(() => {
-    loadData().catch((error) => {
-      toast.error(error instanceof Error ? error.message : 'Failed to load alerting settings');
-    });
-  }, [loadData]);
+  /** Whether the user may change this rule: its agent, or every agent for a rule over all. */
+  const canEditRule = (rule: AlertRule) => canWriteRules && (rule.agentId === null ? seesEveryAgent : true);
 
-  // Webhook handlers
-  const handleAddWebhook = () => {
-    setEditingWebhook(null);
-    setShowWebhookModal(true);
-  };
+  if (!canRead || rules.state === 'denied') {
+    return (
+      <DashboardShell title="Alert configuration">
+        <div className="mx-auto w-full max-w-6xl">
+          <Banner type="warning" title="You don’t have permission to see alerts.">
+            Ask an administrator for the alerts:read permission.
+          </Banner>
+        </div>
+      </DashboardShell>
+    );
+  }
 
-  const handleEditWebhook = (webhook: Webhook) => {
-    setEditingWebhook(webhook);
-    setShowWebhookModal(true);
-  };
-
-  const handleSaveWebhook = async (webhookData: Partial<Webhook>) => {
+  const toggleRule = async (rule: AlertRule) => {
     try {
-      if (editingWebhook) {
-        await alertApiClient.updateWebhook(editingWebhook.id, webhookData);
-        toast.success('Webhook updated');
-      } else {
-        await alertApiClient.createWebhook(webhookData);
-        toast.success('Webhook created');
-      }
-      await loadData();
+      await stores.rules.setEnabled(rule.id, !rule.enabled);
+      toast.success(rule.enabled ? `“${rule.name}” is off` : `“${rule.name}” is on`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to save webhook');
+      toast.error(`Couldn’t change “${rule.name}”`, { description: refusal(error, NO_PERMISSION) });
     }
   };
 
-  const handleTestWebhook = async (webhookId: string) => {
-    setTestingWebhook(webhookId);
+  const removeRule = async (rule: AlertRule) => {
     try {
-      const result = await alertApiClient.testWebhook(webhookId);
+      await stores.rules.remove(rule.id);
+      toast.success(`“${rule.name}” is deleted`);
+    } catch (error) {
+      toast.error(`Couldn’t delete “${rule.name}”`, { description: refusal(error, NO_PERMISSION) });
+    }
+  };
 
-      if (result.success) {
-        toast.success('Test notification sent successfully');
+  const testRule = async (rule: AlertRule) => {
+    setRuleTest({ open: true, name: rule.name, result: null, error: null });
+    try {
+      const result = await stores.rules.test(rule.id);
+      setRuleTest((t) => ({ ...t, result }));
+    } catch (error) {
+      setRuleTest((t) => ({ ...t, error }));
+    }
+  };
+
+  const runNow = async () => {
+    setRunning(true);
+    try {
+      await stores.rules.run();
+      toast.success('The server is evaluating the enabled rules now', {
+        description: 'Windows already evaluated are not evaluated again, so nothing is sent twice.',
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'alert_run_in_progress') {
+        toast.error('A run is already in progress', { description: 'Try again when it ends.' });
       } else {
-        toast.error('Test failed: ' + result.error);
+        toast.error('Couldn’t start a run', { description: refusal(error, NO_PERMISSION) });
       }
-    } catch {
-      toast.error('Failed to test webhook');
     } finally {
-      setTestingWebhook(null);
-      await loadData(); // refresh stats
+      setRunning(false);
     }
   };
 
-  const handleToggleWebhook = async (webhook: Webhook) => {
+  const toggleDestination = async (d: Destination) => {
     try {
-      await alertApiClient.updateWebhook(webhook.id, { enabled: !webhook.enabled });
-      toast.success(`Webhook ${!webhook.enabled ? 'enabled' : 'disabled'}`);
-      await loadData();
+      await stores.destinations.setEnabled(d.id, !d.enabled);
+      toast.success(d.enabled ? `“${d.name}” is off` : `“${d.name}” is on`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to update webhook');
+      toast.error(`Couldn’t change “${d.name}”`, { description: refusal(error, NO_PERMISSION) });
     }
   };
 
-  const handleDeleteWebhook = async (webhook: Webhook) => {
-    if (!confirm(`Delete webhook "${webhook.name}"?`)) return;
+  const removeDestination = async (d: Destination) => {
     try {
-      await alertApiClient.deleteWebhook(webhook.id);
-      toast.success('Webhook deleted');
-      await loadData();
+      await stores.destinations.remove(d.id);
+      toast.success(`“${d.name}” is deleted`);
+      // The server removed it from the rules that named it.
+      void stores.rules.load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to delete webhook');
+      toast.error(`Couldn’t delete “${d.name}”`, { description: refusal(error, NO_PERMISSION) });
     }
   };
 
-  // Alert handlers
-  const handleAddAlert = () => {
-    setEditingAlert(null);
-    setShowAlertModal(true);
-  };
-
-  const handleEditAlert = (alert: AlertRule) => {
-    setEditingAlert(alert);
-    setShowAlertModal(true);
-  };
-
-  const handleSaveAlert = async (alertData: Partial<AlertRule>) => {
+  const testDestination = async (d: Destination) => {
+    setTestingDestination(d.id);
     try {
-      if (editingAlert) {
-        await alertApiClient.updateAlertRule(editingAlert.id, alertData);
-        toast.success('Alert rule updated');
-      } else {
-        await alertApiClient.createAlertRule(alertData);
-        toast.success('Alert rule created');
-      }
-      await loadData();
+      const result = await stores.destinations.test(d.id);
+      if (result.ok) toast.success(`“${d.name}” accepted the test message`);
+      else toast.error(`The test message to “${d.name}” was not delivered`, { description: result.message ?? undefined });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to save alert rule');
-    }
-  };
-
-  const handleToggleAlert = async (alert: AlertRule) => {
-    try {
-      await alertApiClient.updateAlertRule(alert.id, { enabled: !alert.enabled });
-      toast.success(`Alert ${!alert.enabled ? 'enabled' : 'disabled'}`);
-      await loadData();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to update alert');
-    }
-  };
-
-  const handleTestAlert = async (alert: AlertRule) => {
-    setTestingAlert(alert.id);
-    try {
-      const result = await alertApiClient.testAlertRule(alert.id);
-      if (result.success) {
-        toast.success('Test alert triggered successfully');
-      } else {
-        toast.error(result.error || 'Some notifications failed');
-      }
-    } catch {
-      toast.error('Failed to test alert');
+      toast.error(`Couldn’t test “${d.name}”`, { description: refusal(error, NO_PERMISSION) });
     } finally {
-      setTestingAlert(null);
-      await loadData();
+      setTestingDestination(null);
     }
   };
 
-  const handleDeleteAlert = async (alert: AlertRule) => {
-    if (!confirm(`Delete alert rule "${alert.name}"?`)) return;
-    try {
-      await alertApiClient.deleteAlertRule(alert.id);
-      toast.success('Alert rule deleted');
-      await loadData();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to delete alert');
-    }
+  const saveDestination = async (body: DestinationCreate | DestinationUpdate) => {
+    const editing = destinationForm.destination;
+    if (editing) await stores.destinations.update(editing.id, body as DestinationUpdate);
+    else await stores.destinations.create(body as DestinationCreate);
   };
+
+  const ruleColumns: TableColumn<AlertRule>[] = [
+    {
+      key: 'name',
+      header: 'Rule',
+      renderCell: (r) => (
+        <span className="flex flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-content-emphasized">{r.name}</span>
+            <Badge color="blue">{TRIGGER_LABELS[r.triggerType]}</Badge>
+            {!r.enabled && <Badge color="neutral">Off</Badge>}
+          </span>
+          <span className="text-sm text-content-subtle">{triggerDetail(r)}</span>
+          {r.description && <span className="text-sm text-content-subtle">{r.description}</span>}
+        </span>
+      ),
+    },
+    { key: 'agent', header: 'Watches', renderCell: (r) => (r.agentId === null ? 'Every agent' : agentName(r.agentId)) },
+    {
+      key: 'destinations',
+      header: 'Sends to',
+      renderCell: (r) => {
+        const names = r.destinationIds.map(destinationName).filter((n): n is string => n !== null);
+        if (!canReadDestinations || names.length === 0) {
+          return r.destinationIds.length === 1 ? '1 destination' : `${r.destinationIds.length} destinations`;
+        }
+        const others = r.destinationIds.length - names.length;
+        return `${names.join(', ')}${others > 0 ? ` and ${others} more` : ''}`;
+      },
+    },
+    {
+      key: 'state',
+      header: 'State',
+      renderCell: (r) => {
+        const s = summarizeState(r.state);
+        return (
+          <span className="flex flex-col gap-1">
+            {s ? (
+              <span>
+                <Badge color={STATE_LABELS[s.status].tone}>
+                  {STATE_LABELS[s.status].label}
+                  {s.of > 1 ? ` on ${s.count} of ${s.of} agents` : ''}
+                </Badge>
+              </span>
+            ) : (
+              <span className="text-sm text-content-subtle">Not evaluated yet</span>
+            )}
+            <span className="text-sm text-content-subtle">
+              Last alert: {r.lastTriggeredAt ? formatDateTime(r.lastTriggeredAt, { noSeconds: true }) : 'never'}
+            </span>
+          </span>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      align: 'right',
+      renderCell: (r) => {
+        if (!canWriteRules) return null;
+        if (!canEditRule(r)) {
+          return (
+            <span className="flex items-center justify-end gap-1 text-sm text-content-subtle">
+              <Icon icon={Lock} size="small" /> Needs access to every agent
+            </span>
+          );
+        }
+        return (
+          <span className="flex flex-wrap items-center justify-end gap-2">
+            <Button appearance="ghost" size="small" startIcon={TestTube} aria-label={`Test ${r.name}`} onClick={() => void testRule(r)}>
+              Test
+            </Button>
+            <Button
+              appearance="ghost"
+              size="small"
+              aria-label={`${r.enabled ? 'Turn off' : 'Turn on'} ${r.name}`}
+              onClick={() => void toggleRule(r)}
+            >
+              {r.enabled ? 'Turn off' : 'Turn on'}
+            </Button>
+            <Button
+              appearance="ghost"
+              size="small"
+              startIcon={Pencil}
+              aria-label={`Edit ${r.name}`}
+              onClick={() => setRuleForm({ open: true, rule: r })}
+            >
+              Edit
+            </Button>
+            <ConfirmDialog
+              trigger={
+                <Button appearance="ghost" size="small" startIcon={Trash2} aria-label={`Delete ${r.name}`}>
+                  Delete
+                </Button>
+              }
+              title={`Delete “${r.name}”?`}
+              description="The server stops evaluating it. Its history stays until retention removes it. This can’t be undone."
+              confirmLabel="Delete rule"
+              onConfirm={() => removeRule(r)}
+            />
+          </span>
+        );
+      },
+    },
+  ];
+
+  const destinationColumns: TableColumn<Destination>[] = [
+    {
+      key: 'name',
+      header: 'Destination',
+      renderCell: (d) => (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-content-emphasized">{d.name}</span>
+          {!d.enabled && <Badge color="neutral">Off</Badge>}
+        </span>
+      ),
+    },
+    { key: 'type', header: 'Type', renderCell: (d) => DESTINATION_TYPE_LABELS[d.type] ?? d.type },
+    {
+      key: 'target',
+      header: 'Sends to',
+      renderCell: (d) =>
+        d.secretSet ? (
+          <span className="flex flex-col gap-0.5">
+            <code className="text-sm break-all">{d.target ?? 'Stored'}</code>
+            {d.chatId && <span className="text-sm text-content-subtle">Chat {d.chatId}</span>}
+          </span>
+        ) : (
+          <Badge color="amber">{d.type === 'telegram' ? 'No bot token stored' : 'No URL stored'}</Badge>
+        ),
+    },
+    {
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      align: 'right',
+      renderCell: (d) =>
+        canWriteDestinations ? (
+          <span className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              appearance="ghost"
+              size="small"
+              startIcon={Send}
+              aria-label={`Send a test to ${d.name}`}
+              disabled={testingDestination === d.id || !d.secretSet}
+              onClick={() => void testDestination(d)}
+            >
+              {testingDestination === d.id ? 'Sending…' : 'Test'}
+            </Button>
+            <Button
+              appearance="ghost"
+              size="small"
+              aria-label={`${d.enabled ? 'Turn off' : 'Turn on'} ${d.name}`}
+              onClick={() => void toggleDestination(d)}
+            >
+              {d.enabled ? 'Turn off' : 'Turn on'}
+            </Button>
+            <Button
+              appearance="ghost"
+              size="small"
+              startIcon={Pencil}
+              aria-label={`Edit ${d.name}`}
+              onClick={() => setDestinationForm({ open: true, destination: d })}
+            >
+              Edit
+            </Button>
+            <ConfirmDialog
+              trigger={
+                <Button appearance="ghost" size="small" startIcon={Trash2} aria-label={`Delete ${d.name}`}>
+                  Delete
+                </Button>
+              }
+              title={`Delete “${d.name}”?`}
+              description="It is removed from every rule that sends to it, and its waiting deliveries are cancelled. This can’t be undone."
+              confirmLabel="Delete destination"
+              onConfirm={() => removeDestination(d)}
+            />
+          </span>
+        ) : null,
+    },
+  ];
+
+  const rulesLoading = rules.state === 'idle' || rules.state === 'loading';
+  const destinationsLoading = destinations.state === 'idle' || destinations.state === 'loading';
 
   return (
-    <div className="min-h-screen bg-background p-6">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-8">
-          <Link
-            to="/settings"
-            className="p-2 hover:bg-accent rounded-lg transition-colors"
-          >
-            <ChevronLeft className="w-5 h-5 text-muted-foreground" />
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-              <Bell className="w-8 h-8 text-primary" />
-              Alert Configuration
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              Manage webhooks and alert rules for notifications
-            </p>
-          </div>
-        </div>
+    <DashboardShell title="Alert configuration">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+        <p className="text-content-subtle">The server checks these rules and sends the notifications, whether or not this page is open.</p>
+        {!canWriteRules && (
+          <Banner type="info" title="You can view alert rules.">
+            Adding or changing them needs the alerts:write permission.
+          </Banner>
+        )}
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-          <div className="bg-card p-4 rounded-lg border border-border shadow-sm">
-            <div className="text-sm text-muted-foreground mb-1">Total Alerts</div>
-            <div className="text-2xl font-bold text-foreground">{stats.total}</div>
-          </div>
-          <div className="bg-card p-4 rounded-lg border border-border shadow-sm">
-            <div className="text-sm text-muted-foreground mb-1">Last 24 Hours</div>
-            <div className="text-2xl font-bold text-foreground">{stats.last24h}</div>
-          </div>
-          <div className="bg-card p-4 rounded-lg border border-border shadow-sm">
-            <div className="text-sm text-muted-foreground mb-1">Successful</div>
-            <div className="text-2xl font-bold text-success">{stats.success}</div>
-          </div>
-          <div className="bg-card p-4 rounded-lg border border-border shadow-sm">
-            <div className="text-sm text-muted-foreground mb-1">Failed</div>
-            <div className="text-2xl font-bold text-destructive">{stats.failed}</div>
-          </div>
-        </div>
+        <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
+          <Tabs.List aria-label="Alert settings" className="overflow-x-auto">
+            <Tabs.Tab value="rules">Rules ({rules.items.length})</Tabs.Tab>
+            {canReadDestinations && <Tabs.Tab value="destinations">Destinations ({destinations.items.length})</Tabs.Tab>}
+            <Tabs.Tab value="history">History</Tabs.Tab>
+          </Tabs.List>
 
-        {/* Tabs */}
-        <div className="flex items-center gap-2 mb-6 border-b border-border">
-          <button
-            onClick={() => setActiveTab('webhooks')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'webhooks'
-                ? 'text-primary border-b-2 border-primary'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <WebhookIcon className="w-4 h-4" />
-              Webhooks ({webhooks.length})
-            </div>
-          </button>
-          <button
-            onClick={() => setActiveTab('alerts')}
-            className={`px-4 py-2 font-medium transition-colors ${
-              activeTab === 'alerts'
-                ? 'text-primary border-b-2 border-primary'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4" />
-              Alert Rules ({alerts.length})
-            </div>
-          </button>
-        </div>
-
-      {/* Webhooks Tab */}
-      {activeTab === 'webhooks' && (
-        <div>
-          <div className="flex justify-between items-center mb-4">
-            <p className="text-sm text-muted-foreground">
-              Configure Discord and generic webhooks for notifications
-            </p>
-            <Button onClick={handleAddWebhook}>
-              <Plus className="w-4 h-4 mr-2" />
-              Add Webhook
-            </Button>
-          </div>
-
-          {webhooks.length === 0 ? (
-            <div className="text-center py-12 border-2 border-dashed border-border rounded-lg bg-card">
-              <WebhookIcon className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-foreground mb-2">No webhooks configured</h3>
-              <p className="text-muted-foreground mb-4">Add a webhook to start receiving notifications</p>
-              <Button onClick={handleAddWebhook}>
-                <Plus className="w-4 h-4 mr-2" />
-                Add Your First Webhook
-              </Button>
-            </div>
-          ) : (
-            <div className="grid gap-4">
-              {webhooks.map((webhook) => (
-                <div
-                  key={webhook.id}
-                  className="border-2 border-border rounded-lg p-4 hover:border-primary transition-all bg-card hover:shadow-lg"
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <h3 className="font-semibold text-lg">{webhook.name}</h3>
-                        <Badge variant={webhook.type === 'discord' ? 'default' : 'secondary'}>
-                          {webhook.type}
-                        </Badge>
-                        {webhook.enabled ? (
-                          <CheckCircle2 className="w-4 h-4 text-success" />
-                        ) : (
-                          <XCircle className="w-4 h-4 text-muted-foreground" />
-                        )}
-                      </div>
-                      {webhook.description && (
-                        <p className="text-sm text-muted-foreground mb-2">{webhook.description}</p>
-                      )}
-                      <p className="text-xs text-muted-foreground font-mono truncate max-w-md">
-                        {webhook.url}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleTestWebhook(webhook.id)}
-                        disabled={testingWebhook === webhook.id}
-                        title="Test webhook"
-                      >
-                        <TestTube className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleToggleWebhook(webhook)}
-                      >
-                        {webhook.enabled ? 'Disable' : 'Enable'}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleEditWebhook(webhook)}
-                      >
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => handleDeleteWebhook(webhook)}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
+          <Tabs.Panel value="rules">
+            <div className="flex flex-col gap-4 pt-4">
+              {canWriteRules && (
+                <div className="flex flex-wrap gap-2">
+                  <Button appearance="primary" startIcon={Plus} onClick={() => setRuleForm({ open: true, rule: null })}>
+                    Add a rule
+                  </Button>
+                  <Button
+                    appearance="secondary"
+                    startIcon={Play}
+                    onClick={() => void runNow()}
+                    disabled={running || rules.items.length === 0}
+                  >
+                    {running ? 'Starting…' : 'Evaluate now'}
+                  </Button>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Alert Rules Tab */}
-      {activeTab === 'alerts' && (
-        <div>
-          <div className="flex justify-between items-center mb-4">
-            <p className="text-sm text-muted-foreground">
-              Configure alert rules to trigger notifications based on metrics
-            </p>
-            <Button onClick={handleAddAlert}>
-              <Plus className="w-4 h-4 mr-2" />
-              Add Alert Rule
-            </Button>
-          </div>
-
-          {alerts.length === 0 ? (
-            <div className="text-center py-12 border-2 border-dashed border-border rounded-lg bg-card">
-              <AlertTriangle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-foreground mb-2">No alert rules configured</h3>
-              <p className="text-muted-foreground mb-4">Create an alert rule to start monitoring your traffic</p>
-              <Button onClick={handleAddAlert}>
-                <Plus className="w-4 h-4 mr-2" />
-                Create Your First Alert Rule
-              </Button>
-            </div>
-          ) : (
-            <div className="grid gap-4">
-              {alerts.map((alert) => (
-                <div
-                  key={alert.id}
-                  className="border-2 border-border rounded-lg p-4 hover:border-primary transition-all bg-card hover:shadow-lg"
+              )}
+              {rules.state === 'ready' && rules.error !== null && (
+                <Banner type="warning" title="Couldn’t refresh the rules">
+                  {errorText(rules.error)}
+                </Banner>
+              )}
+              {rules.state === 'error' ? (
+                <Banner
+                  type="danger"
+                  title="Couldn’t load the alert rules"
+                  action={
+                    <Button size="small" onClick={() => void stores.rules.load()}>
+                      Try again
+                    </Button>
+                  }
                 >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <h3 className="font-semibold text-lg">{alert.name}</h3>
-                        <Badge>{alert.trigger_type}</Badge>
-                        {alert.interval && <Badge variant="outline">{alert.interval}</Badge>}
-                        {alert.enabled ? (
-                          <CheckCircle2 className="w-4 h-4 text-success" />
-                        ) : (
-                          <XCircle className="w-4 h-4 text-muted-foreground" />
-                        )}
-                      </div>
-                      {alert.description && (
-                        <p className="text-sm text-muted-foreground mb-2">{alert.description}</p>
-                      )}
-                      <div className="flex gap-2 text-xs text-muted-foreground">
-                        <span>{alert.webhook_ids.length} webhook(s)</span>
-                        <span>•</span>
-                        <span>{alert.parameters.filter(p => p.enabled).length} parameter(s)</span>
-                        {alert.agent_id && (
-                          <>
-                            <span>•</span>
-                            <span>Agent: {alert.agent_id}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleTestAlert(alert)}
-                        disabled={testingAlert === alert.id || !alert.enabled}
-                        title={!alert.enabled ? 'Enable alert to test' : 'Test alert'}
-                      >
-                        <TestTube className="w-4 h-4" />
+                  {errorText(rules.error)}
+                </Banner>
+              ) : rules.state === 'ready' && rules.items.length === 0 ? (
+                <Card padding={4}>
+                  <div className="flex flex-col items-center gap-3 text-center">
+                    <Icon icon={Bell} size="x-large" className="text-content-subtle" />
+                    <h2 className="text-lg font-semibold text-content-emphasized">No alert rules yet</h2>
+                    <p className="max-w-prose text-content-subtle">
+                      A rule watches an agent’s traffic and sends a notification when a threshold is crossed, or a report on a
+                      schedule.
+                    </p>
+                    {canWriteRules && (
+                      <Button appearance="primary" startIcon={Plus} onClick={() => setRuleForm({ open: true, rule: null })}>
+                        Add a rule
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleToggleAlert(alert)}
-                      >
-                        {alert.enabled ? 'Disable' : 'Enable'}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleEditAlert(alert)}
-                      >
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => handleDeleteAlert(alert)}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                </Card>
+              ) : (
+                <Table
+                  label="Alert rules"
+                  columns={ruleColumns}
+                  data={rules.items}
+                  idKey="id"
+                  verticalAlign="top"
+                  emptyState={rulesLoading ? 'Loading alert rules…' : 'No alert rules.'}
+                />
+              )}
             </div>
-          )}
-        </div>
-      )}
+          </Tabs.Panel>
 
-      {/* Modals */}
-      <WebhookFormModal
-        isOpen={showWebhookModal}
-        onClose={() => setShowWebhookModal(false)}
-        onSave={handleSaveWebhook}
-        webhook={editingWebhook}
-      />
+          {canReadDestinations && (
+            <Tabs.Panel value="destinations">
+              <div className="flex flex-col gap-4 pt-4">
+                {canWriteDestinations ? (
+                  <div>
+                    <Button appearance="primary" startIcon={Plus} onClick={() => setDestinationForm({ open: true, destination: null })}>
+                      Add a destination
+                    </Button>
+                  </div>
+                ) : (
+                  <Banner type="info" title="You can view destinations.">
+                    Adding, changing or testing them needs the notifications:write permission.
+                  </Banner>
+                )}
+                {destinations.state === 'denied' ? (
+                  <Banner type="warning" title="You don’t have permission to see destinations." />
+                ) : destinations.state === 'error' ? (
+                  <Banner
+                    type="danger"
+                    title="Couldn’t load the destinations"
+                    action={
+                      <Button size="small" onClick={() => void stores.destinations.load()}>
+                        Try again
+                      </Button>
+                    }
+                  >
+                    {errorText(destinations.error)}
+                  </Banner>
+                ) : (
+                  <Table
+                    label="Notification destinations"
+                    columns={destinationColumns}
+                    data={destinations.items}
+                    idKey="id"
+                    verticalAlign="top"
+                    emptyState={destinationsLoading ? 'Loading destinations…' : 'No destinations yet. Add one to start receiving alerts.'}
+                  />
+                )}
+              </div>
+            </Tabs.Panel>
+          )}
+
+          <Tabs.Panel value="history">
+            <div className="pt-4">
+              <DeliveryHistory store={stores.history} rules={rules.items} agents={agentOptions} />
+            </div>
+          </Tabs.Panel>
+        </Tabs>
+      </div>
 
       <AlertRuleFormModal
-        isOpen={showAlertModal}
-        onClose={() => setShowAlertModal(false)}
-        onSave={handleSaveAlert}
-        alert={editingAlert}
-        webhooks={webhooks}
-        agents={agents}
+        open={ruleForm.open}
+        onOpenChange={(open) => setRuleForm((f) => ({ open, rule: open ? f.rule : null }))}
+        rule={ruleForm.rule}
+        agents={agentOptions}
+        canWatchEveryAgent={seesEveryAgent}
+        destinations={canReadDestinations && destinations.state === 'ready' ? destinations.items : null}
+        onSubmit={async (body) => {
+          if (ruleForm.rule) await stores.rules.update(ruleForm.rule.id, body);
+          else await stores.rules.create(body);
+        }}
       />
-      </div>
-    </div>
+      <WebhookFormModal
+        open={destinationForm.open}
+        onOpenChange={(open) => setDestinationForm((f) => ({ open, destination: open ? f.destination : null }))}
+        destination={destinationForm.destination}
+        onSubmit={saveDestination}
+        onTest={(id) => stores.destinations.test(id)}
+        onTestDraft={(body) => stores.destinations.testDraft(body)}
+      />
+      <RuleTestDialog
+        open={ruleTest.open}
+        onOpenChange={(open) => setRuleTest((t) => ({ ...t, open }))}
+        ruleName={ruleTest.name}
+        result={ruleTest.result}
+        error={ruleTest.error}
+        agents={agentOptions}
+      />
+    </DashboardShell>
   );
 }

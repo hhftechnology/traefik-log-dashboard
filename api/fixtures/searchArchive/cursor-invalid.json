@@ -1,0 +1,22 @@
+{
+  "description": "A cursor issued for other filters or another agent.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/archive/records",
+    "query": {
+      "cursor": "YTEuYm9ndXM",
+      "status": "404"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "cursor_invalid",
+      "message": "The cursor is not one this search issued; start again without it.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

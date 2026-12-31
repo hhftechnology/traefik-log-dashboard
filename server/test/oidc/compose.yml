@@ -1,0 +1,20 @@
+# Disposable OpenID Connect provider for the integration test
+#   OIDC_TEST_ISSUER=http://127.0.0.1:5556/dex go test -race -count=1 \
+#     -tags integration -run TestOIDCRealRedirects ./internal/identity/
+# Test only, never shipped: synthetic users and client in dex.yaml.
+name: tld-v4-oidc-test
+services:
+  dex:
+    # Dex v2.41.1, distroless, pinned by digest (multi-arch index).
+    image: dexidp/dex:v2.41.1-distroless@sha256:662271362efd07bb1710acce4f8fa81b24b7cd80614706c0ea1ea835c874bc8d
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    labels:
+      tld-v4-test: "true"
+    ports:
+      - "127.0.0.1:5556:5556"
+    volumes:
+      - ./dex.yaml:/etc/dex/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/dex", "version"]
+      interval: 2s
+      retries: 15

@@ -1,0 +1,13 @@
+{
+  "description": "Start OpenID Connect sign-in: redirect to the provider.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/auth/oidc/start",
+    "query": {
+      "returnTo": "/"
+    }
+  },
+  "response": {
+    "status": 302
+  }
+}

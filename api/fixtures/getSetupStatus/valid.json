@@ -1,0 +1,13 @@
+{
+  "description": "A new installation: the first administrator does not exist yet.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/setup"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "required": true
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "description": "Wrong password or unknown user: the same 401 either way.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sessions",
+    "body": {
+      "username": "example-operator",
+      "password": "wrong-synthetic-password"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Wrong username or password.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

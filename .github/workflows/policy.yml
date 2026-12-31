@@ -1,0 +1,137 @@
+name: Policy
+
+# Checks who wrote each change and how it is named, on every pull request
+# into dev-dashboard or main and every push to them:
+#   pr-title          the pull request title follows the commit format
+#                     (scripts/commit-format.mjs)
+#   attribution       every new commit is by the project identity and credits
+#                     no generator; the title credits none either; the
+#                     description is checked and only warned about
+#                     (scripts/ci/attribution.sh)
+#   promotion-source  a pull request into main comes from dev-dashboard
+#                     (scripts/ci/promotion-source.sh)
+# Paths and commit subjects are checked by the guard job in checks.yml.
+#
+# This is its own workflow, not part of main.yml, so that editing a pull
+# request title reruns only these checks. Nothing here reads a secret, keeps
+# the checkout's token or asks for write access. The title and description
+# reach the scripts only through the environment.
+on:
+  pull_request:
+    branches: [dev-dashboard, main]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  push:
+    branches: [dev-dashboard, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: policy-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pr-title:
+    name: pr-title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/commit-format.mjs --check "$TITLE"
+
+  attribution:
+    name: attribution
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Only commits that are new: a pull request's own, or what a push
+      # added. Commits already on dev-dashboard are not checked again.
+      - name: Work out the commits to check
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          range=""
+          if [ "$EVENT" = pull_request ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
+              && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$AFTER"
+          else
+            echo "::notice::No earlier commit to compare with; the commit checks are skipped."
+          fi
+          echo "range=$range" >> "$GITHUB_OUTPUT"
+
+      - name: Check each commit's identity and message
+        if: steps.range.outputs.range != ''
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+          ATTRIBUTION_WORDS: ${{ vars.ATTRIBUTION_WORDS }}
+        run: scripts/ci/attribution.sh --range "$RANGE"
+
+      - name: Check the title
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          ATTRIBUTION_WORDS: ${{ vars.ATTRIBUTION_WORDS }}
+        run: printf '%s\n' "$TITLE" | scripts/ci/attribution.sh --text 'The pull request title'
+
+      # A warning, not a failure, until every pull request description can
+      # be written without a footer; the description does not reach the
+      # history, since pull requests merge with a merge commit.
+      - name: Check the description
+        if: github.event_name == 'pull_request'
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          ATTRIBUTION_WORDS: ${{ vars.ATTRIBUTION_WORDS }}
+        run: |
+          if ! printf '%s\n' "$BODY" | scripts/ci/attribution.sh --text 'The pull request description'; then
+            echo "::warning::The pull request description credits a generator; edit it before merging."
+          fi
+
+  promotion-source:
+    name: promotion-source
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the source branch
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: scripts/ci/promotion-source.sh

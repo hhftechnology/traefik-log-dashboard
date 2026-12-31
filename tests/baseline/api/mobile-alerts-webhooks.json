@@ -1,0 +1,9 @@
+{
+  "body": [],
+  "capture": "mobile-alerts-webhooks",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

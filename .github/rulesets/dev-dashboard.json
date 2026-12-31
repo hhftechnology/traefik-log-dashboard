@@ -1,0 +1,112 @@
+{
+  "name": "dev-dashboard protection",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": [
+        "refs/heads/dev-dashboard"
+      ],
+      "exclude": []
+    }
+  },
+  "bypass_actors": [],
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "allowed_merge_methods": [
+          "squash"
+        ],
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_approving_review_count": 0,
+        "required_review_thread_resolution": true
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "checks / guard",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / go (agent)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / go (cli)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / go (server)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / go (api/tools/validate)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / go (tests/load)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / web",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (agent amd64)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (agent arm64)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (agent armv7)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (dashboard-v4 amd64)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (dashboard-v4 arm64)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / images (dashboard-v4 armv7)",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / contract",
+            "integration_id": 15368
+          },
+          {
+            "context": "checks / gate",
+            "integration_id": 15368
+          },
+          {
+            "context": "pr-title",
+            "integration_id": 15368
+          },
+          {
+            "context": "attribution",
+            "integration_id": 15368
+          }
+        ]
+      }
+    }
+  ]
+}

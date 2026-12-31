@@ -1,0 +1,5 @@
+HTTP/1.1 403 Forbidden
+Content-Type: application/json
+X-Request-Id: fixture-error-agent-forbidden
+
+{"error":"forbidden","message":"You cannot read this agent's logs.","requestId":"fixture-error-agent-forbidden","details":{"agentId":"agt-fixture-1"}}

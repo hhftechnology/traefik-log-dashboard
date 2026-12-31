@@ -1,0 +1,38 @@
+{
+  "description": "Search the raw archive: fields the record did not have, or the archive does not store, are null.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/archive/records",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "18341",
+          "time": "2026-01-02T03:04:05.000Z",
+          "clientIp": null,
+          "method": null,
+          "host": null,
+          "path": null,
+          "queryString": null,
+          "status": null,
+          "durationMs": null,
+          "sizeBytes": null,
+          "service": null,
+          "router": null,
+          "entryPoint": null
+        }
+      ],
+      "nextCursor": null,
+      "range": {
+        "oldest": "2026-01-02T03:04:05.000Z",
+        "newest": "2026-01-02T03:04:05.000Z"
+      },
+      "status": "full"
+    }
+  }
+}

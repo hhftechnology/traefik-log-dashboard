@@ -1,0 +1,411 @@
+{
+  "description": "Client addresses as Traefik logs them, their normalized form and their class. Both the Go server (server/internal/geo) and the web app (dashboard/src/utils/utils/ip-utils.ts) are tested against every row, so they cannot drift. Only documentation and private ranges appear.",
+  "internalRanges": [
+    "198.51.100.0/24",
+    "2001:db8:ffff::/48"
+  ],
+  "rows": [
+    {
+      "input": "203.0.113.7",
+      "normalized": "203.0.113.7",
+      "class": "public",
+      "note": "bare IPv4"
+    },
+    {
+      "input": "203.0.113.7:443",
+      "normalized": "203.0.113.7",
+      "class": "public",
+      "note": "IPv4 with a port"
+    },
+    {
+      "input": "  203.0.113.7\t",
+      "normalized": "203.0.113.7",
+      "class": "public",
+      "note": "surrounding whitespace"
+    },
+    {
+      "input": "203.0.113.7\n",
+      "normalized": "203.0.113.7",
+      "class": "public",
+      "note": "trailing newline"
+    },
+    {
+      "input": "2001:db8:1:2:3:4:5:6",
+      "normalized": "2001:db8:1:2:3:4:5:6",
+      "class": "public",
+      "note": "bare full IPv6 keeps its last group (#232)"
+    },
+    {
+      "input": "2001:db8::1:443",
+      "normalized": "2001:db8::1:443",
+      "class": "public",
+      "note": "bare IPv6 is never cut at its last colon"
+    },
+    {
+      "input": "2001:db8::1",
+      "normalized": "2001:db8::1",
+      "class": "public",
+      "note": "bare compressed IPv6"
+    },
+    {
+      "input": "2001:0db8:0000:0000:0000:0000:0000:0001",
+      "normalized": "2001:db8::1",
+      "class": "public",
+      "note": "leading zeros and zero groups are compressed"
+    },
+    {
+      "input": "2001:DB8::ABCD",
+      "normalized": "2001:db8::abcd",
+      "class": "public",
+      "note": "uppercase hex"
+    },
+    {
+      "input": "2001:db8:0:0:1:0:0:1",
+      "normalized": "2001:db8::1:0:0:1",
+      "class": "public",
+      "note": "the first of two equal zero runs is compressed"
+    },
+    {
+      "input": "2001:db8:0:1:1:1:1:1",
+      "normalized": "2001:db8:0:1:1:1:1:1",
+      "class": "public",
+      "note": "a single zero group is not compressed"
+    },
+    {
+      "input": "2001:db8::",
+      "normalized": "2001:db8::",
+      "class": "public",
+      "note": "trailing zero run"
+    },
+    {
+      "input": "[2001:db8::1]",
+      "normalized": "2001:db8::1",
+      "class": "public",
+      "note": "bracketed IPv6"
+    },
+    {
+      "input": "[2001:db8::1]:8443",
+      "normalized": "2001:db8::1",
+      "class": "public",
+      "note": "bracketed IPv6 with a port"
+    },
+    {
+      "input": "[2001:db8:1:2:3:4:5:6]:443",
+      "normalized": "2001:db8:1:2:3:4:5:6",
+      "class": "public",
+      "note": "bracketed full IPv6 with a port"
+    },
+    {
+      "input": "::ffff:192.0.2.1",
+      "normalized": "192.0.2.1",
+      "class": "public",
+      "note": "IPv4-mapped IPv6 becomes IPv4"
+    },
+    {
+      "input": "::FFFF:C000:0201",
+      "normalized": "192.0.2.1",
+      "class": "public",
+      "note": "IPv4-mapped IPv6 in hex"
+    },
+    {
+      "input": "[::ffff:203.0.113.9]:80",
+      "normalized": "203.0.113.9",
+      "class": "public",
+      "note": "bracketed IPv4-mapped IPv6 with a port"
+    },
+    {
+      "input": "::ffff:10.1.2.3",
+      "normalized": "10.1.2.3",
+      "class": "private",
+      "note": "IPv4-mapped private address"
+    },
+    {
+      "input": "10.0.0.12",
+      "normalized": "10.0.0.12",
+      "class": "private",
+      "note": "RFC 1918 10/8"
+    },
+    {
+      "input": "172.16.5.4",
+      "normalized": "172.16.5.4",
+      "class": "private",
+      "note": "RFC 1918 172.16/12"
+    },
+    {
+      "input": "172.31.255.255",
+      "normalized": "172.31.255.255",
+      "class": "private",
+      "note": "top of 172.16/12"
+    },
+    {
+      "input": "192.168.1.20:51515",
+      "normalized": "192.168.1.20",
+      "class": "private",
+      "note": "RFC 1918 192.168/16 with a port"
+    },
+    {
+      "input": "0.0.0.0",
+      "normalized": "0.0.0.0",
+      "class": "private",
+      "note": "unspecified IPv4 has no place"
+    },
+    {
+      "input": "::",
+      "normalized": "::",
+      "class": "private",
+      "note": "unspecified IPv6 has no place"
+    },
+    {
+      "input": "127.0.0.1",
+      "normalized": "127.0.0.1",
+      "class": "loopback",
+      "note": "IPv4 loopback"
+    },
+    {
+      "input": "127.10.20.30:8080",
+      "normalized": "127.10.20.30",
+      "class": "loopback",
+      "note": "all of 127/8"
+    },
+    {
+      "input": "::1",
+      "normalized": "::1",
+      "class": "loopback",
+      "note": "IPv6 loopback"
+    },
+    {
+      "input": "[::1]:3000",
+      "normalized": "::1",
+      "class": "loopback",
+      "note": "bracketed IPv6 loopback with a port"
+    },
+    {
+      "input": "169.254.10.20",
+      "normalized": "169.254.10.20",
+      "class": "link-local",
+      "note": "IPv4 link-local"
+    },
+    {
+      "input": "fe80::abcd",
+      "normalized": "fe80::abcd",
+      "class": "link-local",
+      "note": "IPv6 link-local"
+    },
+    {
+      "input": "febf::1",
+      "normalized": "febf::1",
+      "class": "link-local",
+      "note": "top of fe80::/10, which a prefix match on fe80: missed"
+    },
+    {
+      "input": "fe80::1%eth0",
+      "normalized": "fe80::1",
+      "class": "link-local",
+      "note": "IPv6 zone is dropped"
+    },
+    {
+      "input": "[fe80::1%eth0]:80",
+      "normalized": "fe80::1",
+      "class": "link-local",
+      "note": "bracketed IPv6 with a zone and a port"
+    },
+    {
+      "input": "100.64.0.1",
+      "normalized": "100.64.0.1",
+      "class": "cgnat",
+      "note": "bottom of 100.64/10"
+    },
+    {
+      "input": "100.127.255.254",
+      "normalized": "100.127.255.254",
+      "class": "cgnat",
+      "note": "top of 100.64/10"
+    },
+    {
+      "input": "fd12:3456:789a::1",
+      "normalized": "fd12:3456:789a::1",
+      "class": "ula",
+      "note": "IPv6 unique local, fd00::/8"
+    },
+    {
+      "input": "fc00::5",
+      "normalized": "fc00::5",
+      "class": "ula",
+      "note": "IPv6 unique local, fc00::/8"
+    },
+    {
+      "input": "198.51.100.23",
+      "normalized": "198.51.100.23",
+      "class": "internal-configured",
+      "note": "in a configured internal range (#207)"
+    },
+    {
+      "input": "198.51.100.23:8080",
+      "normalized": "198.51.100.23",
+      "class": "internal-configured",
+      "note": "configured internal range with a port"
+    },
+    {
+      "input": "2001:db8:ffff::42",
+      "normalized": "2001:db8:ffff::42",
+      "class": "internal-configured",
+      "note": "configured internal IPv6 range"
+    },
+    {
+      "input": "[2001:db8:ffff::42]:443",
+      "normalized": "2001:db8:ffff::42",
+      "class": "internal-configured",
+      "note": "bracketed configured internal IPv6"
+    },
+    {
+      "input": "",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "empty"
+    },
+    {
+      "input": "   ",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "only spaces"
+    },
+    {
+      "input": "unknown",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "Traefik's placeholder"
+    },
+    {
+      "input": "localhost",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "host name"
+    },
+    {
+      "input": "example.test",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "host name"
+    },
+    {
+      "input": "example.test:443",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "host name with a port"
+    },
+    {
+      "input": "not an address",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "garbage"
+    },
+    {
+      "input": "203.0.113",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "three IPv4 parts"
+    },
+    {
+      "input": "203.0.113.256",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "IPv4 part over 255"
+    },
+    {
+      "input": "203.0.113.07",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "IPv4 part with a leading zero"
+    },
+    {
+      "input": "203.0.113.7:",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "empty port"
+    },
+    {
+      "input": "203.0.113.7:99999",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "port over 65535"
+    },
+    {
+      "input": "203.0.113.7:http",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "named port"
+    },
+    {
+      "input": "203.0.113.7%eth0",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "zone on IPv4"
+    },
+    {
+      "input": "2001:db8::1::2",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "two compressed runs"
+    },
+    {
+      "input": "2001:db8:1:2:3:4:5:6:7",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "nine IPv6 groups"
+    },
+    {
+      "input": "2001:db8:1:2:3:4:5::6",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "compressed run standing for no group"
+    },
+    {
+      "input": "12345::1",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "IPv6 group of five digits"
+    },
+    {
+      "input": "2001:db8::g",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "not hex"
+    },
+    {
+      "input": "[2001:db8::1",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "unclosed bracket"
+    },
+    {
+      "input": "[2001:db8::1]:",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "bracketed IPv6 with an empty port"
+    },
+    {
+      "input": "[2001:db8::1]x",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "text after the bracket"
+    },
+    {
+      "input": "[203.0.113.7]:80",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "bracketed IPv4"
+    },
+    {
+      "input": "fe80::1%",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "empty zone"
+    },
+    {
+      "input": "::ffff:192.0.2.300",
+      "normalized": "invalid",
+      "class": "invalid",
+      "note": "bad IPv4 tail"
+    }
+  ]
+}

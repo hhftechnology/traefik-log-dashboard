@@ -1,0 +1,22 @@
+{
+  "description": "Sign in: the password is right and the account has an authenticator; the second step is pending.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sessions",
+    "body": {
+      "username": "example-operator",
+      "password": "synthetic-password-01"
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "secondFactor": "required",
+      "methods": [
+        "totp",
+        "recoveryCode"
+      ],
+      "expiresAt": "2026-01-02T03:04:05.678Z"
+    }
+  }
+}

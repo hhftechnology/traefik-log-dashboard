@@ -1,0 +1,20 @@
+{
+  "description": "Change runtime settings: no session or API token.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/settings",
+    "body": {
+      "refreshIntervalMs": 1250,
+      "maxLogRows": 100,
+      "migrationDismissed": true
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+example.com/own/cmd/tool,Unknown,Unknown
+example.com/mit,https://example.com/mit/LICENSE,MIT
+example.com/bsd/sub,https://example.com/bsd/LICENSE,BSD-3-Clause
+example.com/nolicense,Unknown,Unknown
+example.com/copyleft,https://example.com/copyleft/LICENSE,AGPL-3.0

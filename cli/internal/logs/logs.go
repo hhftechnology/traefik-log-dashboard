@@ -2,57 +2,64 @@ package logs
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
-	"time"
+	"net/url"
 )
 
-// defaultClient is the package-level shared HTTP client. Using a single
-// client with a configured transport allows connection reuse (keep-alive),
-// which avoids the overhead of a new TCP handshake per request.
-var defaultClient = &http.Client{
-	Timeout: 10 * time.Second,
-	Transport: &http.Transport{
-		MaxIdleConns:        10,
-		MaxIdleConnsPerHost: 5,
-		IdleConnTimeout:     30 * time.Second,
-	},
+// Getter fetches one agent route. agentclient.Client implements it: it
+// holds the agent address and credentials and bounds each request.
+type Getter interface {
+	Get(ctx context.Context, path string, query url.Values) ([]byte, error)
 }
 
 // TraefikLog represents a single Traefik access log entry
 type TraefikLog struct {
-	ClientAddr            string  `json:"ClientAddr"`
-	ClientHost            string  `json:"ClientHost"`
-	ClientPort            string  `json:"ClientPort"`
-	ClientUsername        string  `json:"ClientUsername"`
-	DownstreamContentSize int     `json:"DownstreamContentSize"`
-	DownstreamStatus      int     `json:"DownstreamStatus"`
-	Duration              int64   `json:"Duration"`
-	OriginContentSize     int     `json:"OriginContentSize"`
-	OriginDuration        int64   `json:"OriginDuration"`
-	OriginStatus          int     `json:"OriginStatus"`
-	Overhead              int64   `json:"Overhead"`
-	RequestAddr           string  `json:"RequestAddr"`
-	RequestContentSize    int     `json:"RequestContentSize"`
-	RequestCount          int     `json:"RequestCount"`
-	RequestHost           string  `json:"RequestHost"`
-	RequestMethod         string  `json:"RequestMethod"`
-	RequestPath           string  `json:"RequestPath"`
-	RequestPort           string  `json:"RequestPort"`
-	RequestProtocol       string  `json:"RequestProtocol"`
-	RequestScheme         string  `json:"RequestScheme"`
-	RetryAttempts         int     `json:"RetryAttempts"`
-	RouterName            string  `json:"RouterName"`
-	ServiceAddr           string  `json:"ServiceAddr"`
-	ServiceName           string  `json:"ServiceName"`
-	ServiceURL            string  `json:"ServiceURL"`
-	StartLocal            string  `json:"StartLocal"`
-	StartUTC              string  `json:"StartUTC"`
-	EntryPointName        string  `json:"entryPointName"`
-	RequestReferer        string  `json:"request_Referer"`
-	RequestUserAgent      string  `json:"request_User_Agent"`
+	ClientAddr            string `json:"ClientAddr"`
+	ClientHost            string `json:"ClientHost"`
+	ClientPort            string `json:"ClientPort"`
+	ClientUsername        string `json:"ClientUsername"`
+	DownstreamContentSize int    `json:"DownstreamContentSize"`
+	DownstreamStatus      int    `json:"DownstreamStatus"`
+	Duration              int64  `json:"Duration"`
+	OriginContentSize     int    `json:"OriginContentSize"`
+	OriginDuration        int64  `json:"OriginDuration"`
+	OriginStatus          int    `json:"OriginStatus"`
+	Overhead              int64  `json:"Overhead"`
+	RequestAddr           string `json:"RequestAddr"`
+	RequestContentSize    int    `json:"RequestContentSize"`
+	RequestCount          int    `json:"RequestCount"`
+	RequestHost           string `json:"RequestHost"`
+	RequestMethod         string `json:"RequestMethod"`
+	RequestPath           string `json:"RequestPath"`
+	RequestPort           string `json:"RequestPort"`
+	RequestProtocol       string `json:"RequestProtocol"`
+	RequestScheme         string `json:"RequestScheme"`
+	RetryAttempts         int    `json:"RetryAttempts"`
+	RouterName            string `json:"RouterName"`
+	ServiceAddr           string `json:"ServiceAddr"`
+	ServiceName           string `json:"ServiceName"`
+	ServiceURL            string `json:"ServiceURL"`
+	StartLocal            string `json:"StartLocal"`
+	StartUTC              string `json:"StartUTC"`
+	EntryPointName        string `json:"entryPointName"`
+	RequestReferer        string `json:"request_Referer"`
+	RequestUserAgent      string `json:"request_User_Agent"`
+
+	// ID is the record's identity from the agent (the contract's
+	// AccessLogRecord id); empty for demo and file records.
+	ID string `json:"-"`
+	// DurationMissing and StatusMissing mark a record that carries no
+	// duration or no status, so neither is counted or shown as 0.
+	DurationMissing bool `json:"-"`
+	StatusMissing   bool `json:"-"`
+}
+
+// ErrorRecord is one of Traefik's own log records (the contract's
+// ErrorLogRecord): when, how severe, what and which component.
+type ErrorRecord struct {
+	Time    string // RFC 3339
+	Level   string // debug, info, warn, error, fatal, panic or unknown
+	Message string
+	Source  string // "" when unknown
 }
 
 // SystemStats represents system resource statistics
@@ -83,121 +90,4 @@ type DiskStats struct {
 	Used        uint64  `json:"used"`
 	Free        uint64  `json:"free"`
 	UsedPercent float64 `json:"usedPercent"`
-}
-
-// FetchAccessLogs fetches access logs from the agent. The provided context
-// controls cancellation and deadline propagation for the underlying request.
-func FetchAccessLogs(ctx context.Context, agentURL, authToken string, maxLogs int) ([]TraefikLog, error) {
-	url := fmt.Sprintf("%s/api/logs/access?lines=%d", agentURL, maxLogs)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if authToken != "" {
-		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", authToken))
-	}
-
-	resp, err := defaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("agent returned status %d: %s", resp.StatusCode, body)
-	}
-
-	var result struct {
-		Logs []TraefikLog `json:"logs"`
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, err
-	}
-
-	// Logs are already parsed by the backend
-	var logs []TraefikLog
-	for _, log := range result.Logs {
-		logs = append(logs, log)
-	}
-
-	return logs, nil
-}
-
-// FetchErrorLogs fetches error logs from the agent. The provided context
-// controls cancellation and deadline propagation for the underlying request.
-func FetchErrorLogs(ctx context.Context, agentURL, authToken string, maxLogs int) ([]TraefikLog, error) {
-	url := fmt.Sprintf("%s/api/logs/error?lines=%d", agentURL, maxLogs)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if authToken != "" {
-		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", authToken))
-	}
-
-	resp, err := defaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("agent returned status %d: %s", resp.StatusCode, body)
-	}
-
-	var result struct {
-		Logs []TraefikLog `json:"logs"`
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, err
-	}
-
-	var logs []TraefikLog
-	for _, log := range result.Logs {
-		logs = append(logs, log)
-	}
-
-	return logs, nil
-}
-
-// FetchSystemStats fetches system statistics from the agent. The provided
-// context controls cancellation and deadline propagation for the underlying
-// request.
-func FetchSystemStats(ctx context.Context, agentURL, authToken string) (*SystemStats, error) {
-	url := fmt.Sprintf("%s/api/system/resources", agentURL)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	if authToken != "" {
-		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", authToken))
-	}
-
-	resp, err := defaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("agent returned status %d: %s", resp.StatusCode, body)
-	}
-
-	var stats SystemStats
-	if err := json.NewDecoder(resp.Body).Decode(&stats); err != nil {
-		return nil, err
-	}
-
-	return &stats, nil
 }

@@ -1,0 +1,25 @@
+{
+  "description": "Location database status: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/status",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "available": true,
+      "database": null,
+      "builtAt": null,
+      "maxLookupAddresses": 100,
+      "cache": {
+        "entries": 0,
+        "maxEntries": 10000,
+        "hits": 0,
+        "misses": 0
+      }
+    }
+  }
+}

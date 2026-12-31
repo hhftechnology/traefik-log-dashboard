@@ -1,0 +1,11 @@
+{
+  "body": {
+    "error": "Missing agent id",
+    "message": "X-Agent-Id header is required"
+  },
+  "capture": "dashboard-proxy-missing-agent-header",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 400
+}

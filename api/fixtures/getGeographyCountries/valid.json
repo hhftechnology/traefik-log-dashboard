@@ -1,0 +1,49 @@
+{
+  "description": "Requests by country: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/countries",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T03:04:05.678Z",
+        "to": "2026-01-02T03:04:05.678Z",
+        "complete": true
+      },
+      "totals": {
+        "requests": 42,
+        "unknownRequests": 42,
+        "privateRequests": 42
+      },
+      "items": [
+        {
+          "countryCode": "DE",
+          "requests": 42
+        }
+      ],
+      "otherRequests": 42,
+      "locations": [
+        {
+          "countryCode": "DE",
+          "city": "Berlin",
+          "latitude": 52.52,
+          "longitude": 13.405,
+          "requests": 42
+        }
+      ]
+    }
+  }
+}

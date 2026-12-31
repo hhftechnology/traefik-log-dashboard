@@ -51,27 +51,16 @@ const REFERERS = [
   '',
 ];
 
-const IP_PREFIXES = [
-  '8.8.8',
-  '192.168.1',
-  '10.0.0',
-  '172.16.0',
-  '66.249.64',
-  '80.12.34',
-  '82.45.67',
-  '84.23.45',
-  '103.21.244',
-  '106.12.34',
-  '114.45.67',
-  '200.123.45',
-];
+// Synthetic client addresses come only from the documentation ranges
+// (RFC 5737), so the demo never shows a real network or person.
+const IP_PREFIXES = ['192.0.2', '198.51.100', '203.0.113'];
 
 /**
- * Generate random IP address
+ * Generate a random documentation-range IP address
  */
 function randomIP(): string {
   const prefix = IP_PREFIXES[Math.floor(Math.random() * IP_PREFIXES.length)];
-  const suffix = Math.floor(Math.random() * 255);
+  const suffix = 1 + Math.floor(Math.random() * 254);
   return `${prefix}.${suffix}`;
 }
 

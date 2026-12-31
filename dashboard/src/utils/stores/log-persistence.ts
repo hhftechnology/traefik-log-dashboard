@@ -1,5 +1,5 @@
-import { get, set, del } from 'idb-keyval';
-import type { TraefikLog } from '@/utils/types';
+import { get, set, del, keys, delMany } from 'idb-keyval';
+import type { StreamLog } from '@/utils/utils/log-utils';
 
 /**
  * IndexedDB persistence layer for log data.
@@ -7,28 +7,54 @@ import type { TraefikLog } from '@/utils/types';
  * which has a 5MB limit too small for thousands of parsed logs).
  */
 
-const IDB_KEY_PREFIX = 'tld:logs:';
+// v4 keys carry the signed-in user, so one user's cached records can never be
+// read for another, and v3's 'tld:logs:<agent>' keys are never read at all.
+// The number goes up when a record's own key changes (streamLogKey): records
+// cached under the old keys would show twice beside the new ones.
+const IDB_KEY_PREFIX = 'tld:v4:logs2:';
+const IDB_APP_PREFIX = 'tld:';
 const DEBOUNCE_MS = 2000;
 const STALENESS_MS = 5 * 60 * 1000; // 5 minutes
+/** At most this many records are cached per agent, whatever the display limit. */
+export const MAX_CACHED_LOGS = 5000;
 
+// position stays -1 so code that read v3 positions starts fresh at the end.
 interface PersistedLogData {
-  logs: TraefikLog[];
-  position: number;
+  logs: StreamLog[];
+  cursor: string | null;
+  position: -1;
   timestamp: number;
 }
 
 // ── Debounced save ──────────────────────────────────────────────────
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let pendingSave: { agentId: string; logs: TraefikLog[]; position: number } | null = null;
+let pendingSave: { agentId: string; logs: StreamLog[]; cursor: string | null } | null = null;
+
+// The user whose records may be cached; null while nobody is signed in, and
+// then nothing is saved or read.
+let namespace: string | null = null;
+
+/** Set by the session store when a user signs in (id) or out (null). */
+export function setLogNamespace(userId: string | null): void {
+  if (userId !== namespace) {
+    pendingSave = null;
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+  }
+  namespace = userId;
+}
 
 function flushPendingSave(): void {
-  if (!pendingSave) return;
-  const { agentId, logs, position } = pendingSave;
+  if (!pendingSave || namespace === null) return;
+  const { agentId, logs, cursor } = pendingSave;
   pendingSave = null;
 
   const data: PersistedLogData = {
-    logs,
-    position,
+    logs: logs.slice(-MAX_CACHED_LOGS),
+    cursor,
+    position: -1,
     timestamp: Date.now(),
   };
 
@@ -38,7 +64,26 @@ function flushPendingSave(): void {
 }
 
 function getKey(agentId: string): string {
-  return `${IDB_KEY_PREFIX}${agentId}`;
+  return `${IDB_KEY_PREFIX}${namespace}:${agentId}`;
+}
+
+/**
+ * Deletes every record this app keeps in IndexedDB, v3's included: run on
+ * sign-out and when the signed-in user changes.
+ */
+export async function clearAllLogCaches(): Promise<void> {
+  pendingSave = null;
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  try {
+    const all = await keys();
+    const ours = all.filter((key) => typeof key === 'string' && key.startsWith(IDB_APP_PREFIX));
+    if (ours.length > 0) await delMany(ours);
+  } catch (err) {
+    console.warn('[log-persistence] Failed to clear cached logs:', err);
+  }
 }
 
 // ── Public API ──────────────────────────────────────────────────────
@@ -47,8 +92,9 @@ function getKey(agentId: string): string {
  * Schedule a debounced save of logs to IndexedDB.
  * Writes at most every DEBOUNCE_MS milliseconds.
  */
-export function saveLogsToIDB(agentId: string, logs: TraefikLog[], position: number): void {
-  pendingSave = { agentId, logs, position };
+export function saveLogsToIDB(agentId: string, logs: StreamLog[], cursor: string | null): void {
+  if (namespace === null) return;
+  pendingSave = { agentId, logs, cursor };
 
   if (saveTimer) return; // Already scheduled
 
@@ -73,16 +119,19 @@ export function flushLogsToIDB(): void {
  */
 export async function loadLogsFromIDB(
   agentId: string
-): Promise<{ logs: TraefikLog[]; position: number; isStale: boolean } | null> {
+): Promise<{ logs: StreamLog[]; cursor: string | null; isStale: boolean } | null> {
+  if (namespace === null) return null;
   try {
     const data = await get<PersistedLogData>(getKey(agentId));
     if (!data || !Array.isArray(data.logs)) return null;
 
     const isStale = Date.now() - data.timestamp > STALENESS_MS;
+    // A cache written before the v1 stream has no keys or cursor: ignore it.
+    const logs = data.logs.filter((log) => typeof log?.key === 'string' && typeof log?.agentId === 'string' && log.agentId === agentId);
 
     return {
-      logs: data.logs,
-      position: data.position,
+      logs,
+      cursor: typeof data.cursor === 'string' ? data.cursor : null,
       isStale,
     };
   } catch (err) {
@@ -93,6 +142,7 @@ export async function loadLogsFromIDB(
 
 /** Remove cached logs for an agent (e.g., on agent deletion). */
 export async function clearLogsFromIDB(agentId: string): Promise<void> {
+  if (namespace === null) return;
   try {
     await del(getKey(agentId));
   } catch (err) {
@@ -102,6 +152,7 @@ export async function clearLogsFromIDB(agentId: string): Promise<void> {
 
 /** Check if cached data exists without loading it all. */
 export async function hasLogsInIDB(agentId: string): Promise<boolean> {
+  if (namespace === null) return false;
   try {
     const data = await get<PersistedLogData>(getKey(agentId));
     return data != null && Array.isArray(data.logs) && data.logs.length > 0;

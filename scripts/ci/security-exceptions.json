@@ -1,0 +1,39 @@
+{
+  "exceptions": [
+    {
+      "check": "licenses",
+      "key": "cli: github.com/mattn/go-localereader Unknown",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "owner license review"
+    },
+    {
+      "check": "licenses",
+      "key": "server: github.com/oapi-codegen/nullable Unknown",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "owner license review (its LICENSE file is the short Apache-2.0 notice, which go-licenses cannot classify)"
+    },
+    {
+      "check": "licenses",
+      "key": "dashboard: argparse@2.0.1 Python-2.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "owner license review"
+    },
+    {
+      "check": "licenses",
+      "key": "dashboard: caniuse-lite@1.0.30001834 CC-BY-4.0",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "owner license review"
+    },
+    {
+      "check": "licenses",
+      "key": "dashboard: isbot@5.1.36 Unlicense",
+      "expires": "2027-01-31",
+      "approvedBy": "",
+      "until": "owner license review"
+    }
+  ]
+}

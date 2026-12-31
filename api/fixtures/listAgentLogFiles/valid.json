@@ -1,0 +1,26 @@
+{
+  "description": "List log files: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/log-files",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "name": "access.log",
+          "kind": "access",
+          "compressed": true,
+          "sizeBytes": 1048576,
+          "modifiedAt": "2026-01-02T03:04:05.678Z"
+        }
+      ],
+      "fileCount": 42,
+      "totalSizeBytes": 1048576
+    }
+  }
+}

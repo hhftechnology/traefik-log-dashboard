@@ -1,0 +1,18 @@
+{
+  "description": "Follow an agent's access log: the caller may not see the agent named.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/logs/stream",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You may not see this agent.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

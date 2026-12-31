@@ -1,0 +1,37 @@
+{
+  "description": "Purge the raw archive; the purge runs in the background.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/settings/archive/records",
+    "query": {
+      "confirm": "purge"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "enabled": false,
+      "maxAgeMs": 259200000,
+      "maxBytes": 1073741824,
+      "clientAddress": "none",
+      "storeQueryString": false,
+      "fixed": [],
+      "state": {
+        "status": "off",
+        "records": 182340,
+        "storedBytes": 36468000,
+        "droppedRecords": 0,
+        "range": {
+          "oldest": "2026-01-01T12:00:00.000Z",
+          "newest": "2026-01-02T03:10:00.000Z"
+        },
+        "reserveBytes": null,
+        "freeBytes": null,
+        "purging": true
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "description": "List agents: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents",
+    "query": {
+      "limit": 50
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "res_01",
+          "name": "edge-01",
+          "url": "https://agent-01.example.test:5000",
+          "enabled": true,
+          "source": "dashboard",
+          "description": null,
+          "tokenSet": true,
+          "status": "online",
+          "lastCheckedAt": null,
+          "createdAt": "2026-01-02T03:04:05.678Z",
+          "updatedAt": "2026-01-02T03:04:05.678Z"
+        }
+      ],
+      "nextCursor": null
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "description": "List access records: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/logs/access",
+    "query": {
+      "limit": 50,
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "c2VxPTEwMDA",
+          "time": "2026-01-02T03:04:05.678Z",
+          "clientIp": null,
+          "method": null,
+          "host": null,
+          "path": null,
+          "status": null,
+          "durationMs": null,
+          "sizeBytes": null,
+          "service": null,
+          "router": null,
+          "entryPoint": null,
+          "countryCode": null
+        }
+      ],
+      "nextCursor": null
+    }
+  }
+}

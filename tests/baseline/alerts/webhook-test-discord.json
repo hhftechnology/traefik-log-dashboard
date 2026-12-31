@@ -1,0 +1,22 @@
+[
+  {
+    "body": {
+      "allowed_mentions": {
+        "parse": []
+      },
+      "embeds": [
+        {
+          "color": 15158332,
+          "description": "This is a test notification from Traefik Log Dashboard alerts API.",
+          "footer": {
+            "text": "Traefik Log Dashboard"
+          },
+          "timestamp": "<time>",
+          "title": "Test Notification"
+        }
+      ],
+      "username": "Traefik Log Dashboard"
+    },
+    "channel": "discord"
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "body": {
+    "count": 1,
+    "locations": [
+      {
+        "city": "Pune",
+        "country": "IN",
+        "ipAddress": "198.51.100.7",
+        "latitude": 18.5204,
+        "longitude": 73.8567
+      }
+    ]
+  },
+  "capture": "mobile-location-lookup",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

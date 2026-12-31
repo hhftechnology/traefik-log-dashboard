@@ -1,0 +1,143 @@
+[
+  {
+    "body": {
+      "allowed_mentions": {
+        "parse": []
+      },
+      "embeds": [
+        {
+          "color": 15158332,
+          "description": "Agent: Baseline JSON\n🚨 Baseline error rate\nAlert triggered at <time>\n📈 Total Requests\n524\n❌ Error Rate\n39.69%",
+          "footer": {
+            "text": "Traefik Log Dashboard"
+          },
+          "timestamp": "<time>",
+          "title": "🚨 Baseline error rate"
+        }
+      ],
+      "username": "Traefik Log Dashboard"
+    },
+    "channel": "discord"
+  },
+  {
+    "body": {
+      "allowed_mentions": {
+        "parse": []
+      },
+      "embeds": [
+        {
+          "color": 15158332,
+          "description": "Agent: Baseline JSON\n🚨 Baseline traffic summary\nAlert triggered at <time>\n📈 Total Requests\n524\ntop_services: [{\"name\":\"svc-api@docker\",\"requests\":40},{\"name\":\"svc-queue@docker\",\"requests\":38},{\"name\":\"svc-auth@docker\",\"requests\":36},{\"name\":\"svc-chat@docker\",\"requests\":35},{\"name\":\"svc-search@docker\",\"requests\":35}]\ntop_status_codes: [{\"status\":200,\"count\":215},{\"status\":404,\"count\":46},{\"status\":499,\"count\":25},{\"status\":503,\"count\":23},{\"status\":201,\"count\":21}]",
+          "footer": {
+            "text": "Traefik Log Dashboard"
+          },
+          "timestamp": "<time>",
+          "title": "🚨 Baseline traffic summary"
+        }
+      ],
+      "username": "Traefik Log Dashboard"
+    },
+    "channel": "discord"
+  },
+  {
+    "body": {
+      "message": "Agent: Baseline JSON\n🚨 Baseline error rate\nAlert triggered at <time>\n📈 Total Requests\n524\n❌ Error Rate\n39.69%",
+      "metadata": {
+        "agent_id": "agent-env-baseline-json",
+        "agent_name": "Baseline JSON",
+        "alert_rule_id": "<uuid>",
+        "alert_rule_name": "Baseline error rate",
+        "metrics": {
+          "error_rate": 39.69465648854962,
+          "request_count": 524
+        },
+        "trigger_type": "threshold",
+        "window_end": "<time>",
+        "window_start": "<time>"
+      },
+      "timestamp": "<time>",
+      "title": "🚨 Baseline error rate"
+    },
+    "channel": "generic"
+  },
+  {
+    "body": {
+      "message": "Agent: Baseline JSON\n🚨 Baseline traffic summary\nAlert triggered at <time>\n📈 Total Requests\n524\ntop_services: [{\"name\":\"svc-api@docker\",\"requests\":40},{\"name\":\"svc-queue@docker\",\"requests\":38},{\"name\":\"svc-auth@docker\",\"requests\":36},{\"name\":\"svc-chat@docker\",\"requests\":35},{\"name\":\"svc-search@docker\",\"requests\":35}]\ntop_status_codes: [{\"status\":200,\"count\":215},{\"status\":404,\"count\":46},{\"status\":499,\"count\":25},{\"status\":503,\"count\":23},{\"status\":201,\"count\":21}]",
+      "metadata": {
+        "agent_id": "agent-env-baseline-json",
+        "agent_name": "Baseline JSON",
+        "alert_rule_id": "<uuid>",
+        "alert_rule_name": "Baseline traffic summary",
+        "metrics": {
+          "request_count": 524,
+          "top_services": [
+            {
+              "name": "svc-api@docker",
+              "requests": 40
+            },
+            {
+              "name": "svc-queue@docker",
+              "requests": 38
+            },
+            {
+              "name": "svc-auth@docker",
+              "requests": 36
+            },
+            {
+              "name": "svc-chat@docker",
+              "requests": 35
+            },
+            {
+              "name": "svc-search@docker",
+              "requests": 35
+            }
+          ],
+          "top_status_codes": [
+            {
+              "count": 215,
+              "status": 200
+            },
+            {
+              "count": 46,
+              "status": 404
+            },
+            {
+              "count": 25,
+              "status": 499
+            },
+            {
+              "count": 23,
+              "status": 503
+            },
+            {
+              "count": 21,
+              "status": 201
+            }
+          ]
+        },
+        "trigger_type": "interval",
+        "window_end": "<time>",
+        "window_start": "<time>"
+      },
+      "timestamp": "<time>",
+      "title": "🚨 Baseline traffic summary"
+    },
+    "channel": "generic"
+  },
+  {
+    "body": {
+      "disable_web_page_preview": true,
+      "parse_mode": "Markdown",
+      "text": "*🚨 Baseline error rate*\nAgent: Baseline JSON\n🚨 Baseline error rate\nAlert triggered at <time>\n📈 Total Requests\n524\n❌ Error Rate\n39.69%"
+    },
+    "channel": "telegram"
+  },
+  {
+    "body": {
+      "disable_web_page_preview": true,
+      "parse_mode": "Markdown",
+      "text": "*🚨 Baseline traffic summary*\nAgent: Baseline JSON\n🚨 Baseline traffic summary\nAlert triggered at <time>\n📈 Total Requests\n524\ntop_services: [{\"name\":\"svc-api@docker\",\"requests\":40},{\"name\":\"svc-queue@docker\",\"requests\":38},{\"name\":\"svc-auth@docker\",\"requests\":36},{\"name\":\"svc-chat@docker\",\"requests\":35},{\"name\":\"svc-search@docker\",\"requests\":35}]\ntop_status_codes: [{\"status\":200,\"count\":215},{\"status\":404,\"count\":46},{\"status\":499,\"count\":25},{\"status\":503,\"count\":23},{\"status\":201,\"count\":21}]"
+    },
+    "channel": "telegram"
+  }
+]

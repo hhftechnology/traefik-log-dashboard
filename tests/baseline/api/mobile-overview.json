@@ -1,0 +1,27 @@
+{
+  "body": {
+    "agent": {
+      "id": "agent-env-baseline-json",
+      "lastSeen": "<time>",
+      "name": "Baseline JSON",
+      "status": "online"
+    },
+    "agents_summary": {
+      "offline": 1,
+      "online": 1,
+      "total": 6
+    },
+    "alerts_summary": {
+      "enabled_rules": 0,
+      "failed_notifications_24h": 0,
+      "recent_notifications_24h": 0,
+      "total_rules": 0
+    }
+  },
+  "capture": "mobile-overview",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

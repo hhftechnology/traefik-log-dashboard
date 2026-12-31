@@ -1,0 +1,17 @@
+{
+  "id": "R12",
+  "title": "latest moved by a later release; mixed v3 agent and v4 dashboard pinned by digest still pull",
+  "source": "03 rehearsal",
+  "runs": [
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.0",
+      "creates": 12
+    },
+    {
+      "status": 0,
+      "message": "Published v4\\.0\\.1",
+      "creates": 12
+    }
+  ]
+}

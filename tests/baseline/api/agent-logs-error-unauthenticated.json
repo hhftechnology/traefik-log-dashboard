@@ -1,0 +1,14 @@
+{
+  "body": {
+    "text": [
+      "unauthorized: missing authorization header"
+    ]
+  },
+  "capture": "agent-logs-error-unauthenticated",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 401
+}

@@ -52,7 +52,8 @@ run: build
 
 build-dashboard:
 	@echo "Building dashboard..."
-	cd ../dashboard && npm run build
+	pnpm --dir ../dashboard install --frozen-lockfile
+	pnpm --dir ../dashboard run build
 	@echo "Copying dashboard dist to web/dist..."
 	rm -rf web/dist
 	mkdir -p web/dist

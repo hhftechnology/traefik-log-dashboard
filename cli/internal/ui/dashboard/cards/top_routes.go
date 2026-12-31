@@ -24,13 +24,13 @@ func RenderTopRoutes(routes []logs.RouteMetric, width int) string {
 
 		// Truncate path if too long
 		path := truncate(route.Path, width-25)
-		
+
 		// Create progress bar
 		barWidth := (width - 30)
 		if barWidth < 10 {
 			barWidth = 10
 		}
-		
+
 		percent := float64(route.Count) / float64(maxCount) * 100
 		bar := styles.ProgressBar(percent, barWidth)
 
@@ -52,6 +52,9 @@ func RenderTopRoutes(routes []logs.RouteMetric, width int) string {
 
 // truncate truncates a string to maxLen
 func truncate(s string, maxLen int) string {
+	if maxLen <= 0 {
+		return ""
+	}
 	if len(s) <= maxLen {
 		return s
 	}

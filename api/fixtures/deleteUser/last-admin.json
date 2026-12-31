@@ -1,0 +1,18 @@
+{
+  "description": "The last administrator cannot be deleted.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/users/usr_01",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": "conflict",
+      "message": "The last administrator cannot be deleted.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "body": {
+    "cpu": {
+      "coreUsage": [
+        "<number>",
+        "<number>",
+        "<number>",
+        "<number>"
+      ],
+      "cores": "<number>",
+      "model": "<host>",
+      "speed": "<number>",
+      "usage_percent": "<number>"
+    },
+    "disk": {
+      "free": "<number>",
+      "total": "<number>",
+      "used": "<number>",
+      "used_percent": "<number>"
+    },
+    "memory": {
+      "available": "<number>",
+      "free": "<number>",
+      "total": "<number>",
+      "used": "<number>",
+      "used_percent": "<number>"
+    },
+    "timestamp": "<time>",
+    "uptime": "<time>"
+  },
+  "capture": "dashboard-proxy-system-resources",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 200
+}

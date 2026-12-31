@@ -1,0 +1,12 @@
+{
+  "id": "X06",
+  "title": "Major guard: v4.0.0 without RELEASE_ALLOW_MAJOR: stop",
+  "source": "brief extras",
+  "runs": [
+    {
+      "status": 1,
+      "message": "RELEASE_ALLOW_MAJOR=4",
+      "writes": 0
+    }
+  ]
+}

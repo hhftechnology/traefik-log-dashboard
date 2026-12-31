@@ -15,7 +15,7 @@ func RenderRequests(total int, perSec float64, width int) string {
 		styles.CardLabelStyle.Render(fmt.Sprintf("%.2f req/s", perSec)),
 	)
 
-	return styles.CardStyle.Width(width).Render(content)
+	return styles.CardStyle.Copy().Width(width).Render(content)
 }
 
 // formatNumber formats an integer with thousand separators

@@ -1,0 +1,23 @@
+{
+  "description": "Start OpenID Connect sign-in: a mobile start without the app's challenge.",
+  "requestValid": false,
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/auth/oidc/start",
+    "query": {
+      "client": "mobile",
+      "redirect": "https://dashboard.example.test/app/callback"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "validation_failed",
+      "message": "The request is not valid.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "field": "appChallenge"
+      }
+    }
+  }
+}

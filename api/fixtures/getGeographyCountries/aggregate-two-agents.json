@@ -1,0 +1,54 @@
+{
+  "description": "Requests by country over two agents, read from the stored summaries: per-country, private and unknown requests add up to the total, and every country is listed.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/countries",
+    "query": {
+      "agentId": [
+        "a1",
+        "a2"
+      ],
+      "from": "2026-01-02T10:00:00.000Z",
+      "to": "2026-01-02T10:05:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "complete": false,
+        "from": "2026-01-02T10:00:00.000Z",
+        "granularity": "minute",
+        "to": "2026-01-02T10:05:00.000Z"
+      },
+      "items": [
+        {
+          "countryCode": "DE",
+          "requests": 6
+        },
+        {
+          "countryCode": "FR",
+          "requests": 3
+        },
+        {
+          "countryCode": "GB",
+          "requests": 2
+        },
+        {
+          "countryCode": "US",
+          "requests": 1
+        }
+      ],
+      "locations": [],
+      "otherRequests": 0,
+      "totals": {
+        "privateRequests": 6,
+        "requests": 23,
+        "unknownRequests": 5
+      }
+    }
+  }
+}

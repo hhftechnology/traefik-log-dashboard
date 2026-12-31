@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -28,7 +27,7 @@ func (h *Handler) HandleErrorLogs(w http.ResponseWriter, r *http.Request) {
 // handleLogs is the shared implementation for access and error log retrieval.
 func (h *Handler) handleLogs(w http.ResponseWriter, r *http.Request, path string, isErrorLog bool, defaultLines int) {
 	position := utils.GetQueryParamInt64(r, "position", -2) // -2 means use tracked position
-	lines := utils.GetQueryParamInt(r, "lines", defaultLines)
+	lines := utils.GetQueryParamIntBounded(r, "lines", defaultLines, 1, logs.MaxHistoryTailRecords)
 	tail := utils.GetQueryParamBool(r, "tail", false)
 
 	fileInfo, err := os.Stat(path)
@@ -84,18 +83,30 @@ func (h *Handler) handleLogs(w http.ResponseWriter, r *http.Request, path string
 	utils.RespondJSON(w, http.StatusOK, result)
 }
 
-// HandleGetLog handles requests for a specific log file
+// HandleGetLog handles requests for a specific log file. The filename must
+// be a plain name the file listing returns: a path separator or a dot
+// segment is refused with 400, any other name the listing doesn't hold with
+// 404. v3 joined whatever was sent with the access path.
 func (h *Handler) HandleGetLog(w http.ResponseWriter, r *http.Request) {
 	filename := utils.GetQueryParam(r, "filename", "")
 	if filename == "" {
 		utils.RespondError(w, http.StatusBadRequest, "filename parameter is required")
 		return
 	}
+	if unsafeFileName(filename) || !logFileName.MatchString(filename) {
+		utils.RespondError(w, http.StatusBadRequest, "filename must be a file name from the log file list")
+		return
+	}
+	entry, ok := h.findLogFile(filename)
+	if !ok || entry.Kind != "access" {
+		utils.RespondError(w, http.StatusNotFound, "no listed access log file has this name")
+		return
+	}
 
 	position := utils.GetQueryParamInt64(r, "position", 0)
 	lines := utils.GetQueryParamInt(r, "lines", 100)
 
-	fullPath := filepath.Join(h.config.AccessPath, filename)
+	fullPath := entry.path
 
 	positions := []logs.Position{{Position: position, Filename: filename}}
 	result, err := logs.GetLogs(fullPath, positions, false, false)
@@ -111,7 +122,9 @@ func (h *Handler) HandleGetLog(w http.ResponseWriter, r *http.Request) {
 	utils.RespondJSON(w, http.StatusOK, result)
 }
 
-// HandleStreamAccessLogs streams access logs over SSE with light batching/backpressure.
+// HandleStreamAccessLogs serves the v3 stream (/api/logs/stream), kept in
+// its v3 shape for the dashboard until it moves to HandleStreamLogs (T11.4).
+// It reads the shared tracked position to start but never moves it.
 func (h *Handler) HandleStreamAccessLogs(w http.ResponseWriter, r *http.Request) {
 	if h.streamClients.Load() >= int32(h.config.StreamMaxClients) {
 		utils.RespondError(w, http.StatusServiceUnavailable, "too many streaming clients")
@@ -174,8 +187,11 @@ func (h *Handler) HandleStreamAccessLogs(w http.ResponseWriter, r *http.Request)
 		case <-ticker.C:
 			streamedLogs, nextPos, err := logs.StreamFromPosition(ctx, h.config.AccessPath, currentPos, h.config.StreamBatchLines, h.config.StreamMaxBytesPerBatch)
 			if err != nil && err != context.Canceled {
+				// The headers are out: end the stream with an end frame
+				// rather than writing a JSON error into it.
 				logger.Log.Printf("stream error: %v", err)
-				utils.RespondError(w, http.StatusInternalServerError, err.Error())
+				_, _ = w.Write([]byte("event: end\ndata: stream error\n\n"))
+				flusher.Flush()
 				return
 			}
 
@@ -185,39 +201,33 @@ func (h *Handler) HandleStreamAccessLogs(w http.ResponseWriter, r *http.Request)
 				continue
 			}
 
+			// StreamFromPosition already stopped before a line over the
+			// batch cap, so every record it returned is sent: nextPos is
+			// past all of them and dropping one here would lose it.
 			var builder strings.Builder
-			bytesUsed := 0
-			maxBytes := h.config.StreamMaxBytesPerBatch
-			if maxBytes <= 0 {
-				maxBytes = 512 * 1024
-			}
-
 			for _, log := range streamedLogs {
 				jsonBytes, jsonErr := json.Marshal(log)
 				if jsonErr != nil {
 					continue
 				}
-				entry := "event: log\n" + "data: " + string(jsonBytes) + "\n\n"
-				if bytesUsed+len(entry)+1 > maxBytes {
-					logger.Log.Printf("stream batch truncated at %d bytes", bytesUsed)
-					break
-				}
-				builder.WriteString(entry)
-				bytesUsed += len(entry)
+				builder.WriteString("event: log\ndata: ")
+				builder.Write(jsonBytes)
+				builder.WriteString("\n\n")
 			}
 
 			if builder.Len() > 0 {
 				if _, err := w.Write([]byte(builder.String())); err != nil {
 					return
 				}
-				if _, err := w.Write([]byte(fmt.Sprintf("event: cursor\ndata: {\"position\":%d}\n\n", nextPos))); err != nil {
+				if _, err := fmt.Fprintf(w, "event: cursor\ndata: {\"position\":%d}\n\n", nextPos); err != nil {
 					return
 				}
 				flusher.Flush()
 			}
 
+			// A stream keeps its own position and never moves the
+			// tracked one other readers use.
 			currentPos = nextPos
-			h.state.SetFilePosition(h.config.AccessPath, currentPos)
 		}
 	}
 }

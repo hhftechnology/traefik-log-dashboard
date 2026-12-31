@@ -1,0 +1,19 @@
+{
+  "description": "Remove the caller's authenticator: no session.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/totp/disable",
+    "body": {
+      "password": "synthetic-password-0001",
+      "totpCode": "123456"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

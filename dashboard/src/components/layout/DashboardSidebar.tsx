@@ -1,45 +1,39 @@
-import type { ComponentType, SVGProps } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import packageJson from '../../../package.json';
 import {
-  LayoutDashboard,
-  Settings,
+  ArrowUpRight,
   Bell,
+  BookOpen,
   Filter,
-  Server,
-  Activity,
+  FolderGit2,
+  LayoutDashboard,
+  MessagesSquare,
   Play,
-  Github,
+  Server,
+  Settings,
+  Tag,
+  UserCog,
+  type LucideIcon,
 } from 'lucide-react';
-import { DiscordIcon, PlayStoreIcon, AppStoreIcon } from '@/components/ui/icons';
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarFooter,
-  SidebarRail,
-} from '@/components/ui/ui-sidebar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { BrandMark } from '@/components/brand/BrandMark';
+import { DiscordIcon, PlayStoreIcon } from '@/components/icons/BrandIcons';
+import { Icon } from '@/yads/components/Icon';
+import { NavItem, SideNav, MobileNav } from '@/yads/components/Nav';
+import { Text } from '@/yads/components/Text';
+import { focusRing } from '@/yads/lib/focus';
+import { cn } from '@/yads/lib/cn';
 import { useConfig } from '@/utils/contexts/ConfigContext';
+import { useSession } from '@/hooks/useSession';
+import { useApiResource } from '@/hooks/useApiResource';
+import { getServerVersion } from '@/api/version';
+import { PRODUCT_NAME, PROJECT_URLS, releaseNotesUrl } from '@/utils/project-links';
 
-type SocialItem = {
-  label: string;
-  href: string | null;
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
-  isComingSoon: boolean;
-};
+type ExternalEntry = { label: string; href: string } & ({ icon: LucideIcon } | { mark: ReactNode });
 
-const baseNavItems = [
+/** `permission`: the entry is hidden without it; the server still enforces. */
+type NavEntry = { title: string; url: string; icon: LucideIcon; permission?: string };
+
+const baseNavItems: NavEntry[] = [
   {
     title: 'Dashboard',
     url: '/dashboard',
@@ -47,13 +41,13 @@ const baseNavItems = [
   },
 ];
 
-const demoNavItem = {
-  title: 'Demo Mode',
+const demoNavItem: NavEntry = {
+  title: 'Demo mode',
   url: '/dashboard/demo',
   icon: Play,
 };
 
-const settingsNavItems = [
+const settingsNavItems: NavEntry[] = [
   {
     title: 'General',
     url: '/settings',
@@ -63,169 +57,164 @@ const settingsNavItems = [
     title: 'Agents',
     url: '/settings/agents',
     icon: Server,
+    permission: 'agents:read',
   },
   {
     title: 'Alerts',
     url: '/settings/alerts',
     icon: Bell,
+    permission: 'alerts:read',
   },
   {
     title: 'Filters',
     url: '/settings/filters',
     icon: Filter,
   },
+  {
+    title: 'Account',
+    url: '/settings/account',
+    icon: UserCog,
+  },
 ];
 
-const socialItems: SocialItem[] = [
-  {
-    label: 'Play Store',
-    href: `https://play.google.com/store/apps/details?id=com.traefik.logdashboard`,
-    icon: PlayStoreIcon,
-    isComingSoon: false,
-  },
-  {
-    label: 'App Store',
-    href: null,
-    icon: AppStoreIcon,
-    isComingSoon: true,
-  },
-  {
-    label: 'Discord',
-    href: 'https://discord.gg/HDCt9MjyMJ',
-    icon: DiscordIcon,
-    isComingSoon: false,
-  },
-  {
-    label: 'GitHub',
-    href: 'https://github.com/hhftechnology/traefik-log-dashboard',
-    icon: Github,
-    isComingSoon: false,
-  },
+const projectLinks: ExternalEntry[] = [
+  { label: 'Documentation', href: PROJECT_URLS.docs, icon: BookOpen },
+  { label: 'Source on GitHub', href: PROJECT_URLS.source, icon: FolderGit2 },
+  { label: 'Community forum', href: PROJECT_URLS.forum, icon: MessagesSquare },
+  { label: 'Discord', href: PROJECT_URLS.discord, mark: <DiscordIcon className="size-4" /> },
+  { label: 'Android app', href: PROJECT_URLS.androidApp, mark: <PlayStoreIcon className="size-4" /> },
 ];
+
+function NavSections({ main, settings, pathname }: { main: NavEntry[]; settings: NavEntry[]; pathname: string }) {
+  return (
+    <>
+      {[
+        { header: 'Main', items: main },
+        { header: 'Settings', items: settings },
+      ].map((section) => (
+        <SideNav.Section key={section.header} header={section.header}>
+          {section.items.map((item) => (
+            <NavItem
+              key={item.url}
+              render={<Link to={item.url} />}
+              startIcon={item.icon}
+              selected={pathname === item.url}
+            >
+              {item.title}
+            </NavItem>
+          ))}
+        </SideNav.Section>
+      ))}
+    </>
+  );
+}
+
+/** The mark as the way home, in the 40px box the rail and the phone bar give a logo. */
+function HomeLogo() {
+  return (
+    <Link
+      to="/dashboard"
+      aria-label={`${PRODUCT_NAME} home`}
+      className={cn('flex size-10 items-center justify-center rounded-lg', focusRing)}
+    >
+      <BrandMark className="w-10" />
+    </Link>
+  );
+}
+
+/** The product's name under the mark while the rail is open. */
+function BrandName() {
+  return (
+    <Text weight="semibold" color="inherit" truncate className="px-2 text-brand-navy">
+      {PRODUCT_NAME}
+    </Text>
+  );
+}
+
+/**
+ * A row that leaves the app. It says so the way the design system's Link does:
+ * an arrow, and "(opens in new tab)" in its name.
+ */
+function ExternalItem({ entry }: { entry: ExternalEntry }) {
+  return (
+    <NavItem
+      size="small"
+      render={<a href={entry.href} target="_blank" rel="noopener noreferrer" />}
+      aria-label={`${entry.label} (opens in new tab)`}
+      {...('icon' in entry ? { startIcon: entry.icon } : { start: entry.mark })}
+      end={<Icon icon={ArrowUpRight} size="small" />}
+    >
+      {entry.label}
+    </NavItem>
+  );
+}
+
+/** The project's pages, and the release this server runs once it is known. */
+function ProjectSection({ version }: { version?: string }) {
+  return (
+    <SideNav.Section header="Project">
+      {projectLinks.map((entry) => (
+        <ExternalItem key={entry.href} entry={entry} />
+      ))}
+      {version && <ExternalItem entry={{ label: `Version ${version}`, href: releaseNotesUrl(version), icon: Tag }} />}
+    </SideNav.Section>
+  );
+}
 
 export function DashboardSidebar() {
   const { config } = useConfig();
+  const { can } = useSession();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const appVersion = `v${packageJson.version}`;
-  const mainNavItems = config.showDemoPage ? [...baseNavItems, demoNavItem] : baseNavItems;
-
+  const release = useApiResource(getServerVersion);
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="h-14 shrink-0 border-b border-sidebar-border px-2 flex items-center">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <Link to="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Activity className="size-4" />
-                </div>
-                <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-semibold">Traefik Logs</span>
-                  <span className="text-xs text-muted-foreground">Dashboard</span>
-                </div>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Main</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {mainNavItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={pathname === item.url}
-                    tooltip={item.title}
-                  >
-                    <Link to={item.url}>
-                      <item.icon className="size-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+    <DashboardNavigation
+      pathname={pathname}
+      showDemoPage={Boolean(config.showDemoPage)}
+      can={can}
+      version={release.data?.version}
+    />
+  );
+}
 
-        <SidebarGroup>
-          <SidebarGroupLabel>Settings</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {settingsNavItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={pathname === item.url}
-                    tooltip={item.title}
-                  >
-                    <Link to={item.url}>
-                      <item.icon className="size-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-      <SidebarFooter className="border-t border-sidebar-border">
-        <div className="flex items-center justify-center gap-3 py-2 group-data-[collapsible=icon]:hidden">
-          {socialItems.map((item) => {
-            const isDisabled = item.isComingSoon || !item.href;
-            const tooltipLabel = isDisabled
-              ? `${item.label} (Coming soon)`
-              : item.label;
+/** The side rail and the phone bar, without the router and config hooks. */
+export function DashboardNavigation({
+  pathname,
+  showDemoPage,
+  can = () => true,
+  version,
+}: {
+  pathname: string;
+  showDemoPage: boolean;
+  can?: (permission: string) => boolean;
+  /** The release the server reports. The entry is left out until it is known. */
+  version?: string;
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  const mainNavItems = showDemoPage ? [...baseNavItems, demoNavItem] : baseNavItems;
+  const settingsItems = settingsNavItems.filter((item) => !item.permission || can(item.permission));
 
-            return (
-              <Tooltip key={item.label}>
-                <TooltipTrigger asChild>
-                  {!isDisabled && item.href ? (
-                    <a
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={item.label}
-                      className="inline-flex items-center justify-center rounded-md p-1.5 text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                    >
-                      <item.icon className="size-4" />
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      aria-disabled="true"
-                      aria-label={`${item.label} coming soon`}
-                      className="inline-flex cursor-not-allowed items-center justify-center rounded-md p-1.5 text-sidebar-foreground/30"
-                      onClick={(e) => e.preventDefault()}
-                    >
-                      <item.icon className="size-4" />
-                    </button>
-                  )}
-                </TooltipTrigger>
-                <TooltipContent side="top">{tooltipLabel}</TooltipContent>
-              </Tooltip>
-            );
-          })}
-        </div>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild size="sm">
-              <a
-                href="https://github.com/hhftechnology/traefik-log-dashboard"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span className="text-xs text-muted-foreground">{appVersion}</span>
-              </a>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
-      <SidebarRail />
-    </Sidebar>
+  const current = [...mainNavItems, ...settingsItems].find((item) => item.url === pathname);
+  const sections = <NavSections main={mainNavItems} settings={settingsItems} pathname={pathname} />;
+  const project = <ProjectSection version={version} />;
+
+  // Both bars render; AppShell shows the rail from 768px up and the mobile bar
+  // below it.
+  return (
+    <>
+      <SideNav
+        aria-label="Main"
+        logo={<HomeLogo />}
+        collapsed={collapsed}
+        onCollapsedChange={setCollapsed}
+        top={collapsed ? undefined : <BrandName />}
+        bottom={project}
+      >
+        {sections}
+      </SideNav>
+      <MobileNav aria-label="Main" logo={<HomeLogo />} section={current?.title ?? 'Menu'} sectionIcon={current?.icon}>
+        {sections}
+        {project}
+      </MobileNav>
+    </>
   );
 }

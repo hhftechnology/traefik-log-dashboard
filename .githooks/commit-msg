@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Checks a commit message:
+#   - the subject follows Conventional Commits: type(scope)!: description,
+#     with a lower-case scope and an optional "!"; Merge, Revert and Reapply
+#     subjects pass
+#   - no co-author trailer and no line that credits a generator
+#   - none of the words in the optional local file
+#     $(git rev-parse --git-path info/local-message-patterns)
+#   - where the optional local file $(git rev-parse --git-path info/local-identity)
+#     exists, the author and committer are lines of it ("Name <email>")
+# Local fixup!, squash! and amend! commits pass here; pre-push refuses them.
+# The pre-push hook calls this script for each pushed commit with
+# GUARD_MESSAGE_ONLY=1: the file is then a stored message checked as it is,
+# fixup!-style subjects are refused, and the identity check is skipped (pre-push
+# checks each commit's own author and committer instead).
+set -euo pipefail
+if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3))); then
+	echo "${0##*/}: needs bash 4.3 or later (this is $BASH_VERSION)." >&2
+	exit 2
+fi
+
+msg_file="${1:?usage: commit-msg <message-file>}"
+types='feat|fix|perf|refactor|test|docs|build|ci|chore|revert'
+subject_re="^(${types})(\([a-z0-9][a-z0-9-]*\))?!?: [^[:space:]].*$"
+coauthor_re='co[-[:space:]]?authored[-[:space:]]?by[[:space:]]*:'
+generator_re='^[^[:alnum:]]*generated[[:space:]]+(with|by)([^[:alnum:]]|$)'
+status=0
+
+fail() {
+	printf 'commit-msg: %s\n' "$1" >&2
+	status=1
+}
+
+raw="$(cat "$msg_file")"
+if [ -n "${GUARD_MESSAGE_ONLY:-}" ]; then
+	# A stored commit message: git has already cleaned it up, so every line is
+	# part of the commit.
+	message="$raw"
+	checked="$raw"
+else
+	# At commit time git may or may not drop comment lines afterwards (it keeps
+	# them with -m and -F), so the subject and the local words are read without
+	# them, but the trailer and generator checks also read them (git's own
+	# template lines never match those). pre-push reads stored messages whole. Below the scissors line is
+	# only the diff shown by "git commit -v", which git always drops.
+	comment_char="$(git config core.commentChar 2>/dev/null || true)"
+	[ "${#comment_char}" -eq 1 ] || comment_char='#'
+	checked="$(awk -v c="$comment_char" '$0 == c " ------------------------ >8 ------------------------" { exit } { print }' <<<"$raw")"
+	message="$(awk -v c="$comment_char" 'substr($0, 1, 1) != c' <<<"$checked")"
+fi
+
+subject="$(sed -n '/[^[:space:]]/{p;q;}' <<<"$message")"
+if [ -z "${GUARD_MESSAGE_ONLY:-}" ] && grep -Eq '^(fixup|squash|amend)! .+' <<<"$subject"; then
+	: # local autosquash commits; pre-push refuses them until they are squashed
+elif ! grep -Eq "$subject_re" <<<"$subject" && ! grep -Eq '^(Merge|Revert|Reapply) .+' <<<"$subject"; then
+	fail "the subject must read type(scope): description, for example
+  fix(agent): handle ipv6 hosts
+Types: ${types//|/, }. The scope is optional and lower case; add ! for a breaking change.
+fixup!, squash! and amend! commits have to be squashed (git rebase -i --autosquash) before a push.
+Got: $subject"
+fi
+
+if grep -Eiq "$coauthor_re" <<<"$checked"; then
+	fail 'remove the co-author trailer: commits carry only their author.'
+fi
+if grep -Eiq "$generator_re" <<<"$checked"; then
+	fail 'remove the line that credits a generator: describe the change instead.'
+fi
+
+patterns_file="$(git rev-parse --git-path info/local-message-patterns)"
+if [ -s "$patterns_file" ]; then
+	patterns="$(grep -Ev '^[[:space:]]*(#|$)' "$patterns_file" | tr -d '\r' || true)"
+	if [ -n "$patterns" ]; then
+		rc=0
+		grep -Eiq -e "$patterns" <<<"$message" || rc=$?
+		if [ "$rc" -eq 0 ]; then
+			fail "the message uses a word listed in $patterns_file; reword it."
+		elif [ "$rc" -ne 1 ]; then
+			fail "$patterns_file holds a pattern that is not a valid extended regular expression; fix that file."
+		fi
+	fi
+fi
+
+identity_file="$(git rev-parse --git-path info/local-identity)"
+if [ -z "${GUARD_MESSAGE_ONLY:-}" ] && [ -s "$identity_file" ]; then
+	identities="$(grep -Ev '^[[:space:]]*(#|$)' "$identity_file" | tr -d '\r' || true)"
+	for role in author committer; do
+		ident="$(git var "GIT_${role^^}_IDENT")"
+		ident="${ident% * *}"
+		if ! grep -Fxq -- "$ident" <<<"$identities"; then
+			fail "the $role is '$ident', which is not listed in $identity_file.
+Set user.name and user.email (or --author) to an identity listed there."
+		fi
+	done
+fi
+
+exit "$status"

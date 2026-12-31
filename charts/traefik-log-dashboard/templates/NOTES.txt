@@ -1,0 +1,32 @@
+Traefik Log Dashboard {{ .Chart.AppVersion }} is installed in the namespace {{ .Values.namespace }}.
+
+1. Wait for both pods to be ready:
+     kubectl -n {{ .Values.namespace }} rollout status deployment/traefik-dashboard
+     kubectl -n {{ .Values.namespace }} rollout status deployment/traefik-agent
+
+2. Create the first administrator with the one-time setup token.
+{{- if .Values.dashboard.setupToken.existingSecret }}
+   Use the token in the Secret {{ .Values.dashboard.setupToken.existingSecret }}.
+{{- else }}
+   The dashboard wrote one to /data/v4/dashboard/setup-token in its claim.
+   The image has no shell to read it with, so the easier way is a token of
+   your own: create a Secret and upgrade with
+     --set dashboard.setupToken.existingSecret=<secret name>
+{{- end }}
+
+3. Open the dashboard:
+{{- if .Values.ingress.enabled }}
+     https://{{ .Values.ingress.host }}{{ .Values.dashboard.config.basePath }}/
+{{- else }}
+     kubectl -n {{ .Values.namespace }} port-forward service/traefik-dashboard {{ .Values.dashboard.service.port }}
+     then http://localhost:{{ .Values.dashboard.service.port }}{{ .Values.dashboard.config.basePath }}/
+{{- end }}
+
+Storage: {{ if eq .Values.dashboard.database.store "postgres" }}PostgreSQL, URL from the Secret {{ .Values.dashboard.database.existingSecret }}. A state folder that already holds a SQLite store refuses PostgreSQL; v4 does not move data between engines.{{ else }}SQLite on the claim {{ default "dashboard-data" .Values.dashboard.persistence.existingClaim }}. One dashboard pod at a time (Recreate); two need PostgreSQL.{{ end }}
+v4 keeps its state under /data/v4 in each claim. Files that v3 wrote there are detected and left as they are.
+The agent reads {{ .Values.agent.logHostPath }} on its node, read-only. Pin it to Traefik's node with agent.nodeSelector or agent.affinity.
+
+Upgrading from the v3 chart: a release that Helm 4 installed with server-side
+apply refuses the switch to the Recreate strategy ("spec.strategy.rollingUpdate:
+Forbidden"); run that one upgrade with --server-side=false. helm uninstall
+keeps the namespace and both claims.

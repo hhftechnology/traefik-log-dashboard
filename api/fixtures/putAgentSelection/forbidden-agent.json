@@ -1,0 +1,23 @@
+{
+  "description": "Set the caller's agent selection: the caller may not see the agent named.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/me/agent-selection",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "agentIds": [
+        "agt_01"
+      ]
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You may not see this agent.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

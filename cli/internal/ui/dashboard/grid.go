@@ -47,7 +47,7 @@ func RenderRow(cells []string, gap int) string {
 	}
 
 	gapStr := lipgloss.NewStyle().Width(gap).Render(" ")
-	
+
 	result := cells[0]
 	for i := 1; i < len(cells); i++ {
 		result = lipgloss.JoinHorizontal(lipgloss.Top, result, gapStr, cells[i])
@@ -67,7 +67,7 @@ func RenderColumn(cells []string, gap int) string {
 	}
 
 	gapStr := lipgloss.NewStyle().Height(gap).Render("\n")
-	
+
 	result := cells[0]
 	for i := 1; i < len(cells); i++ {
 		result = lipgloss.JoinVertical(lipgloss.Left, result, gapStr, cells[i])

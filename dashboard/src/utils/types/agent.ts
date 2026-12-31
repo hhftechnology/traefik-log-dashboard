@@ -1,32 +1,58 @@
+// The agent as the web client shows it, built from the v1 API's Agent
+// (api/openapi.yaml, components.schemas.Agent) by agent-store.ts.
+//
+// The browser never holds an agent token: the API returns only `tokenSet`,
+// and this type has no place for a token on purpose.
+import type { components } from '@/api/schema';
+
+export type ApiAgent = components['schemas']['Agent'];
+export type ApiAgentCreate = components['schemas']['AgentCreate'];
+export type ApiAgentUpdate = components['schemas']['AgentUpdate'];
+export type ApiAgentHealth = components['schemas']['AgentHealth'];
+export type ApiAgentExport = components['schemas']['AgentExport'];
+export type ApiAgentImportRequest = components['schemas']['AgentImportRequest'];
+export type ApiAgentImportResult = components['schemas']['AgentImportResult'];
+export type ApiAgentBulkResult = components['schemas']['AgentBulkResult'];
+export type ApiHealthReady = components['schemas']['HealthReady'];
+
+/** What the last health check found, as the API reports it. */
+export type AgentHealthStatus = ApiAgent['status'];
+
 export interface Agent {
-  id: string; // Unique agent identifier (e.g., "agent-001", "agent-002")
-  name: string; // Display name (e.g., "Production Server", "Staging Server")
-  url: string; // Agent API URL (used for browser API calls)
-  configuredUrl?: string; // Original configured URL for display (e.g., container name, internal URL)
-  token?: string; // Authentication token (optional; env-managed agents may not need one)
-  source?: 'env' | 'user'; // Agent origin. env agents are protected in UI/store.
-  location: 'on-site' | 'off-site'; // Deployment location
-  number: number; // Sequential agent number
-  status?: 'online' | 'offline' | 'checking'; // Connection status
-  lastSeen?: Date; // Last successful connection
-  description?: string; // Optional description
-  tags?: string[]; // Optional tags (e.g., ["production", "us-east-1"])
+  id: string;
+  name: string;
+  /** Base URL the dashboard server uses to reach the agent. */
+  url: string;
+  /**
+   * env: defined by environment variables and read-only in the UI.
+   * The store always sets the fields below; they are optional only so the
+   * header selector's fixtures (T16.4) keep their v3 shape.
+   */
+  source?: 'env' | 'user';
+  enabled?: boolean;
+  /** Whether a token is stored on the server. The token itself never is here. */
+  tokenSet?: boolean;
+  /** The API's status: online, offline, unauthorized or unknown. */
+  health?: AgentHealthStatus;
+  /** Last health check; null before the first one. */
+  lastCheckedAt?: string | null;
+  /**
+   * The selector's simpler status (online, offline or checking). An
+   * unauthorized agent reads as offline here; `health` keeps the difference.
+   */
+  status?: 'online' | 'offline' | 'checking';
+  /** Position in the list, from 1, for the selector's "Agent #n" label. */
+  number: number;
+  /**
+   * v4 has no agent location. Kept for the header selector (T16.4), which
+   * still reads it; every agent from the API reads as on-site.
+   */
+  location: 'on-site' | 'off-site';
+  description?: string;
+  /** v4 has no tags; kept optional for the header selector. */
+  tags?: string[];
 }
 
-// Flexible type for updates that accepts both Date and string for lastSeen
-export type AgentUpdate = Omit<Partial<Agent>, 'lastSeen'> & {
-  lastSeen?: Date | string | null;
-};
-
-export interface AgentStore {
-  agents: Agent[];
-  selectedAgentId: string | null;
-}
-
-export interface AgentStatus {
-  agentId: string;
-  online: boolean;
-  version?: string;
-  uptime?: number;
-  error?: string;
+export function isEnvironmentAgent(agent: Pick<Agent, 'source'>): boolean {
+  return agent.source === 'env';
 }

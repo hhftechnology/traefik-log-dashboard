@@ -1,0 +1,26 @@
+{
+  "description": "Made-up status answer for one range: every class 1xx to 5xx plus two unknown statuses (0 and 999). Items add up to totals.requests; 4xx and 5xx totals equal the listed 4xx and 5xx codes.",
+  "totals": { "requests": 9600, "errors4xx": 700, "errors5xx": 120 },
+  "statuses": {
+    "items": [
+      { "key": "200", "requests": 7800 },
+      { "key": "304", "requests": 900 },
+      { "key": "404", "requests": 600 },
+      { "key": "500", "requests": 100 },
+      { "key": "429", "requests": 100 },
+      { "key": "101", "requests": 40 },
+      { "key": "0", "requests": 25 },
+      { "key": "503", "requests": 20 },
+      { "key": "999", "requests": 15 }
+    ],
+    "otherRequests": 0
+  },
+  "expected": {
+    "1xx": 40,
+    "2xx": 7800,
+    "3xx": 900,
+    "4xx": 700,
+    "5xx": 120,
+    "unknown": 40
+  }
+}

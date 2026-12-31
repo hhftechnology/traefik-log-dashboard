@@ -1,0 +1,17 @@
+{
+  "description": "Sign-in methods: local accounts and a reachable OpenID Connect provider.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/auth/methods"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "local": true,
+      "oidc": {
+        "enabled": true,
+        "available": true
+      }
+    }
+  }
+}

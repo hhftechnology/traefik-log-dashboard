@@ -1,0 +1,20 @@
+HTTP/1.1 200 OK
+Content-Type: text/event-stream; charset=utf-8
+Cache-Control: no-store
+X-Accel-Buffering: no
+X-Request-Id: fixture-error-expired-cursor
+
+event: error
+data: {"error":"cursor_expired","message":"The resume position is no longer available.","requestId":"fixture-error-expired-cursor"}
+
+event: gap
+data: {"reason":"cursor_expired","afterSeq":0,"source":{"id":"src-fixture-access","path":"/var/log/traefik/access.log","generation":2},"from":null,"to":"2026-01-02T03:04:07.000Z","skippedBytes":null,"approxCount":null}
+
+id: c1-agt-fixture-1-g2-o00000000
+event: log
+data: {"seq":1,"agentId":"agt-fixture-1","source":{"id":"src-fixture-access","path":"/var/log/traefik/access.log","generation":2},"offset":0,"record":{"format":"json","timestamp":"2026-01-02T03:04:07.010Z","clientHost":"203.0.113.10","clientAddr":"203.0.113.10:51234","clientPort":51234,"clientUsername":null,"requestMethod":"GET","requestScheme":"https","requestProtocol":"HTTP/2.0","requestHost":"app.example.com","requestPort":443,"requestAddr":"app.example.com","requestPath":"/api/items?page=2","downstreamStatus":200,"originStatus":200,"durationMs":12,"originDurationMs":10,"overheadMs":2,"requestContentBytes":0,"originContentBytes":1532,"downstreamContentBytes":1532,"requestCount":58,"retryAttempts":0,"entryPointName":"websecure","routerName":"app@docker","serviceName":"app@docker","serviceUrl":"http://192.0.2.20:8080","serviceAddr":"192.0.2.20:8080","headers":{"request":{"User-Agent":"fixture-client/1.0"},"origin":{},"downstream":{"Content-Type":"application/json"}}}}
+
+id: c1-agt-fixture-1-g2-o00000401
+event: checkpoint
+data: {"seq":1,"cursor":"c1-agt-fixture-1-g2-o00000401","agentId":"agt-fixture-1","at":"2026-01-02T03:04:08.000Z"}
+

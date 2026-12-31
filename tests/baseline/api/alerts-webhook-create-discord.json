@@ -1,0 +1,16 @@
+{
+  "body": {
+    "created_at": "<time>",
+    "enabled": true,
+    "id": "<uuid>",
+    "name": "Baseline Discord",
+    "type": "discord",
+    "updated_at": "<time>",
+    "url": "http://127.0.0.1:5400/hook/discord"
+  },
+  "capture": "alerts-webhook-create-discord",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 201
+}

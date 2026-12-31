@@ -1,0 +1,15 @@
+{
+  "description": "Start OpenID Connect sign-in: no provider is configured.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/auth/oidc/start"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": "not_found",
+      "message": "OpenID Connect sign-in is not configured.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

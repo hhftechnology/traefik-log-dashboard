@@ -1,0 +1,14 @@
+{
+  "body": {
+    "service": "traefik-log-dashboard-agent",
+    "status": "ok",
+    "version": "dev"
+  },
+  "capture": "agent-root",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 200
+}

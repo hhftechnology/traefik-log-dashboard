@@ -1,0 +1,20 @@
+{
+  "description": "The first administrator is created with the setup token.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/setup",
+    "body": {
+      "setupToken": "synthetic-setup-token-000000000000000000000",
+      "username": "example-admin",
+      "password": "synthetic-password-01"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "userId": "usr_01",
+      "username": "example-admin",
+      "role": "admin"
+    }
+  }
+}

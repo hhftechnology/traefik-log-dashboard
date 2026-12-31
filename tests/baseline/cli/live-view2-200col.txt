@@ -1,0 +1,98 @@
+
+   Traefik Log Dashboard CLI  Connected                                                                                                                                         Last updated: ##:##:##
+
+
+Access Logs (524)
+
+
+ POST /old-page 192.0.2.140 200 12ms
+GET /docs/getting-started 2001:db8:33aa::257b 404 150ms
+DELETE / 2001:db8:acd4::e34f 200 80ms
+GET /api/v1/items/42 198.51.100.40 0 300ms
+GET /search?q=test 192.0.2.237 200 12ms
+DELETE / 2001:db8:a8d0::a9dd 403 12ms
+GET /search?q=test 192.0.2.237 200 40ms
+GET /docs/getting-started 2001:db8:acd4::e34f 200 5ms
+POST /login 2001:db8:acd4::e34f 201 2ms
+POST /images/logo.png 203.0.113.20 503 300ms
+GET /api/v1/items 192.0.2.213 200 5ms
+POST /search?q=test 192.0.2.249 404 12ms
+POST / 203.0.113.75 429 80ms
+GET /old-page 203.0.113.20 200 1500ms
+GET /old-page 2001:db8:1ddb::aaa0 0 300ms
+POST /checkout 203.0.113.172 400 1500ms
+GET /static/app.js 2001:db8:acd4::e34f 500 300ms
+GET /images/logo.png 192.0.2.81 200 4200ms
+HEAD /health 192.0.2.140 404 12ms
+GET /images/logo.png 198.51.100.250 302 4200ms
+GET /health 203.0.113.20 403 5ms
+DELETE /api/v1/items/42 203.0.113.52 200 1500ms
+PUT /health 2001:db8:ca2c::15f0 200 5ms
+GET /old-page 198.51.100.248 403 12ms
+PUT /images/logo.png 192.0.2.81 204 750ms
+DELETE /static/app.js 203.0.113.20 499 750ms
+GET /docs/getting-started 2001:db8:903e::9d9f 200 750ms
+PUT /images/logo.png 192.0.2.237 0 300ms
+GET /api/v1/items/42 198.51.100.250 200 12ms
+GET /docs/getting-started 203.0.113.68 200 5ms
+GET /checkout 2001:db8:903e::9d9f 502 5ms
+GET /old-page 192.0.2.81 200 750ms
+PUT /static/site.css 198.51.100.250 200 25ms
+POST /api/v1/items/42 203.0.113.20 200 300ms
+GET /old-page 198.51.100.29 404 2ms
+GET /login 192.0.2.237 200 12ms
+GET /static/app.js 192.0.2.249 200 25ms
+GET /images/logo.png 2001:db8:acd4::e34f 201 4200ms
+POST / 203.0.113.68 200 5ms
+GET /search?q=test 2001:db8:1ddb::aaa0 0 300ms
+POST /search?q=test 198.51.100.250 200 25ms
+GET /health 192.0.2.64 200 40ms
+POST /images/logo.png 192.0.2.140 200 2ms
+POST /api/v1/items/42 192.0.2.140 401 2ms
+HEAD /images/logo.png 192.0.2.140 200 2ms
+DELETE /images/logo.png 2001:db8:a8d0::a9dd 504 80ms
+POST /images/logo.png 192.0.2.249 200 300ms
+GET /api/v1/items/42 192.0.2.213 304 4200ms
+DELETE / 192.0.2.140 400 12ms
+PUT /old-page 192.0.2.213 304 40ms
+PUT /old-page 203.0.113.52 201 300ms
+GET /api/v1/items/42 203.0.113.52 302 40ms
+GET /static/app.js 2001:db8:a8d0::a9dd 499 300ms
+GET /checkout 2001:db8:ca2c::15f0 302 40ms
+GET /search?q=test 2001:db8:acd4::e34f 301 5ms
+GET /health 192.0.2.237 200 150ms
+DELETE /health 198.51.100.29 200 750ms
+GET /login 192.0.2.237 503 1500ms
+HEAD /old-page 192.0.2.213 404 300ms
+GET /checkout 192.0.2.81 502 750ms
+HEAD /search?q=test 198.51.100.248 301 40ms
+GET /search?q=test 192.0.2.249 304 300ms
+POST /docs/getting-started 198.51.100.40 200 2ms
+GET /static/app.js 2001:db8:ca2c::15f0 204 12ms
+PUT /api/v1/items 198.51.100.40 200 40ms
+GET /api/v1/items/42 2001:db8:acd4::e34f 503 1500ms
+GET /docs/getting-started 192.0.2.81 200 150ms
+GET /api/v1/items/42 203.0.113.172 201 12ms
+GET /health 192.0.2.140 302 300ms
+GET /checkout 192.0.2.249 0 40ms
+POST /checkout 192.0.2.64 200 4200ms
+POST /checkout 2001:db8:1ddb::aaa0 200 750ms
+GET /login 192.0.2.213 200 25ms
+GET /login 192.0.2.64 499 750ms
+GET /health 203.0.113.20 200 300ms
+GET /search?q=test 203.0.113.20 400 750ms
+GET /login 2001:db8:903e::9d9f 401 1500ms
+GET /api/v1/items 192.0.2.81 500 4200ms
+GET /search?q=test 203.0.113.75 200 80ms
+DELETE / 192.0.2.64 200 150ms
+GET /images/logo.png 203.0.113.75 499 4200ms
+GET /docs/getting-started 198.51.100.250 401 300ms
+PUT /checkout 192.0.2.81 504 4200ms
+PUT /login 198.51.100.250 401 1500ms
+GET / 2001:db8:903e::9d9f 200 2ms
+PUT /api/v1/items/42 203.0.113.20 200 150ms
+GET /docs/getting-started 192.0.2.249 200 12ms
+GET /api/v1/items/42 192.0.2.237 404 4200ms
+
+
+  1: Dashboard • 2: Access Logs • 3: Error Logs • r: Refresh • d: Demo • q: Quit

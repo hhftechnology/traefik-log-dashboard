@@ -1,0 +1,28 @@
+{
+  "description": "Test an unsaved destination: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/notifications/destinations/test",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "name": "edge-01",
+      "type": "webhook",
+      "enabled": true,
+      "webhookUrl": "https://hooks.example.test/notify/synthetic",
+      "botToken": "000000:synthetic-bot-token",
+      "chatId": "-1000000000001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "statusCode": null,
+      "durationMs": null,
+      "error": null,
+      "message": null
+    }
+  }
+}

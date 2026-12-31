@@ -5,6 +5,9 @@ import (
 )
 
 func TestParseTraefikLog_JSONFallbackFields(t *testing.T) {
+	// A JSON line with some access keys is an access line, but nothing is
+	// invented: no method, no start time from the logger's "time", and
+	// X-Real-IP only counts when it is a configured client-IP header.
 	line := `{"time":"2025-10-25T21:11:49Z","request_X-Real-IP":"103.4.250.66","RequestPath":"/fallback"}`
 
 	parsed, err := ParseTraefikLog(line)
@@ -14,18 +17,25 @@ func TestParseTraefikLog_JSONFallbackFields(t *testing.T) {
 	if parsed == nil {
 		t.Fatalf("expected parsed log, got nil")
 	}
-
-	if parsed.ClientHost != "103.4.250.66" {
-		t.Fatalf("expected ClientHost fallback from request_X-Real-IP, got %q", parsed.ClientHost)
+	if parsed.ClientHost != "" {
+		t.Fatalf("expected no client host by default, got %q", parsed.ClientHost)
 	}
-	if parsed.RequestMethod != "GET" {
-		t.Fatalf("expected default method GET, got %q", parsed.RequestMethod)
+	if parsed.RequestMethod != "" {
+		t.Fatalf("expected no invented method, got %q", parsed.RequestMethod)
 	}
 	if parsed.RequestPath != "/fallback" {
 		t.Fatalf("expected request path /fallback, got %q", parsed.RequestPath)
 	}
-	if parsed.StartUTC.IsZero() {
-		t.Fatalf("expected StartUTC to be parsed from time field")
+	if !parsed.StartUTC.IsZero() {
+		t.Fatalf("expected no start time from the logger's time field, got %v", parsed.StartUTC)
+	}
+
+	rec, err := ParseRecordWithOptions(line, ParseOptions{ClientIPHeaders: []string{HeaderXRealIP}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rec.ClientIP.String(); got != "103.4.250.66" {
+		t.Fatalf("expected client IP from X-Real-IP when configured, got %q", got)
 	}
 }
 

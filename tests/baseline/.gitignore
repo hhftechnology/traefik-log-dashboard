@@ -1,0 +1,7 @@
+# Built and generated locally by capture/run-stack.sh; never committed.
+bin/
+out/
+capture/node_modules/
+capture/test-results/
+fixtures/*.log
+__pycache__/

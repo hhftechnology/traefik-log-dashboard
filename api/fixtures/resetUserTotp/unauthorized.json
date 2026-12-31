@@ -1,0 +1,15 @@
+{
+  "description": "Reset a user's authenticator: no session.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/users/usr_01/totp"
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

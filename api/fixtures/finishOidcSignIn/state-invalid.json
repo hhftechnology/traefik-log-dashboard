@@ -1,0 +1,19 @@
+{
+  "description": "OpenID Connect callback: the state is unknown, used or expired.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/auth/oidc/callback",
+    "query": {
+      "state": "synthetic-state-0009",
+      "code": "synthetic-code-0001"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "bad_request",
+      "message": "This sign-in has expired or was already used; start again.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

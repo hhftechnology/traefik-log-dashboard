@@ -1,0 +1,28 @@
+{
+  "description": "Readiness probe: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/health/ready"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status": "ok",
+      "checkedAt": "2026-01-02T03:04:05.678Z",
+      "checks": [
+        {
+          "name": "edge-01",
+          "status": "ok",
+          "durationMs": null,
+          "required": true,
+          "message": null
+        }
+      ],
+      "agents": {
+        "configured": 42,
+        "reachable": null,
+        "unreachable": null
+      }
+    }
+  }
+}

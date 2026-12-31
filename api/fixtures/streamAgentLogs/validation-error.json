@@ -1,0 +1,22 @@
+{
+  "description": "Follow an agent's access log: the resume position is not a cursor this server wrote.",
+  "requestValid": false,
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/logs/stream",
+    "query": {
+      "cursor": "not a cursor"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "cursor_invalid",
+      "message": "The resume position is not valid.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

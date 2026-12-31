@@ -1,0 +1,12 @@
+{
+  "body": {
+    "agentId": "agent-env-baseline-down",
+    "error": "Agent unreachable",
+    "message": "connect ECONNREFUSED 127.0.0.1:5199"
+  },
+  "capture": "dashboard-proxy-agent-down",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 502
+}

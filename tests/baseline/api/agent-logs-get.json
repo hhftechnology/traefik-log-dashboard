@@ -1,0 +1,12 @@
+{
+  "body": {
+    "error": "filename parameter is required"
+  },
+  "capture": "agent-logs-get",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 400
+}

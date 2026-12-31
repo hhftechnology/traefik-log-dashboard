@@ -1,0 +1,30 @@
+{
+  "description": "Look up IP locations: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/geography/lookup",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "addresses": [
+        "2001:db8:85a3::8a2e:370:7334"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "address": "2001:db8:85a3::8a2e:370:7334",
+          "kind": "public",
+          "countryCode": null,
+          "city": null,
+          "latitude": null,
+          "longitude": null
+        }
+      ]
+    }
+  }
+}

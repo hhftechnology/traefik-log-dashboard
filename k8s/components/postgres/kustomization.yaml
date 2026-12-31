@@ -1,0 +1,15 @@
+# PostgreSQL instead of SQLite for the dashboard's state. Add it to
+# k8s/kustomization.yaml:
+#   components:
+#     - components/postgres
+# and create the Secret with the database URL; it reaches the dashboard as a
+# file, never as an environment value:
+#   kubectl -n traefik-dashboard create secret generic traefik-dashboard-database \
+#     --from-literal=database-url='postgres://USER:PASSWORD@HOST:5432/DB?sslmode=verify-full'
+# A state folder that already holds a SQLite store refuses PostgreSQL: v4
+# does not move data between engines. The dashboard never falls back to
+# SQLite.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - path: dashboard-postgres.yaml

@@ -1,0 +1,24 @@
+{
+  "description": "List audit events: a caller without audit:read.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/audit-events",
+    "query": {
+      "limit": 50
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You don't have permission for this.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "permission": "audit:read"
+      }
+    }
+  }
+}

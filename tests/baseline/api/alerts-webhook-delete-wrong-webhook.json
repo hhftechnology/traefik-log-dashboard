@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": "Webhook not found"
+  },
+  "capture": "alerts-webhook-delete-wrong-webhook",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 404
+}

@@ -1,0 +1,36 @@
+{
+  "description": "Requests by country for an agent with no ingested input in the interval: totals are null and the interval is not complete, never 0.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/countries",
+    "query": {
+      "agentId": [
+        "a3"
+      ],
+      "from": "2026-01-02T10:00:00.000Z",
+      "to": "2026-01-02T10:05:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "complete": false,
+        "from": "2026-01-02T10:00:00.000Z",
+        "granularity": "minute",
+        "to": "2026-01-02T10:05:00.000Z"
+      },
+      "items": [],
+      "locations": [],
+      "otherRequests": null,
+      "totals": {
+        "privateRequests": null,
+        "requests": null,
+        "unknownRequests": null
+      }
+    }
+  }
+}

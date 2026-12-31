@@ -1,0 +1,14 @@
+HTTP/1.1 200 OK
+Content-Type: text/event-stream; charset=utf-8
+Cache-Control: no-store
+X-Accel-Buffering: no
+X-Request-Id: fixture-valid-status-zero
+
+id: c1-agt-fixture-1-g1-o00000000
+event: log
+data: {"seq":1,"agentId":"agt-fixture-1","source":{"id":"src-fixture-access","path":"/var/log/traefik/access.log","generation":1},"offset":0,"record":{"format":"json","timestamp":"2026-01-02T03:04:05.678Z","clientHost":"203.0.113.10","clientAddr":"203.0.113.10:51234","clientPort":51234,"clientUsername":null,"requestMethod":"GET","requestScheme":"https","requestProtocol":"HTTP/2.0","requestHost":"app.example.com","requestPort":443,"requestAddr":"app.example.com","requestPath":"/api/items?page=2","downstreamStatus":0,"originStatus":0,"durationMs":0,"originDurationMs":0,"overheadMs":0,"requestContentBytes":0,"originContentBytes":0,"downstreamContentBytes":0,"requestCount":41,"retryAttempts":0,"entryPointName":"websecure","routerName":"app@docker","serviceName":"app@docker","serviceUrl":"http://192.0.2.20:8080","serviceAddr":"192.0.2.20:8080","headers":{"request":{"User-Agent":"fixture-client/1.0"},"origin":{},"downstream":{"Content-Type":"application/json"}}}}
+
+id: c1-agt-fixture-1-g1-o00000401
+event: checkpoint
+data: {"seq":1,"cursor":"c1-agt-fixture-1-g1-o00000401","agentId":"agt-fixture-1","at":"2026-01-02T03:04:06.000Z"}
+

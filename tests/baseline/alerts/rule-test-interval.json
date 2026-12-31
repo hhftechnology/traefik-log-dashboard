@@ -1,0 +1,56 @@
+[
+  {
+    "body": {
+      "allowed_mentions": {
+        "parse": []
+      },
+      "embeds": [
+        {
+          "color": 15158332,
+          "description": "Test alert triggered from dashboard API.",
+          "footer": {
+            "text": "Traefik Log Dashboard"
+          },
+          "timestamp": "<time>",
+          "title": "[TEST] Baseline traffic summary"
+        }
+      ],
+      "username": "Traefik Log Dashboard"
+    },
+    "channel": "discord"
+  },
+  {
+    "body": {
+      "message": "Test alert triggered from dashboard API.",
+      "metadata": {
+        "agent_id": "agent-env-baseline-json",
+        "agent_name": "Baseline JSON",
+        "alert_rule_id": "<uuid>",
+        "alert_rule_name": "Baseline traffic summary",
+        "metrics": {
+          "error_rate": 1.2,
+          "request_count": 120,
+          "request_rate": 2.5,
+          "response_time": {
+            "average": 135,
+            "p95": 290,
+            "p99": 490
+          }
+        },
+        "timestamp": "<time>",
+        "trigger_type": "test"
+      },
+      "timestamp": "<time>",
+      "title": "[TEST] Baseline traffic summary"
+    },
+    "channel": "generic"
+  },
+  {
+    "body": {
+      "disable_web_page_preview": true,
+      "parse_mode": "Markdown",
+      "text": "*[TEST] Baseline traffic summary*\nTest alert triggered from dashboard API."
+    },
+    "channel": "telegram"
+  }
+]

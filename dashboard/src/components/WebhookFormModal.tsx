@@ -1,290 +1,362 @@
-'use client';
+// Add or edit a notification destination: a generic webhook, Discord, Slack
+// or Telegram. The server delivers every notification; this form only saves
+// settings and asks the server to send a test.
+//
+// The webhook URL and the Telegram bot token are write-only. When editing,
+// their field starts empty with "Unchanged" in it: leaving it empty keeps the
+// stored value, typing replaces it. The stored value is never shown, and what
+// was typed is cleared once it is sent.
+import { useState, type FormEvent } from 'react';
+import { KeyRound, Send } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
+import { Banner } from '@/yads/components/Banner';
+import { Button } from '@/yads/components/Button';
+import { Checkbox } from '@/yads/components/Checkbox';
+import { Dialog } from '@/yads/components/Dialog';
+import { Field } from '@/yads/components/Field';
+import { Input } from '@/yads/components/Input';
+import { ApiError, errorText } from '@/api/client';
+import { SelectField } from '@/components/alerts/SelectField';
+import { useFormCheck } from '@/hooks/useFormCheck';
+import { DESTINATION_TYPE_LABELS } from '@/utils/alert-rules';
+import { nameProblem, type Problem } from '@/utils/validate';
+import type {
+  DeliveryTestResult,
+  Destination,
+  DestinationCreate,
+  DestinationType,
+  DestinationUpdate,
+} from '@/utils/types/alerting';
 
-import { useState, useEffect } from 'react'; // eslint-disable-line no-restricted-syntax
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { X } from 'lucide-react';
-import { Webhook, WebhookType } from '@/utils/types/alerting';
-
-interface WebhookFormModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSave: (webhook: Partial<Webhook>) => Promise<void>;
-  webhook?: Webhook | null;
+export interface WebhookFormModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The destination to edit; null adds one. */
+  destination: Destination | null;
+  onSubmit: (body: DestinationCreate | DestinationUpdate) => Promise<void>;
+  /** Tests the saved destination (testNotificationDestination). */
+  onTest: (id: string) => Promise<DeliveryTestResult>;
+  /** Tests settings not saved yet (testNotificationDraft). */
+  onTestDraft: (body: DestinationCreate) => Promise<DeliveryTestResult>;
 }
 
-export default function WebhookFormModal({
-  isOpen,
-  onClose,
-  onSave,
-  webhook,
-}: WebhookFormModalProps) {
-  const [formData, setFormData] = useState({
-    name: '',
-    type: 'discord' as WebhookType,
-    url: '',
-    description: '',
-    enabled: true,
+/**
+ * The types offered. The contract's enum also drives the server; a type the
+ * server can't send yet is refused there with a message on the type field.
+ */
+export const DESTINATION_TYPES: readonly DestinationType[] = ['apprise', 'discord', 'slack', 'telegram', 'webhook'];
+
+const TYPE_HELP: Record<DestinationType, string> = {
+  apprise: 'The Apprise API URL for a saved configuration, ending in /notify/<key>. Apprise passes the alert on to its own services, such as ntfy.',
+  discord: 'The webhook URL from the Discord channel’s Integrations settings.',
+  slack: 'The incoming webhook URL from your Slack app.',
+  telegram: 'The bot token from BotFather and the chat that receives the messages.',
+  webhook: 'Any https endpoint. It receives a JSON body with title, message, timestamp and metadata.',
+};
+
+/** The Apprise API's endpoint for a saved configuration, behind any path prefix. */
+const APPRISE_PATH = /^(\/[^?#]*)?\/notify\/[A-Za-z0-9_-]{1,128}\/?$/;
+
+/** Why an Apprise API URL can't be saved, or null. Mirrors the server's checks. */
+export function appriseUrlError(raw: string): string | null {
+  const base = webhookUrlError(raw);
+  if (base) return base.replace('webhook URL', 'Apprise URL');
+  const url = new URL(raw.trim());
+  if (url.search !== '' || url.hash !== '' || !APPRISE_PATH.test(url.pathname)) {
+    return 'The Apprise URL must end in /notify/<key>, with no query.';
+  }
+  return null;
+}
+
+const BOT_TOKEN = /^[0-9]{1,20}:[A-Za-z0-9_-]{20,200}$/;
+const CHAT_ID = /^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,62})$/;
+
+/** Why a webhook URL can't be saved, or null. Mirrors the server's checks. */
+export function webhookUrlError(raw: string): string | null {
+  const value = raw.trim();
+  if (value === '') return 'Enter the webhook URL.';
+  if (value.length > 2048) return 'The URL is longer than 2,048 characters.';
+  if (/\s/.test(value)) return 'The URL can’t contain spaces.';
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return 'Enter a full URL that starts with https://.';
+  }
+  if (url.protocol !== 'https:') return 'The webhook URL must start with https://.';
+  if (!url.hostname) return 'The URL needs a host name.';
+  if (url.username || url.password) return 'The URL must not hold a user name or password.';
+  return null;
+}
+
+export function botTokenError(raw: string): string | null {
+  const value = raw.trim();
+  if (value === '') return 'Enter the bot token.';
+  return BOT_TOKEN.test(value) ? null : 'The bot token must look like 123456:ABC-DEF…, as BotFather gives it.';
+}
+
+export function chatIdError(raw: string): string | null {
+  const value = raw.trim();
+  if (value === '') return 'Enter the chat ID.';
+  return CHAT_ID.test(value) ? null : 'Use a number, such as -1001234567890, or a channel name such as @alerts.';
+}
+
+function testSummary(result: DeliveryTestResult): string {
+  const parts: string[] = [];
+  if (result.statusCode !== null) parts.push(`HTTP ${result.statusCode}`);
+  if (result.durationMs !== null) parts.push(`${Math.round(result.durationMs)} ms`);
+  return parts.join(', ');
+}
+
+export function TestResult({ result }: { result: DeliveryTestResult | 'failed' | null }) {
+  return (
+    <div role="status" aria-live="polite">
+      {result === 'failed' && <Banner type="danger" title="The test could not be sent. Try again in a moment." />}
+      {result && result !== 'failed' && result.ok && (
+        <Banner type="success" title="The destination accepted the test message.">
+          {testSummary(result) || null}
+        </Banner>
+      )}
+      {result && result !== 'failed' && !result.ok && (
+        <Banner type="danger" title="The test message was not delivered.">
+          {[result.message, testSummary(result)].filter(Boolean).join(' · ') || 'The destination did not accept it.'}
+        </Banner>
+      )}
+    </div>
+  );
+}
+
+function DestinationForm({
+  destination,
+  onSubmit,
+  onTest,
+  onTestDraft,
+  onDone,
+}: Omit<WebhookFormModalProps, 'open' | 'onOpenChange'> & { onDone: () => void }) {
+  const editing = destination !== null;
+  const [name, setName] = useState(destination?.name ?? '');
+  const [type, setType] = useState<DestinationType>(destination?.type ?? 'discord');
+  const [enabled, setEnabled] = useState(destination?.enabled ?? true);
+  const [secret, setSecret] = useState('');
+  const [chatId, setChatId] = useState(destination?.chatId ?? '');
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<DeliveryTestResult | 'failed' | null>(null);
+
+  const telegram = type === 'telegram';
+  const apprise = type === 'apprise';
+  const urlName = apprise ? 'Apprise URL' : 'Webhook URL';
+  const secretField = telegram ? 'botToken' : 'webhookUrl';
+  const stored = editing && destination.secretSet;
+  const secretLabel = telegram
+    ? stored
+      ? 'Replace bot token'
+      : 'Bot token'
+    : stored
+      ? `Replace ${apprise ? 'Apprise URL' : 'webhook URL'}`
+      : urlName;
+
+  const secretProblem = (): Problem => {
+    if (secret.trim() === '' && stored) return null;
+    return telegram ? botTokenError(secret) : apprise ? appriseUrlError(secret) : webhookUrlError(secret);
+  };
+  const check = useFormCheck({
+    name: nameProblem(name, 256),
+    [secretField]: secretProblem(),
+    chatId: telegram ? chatIdError(chatId) : null,
   });
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
-
-  // Reset form when modal opens or webhook changes
-  // eslint-disable-next-line no-restricted-syntax -- form reset on prop change
-  useEffect(() => {
-    if (isOpen) {
-      if (webhook) {
-        setFormData({
-          name: webhook.name,
-          type: webhook.type,
-          url: webhook.url,
-          description: webhook.description || '',
-          enabled: webhook.enabled,
-        });
-      } else {
-        setFormData({
-          name: '',
-          type: 'discord',
-          url: '',
-          description: '',
-          enabled: true,
-        });
-      }
-      setErrors({});
-    }
-  }, [isOpen, webhook]);
-
-  const validateForm = (): boolean => {
-    const newErrors: Record<string, string> = {};
-
-    if (!formData.name.trim()) {
-      newErrors.name = 'Name is required';
-    }
-
-    if (!formData.url.trim()) {
-      newErrors.url = 'Webhook URL is required';
+  const createBody = (): DestinationCreate => {
+    const body: DestinationCreate = { name: name.trim(), type, enabled };
+    if (telegram) {
+      body.botToken = secret.trim();
+      body.chatId = chatId.trim();
     } else {
-      // Validate URL format
-      try {
-        const url = new URL(formData.url);
-        if (formData.type === 'discord') {
-          if (!url.hostname.includes('discord.com')) {
-            newErrors.url = 'Discord webhook URL must be from discord.com';
-          }
-        } else if (formData.type === 'telegram') {
-          if (!url.hostname.includes('api.telegram.org')) {
-            newErrors.url = 'Telegram webhook URL must be from api.telegram.org';
-          }
-        } else if (!['http:', 'https:'].includes(url.protocol)) {
-          newErrors.url = 'Webhook URL must use http:// or https://';
-        }
-      } catch {
-        newErrors.url = 'Invalid URL format';
-      }
+      body.webhookUrl = secret.trim();
     }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return body;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const updateBody = (): DestinationUpdate => {
+    const body: DestinationUpdate = {};
+    if (name.trim() !== destination?.name) body.name = name.trim();
+    if (enabled !== destination?.enabled) body.enabled = enabled;
+    if (secret.trim() !== '') {
+      if (telegram) body.botToken = secret.trim();
+      else body.webhookUrl = secret.trim();
+    }
+    if (telegram && chatId.trim() !== (destination?.chatId ?? '')) body.chatId = chatId.trim();
+    return body;
+  };
 
-    if (!validateForm()) {
+  const placeServerError = (error: unknown, fallback: string) => {
+    if (error instanceof ApiError && error.field && ['name', 'type', 'webhookUrl', 'botToken', 'chatId'].includes(error.field)) {
+      check.refuse({ [error.field]: errorText(error) });
+    } else if (error instanceof ApiError && error.status === 403) {
+      setFormError('You don’t have permission to change notification destinations. Ask an administrator.');
+    } else {
+      setFormError(errorText(error, fallback));
+    }
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!check.passes(event.currentTarget)) return;
+    const body = editing ? updateBody() : createBody();
+    if (editing && Object.keys(body).length === 0) {
+      onDone();
       return;
     }
-
-    setSaving(true);
+    setBusy(true);
+    setFormError(null);
     try {
-      await onSave(formData);
-      onClose();
+      await onSubmit(body);
+      setSecret('');
+      onDone();
     } catch (error) {
-      console.error('Failed to save webhook:', error);
+      placeServerError(error, 'The destination could not be saved. Try again.');
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
-  const handleInputChange = (field: string, value: unknown) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-    // Clear error for this field
-    if (errors[field]) {
-      setErrors(prev => {
-        const newErrors = { ...prev };
-        delete newErrors[field];
-        return newErrors;
-      });
+  const test = async (form: HTMLFormElement | null) => {
+    setTestResult(null);
+    setFormError(null);
+    if (editing) check.refuse({});
+    else if (!check.passes(form)) return;
+    setTesting(true);
+    try {
+      setTestResult(editing ? await onTest(destination.id) : await onTestDraft(createBody()));
+    } catch (error) {
+      if (error instanceof ApiError && (error.field || error.status === 403 || error.status === 429)) {
+        placeServerError(error, 'The test could not be sent.');
+      } else {
+        setTestResult('failed');
+      }
+    } finally {
+      setTesting(false);
     }
   };
-
-  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-card rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border-2 border-border">
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-border">
-          <h2 className="text-2xl font-bold text-foreground">
-            {webhook ? 'Edit Webhook' : 'Add New Webhook'}
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-muted-foreground hover:text-primary transition-colors"
-          >
-            <X className="w-6 h-6" />
-          </button>
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={submit}
+      noValidate
+      aria-label={editing ? `Edit ${destination.name}` : 'Add a destination'}
+    >
+      {formError && <Banner type="danger" title={formError} />}
+      <Field label="Name" error={check.error('name')}>
+        <Input
+          name="destinationName"
+          maxLength={256}
+          {...check.field('name', name, setName)}
+        />
+      </Field>
+      <SelectField
+        label="Type"
+        name="destinationType"
+        value={type}
+        disabled={editing}
+        error={check.error('type')}
+        description={editing ? 'The type can’t be changed. Add a new destination for another type.' : TYPE_HELP[type]}
+        options={DESTINATION_TYPES.map((t) => ({ value: t, label: t === 'webhook' ? 'Generic webhook' : DESTINATION_TYPE_LABELS[t] }))}
+        onChange={(value) => {
+          setType(value as DestinationType);
+          setSecret('');
+          check.reset();
+          setTestResult(null);
+        }}
+      />
+      <Checkbox
+        name="destinationEnabled"
+        label="Enabled"
+        description="Disabled destinations get no notifications, and their waiting deliveries are cancelled."
+        checked={enabled}
+        onCheckedChange={(checked: boolean) => setEnabled(checked)}
+      />
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 flex items-center gap-2 text-base font-semibold text-content-emphasized">
+          <Icon icon={KeyRound} /> {telegram ? 'Bot token' : urlName}
+        </legend>
+        {editing && (
+          <p className="text-sm text-content-subtle">
+            {stored
+              ? `A ${telegram ? 'bot token' : 'webhook URL'} is stored${destination.target ? ` for ${destination.target}` : ''}. It is never shown. Leave the field empty to keep it.`
+              : `No ${telegram ? 'bot token' : 'webhook URL'} is stored.`}
+          </p>
+        )}
+        <Field
+          label={secretLabel}
+          description={editing ? undefined : 'Stored encrypted on the server and never shown again.'}
+          error={check.error(secretField)}
+        >
+          <Input
+            name={secretField}
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={stored ? 'Unchanged' : telegram ? '123456:ABC-DEF…' : 'https://…'}
+            {...check.field(secretField, secret, setSecret)}
+          />
+        </Field>
+        {telegram && (
+          <Field label="Chat ID" description="A number such as -1001234567890, or a channel name such as @alerts." error={check.error('chatId')}>
+            <Input
+              name="chatId"
+              spellCheck={false}
+              maxLength={64}
+              {...check.field('chatId', chatId, setChatId)}
+            />
+          </Field>
+        )}
+      </fieldset>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button appearance="secondary" size="small" startIcon={Send} onClick={(event) => void test(event.currentTarget.form)} disabled={testing || busy}>
+            {testing ? 'Sending…' : 'Send a test'}
+          </Button>
+          <span className="text-sm text-content-subtle">
+            {editing
+              ? 'The server sends a test message with the saved settings. Save changes first to test them.'
+              : 'The server sends a test message with these settings, before you save.'}
+          </span>
         </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {/* Name */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Name <span className="text-destructive">*</span>
-            </label>
-            <input
-              type="text"
-              value={formData.name}
-              onChange={e => handleInputChange('name', e.target.value)}
-              placeholder="e.g., Production Alerts"
-              className={`w-full px-3 py-2 border-2 rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-card text-foreground ${
-                errors.name ? 'border-destructive' : 'border-border'
-              }`}
-            />
-            {errors.name && (
-              <p className="mt-1 text-sm text-destructive">{errors.name}</p>
-            )}
-          </div>
-
-          {/* Type */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Type <span className="text-destructive">*</span>
-            </label>
-            <div className="flex gap-4">
-              <label className="flex items-center cursor-pointer">
-                <input
-                  type="radio"
-                  value="discord"
-                  checked={formData.type === 'discord'}
-                  onChange={e => handleInputChange('type', e.target.value as WebhookType)}
-                  className="mr-2"
-                />
-                <Badge variant="default">Discord</Badge>
-              </label>
-              <label className="flex items-center cursor-pointer">
-                <input
-                  type="radio"
-                  value="telegram"
-                  checked={formData.type === 'telegram'}
-                  onChange={e => handleInputChange('type', e.target.value as WebhookType)}
-                  className="mr-2"
-                />
-                <Badge variant="secondary">Telegram</Badge>
-              </label>
-              <label className="flex items-center cursor-pointer">
-                <input
-                  type="radio"
-                  value="webhook"
-                  checked={formData.type === 'webhook'}
-                  onChange={e => handleInputChange('type', e.target.value as WebhookType)}
-                  className="mr-2"
-                />
-                <Badge variant="outline">Generic</Badge>
-              </label>
-            </div>
-          </div>
-
-          {/* URL */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Webhook URL <span className="text-destructive">*</span>
-            </label>
-            <input
-              type="url"
-              value={formData.url}
-              onChange={e => handleInputChange('url', e.target.value)}
-              placeholder={
-                formData.type === 'discord'
-                  ? 'https://discord.com/api/webhooks/...'
-                  : formData.type === 'telegram'
-                    ? 'https://api.telegram.org/bot<TOKEN>/sendMessage?chat_id=<CHAT_ID>'
-                    : 'https://example.com/incoming-alerts'
-              }
-              className={`w-full px-3 py-2 border-2 rounded-md focus:outline-none focus:ring-2 focus:ring-primary font-mono text-sm bg-card text-foreground ${
-                errors.url ? 'border-destructive' : 'border-border'
-              }`}
-            />
-            {errors.url && (
-              <p className="mt-1 text-sm text-destructive">{errors.url}</p>
-            )}
-            <p className="mt-1 text-xs text-muted-foreground">
-              {formData.type === 'discord' ? (
-                <>
-                  Go to Server Settings → Integrations → Webhooks → New Webhook
-                </>
-              ) : formData.type === 'telegram' ? (
-                <>
-                  Message @BotFather on Telegram to create a bot and get the token
-                </>
-              ) : (
-                <>
-                  Use any endpoint that accepts JSON POST payloads
-                </>
-              )}
-            </p>
-          </div>
-
-          {/* Description */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Description <span className="text-muted-foreground">(optional)</span>
-            </label>
-            <textarea
-              value={formData.description}
-              onChange={e => handleInputChange('description', e.target.value)}
-              placeholder="e.g., Sends alerts to #production-alerts channel"
-              rows={3}
-              className="w-full px-3 py-2 border-2 border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-card text-foreground"
-            />
-          </div>
-
-          {/* Enabled */}
-          <div className="flex items-center">
-            <input
-              type="checkbox"
-              id="enabled"
-              checked={formData.enabled}
-              onChange={e => handleInputChange('enabled', e.target.checked)}
-              className="mr-2 h-4 w-4 text-primary border-primary/40 rounded focus:ring-primary"
-            />
-            <label htmlFor="enabled" className="text-sm font-medium text-foreground">
-              Enable webhook immediately
-            </label>
-          </div>
-
-          {/* Actions */}
-          <div className="flex gap-3 pt-4 border-t border-border">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={saving}
-              className="flex-1 border-2 border-border hover:border-primary"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={saving}
-              className="flex-1"
-            >
-              {saving ? 'Saving...' : webhook ? 'Update Webhook' : 'Create Webhook'}
-            </Button>
-          </div>
-        </form>
+        <TestResult result={testResult} />
       </div>
-    </div>
+
+      <div className="flex justify-end gap-2">
+        <Dialog.Close render={<Button appearance="secondary">Cancel</Button>} />
+        <Button appearance="primary" type="submit" disabled={busy}>
+          {busy ? 'Saving…' : editing ? 'Save changes' : 'Add destination'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export default function WebhookFormModal({ open, onOpenChange, destination, onSubmit, onTest, onTestDraft }: WebhookFormModalProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog.Popup width={560}>
+        <Dialog.Title>{destination ? `Edit “${destination.name}”` : 'Add a destination'}</Dialog.Title>
+        <Dialog.Body>
+          {open && (
+            <DestinationForm
+              key={destination?.id ?? 'new'}
+              destination={destination}
+              onSubmit={onSubmit}
+              onTest={onTest}
+              onTestDraft={onTestDraft}
+              onDone={() => onOpenChange(false)}
+            />
+          )}
+        </Dialog.Body>
+      </Dialog.Popup>
+    </Dialog>
   );
 }

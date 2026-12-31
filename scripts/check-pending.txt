@@ -1,0 +1,6 @@
+# Required check suites that do not exist yet. scripts/check.sh reports a suite
+# listed here as BLOCKED, never as passed, until the owning change adds it and
+# removes its line. A suite missing from this list and from the project is a
+# failure.
+#
+# Format: suite | owning change | reason

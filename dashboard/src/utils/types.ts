@@ -45,101 +45,10 @@ export interface TraefikLog {
   geoCity?: string;
 }
 
-// API Response Types
-export interface LogPosition {
-  Position: number;
-  Filename: string;
-}
-
 export interface AgentInfo {
   id: string;
   name: string;
   version: string;
-}
-
-export interface LogsResponse {
-  logs: TraefikLog[];
-  positions: LogPosition[];
-  agent?: AgentInfo;
-}
-
-export interface SystemStats {
-  cpu: CPUStats;
-  memory: MemoryStats;
-  disk: DiskStats;
-  uptime?: number;
-  timestamp?: string;
-  [key: string]: unknown; // Allow additional properties from agent
-}
-
-export interface SystemMonitoringDisabled {
-  status: 'disabled';
-  system_monitoring?: false;
-  message?: string;
-}
-
-export type SystemStatsResponse = SystemStats | SystemMonitoringDisabled;
-
-export interface CPUStats {
-  model?: string;
-  cores: number;
-  speed?: number;
-  usage_percent: number;
-  coreUsage?: number[];
-}
-
-export interface MemoryStats {
-  total: number;
-  available: number;
-  used: number;
-  used_percent: number;
-  free: number;
-}
-
-export interface DiskStats {
-  total: number;
-  used: number;
-  free: number;
-  used_percent: number;
-}
-
-export interface LogFileSize {
-  name: string;
-  size: number;
-  extension: string;
-}
-
-export interface LogFilesSummary {
-  total_size: number;
-  log_files_size: number;
-  compressed_files_size: number;
-  total_files: number;
-  log_files_count: number;
-  compressed_files_count: number;
-}
-
-export interface LogSizesResponse {
-  files: LogFileSize[];
-  summary: LogFilesSummary;
-}
-
-export interface StatusResponse {
-  status: string;
-  access_path: string;
-  access_path_exists: boolean;
-  error_path: string;
-  error_path_exists: boolean;
-  system_monitoring: boolean;
-  auth_enabled: boolean;
-  parser_metrics?: ParserMetrics;
-}
-
-export interface ParserMetrics {
-  json: number;
-  traefik_clf: number;
-  generic_clf: number;
-  unknown: number;
-  errors: number;
 }
 
 // Dashboard Metrics Types
@@ -203,7 +112,8 @@ export interface UserAgentMetrics {
 
 export interface TimeSeriesPoint {
   timestamp: string;
-  value: number;
+  /** Null when nothing is known for the point; charts leave a gap. */
+  value: number | null;
   label?: string;
 }
 
@@ -245,15 +155,6 @@ export interface ChartDataset {
 }
 
 // Dashboard State Types
-export interface DashboardState {
-  logs: TraefikLog[];
-  metrics: DashboardMetrics;
-  systemStats?: SystemStats;
-  loading: boolean;
-  error?: string;
-  lastUpdate: Date;
-}
-
 export interface DashboardMetrics {
   requests: RequestMetrics;
   responseTime: ResponseTimeMetrics;
@@ -311,3 +212,9 @@ export interface ChartProps {
   loading?: boolean;
   options?: Record<string, unknown>;
 }
+
+// Types generated from the v1 API contract. Call sites move to these as
+// each section is migrated; this import keeps the @api alias resolving.
+import type { components } from '@api/schema';
+
+export type ApiVersion = components['schemas']['Version'];

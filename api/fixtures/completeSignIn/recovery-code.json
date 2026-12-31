@@ -1,0 +1,39 @@
+{
+  "description": "Finish signing in with a recovery code, typed without hyphens.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sessions/second-factor",
+    "headers": {
+      "Cookie": "tld_signin=synthetic-challenge-0001"
+    },
+    "body": {
+      "recoveryCode": "abcdefgh23456723"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "res_01",
+      "current": true,
+      "createdAt": "2026-01-02T03:04:05.678Z",
+      "lastSeenAt": "2026-01-02T03:04:05.678Z",
+      "expiresAt": "2026-01-02T03:04:05.678Z",
+      "userAgent": "ExampleBrowser/1.0",
+      "user": {
+        "id": "res_01",
+        "username": "example-operator",
+        "displayName": "Example Operator",
+        "role": "operator",
+        "permissions": [
+          "logs:read"
+        ],
+        "agentAccess": {
+          "all": true,
+          "agentIds": [
+            "agt_01"
+          ]
+        }
+      }
+    }
+  }
+}

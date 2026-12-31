@@ -1,0 +1,18 @@
+{
+  "description": "Purge the raw archive: no session or API token.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/settings/archive/records",
+    "query": {
+      "confirm": "purge"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

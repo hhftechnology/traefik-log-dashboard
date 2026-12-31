@@ -1,0 +1,12 @@
+{
+  "id": "X09",
+  "title": "A rehearsal config named for the production repository: refused before any call",
+  "source": "GLOBAL-RULES: no production writes",
+  "runs": [
+    {
+      "status": 1,
+      "message": "RELEASE_CONFIG is only for rehearsal repositories, not the production one",
+      "writes": 0
+    }
+  ]
+}

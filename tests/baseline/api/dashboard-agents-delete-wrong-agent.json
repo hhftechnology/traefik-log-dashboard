@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": "Agent not found or is env-protected"
+  },
+  "capture": "dashboard-agents-delete-wrong-agent",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 404
+}

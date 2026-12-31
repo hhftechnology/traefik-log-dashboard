@@ -1,0 +1,9 @@
+Usage of traefik-log-dashboard:
+  -demo
+    	Start in demo mode
+  -file string
+    	Read logs from file path
+  -url string
+    	Agent URL (overrides AGENT_URL env)
+  -version
+    	Print the version and exit

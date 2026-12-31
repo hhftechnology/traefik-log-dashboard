@@ -1,0 +1,42 @@
+{
+  "description": "List the caller's API tokens: a successful call; no secret is shown.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/tokens",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "id": "0123456789abcdef",
+          "name": "synthetic-backup-script",
+          "scopes": [
+            "logs:read",
+            "metrics:read"
+          ],
+          "agentIds": null,
+          "createdAt": "2026-01-02T03:04:05.678Z",
+          "expiresAt": "2026-04-02T03:04:05.678Z",
+          "lastUsedAt": null
+        },
+        {
+          "id": "1123456789abcdef",
+          "name": "synthetic-ci",
+          "scopes": [
+            "users:read"
+          ],
+          "agentIds": [
+            "agt_01"
+          ],
+          "createdAt": "2026-01-02T03:04:05.678Z",
+          "expiresAt": "2026-04-02T03:04:05.678Z",
+          "lastUsedAt": "2026-01-03T03:04:05.678Z"
+        }
+      ]
+    }
+  }
+}

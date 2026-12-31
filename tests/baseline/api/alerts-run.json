@@ -1,0 +1,15 @@
+{
+  "body": {
+    "errors": [],
+    "evaluatedRules": 2,
+    "skipped": false,
+    "started": true,
+    "success": true,
+    "triggeredRules": 2
+  },
+  "capture": "alerts-run",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

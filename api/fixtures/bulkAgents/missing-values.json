@@ -1,0 +1,28 @@
+{
+  "description": "Enable, disable or delete several agents: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/agents/bulk",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "action": "enable",
+      "agentIds": [
+        "agt_01"
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [
+        {
+          "agentId": "agt_01",
+          "ok": true,
+          "error": null
+        }
+      ]
+    }
+  }
+}

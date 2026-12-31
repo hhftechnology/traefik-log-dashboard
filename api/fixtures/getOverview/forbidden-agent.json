@@ -1,0 +1,26 @@
+{
+  "description": "Overview: the caller may not see the agent named.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/overview",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "You may not see this agent.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# Allowlist: the build context holds only what the v4 dashboard image build
+# reads (dashboard/Dockerfile, target v4, named context "server").
+*
+!cmd
+!internal
+!go.mod
+!go.sum
+
+# Never inside the allowed folders: hidden files and folders, Markdown notes,
+# skill folders and runtime databases.
+**/.*
+**/*.md
+**/skills
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite*

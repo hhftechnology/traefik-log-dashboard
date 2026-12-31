@@ -1,0 +1,37 @@
+# Disposable Dex provider for TestOIDCRealRedirects. Every value here is
+# synthetic and only for tests: never use this file for a real install.
+issuer: http://127.0.0.1:5556/dex
+
+storage:
+  type: memory
+
+web:
+  http: 0.0.0.0:5556
+
+oauth2:
+  skipApprovalScreen: true
+  responseTypes: [code]
+
+expiry:
+  idTokens: 5m
+
+staticClients:
+  - id: tld-test
+    name: Traefik Log Dashboard test
+    secret: synthetic-dex-secret
+    redirectURIs:
+      - http://dashboard.example.test/api/v1/auth/oidc/callback
+
+enablePasswordDB: true
+
+# Password for both users: synthetic-password-0001 (bcrypt below). Dex's
+# static users carry no groups claim.
+staticPasswords:
+  - email: synthetic-ops@example.test
+    hash: "$2a$10$nryLL4z2.IA0oHK1SIgoJefezXaRpZ/JTb/Wd74r.141x5y.warDO"
+    username: synthetic-ops
+    userID: 0a1b2c3d-0000-4000-8000-000000000001
+  - email: synthetic-admins@example.test
+    hash: "$2a$10$nryLL4z2.IA0oHK1SIgoJefezXaRpZ/JTb/Wd74r.141x5y.warDO"
+    username: synthetic-admins
+    userID: 0a1b2c3d-0000-4000-8000-000000000002

@@ -1,0 +1,30 @@
+# Screens the baseline must hold. Each row is captured in light and dark
+# themes at 390, 1280 and 1920 px wide, as <id>__<theme>__<width>.png plus
+# <id>__<theme>__<width>.aria.txt (roles and accessible names).
+# id	path	tab	state	instance	agent	features
+landing	/	-	populated	main	agent-env-baseline-json	F-ROUTE-001
+dashboard-overview	/dashboard	overview	populated	main	agent-env-baseline-json	F-ROUTE-002 F-SECTION-001 F-SECTION-002 F-SECTION-003 F-SECTION-004
+dashboard-traffic	/dashboard	traffic	populated	main	agent-env-baseline-json	F-SECTION-005 F-SECTION-006 F-SECTION-007
+dashboard-clients	/dashboard	clients	populated	main	agent-env-baseline-json	F-SECTION-008 F-SECTION-009
+dashboard-clients-hosts	/dashboard	clients/hosts	populated	main	agent-env-baseline-json	F-SECTION-008
+dashboard-clients-addresses	/dashboard	clients/addresses	populated	main	agent-env-baseline-json	F-SECTION-008
+dashboard-geography	/dashboard	geography	populated	main	agent-env-baseline-json	F-SECTION-010 F-SECTION-011
+dashboard-system	/dashboard	system	populated	main	agent-env-baseline-json	F-SECTION-012 F-SECTION-013 F-SECTION-014
+dashboard-system-disabled	/dashboard	system	populated	main	agent-env-baseline-clf	F-SECTION-015
+dashboard-logs	/dashboard	logs	populated	main	agent-env-baseline-json	F-SECTION-016
+dashboard-overview-clf	/dashboard	overview	populated	main	agent-env-baseline-clf	F-SECTION-002
+dashboard-overview-no-logs	/dashboard	overview	empty	main	agent-env-baseline-empty	F-SECTION-002
+dashboard-no-agent	/dashboard	overview	empty	no-agents	-	F-ROUTE-002
+dashboard-loading	/dashboard	overview	loading	main	agent-env-baseline-slow	F-ROUTE-002
+dashboard-agent-down	/dashboard	overview	error	main	agent-env-baseline-down	F-ROUTE-002
+dashboard-wrong-token	/dashboard	overview	denied	main	agent-env-baseline-denied	F-ROUTE-002
+demo	/dashboard/demo	overview	populated	main	-	F-ROUTE-003
+settings	/settings	-	populated	main	-	F-ROUTE-004
+settings-agents	/settings/agents	agents	populated	main	-	F-ROUTE-005
+settings-agents-health	/settings/agents	health	populated	main	-	F-ROUTE-005
+settings-agents-bulk	/settings/agents	bulk	populated	main	-	F-ROUTE-005
+settings-agents-no-agent	/settings/agents	agents	empty	no-agents	-	F-ROUTE-005
+settings-alerts	/settings/alerts	-	populated	main	-	F-ROUTE-006
+settings-alerts-empty	/settings/alerts	-	empty	no-agents	-	F-ROUTE-006
+settings-filters	/settings/filters	-	populated	main	-	F-ROUTE-007
+not-found	/no-such-page	-	populated	main	-	F-ROUTE-008

@@ -1,257 +1,164 @@
 'use client';
 
-import { memo } from 'react';
-import { Route, Server, Activity } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { DashboardMetrics } from '@/utils/types';
+// Traffic: service, router, route and host rankings for the selected range,
+// read from the server's summaries. Each ranking shows its total and an
+// "Other" row, so the rows always add up to every request in the range, not
+// only the ones listed (#188, #21). The number of rows comes from the
+// runtime config (trafficTopItemsLimit).
+import { memo, useState, type ReactNode } from 'react';
+import { Globe, Network, Route, Server } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
+import type { LucideIcon } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Button } from '@/yads/components/Button';
 import { formatNumber } from '@/utils/utils';
-import { useConfig } from '@/utils/contexts/ConfigContext';
+import { isFilterable, NOT_AVAILABLE, type ExploreFilters, type Facet } from '@/utils/explore';
 import HealthBar from '@/components/dashboard/cards/HealthBar';
+import BarChart from '@/components/charts/BarChart';
+import TimeRangeControl from '@/components/dashboard/TimeRangeControl';
+import SummaryStatus from '@/components/dashboard/SummaryStatus';
+import type { SummaryData, SummarySectionProps, TrafficMetrics } from '@/hooks/useSummaries';
+import { distinctLabel, topN, type TopList } from '@/utils/top-n';
+import { statusGroups } from '@/utils/summary-figures';
+import { selectionStore, useSelected } from '@/utils/stores/selection-store';
 
-interface TrafficSectionProps {
-  metrics: DashboardMetrics;
+interface RankingProps {
+  title: string;
+  /** Plural noun for the values, such as "services". */
+  noun: string;
+  /** The table's first column heading, such as "Service". */
+  keyHeader: string;
+  icon: LucideIcon;
+  list: TopList;
+  limit: number;
+  /** Every request in the range, from the totals. */
+  rangeTotal: number | null;
+  mono?: boolean;
+  /** The selected row key, when the ranking is linked to the shared selection. */
+  selection?: string | null;
+  onSelect?: (key: string | null) => void;
+  /** What the values filter requests by; without it the rows lead nowhere. */
+  facet?: Facet;
+  onExplore?: (filters: ExploreFilters) => void;
+  /** Drawn before a value, such as a country's flag. */
+  mark?: (key: string) => ReactNode;
 }
 
-function getMethodBg(method: string): string {
-  switch (method?.toUpperCase()) {
-    case 'GET': return 'bg-info-muted text-info';
-    case 'POST': return 'bg-success-muted text-success';
-    case 'PUT': return 'bg-warning-muted text-warning';
-    case 'DELETE': return 'bg-destructive-muted text-destructive';
-    default: return 'bg-muted text-muted-foreground';
-  }
-}
-
-function TrafficSection({ metrics }: TrafficSectionProps) {
-  const { config } = useConfig();
-  const topItemsLimit = Math.max(3, config.trafficTopItemsLimit || 10);
-  const topRoutes = metrics.topRoutes.slice(0, topItemsLimit);
-  const topServices = metrics.backends.slice(0, topItemsLimit);
-  const topRouters = metrics.routers.slice(0, topItemsLimit);
-
-  const maxRouteCount = Math.max(...topRoutes.map(r => r.count), 1);
-  const maxServiceCount = Math.max(...topServices.map(b => b.requests), 1);
-  const maxRouterCount = Math.max(...topRouters.map(r => r.requests), 1);
-
-  const healthyBackends = metrics.backends.filter(b => b.errorRate < 5).length;
-  const warningBackends = metrics.backends.filter(b => b.errorRate >= 5 && b.errorRate < 10).length;
-  const criticalBackends = metrics.backends.filter(b => b.errorRate >= 10).length;
+export function Ranking({ title, noun, keyHeader, icon, list, limit, rangeTotal, mono = false, selection, onSelect, facet, onExplore, mark }: RankingProps) {
+  const [expanded, setExpanded] = useState(false);
+  const { rows, other, total, distinct } = topN(list, expanded ? Infinity : limit);
+  const listTotal = total ?? rangeTotal;
+  const hidden = distinct.count - rows.length;
+  const unknown = rows.length === 0 && other === null;
+  const empty = rows.length === 0 && other === 0;
 
   return (
-    <div className="space-y-6">
-      {/* Backend Health Bar */}
+    <Card role="group" aria-label={title}>
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+        <div>
+          <CardTitle>{title}</CardTitle>
+          <p className="mt-1 text-sm text-content-subtle" data-testid="ranking-summary">
+            {listTotal === null ? 'Total not known' : `${formatNumber(listTotal)} requests`} · {distinctLabel(distinct)} {noun}
+          </p>
+        </div>
+        <Icon icon={icon} size="large" className="text-action-primary-background" />
+      </CardHeader>
+      <CardContent>
+        {unknown ? (
+          <p className="text-sm text-content-subtle text-center py-8">Not known for this range yet</p>
+        ) : empty ? (
+          <p className="text-sm text-content-subtle text-center py-8">No {noun} in this range</p>
+        ) : (
+          <>
+          <BarChart
+            label={`${title}, largest first`}
+            rows={rows.map((row) => ({ key: row.key, label: row.key === NOT_AVAILABLE ? '(none)' : undefined, value: row.requests }))}
+            other={{ label: `Other${hidden > 0 ? ` (${distinct.exact ? hidden : `${hidden}+`} ${noun})` : ''}`, value: other }}
+            total={listTotal}
+            unit="requests"
+            keyHeader={keyHeader}
+            mono={mono}
+            mark={mark}
+            selection={selection}
+            onSelect={onSelect}
+            testId="ranking"
+            onExplore={facet && onExplore ? (key) => onExplore({ [facet]: key }) : undefined}
+            canExplore={facet && ((key) => isFilterable(facet, key))}
+          />
+          {distinct.count > limit && (
+            <Button size="small" appearance="ghost" className="mt-2" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              {expanded ? 'Show fewer' : `Show ${distinct.exact ? 'all' : 'the top'} ${distinct.count} ${noun}`}
+            </Button>
+          )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+const selectService = (key: string | null) => selectionStore.select({ service: key });
+
+type OnExplore = (filters: ExploreFilters) => void;
+
+function TrafficFigures({ data, topItemsLimit, onExplore }: { data: SummaryData; topItemsLimit: number; onExplore?: OnExplore }) {
+  // A service picked here is highlighted in the log table (D#184).
+  const service = useSelected('service');
+  const traffic: TrafficMetrics = data.traffic;
+  const groups = statusGroups(data);
+  const rangeTotal = traffic.totals.requests;
+  const byStatus = (status: string) => onExplore && (() => onExplore({ status }));
+
+  return (
+    <>
       <HealthBar
-        label="Backend Health"
+        label="Response mix"
+        shareLabel="successful"
+        emptyText="No requests in this range."
         segments={[
-          { label: 'Healthy', count: healthyBackends, color: 'var(--success)', variant: 'success' },
-          { label: 'Warning', count: warningBackends, color: 'var(--warning)', variant: 'warning' },
-          { label: 'Critical', count: criticalBackends, color: 'var(--destructive)', variant: 'destructive' },
+          { label: '2xx', count: groups ? groups.status2xx : null, color: 'var(--success)', variant: 'success', onSelect: byStatus('2xx') },
+          { label: '3xx', count: groups ? groups.status3xx : null, color: 'var(--info)', variant: 'info', healthy: true, onSelect: byStatus('3xx') },
+          { label: '4xx', count: groups ? groups.status4xx : null, color: 'var(--warning)', variant: 'warning', onSelect: byStatus('4xx') },
+          { label: '5xx', count: groups ? groups.status5xx : null, color: 'var(--content-danger)', variant: 'destructive', onSelect: byStatus('5xx') },
         ]}
       />
-
-      {/* Top Routes + Top Services */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Top Routes */}
-        <Card className="hover:shadow-md transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wide">Top Routes</CardTitle>
-            <Route className="h-5 w-5 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-80">
-              <div className="space-y-1">
-                {topRoutes.map((route, idx) => {
-                  const barWidth = (route.count / maxRouteCount) * 100;
-                  return (
-                    <div key={idx} className="relative flex items-center gap-3 px-3 py-2 rounded-md hover:bg-muted/50 transition-colors">
-                      <div
-                        className="absolute inset-y-0 left-0 bg-primary/5 rounded-md transition-all"
-                        style={{ width: `${barWidth}%` }}
-                      />
-                      <div className="relative flex items-center gap-2 flex-1 min-w-0">
-                        {route.method && (
-                          <Badge className={`text-[10px] px-1.5 py-0 shrink-0 ${getMethodBg(route.method)}`}>
-                            {route.method}
-                          </Badge>
-                        )}
-                        <span className="font-mono text-xs truncate" title={route.path}>
-                          {route.path}
-                        </span>
-                      </div>
-                      <div className="relative text-right shrink-0">
-                        <span className="text-sm font-semibold tabular-nums">{formatNumber(route.count)}</span>
-                        <p className="text-[10px] text-muted-foreground">{route.avgDuration.toFixed(0)}ms</p>
-                      </div>
-                    </div>
-                  );
-                })}
-                {metrics.topRoutes.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-8">No route data available</p>
-                )}
-              </div>
-            </ScrollArea>
-            {metrics.topRoutes.length > topItemsLimit && (
-              <p className="text-xs text-muted-foreground text-center pt-2">
-                Showing top {topItemsLimit} of {metrics.topRoutes.length} routes
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Top Services */}
-        <Card className="hover:shadow-md transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wide">Top Services</CardTitle>
-            <Server className="h-5 w-5 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-80">
-              <div className="space-y-1">
-                {topServices.map((service, idx) => {
-                  const barWidth = (service.requests / maxServiceCount) * 100;
-                  const severityColor = service.errorRate >= 10 ? 'bg-destructive'
-                    : service.errorRate >= 5 ? 'bg-warning' : 'bg-success';
-                  return (
-                    <div key={idx} className="relative flex items-center gap-3 px-3 py-2 rounded-md hover:bg-muted/50 transition-colors">
-                      <div
-                        className="absolute inset-y-0 left-0 bg-primary/5 rounded-md"
-                        style={{ width: `${barWidth}%` }}
-                      />
-                      <div className={`relative w-1 h-8 rounded-full ${severityColor} shrink-0`} />
-                      <div className="relative flex-1 min-w-0">
-                        <span className="text-sm font-medium truncate block" title={service.name}>
-                          {service.name}
-                        </span>
-                        <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-                          <span>{service.avgDuration.toFixed(0)}ms avg</span>
-                          <span className={service.errorRate > 5 ? 'text-destructive font-medium' : ''}>
-                            {service.errorRate.toFixed(1)}% error
-                          </span>
-                        </div>
-                      </div>
-                      <span className="relative text-sm font-semibold tabular-nums shrink-0">
-                        {formatNumber(service.requests)}
-                      </span>
-                    </div>
-                  );
-                })}
-                {metrics.backends.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-8">No service data available</p>
-                )}
-              </div>
-            </ScrollArea>
-            {metrics.backends.length > topItemsLimit && (
-              <p className="text-xs text-muted-foreground text-center pt-2">
-                Showing top {topItemsLimit} of {metrics.backends.length} services
-              </p>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Ranking
+          title="Top services"
+          keyHeader="Service"
+          noun="services"
+          icon={Server}
+          list={traffic.top.services}
+          limit={topItemsLimit}
+          rangeTotal={rangeTotal}
+          selection={service}
+          onSelect={selectService}
+          facet="service"
+          onExplore={onExplore}
+        />
+        <Ranking title="Top routers" keyHeader="Router" noun="routers" icon={Network} list={traffic.top.routers} limit={topItemsLimit} rangeTotal={rangeTotal} facet="router" onExplore={onExplore} />
+        <Ranking title="Top routes" keyHeader="Path" noun="paths" icon={Route} list={traffic.top.paths} limit={topItemsLimit} rangeTotal={rangeTotal} facet="path" onExplore={onExplore} mono />
+        <Ranking title="Top hosts" keyHeader="Host" noun="hosts" icon={Globe} list={traffic.top.hosts} limit={topItemsLimit} rangeTotal={rangeTotal} facet="host" onExplore={onExplore} />
       </div>
+    </>
+  );
+}
 
-      {/* Backend Services Detail */}
-      <Card className="hover:shadow-md transition-shadow">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Backend Services</CardTitle>
-          <Server className="h-5 w-5 text-primary" />
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2 max-h-96 overflow-y-auto">
-            {topServices.map((backend, idx) => {
-              const severityVariant = backend.errorRate >= 10 ? 'destructive' as const
-                : backend.errorRate >= 5 ? 'warning' as const : 'success' as const;
-              const severityColor = backend.errorRate >= 10 ? 'bg-destructive'
-                : backend.errorRate >= 5 ? 'bg-warning' : 'bg-success';
-              const totalRequests = metrics.backends.reduce((sum, b) => sum + b.requests, 0);
-              const percentage = totalRequests > 0 ? (backend.requests / totalRequests) * 100 : 0;
-
-              return (
-                <div key={idx} className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/30 transition-colors">
-                  <div className={`w-1 self-stretch rounded-full ${severityColor} shrink-0`} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="font-semibold text-sm truncate" title={backend.name}>{backend.name}</span>
-                      <Badge variant={severityVariant} className="text-[10px] px-1.5 py-0">
-                        {backend.errorRate < 5 ? 'Healthy' : backend.errorRate < 10 ? 'Warning' : 'Critical'}
-                      </Badge>
-                    </div>
-                    {backend.url && (
-                      <p className="text-xs text-muted-foreground truncate" title={backend.url}>{backend.url}</p>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-3 gap-4 text-center shrink-0">
-                    <div>
-                      <div className="text-xs text-muted-foreground">Requests</div>
-                      <div className="text-sm font-bold tabular-nums">{formatNumber(backend.requests)}</div>
-                      <div className="text-[10px] text-muted-foreground">{percentage.toFixed(1)}%</div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground">Avg Time</div>
-                      <div className="text-sm font-bold tabular-nums">{backend.avgDuration.toFixed(0)}ms</div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground">Error Rate</div>
-                      <div className={`text-sm font-bold tabular-nums ${
-                        backend.errorRate >= 10 ? 'text-destructive' :
-                        backend.errorRate >= 5 ? 'text-warning' : 'text-success'
-                      }`}>{backend.errorRate.toFixed(1)}%</div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-            {metrics.backends.length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-8">No backend data available</p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Routers */}
-      <Card className="hover:shadow-md transition-shadow">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Routers</CardTitle>
-          <Activity className="h-5 w-5 text-primary" />
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-72">
-            <div className="space-y-1">
-              {topRouters.map((router, idx) => {
-                const barWidth = (router.requests / maxRouterCount) * 100;
-                return (
-                  <div key={idx} className="relative flex items-center gap-3 px-3 py-2 rounded-md hover:bg-muted/50 transition-colors">
-                    <div
-                      className="absolute inset-y-0 left-0 bg-primary/5 rounded-md"
-                      style={{ width: `${barWidth}%` }}
-                    />
-                    <div className="relative flex-1 min-w-0">
-                      <span className="text-sm font-medium truncate block" title={router.name}>{router.name}</span>
-                      {router.service && (
-                        <span className="text-xs text-muted-foreground">→ {router.service}</span>
-                      )}
-                    </div>
-                    <div className="relative text-right shrink-0">
-                      <span className="text-sm font-semibold tabular-nums">{formatNumber(router.requests)}</span>
-                      <p className="text-[10px] text-muted-foreground">{router.avgDuration.toFixed(0)}ms</p>
-                    </div>
-                  </div>
-                );
-              })}
-              {metrics.routers.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-8">No router data available</p>
-              )}
-            </div>
-          </ScrollArea>
-          {metrics.routers.length > topItemsLimit && (
-            <p className="text-xs text-muted-foreground text-center pt-2">
-              Showing top {topItemsLimit} of {metrics.routers.length} routers
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+function TrafficSection({ summary, range, onRangeChange, topItemsLimit, onExplore }: SummarySectionProps & { onExplore?: OnExplore }) {
+  const { data, loading, error, reload } = summary;
+  return (
+    <section className="space-y-4" aria-labelledby="traffic-heading">
+      <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <h2 id="traffic-heading" className="text-base font-semibold">Traffic</h2>
+        <TimeRangeControl
+          value={range}
+          onChange={onRangeChange}
+          interval={data?.traffic.interval ?? null}
+          sizeBytes={data ? data.traffic.totals.sizeBytes : undefined}
+        />
+      </header>
+      {data ? <TrafficFigures data={data} topItemsLimit={topItemsLimit} onExplore={onExplore} /> : <SummaryStatus tab="traffic" loading={loading} error={error} onRetry={reload} />}
+    </section>
   );
 }
 

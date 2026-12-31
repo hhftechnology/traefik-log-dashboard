@@ -1,13 +1,15 @@
 'use client';
 
-import { SidebarProvider, SidebarInset } from '@/components/ui/ui-sidebar';
+import { AppShell } from '@/yads/components/AppShell';
 import { DashboardSidebar } from './DashboardSidebar';
 import { DashboardHeader } from './DashboardHeader';
+import { MigrationNotice } from './MigrationNotice';
 
 interface DashboardShellProps {
   children: React.ReactNode;
   title?: string;
   connected?: boolean;
+  agentUnreachable?: boolean;
   lastUpdate?: Date | null;
   isPaused?: boolean;
   onTogglePause?: () => void;
@@ -29,6 +31,7 @@ export function DashboardShell({
   children,
   title,
   connected,
+  agentUnreachable,
   lastUpdate,
   isPaused,
   onTogglePause,
@@ -41,12 +44,13 @@ export function DashboardShell({
   dedupeDebug,
 }: DashboardShellProps) {
   return (
-    <SidebarProvider>
+    <AppShell>
       <DashboardSidebar />
-      <SidebarInset>
+      <AppShell.Page>
         <DashboardHeader
           title={title}
           connected={connected}
+          agentUnreachable={agentUnreachable}
           lastUpdate={lastUpdate}
           isPaused={isPaused}
           onTogglePause={onTogglePause}
@@ -58,10 +62,13 @@ export function DashboardShell({
           onLoadRecent={onLoadRecent}
           dedupeDebug={dedupeDebug}
         />
-        <div className="flex-1 overflow-auto p-4 md:p-6">
+        <AppShell.Content className="md:px-6">
+          <div className="mb-4 empty:hidden">
+            <MigrationNotice />
+          </div>
           {children}
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+        </AppShell.Content>
+      </AppShell.Page>
+    </AppShell>
   );
 }

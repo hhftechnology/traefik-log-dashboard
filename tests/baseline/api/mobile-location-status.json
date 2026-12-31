@@ -1,0 +1,35 @@
+{
+  "body": {
+    "available": true,
+    "cache_entries": 27,
+    "cache_ttl_ms": 3600000,
+    "enabled": true,
+    "local_db_error": null,
+    "local_db_loaded": false,
+    "local_db_path": null,
+    "max_cache_entries": 10000,
+    "max_concurrent_lookups": 10,
+    "max_ips_per_request": 256,
+    "provider": "http://127.0.0.1:5400/geo",
+    "provider_available": true,
+    "providers": [
+      {
+        "available": true,
+        "base_url": "http://127.0.0.1:5400/geo",
+        "consecutive_failures": 0,
+        "cooldown_until": null,
+        "failure_count": 0,
+        "last_error": null,
+        "success_count": 27
+      }
+    ],
+    "timeout_ms": 3500,
+    "unknown_cache_ttl_ms": 300000
+  },
+  "capture": "mobile-location-status",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

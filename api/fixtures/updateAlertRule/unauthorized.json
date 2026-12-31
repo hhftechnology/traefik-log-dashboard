@@ -1,0 +1,28 @@
+{
+  "description": "Change an alert rule: no session or API token.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/alerts/rules/rul_01",
+    "body": {
+      "windowMinutes": 10,
+      "parameters": [
+        {
+          "parameter": "error_rate",
+          "threshold": 5
+        },
+        {
+          "parameter": "top_hosts",
+          "limit": 3
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

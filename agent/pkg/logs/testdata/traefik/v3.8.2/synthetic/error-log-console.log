@@ -1,0 +1,2 @@
+2026-12-14T10:00:00Z INF Starting provider *file.Provider
+2026-12-14T10:00:01Z ERR Error while building router error="the service \"missing@file\" does not exist" entryPointName=web routerName=broken@file

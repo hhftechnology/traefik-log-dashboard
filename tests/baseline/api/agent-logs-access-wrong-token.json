@@ -1,0 +1,14 @@
+{
+  "body": {
+    "text": [
+      "unauthorized: invalid token"
+    ]
+  },
+  "capture": "agent-logs-access-wrong-token",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "text/plain; charset=utf-8",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 401
+}

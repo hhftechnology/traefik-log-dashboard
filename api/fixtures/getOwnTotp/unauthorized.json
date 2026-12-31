@@ -1,0 +1,15 @@
+{
+  "description": "The caller's authenticator: no session.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me/totp"
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

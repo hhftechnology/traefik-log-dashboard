@@ -1,0 +1,15 @@
+{
+  "description": "List a user's device sessions: no session or API token.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/users/usr_01/sessions"
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "description": "The caller may read records but lacks the logs:read-sensitive grant.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/logs/access/c2VxPTEwMDA",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": "forbidden",
+      "message": "Reading sensitive details needs the logs:read-sensitive grant.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

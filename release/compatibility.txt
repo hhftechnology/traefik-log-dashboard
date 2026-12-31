@@ -1,0 +1,1 @@
+The dashboard and the agent of one major version work together: a v4 dashboard reads v4 agents and refuses a v3 agent, so move every agent to v4 with the dashboard. The v4 CLI talks to v4 agents. Tested with Traefik v3 access logs in JSON and common log format; the exact Traefik image is in the traefik field. The mobile app works with v3 only until its v4 update ships.

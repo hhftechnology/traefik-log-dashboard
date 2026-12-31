@@ -1,0 +1,18 @@
+{
+  "body": {
+    "configuredUrl": "http://127.0.0.1:5101",
+    "id": "agent-env-baseline-json",
+    "location": "on-site",
+    "name": "Baseline JSON",
+    "number": 0,
+    "source": "env",
+    "status": "checking",
+    "token": "<redacted>",
+    "url": "http://127.0.0.1:5101"
+  },
+  "capture": "dashboard-agents-selected",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

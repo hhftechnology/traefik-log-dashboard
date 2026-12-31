@@ -1,0 +1,22 @@
+{
+  "description": "Purge without the confirmation.",
+  "requestValid": false,
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/settings/archive/records",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "validation_failed",
+      "message": "Send confirm=purge to purge the archive.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "parameter": "confirm"
+      }
+    }
+  }
+}

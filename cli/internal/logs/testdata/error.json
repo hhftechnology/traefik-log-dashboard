@@ -1,0 +1,7 @@
+{"logs": [
+{"DownstreamStatus":500,"OriginStatus":500,"RequestMethod":"GET","RequestPath":"/api/orders","ClientHost":"192.0.2.10","StartUTC":"2026-01-15T12:50:00Z","StartLocal":""},
+{"DownstreamStatus":502,"OriginStatus":502,"RequestMethod":"POST","RequestPath":"/api/payments/checkout/session/very/long/path/that/needs/truncation","ClientHost":"2001:db8::1","StartUTC":"2026-01-15T12:51:00Z","StartLocal":""},
+{"DownstreamStatus":503,"OriginStatus":503,"RequestMethod":"GET","RequestPath":"/api/users","ClientHost":"198.51.100.23","StartUTC":"2026-01-15T12:52:00Z","StartLocal":""},
+{"DownstreamStatus":404,"OriginStatus":404,"RequestMethod":"GET","RequestPath":"/missing","ClientHost":"203.0.113.7","StartUTC":"2026-01-15T12:53:00Z","StartLocal":""},
+{"DownstreamStatus":0,"OriginStatus":504,"RequestMethod":"","RequestPath":"","ClientHost":"","StartUTC":"","StartLocal":""}
+]}

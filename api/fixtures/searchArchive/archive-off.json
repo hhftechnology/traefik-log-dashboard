@@ -1,0 +1,22 @@
+{
+  "description": "Search the raw archive while it is off and holds nothing: an empty page, not an error.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/archive/records",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "items": [],
+      "nextCursor": null,
+      "range": {
+        "oldest": null,
+        "newest": null
+      },
+      "status": "off"
+    }
+  }
+}

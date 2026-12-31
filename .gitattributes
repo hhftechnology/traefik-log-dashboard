@@ -1,0 +1,3 @@
+# The guard and hooks are run by bash, so keep them LF on every checkout.
+scripts/**/*.sh text eol=lf
+.githooks/* text eol=lf

@@ -1,0 +1,77 @@
+{
+  "description": "A refresh ran a check and returns the status after it.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/releases/refresh",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "disabled": false,
+      "checking": false,
+      "installed": {
+        "dashboard": "v4.0.0",
+        "agents": [
+          {
+            "agentId": "agt_01",
+            "name": "edge-01",
+            "version": "v4.0.1",
+            "apiVersion": "1.0.0",
+            "updateAvailable": false,
+            "belowMinimumSafe": false
+          },
+          {
+            "agentId": "agt_02",
+            "name": "edge-02",
+            "version": "v3.9.0",
+            "apiVersion": null,
+            "updateAvailable": true,
+            "belowMinimumSafe": true
+          }
+        ]
+      },
+      "latest": {
+        "version": "v4.0.1",
+        "apiVersion": "1.0.0",
+        "publishedAt": "2026-12-01T10:00:00.000Z",
+        "url": "https://github.com/hhftechnology/traefik-log-dashboard/releases/tag/v4.0.1",
+        "minimumSafe": {
+          "dashboard": "v4.0.0",
+          "agent": "v4.0.0",
+          "cli": "v4.0.0"
+        },
+        "traefikTested": "v3.8.2",
+        "images": {
+          "dashboard": {
+            "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "repositories": [
+              "docker.io/hhftechnology/traefik-log-dashboard",
+              "ghcr.io/hhftechnology/traefik-log-dashboard"
+            ]
+          },
+          "agent": {
+            "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "repositories": [
+              "docker.io/hhftechnology/traefik-log-dashboard-agent",
+              "ghcr.io/hhftechnology/traefik-log-dashboard-agent"
+            ]
+          }
+        },
+        "compatibility": "Synthetic fixture. Agents and CLIs of 4.x; Traefik 3.x JSON or common access logs."
+      },
+      "upstreamTraefik": "v3.9.0",
+      "belowMinimumSafe": {
+        "dashboard": false
+      },
+      "updateAvailable": true,
+      "lastAttempt": "2026-12-30T06:00:00.000Z",
+      "lastSuccess": "2026-12-30T06:00:01.000Z",
+      "failure": null,
+      "retryAt": "2026-12-30T06:15:00.000Z",
+      "stale": false
+    }
+  }
+}

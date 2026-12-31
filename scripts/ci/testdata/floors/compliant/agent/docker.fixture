@@ -1,0 +1,6 @@
+ARG TARGETARCH
+FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS builder
+FROM scratch AS tools-amd64
+FROM tools-${TARGETARCH} AS tools
+FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+COPY --from=builder /src /src

@@ -1,0 +1,20 @@
+{
+  "description": "Test a destination: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/notifications/destinations/dst_01/test",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "statusCode": null,
+      "durationMs": null,
+      "error": null,
+      "message": null
+    }
+  }
+}

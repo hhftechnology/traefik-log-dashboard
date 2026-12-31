@@ -1,0 +1,18 @@
+{
+  "description": "Replace the caller's recovery codes: no session.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/recovery-codes",
+    "body": {
+      "totpCode": "123456"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

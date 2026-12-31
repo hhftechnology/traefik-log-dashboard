@@ -1,0 +1,13 @@
+[
+  {
+    "body": {
+      "message": "This is a test notification from Traefik Log Dashboard alerts API.",
+      "metadata": {
+        "source": "dashboard-alerts-test"
+      },
+      "timestamp": "<time>",
+      "title": "Test Notification"
+    },
+    "channel": "generic"
+  }
+]

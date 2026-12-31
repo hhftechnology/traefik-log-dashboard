@@ -1,9 +1,7 @@
-import { type ClassValue, clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+// Class names merge through the YADS helper, which knows the YADS theme's own
+// radius, shadow, duration and ease names, so app overrides of YADS classes
+// replace them instead of stacking.
+export { cn } from '@/yads/lib/cn';
 
 /**
  * Format numbers with commas
@@ -61,17 +59,6 @@ export function getStatusCategory(status: number): string {
   if (status >= 400 && status < 500) return '4xx';
   if (status >= 500 && status < 600) return '5xx';
   return 'Unknown';
-}
-
-/**
- * Get status code color
- */
-export function getStatusColor(status: number): string {
-  if (status >= 200 && status < 300) return 'text-success';
-  if (status >= 300 && status < 400) return 'text-info';
-  if (status >= 400 && status < 500) return 'text-warning';
-  if (status >= 500 && status < 600) return 'text-destructive';
-  return 'text-muted-foreground';
 }
 
 /**

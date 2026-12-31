@@ -1,0 +1,10 @@
+[
+  {
+    "body": {
+      "disable_web_page_preview": true,
+      "parse_mode": "Markdown",
+      "text": "*Test Notification*\nThis is a test notification from Traefik Log Dashboard alerts API."
+    },
+    "channel": "telegram"
+  }
+]

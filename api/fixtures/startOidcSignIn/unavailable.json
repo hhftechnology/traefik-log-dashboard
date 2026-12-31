@@ -1,0 +1,15 @@
+{
+  "description": "Start OpenID Connect sign-in: the provider can't be reached.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/auth/oidc/start"
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "error": "unavailable",
+      "message": "The sign-in provider can't be reached; sign in with a local account.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

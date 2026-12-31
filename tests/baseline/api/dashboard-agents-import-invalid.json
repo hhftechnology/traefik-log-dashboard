@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": "agents array is required"
+  },
+  "capture": "dashboard-agents-import-invalid",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 400
+}

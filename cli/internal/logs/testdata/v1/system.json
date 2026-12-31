@@ -1,0 +1,20 @@
+{
+  "monitoring": "enabled",
+  "collectedAt": "2026-01-15T12:55:00.000Z",
+  "cpu": {
+    "usagePercent": 37.5,
+    "cores": 4
+  },
+  "memory": {
+    "totalBytes": 8589934592,
+    "usedBytes": 5368709120
+  },
+  "disks": [
+    {
+      "path": "/var/log/traefik",
+      "mountPoint": "/",
+      "totalBytes": 107374182400,
+      "usedBytes": 85899345920
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": "name and url are required"
+  },
+  "capture": "dashboard-agents-create-invalid",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 400
+}

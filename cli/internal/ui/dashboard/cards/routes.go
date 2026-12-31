@@ -21,11 +21,11 @@ func RenderRouters(routers []logs.RouterMetric, width int) string {
 	var b strings.Builder
 
 	// Header
-	b.WriteString(styles.CardTitleStyle.Width(cardWidth).Render("🔀 Routers"))
+	b.WriteString(styles.CardTitleStyle.Copy().Width(cardWidth).Render("🔀 Routers"))
 	b.WriteString("\n")
 
 	if len(routers) == 0 {
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(
 			styles.MutedStyle.Render("No router data available"),
 		))
 		return b.String()
@@ -41,8 +41,8 @@ func RenderRouters(routers []logs.RouterMetric, width int) string {
 	// Table header
 	header := lipgloss.JoinHorizontal(
 		lipgloss.Top,
-		styles.TableHeaderStyle.Width(nameWidth).Render("Router"),
-		styles.TableHeaderStyle.Width(metricsWidth).Render("Metrics"),
+		styles.TableHeaderStyle.Copy().Width(nameWidth).Render("Router"),
+		styles.TableHeaderStyle.Copy().Width(metricsWidth).Render("Metrics"),
 	)
 	b.WriteString(header)
 	b.WriteString("\n")
@@ -82,11 +82,11 @@ func RenderRouters(routers []logs.RouterMetric, width int) string {
 		requestBar := renderProgressBar(float64(router.Count)/float64(maxRequests), barWidth, false)
 
 		// Router name cell
-		nameCell := styles.TableCellStyle.Width(nameWidth).Render(routerName)
+		nameCell := styles.TableCellStyle.Copy().Width(nameWidth).Render(routerName)
 
 		// Metrics cell with progress bar
 		metricsContent := fmt.Sprintf("%s\n%s", metricsText, requestBar)
-		metricsCell := styles.TableCellStyle.Width(metricsWidth).Render(metricsContent)
+		metricsCell := styles.TableCellStyle.Copy().Width(metricsWidth).Render(metricsContent)
 
 		row := lipgloss.JoinHorizontal(lipgloss.Top, nameCell, metricsCell)
 		b.WriteString(row)
@@ -97,7 +97,7 @@ func RenderRouters(routers []logs.RouterMetric, width int) string {
 		footer := styles.MutedStyle.Render(
 			fmt.Sprintf("... and %d more routers", len(routers)-displayCount),
 		)
-		b.WriteString(styles.CardStyle.Width(cardWidth).Render(footer))
+		b.WriteString(styles.CardStyle.Copy().Width(cardWidth).Render(footer))
 		b.WriteString("\n")
 	}
 

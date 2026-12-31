@@ -1,0 +1,27 @@
+{
+  "description": "Create an API token: a scope the caller does not hold.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/tokens",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "name": "synthetic-backup-script",
+      "scopes": [
+        "users:write"
+      ]
+    }
+  },
+  "response": {
+    "status": 422,
+    "body": {
+      "error": "validation_failed",
+      "message": "The token request is not valid: \"users:write\" is not a permission you hold.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "field": "scopes"
+      }
+    }
+  }
+}

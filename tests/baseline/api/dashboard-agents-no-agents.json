@@ -1,0 +1,20 @@
+{
+  "body": [
+    {
+      "configuredUrl": "",
+      "id": "agent-env-default",
+      "location": "on-site",
+      "name": "Default Agent",
+      "number": 0,
+      "source": "env",
+      "status": "checking",
+      "token": "<redacted>",
+      "url": ""
+    }
+  ],
+  "capture": "dashboard-agents-no-agents",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

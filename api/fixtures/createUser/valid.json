@@ -1,0 +1,48 @@
+{
+  "description": "Create a user: a successful call.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/users",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "username": "example-operator",
+      "displayName": "Example Operator",
+      "role": "operator",
+      "password": "synthetic-password-01",
+      "agentAccess": {
+        "all": true,
+        "agentIds": [
+          "agt_01"
+        ]
+      },
+      "grants": [
+        "logs:read"
+      ]
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "res_01",
+      "username": "example-operator",
+      "displayName": "Example Operator",
+      "role": "operator",
+      "disabled": true,
+      "agentAccess": {
+        "all": true,
+        "agentIds": [
+          "agt_01"
+        ]
+      },
+      "grants": [
+        "logs:read"
+      ],
+      "totpEnabled": true,
+      "createdAt": "2026-01-02T03:04:05.678Z",
+      "updatedAt": "2026-01-02T03:04:05.678Z",
+      "lastSignInAt": "2026-01-02T03:04:05.678Z"
+    }
+  }
+}

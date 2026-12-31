@@ -1,0 +1,75 @@
+{
+  "body": [
+    {
+      "configuredUrl": "http://127.0.0.1:5101",
+      "id": "agent-env-baseline-json",
+      "location": "on-site",
+      "name": "Baseline JSON",
+      "number": 0,
+      "source": "env",
+      "status": "checking",
+      "token": "<redacted>",
+      "url": "http://127.0.0.1:5101"
+    },
+    {
+      "configuredUrl": "http://127.0.0.1:5102",
+      "id": "agent-env-baseline-clf",
+      "location": "on-site",
+      "name": "Baseline CLF",
+      "number": 1,
+      "source": "env",
+      "status": "checking",
+      "token": "<redacted>",
+      "url": "http://127.0.0.1:5102"
+    },
+    {
+      "configuredUrl": "http://127.0.0.1:5103",
+      "id": "agent-env-baseline-empty",
+      "location": "on-site",
+      "name": "Baseline empty",
+      "number": 2,
+      "source": "env",
+      "status": "checking",
+      "token": "<redacted>",
+      "url": "http://127.0.0.1:5103"
+    },
+    {
+      "configuredUrl": "http://127.0.0.1:5401",
+      "id": "agent-env-baseline-slow",
+      "location": "on-site",
+      "name": "Baseline slow",
+      "number": 3,
+      "source": "env",
+      "status": "checking",
+      "token": "<redacted>",
+      "url": "http://127.0.0.1:5401"
+    },
+    {
+      "configuredUrl": "http://127.0.0.1:5199",
+      "id": "agent-env-baseline-down",
+      "location": "on-site",
+      "name": "Baseline down",
+      "number": 4,
+      "source": "env",
+      "status": "checking",
+      "token": "<redacted>",
+      "url": "http://127.0.0.1:5199"
+    },
+    {
+      "configuredUrl": "http://127.0.0.1:5101",
+      "id": "agent-env-baseline-denied",
+      "location": "on-site",
+      "name": "Baseline denied",
+      "number": 5,
+      "source": "env",
+      "status": "checking",
+      "token": "<redacted>",
+      "url": "http://127.0.0.1:5101"
+    }
+  ],
+  "capture": "dashboard-agents",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

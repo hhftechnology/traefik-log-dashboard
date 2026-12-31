@@ -15,8 +15,8 @@ type Card struct {
 
 // Render renders a card with title and content
 func Render(title, content string, width int) string {
-	titleStyle := styles.CardTitleStyle.Width(width - 4)
-	
+	titleStyle := styles.CardTitleStyle.Copy().Width(width - 4)
+
 	contentStyle := lipgloss.NewStyle().
 		Width(width - 4).
 		Foreground(styles.Foreground)
@@ -28,13 +28,13 @@ func Render(title, content string, width int) string {
 		contentStyle.Render(content),
 	)
 
-	return styles.CardStyle.Width(width).Render(cardContent)
+	return styles.CardStyle.Copy().Width(width).Render(cardContent)
 }
 
 // RenderWithHeight renders a card with specified height
 func RenderWithHeight(title, content string, width, height int) string {
-	titleStyle := styles.CardTitleStyle.Width(width - 4)
-	
+	titleStyle := styles.CardTitleStyle.Copy().Width(width - 4)
+
 	contentStyle := lipgloss.NewStyle().
 		Width(width - 4).
 		Height(height - 6).
@@ -47,5 +47,5 @@ func RenderWithHeight(title, content string, width, height int) string {
 		contentStyle.Render(content),
 	)
 
-	return styles.CardStyle.Width(width).Height(height).Render(cardContent)
+	return styles.CardStyle.Copy().Width(width).Height(height).Render(cardContent)
 }

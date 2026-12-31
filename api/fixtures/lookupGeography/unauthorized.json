@@ -1,0 +1,20 @@
+{
+  "description": "Look up IP locations: no session or API token.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/geography/lookup",
+    "body": {
+      "addresses": [
+        "2001:db8:85a3::8a2e:370:7334"
+      ]
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

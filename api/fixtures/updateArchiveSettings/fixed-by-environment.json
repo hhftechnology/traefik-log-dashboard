@@ -1,0 +1,24 @@
+{
+  "description": "Turn the raw archive on while DASHBOARD_ARCHIVE_ENABLED fixes it.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/settings/archive",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "enabled": true
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": "conflict",
+      "message": "This value is set by an environment variable.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "field": "enabled"
+      }
+    }
+  }
+}

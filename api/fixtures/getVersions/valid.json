@@ -1,0 +1,39 @@
+{
+  "description": "Dashboard build, API version and tested Traefik versions are separate values; an unreachable agent has null versions (#227).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/versions",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "dashboard": {
+        "version": "4.0.0",
+        "apiVersion": "1.0.0",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "builtAt": "2026-01-01T00:00:00.000Z"
+      },
+      "traefikTested": [
+        "3.3.4",
+        "3.4.1"
+      ],
+      "agents": [
+        {
+          "agentId": "agt_01",
+          "name": "edge-01",
+          "version": "4.0.0",
+          "apiVersion": "1.0.0"
+        },
+        {
+          "agentId": "agt_02",
+          "name": "edge-02",
+          "version": null,
+          "apiVersion": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "description": "Change the raw archive: no session or API token.",
+  "request": {
+    "method": "PATCH",
+    "path": "/api/v1/settings/archive",
+    "body": {
+      "enabled": false
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

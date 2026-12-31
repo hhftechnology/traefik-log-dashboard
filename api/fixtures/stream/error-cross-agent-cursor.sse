@@ -1,0 +1,5 @@
+HTTP/1.1 400 Bad Request
+Content-Type: application/json
+X-Request-Id: fixture-error-cross-agent-cursor
+
+{"error":"cursor_invalid","message":"The resume position belongs to another agent or stream.","requestId":"fixture-error-cross-agent-cursor","details":{"parameter":"Last-Event-ID"}}

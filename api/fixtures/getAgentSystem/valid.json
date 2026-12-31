@@ -1,0 +1,38 @@
+{
+  "description": "Host resources with the disk paths the agent is configured to report (#99).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/system",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "agentId": "agt_01",
+      "monitoring": "enabled",
+      "collectedAt": "2026-01-02T03:04:05.678Z",
+      "cpu": {
+        "usagePercent": 37.5,
+        "cores": 42
+      },
+      "memory": {
+        "totalBytes": 1048576,
+        "usedBytes": 1048576
+      },
+      "disks": [
+        {
+          "path": "/",
+          "totalBytes": 107374182400,
+          "usedBytes": 53687091200
+        },
+        {
+          "path": "/var/log",
+          "totalBytes": 53687091200,
+          "usedBytes": 1073741824
+        }
+      ]
+    }
+  }
+}

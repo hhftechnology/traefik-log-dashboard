@@ -1,0 +1,27 @@
+{
+  "description": "Host monitoring is disabled on the agent: 200 with monitoring disabled and null values, not 403 (#183).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/system",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "agentId": "agt_01",
+      "monitoring": "disabled",
+      "collectedAt": null,
+      "cpu": {
+        "usagePercent": null,
+        "cores": null
+      },
+      "memory": {
+        "totalBytes": null,
+        "usedBytes": null
+      },
+      "disks": []
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "description": "Change the caller's password: a successful call; the caller's other sessions end.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/me/password",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "currentPassword": "synthetic-password-01",
+      "newPassword": "synthetic-password-02"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

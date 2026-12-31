@@ -1,0 +1,9 @@
+# The v3 README layout: one folder holding both services' v3 files, shown
+# read-only to both. Used by the readme_shared scenario.
+services:
+  traefik-agent:
+    volumes:
+      - ./data/v3-shared:/v3:ro
+  traefik-dashboard:
+    volumes:
+      - ./data/v3-shared:/v3:ro

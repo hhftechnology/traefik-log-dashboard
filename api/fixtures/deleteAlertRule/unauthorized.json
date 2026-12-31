@@ -1,0 +1,15 @@
+{
+  "description": "Delete an alert rule: no session or API token.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/alerts/rules/rul_01"
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

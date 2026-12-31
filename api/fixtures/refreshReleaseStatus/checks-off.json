@@ -1,0 +1,18 @@
+{
+  "description": "Update checks are turned off: the refresh makes no request.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/releases/refresh",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": "update_checks_off",
+      "message": "Update checks are turned off on this server.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

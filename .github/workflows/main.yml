@@ -1,0 +1,422 @@
+name: Check and build
+
+# Routes every pull request into dev-dashboard or main, and every push to
+# them, to the reusable checks workflow on the exact revision.
+#
+# Pull requests only run the checks: nothing they start reads a secret, asks
+# for write access or publishes anything. A push to main runs the checks,
+# then the release job below.
+#
+# A push to dev-dashboard runs the same checks (dev-build), then builds the
+# dev candidate once:
+#   candidate    builds the agent and dashboard images for linux/amd64,
+#                linux/arm64 and linux/arm/v7 with the version worked out by
+#                scripts/version.mjs, pushes them to Docker Hub and GHCR as
+#                dev-<sha> with an SBOM and max provenance, checks both
+#                registries hold the same index, scans every platform and
+#                keeps "<component> <digest> <version>" as digest-<component>
+#   cli-dist     builds the 11 CLI binaries with SHA256SUMS and an attestation
+#   publish-dev  moves the floating dev-dashboard tags to those digests, only
+#                while dev-dashboard still points at this commit
+# These jobs run only on a push to dev-dashboard (scripts/ci/workflow-policy.mjs
+# and scripts/tests/workflow-policy.test.sh check both). Nothing builds on a
+# tag push.
+#
+# A push to main runs the same checks, then release (release.yml), which
+# promotes the dev candidate of a dev-dashboard merge by digest to vX.Y.Z,
+# stable and latest and publishes the GitHub release. It runs only on a push
+# to main, waits for the release environment's approval, and writes nothing
+# for a push that is not a dev-dashboard merge.
+# Artifacts are kept 90 days, so a release needs a dev build from inside that
+# window.
+on:
+  pull_request:
+    branches: [dev-dashboard, main]
+  push:
+    branches: [dev-dashboard, main]
+
+permissions:
+  contents: read
+
+# A newer push to a pull request or to dev-dashboard cancels the run it
+# replaces. A run on main is never cancelled.
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/dev-dashboard' }}
+
+env:
+  GO_VERSION: '1.27.5'
+  NODE_VERSION: '24.24.0'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/checks.yml
+    with:
+      revision: ${{ github.sha }}
+
+  # The same checks on a dev-dashboard push; the image builds in checks.yml
+  # are skipped because the candidate job below builds and scans the images
+  # that are pushed.
+  dev-build:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev-dashboard'
+    uses: ./.github/workflows/checks.yml
+    with:
+      revision: ${{ github.sha }}
+      publish: true
+
+  candidate:
+    name: candidate (${{ matrix.component }})
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev-dashboard'
+    needs: dev-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: dev-candidates
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: agent
+            image: traefik-log-dashboard-agent
+            context: agent
+            target: ''
+            build-contexts: ''
+            scan-name: agent
+          # The v4 dashboard: the Go server and the web app, with no Node
+          # runtime, so it builds for every platform the agent does.
+          - component: dashboard
+            image: traefik-log-dashboard
+            context: dashboard
+            target: v4
+            build-contexts: server=./server
+            scan-name: dashboard-v4
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Stops here, on purpose, when the version is a new major and the
+      # repository variable RELEASE_ALLOW_MAJOR does not name it. Builds
+      # embed only the version and the revision, so two builds of one
+      # commit match.
+      - name: Work out the version
+        id: version
+        env:
+          SOURCE: ${{ github.sha }}
+          RELEASE_ALLOW_MAJOR: ${{ vars.RELEASE_ALLOW_MAJOR }}
+        run: node scripts/version.mjs --source "$SOURCE" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # One build for all three platforms, pushed to both registries in one
+      # go, so both hold the same index. No build cache: a published image
+      # is built from the checkout alone.
+      - name: Build and push the candidate
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./${{ matrix.context }}
+          build-contexts: ${{ matrix.build-contexts }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          push: true
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            VERSION=${{ steps.version.outputs.tag }}
+            REVISION=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.tag }}
+          tags: |
+            docker.io/hhftechnology/${{ matrix.image }}:dev-${{ github.sha }}
+            ghcr.io/hhftechnology/${{ matrix.image }}:dev-${{ github.sha }}
+
+      # Both registries must hold the index under this digest, with exactly
+      # the three platforms (attestation manifests aside).
+      - name: Check both registries
+        id: index
+        env:
+          IMAGE: ${{ matrix.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::No index digest: $DIGEST"; exit 1; }
+          want='linux/amd64 linux/arm/v7 linux/arm64'
+          for registry in docker.io ghcr.io; do
+            # A registry can answer "not found" for a moment after a push.
+            for try in 1 2 3 4 5 6; do
+              if manifest="$(docker buildx imagetools inspect "$registry/hhftechnology/$IMAGE@$DIGEST" --format '{{json .Manifest}}')"; then
+                break
+              elif [ "$try" -eq 6 ]; then
+                echo "::error::$registry does not serve $IMAGE@$DIGEST"
+                exit 1
+              fi
+              sleep 10
+            done
+            got="$(jq -r .digest <<< "$manifest")"
+            if [ "$got" != "$DIGEST" ]; then
+              echo "::error::$registry holds $got for $IMAGE, not $DIGEST"
+              exit 1
+            fi
+            platforms="$(jq -r '[.manifests[]
+              | select(.annotations["vnd.docker.reference.type"] != "attestation-manifest")
+              | .platform | "\(.os)/\(.architecture)\(if .variant then "/" + .variant else "" end)"]
+              | sort | join(" ")' <<< "$manifest")"
+            if [ "$platforms" != "$want" ]; then
+              echo "::error::$registry lists $IMAGE for $platforms, not $want"
+              exit 1
+            fi
+          done
+          # One manifest digest per platform, read from GHCR, for the scans.
+          jq -r '.manifests[]
+            | select(.annotations["vnd.docker.reference.type"] != "attestation-manifest")
+            | "\(.platform.architecture)\(.platform.variant // "")=\(.digest)"' <<< "$manifest" >> "$GITHUB_OUTPUT"
+
+      # Each platform image is pulled by its manifest digest, saved and
+      # scanned like the pull request builds; any HIGH, CRITICAL or UNKNOWN
+      # finding that security-exceptions.json does not list fails the job.
+      - name: Scan every platform
+        id: scan
+        env:
+          IMAGE: ${{ matrix.image }}
+          NAME: ${{ matrix.scan-name }}
+          COMPONENT: ${{ matrix.component }}
+          AMD64: ${{ steps.index.outputs.amd64 }}
+          ARM64: ${{ steps.index.outputs.arm64 }}
+          ARMV7: ${{ steps.index.outputs.armv7 }}
+        run: |
+          status=0
+          mkdir -p "$RUNNER_TEMP/images" "$RUNNER_TEMP/scan"
+          for entry in "amd64=$AMD64" "arm64=$ARM64" "armv7=$ARMV7"; do
+            arch="${entry%%=*}" digest="${entry#*=}"
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::No $arch manifest"; exit 1; }
+            ref="ghcr.io/hhftechnology/$IMAGE@$digest"
+            docker pull --quiet "$ref"
+            docker tag "$ref" "scan-$NAME:$arch"
+            docker save --output "$RUNNER_TEMP/images/$NAME-$arch.tar" "scan-$NAME:$arch"
+            scripts/ci/scan-image.sh "$RUNNER_TEMP/images/$NAME-$arch.tar" \
+              "$RUNNER_TEMP/scan/$COMPONENT-$arch.json" || status=1
+            rm -f "$RUNNER_TEMP/images/$NAME-$arch.tar"
+          done
+          exit "$status"
+
+      - name: Upload the scan reports
+        if: ${{ !cancelled() && steps.scan.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-${{ matrix.component }}
+          path: ${{ runner.temp }}/scan/${{ matrix.component }}-*.json
+          if-no-files-found: error
+          retention-days: 90
+
+      # The amd64 image must report the version it was built as.
+      - name: Check the version the image reports
+        env:
+          COMPONENT: ${{ matrix.component }}
+          NAME: ${{ matrix.scan-name }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          reported="$(docker run --rm --network none "scan-$NAME:amd64" version)"
+          echo "$reported"
+          read -r name version _ <<< "$reported"
+          if [ "$name" != "$COMPONENT" ] || [ "$version" != "$TAG" ]; then
+            echo "::error::The $COMPONENT image reports '$reported', not $TAG"
+            exit 1
+          fi
+
+      - name: Record the digest
+        env:
+          COMPONENT: ${{ matrix.component }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digest"
+          echo "$COMPONENT $DIGEST $TAG" > "$RUNNER_TEMP/digest/$COMPONENT.digest"
+          cat "$RUNNER_TEMP/digest/$COMPONENT.digest"
+          echo "$COMPONENT: \`$DIGEST\` ($TAG)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.component }}
+          path: ${{ runner.temp }}/digest/${{ matrix.component }}.digest
+          if-no-files-found: error
+          retention-days: 90
+
+  # The 11 CLI release targets, built once with the candidate's version and
+  # the commit time, named as the release names them, with SHA256SUMS and a
+  # build provenance attestation (gh attestation verify checks a binary).
+  cli-dist:
+    name: cli-dist
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev-dashboard'
+    needs: dev-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Work out the version
+        id: version
+        env:
+          SOURCE: ${{ github.sha }}
+          RELEASE_ALLOW_MAJOR: ${{ vars.RELEASE_ALLOW_MAJOR }}
+        run: node scripts/version.mjs --source "$SOURCE" >> "$GITHUB_OUTPUT"
+
+      - name: Build the release targets
+        env:
+          VERSION: ${{ steps.version.outputs.tag }}
+          SOURCE: ${{ github.sha }}
+        run: |
+          make -C cli build-all VERSION="$VERSION" REVISION="$SOURCE" GOFLAGS=
+          cd cli/bin
+          count="$(find . -maxdepth 1 -name 'traefik-log-dashboard-cli-*' | wc -l)"
+          if [ "$count" -ne 11 ]; then
+            echo "::error::Built $count CLI binaries, not 11"
+            exit 1
+          fi
+          sha256sum --check --strict SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+
+      # The linux/amd64 binary must report the version and revision it was
+      # built as, like the images do.
+      - name: Check the version the CLI reports
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          SOURCE: ${{ github.sha }}
+        run: |
+          reported="$(cli/bin/traefik-log-dashboard-cli-"$TAG"-linux-amd64 version --json)"
+          echo "$reported"
+          if [ "$(jq -r .version <<< "$reported")" != "$TAG" ] || [ "$(jq -r .revision <<< "$reported")" != "$SOURCE" ]; then
+            echo "::error::The CLI reports '$reported', not $TAG at $SOURCE"
+            exit 1
+          fi
+
+      - name: Attest the binaries and checksums
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            cli/bin/traefik-log-dashboard-cli-*
+            cli/bin/SHA256SUMS
+
+      - name: Upload the CLI binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-dist
+          path: |
+            cli/bin/traefik-log-dashboard-cli-*
+            cli/bin/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 90
+
+  publish-dev:
+    name: publish-dev
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev-dashboard'
+    needs: [candidate, cli-dist]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: dev-candidates
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download the digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to the GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Move the dev-dashboard tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/ci/publish-dev.sh "$RUNNER_TEMP/digests"
+
+  # Releases a dev-dashboard merge into main, once the checks pass on the
+  # merged commit. The permissions are the ones release.yml's job needs.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: checks
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: read
+      packages: write
+      attestations: read
+    uses: ./.github/workflows/release.yml

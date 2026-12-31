@@ -1,0 +1,25 @@
+{
+  "description": "Agents are managed only by environment variables, so registering one is refused.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/agents",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    },
+    "body": {
+      "name": "edge-01",
+      "url": "https://agent-01.example.test:5000",
+      "token": "synthetic-agent-token",
+      "enabled": true,
+      "description": "Synthetic description."
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": "conflict",
+      "message": "Agents are managed by environment variables.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

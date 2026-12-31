@@ -1,0 +1,26 @@
+# Static configuration for the "common" fixture run (see ../../gen.sh).
+entryPoints:
+  web:
+    address: ":8080"
+    # Keep the client's X-Forwarded-For so the log shows a forwarded list.
+    forwardedHeaders:
+      insecure: true
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+log:
+  level: INFO
+  format: common
+  noColor: true
+  filePath: /logs/traefik.log
+accessLog:
+  filePath: /logs/access.log
+  format: common
+  fields:
+    defaultMode: keep
+    headers:
+      defaultMode: drop
+      names:
+        User-Agent: keep
+        Referer: keep
+        X-Seq: keep

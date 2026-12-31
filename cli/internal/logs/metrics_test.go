@@ -70,6 +70,31 @@ func TestCalculateMetrics_StatusDistribution(t *testing.T) {
 	}
 }
 
+// TestServiceErrorRateIsAShareOfRequests checks that a service's error rate
+// is its 4xx and 5xx answers in percent, whatever their order.
+func TestServiceErrorRateIsAShareOfRequests(t *testing.T) {
+	var logs []TraefikLog
+	add := func(service string, statuses ...int) {
+		for _, s := range statuses {
+			logs = append(logs, TraefikLog{ServiceName: service, DownstreamStatus: s})
+		}
+	}
+	add("error first", 500, 200, 200, 200)
+	add("error last", 200, 200, 200, 404)
+	add("all errors", 500, 502, 404)
+	add("no errors", 200, 304)
+	want := map[string]float64{"error first": 25, "error last": 25, "all errors": 100, "no errors": 0}
+	services := CalculateMetrics(logs).TopServices
+	if len(services) != len(want) {
+		t.Fatalf("%d services, want %d", len(services), len(want))
+	}
+	for _, s := range services {
+		if s.ErrorRate != want[s.Name] {
+			t.Errorf("%s: error rate %v%%, want %v%%", s.Name, s.ErrorRate, want[s.Name])
+		}
+	}
+}
+
 // TestCalculateMetrics_RequestsPerSec verifies the RPS calculation using
 // logs that span a known time window.
 func TestCalculateMetrics_RequestsPerSec(t *testing.T) {

@@ -1,0 +1,19 @@
+{
+  "description": "A file name with dot segments or a path is rejected before the agent is asked.",
+  "requestValid": false,
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/log-files/..%2Fetc%2Fpasswd",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "validation_failed",
+      "message": "fileName is not a listed file.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

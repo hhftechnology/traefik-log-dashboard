@@ -1,0 +1,16 @@
+{
+  "body": {
+    "created_at": "<time>",
+    "enabled": true,
+    "id": "<uuid>",
+    "name": "Baseline Telegram",
+    "type": "telegram",
+    "updated_at": "<time>",
+    "url": "http://127.0.0.1:5400/hook/telegram"
+  },
+  "capture": "alerts-webhook-create-telegram",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 201
+}

@@ -1,0 +1,34 @@
+# The pinned v3.1.1 pair as v3's Compose file ran it, for the rehearsals:
+# the agent's ./data/positions and the dashboard's dashboard-data volume at
+# /data, root images, no hardening. Images by digest from lib.sh (.env).
+# Short scheduler interval and private webhooks are allowed so alerts reach
+# the local receiver within a minute.
+services:
+  traefik-agent:
+    image: ${TLD_V3_AGENT_IMAGE:?set TLD_V3_AGENT_IMAGE}
+    ports:
+      - "127.0.0.1:${TLD_AGENT_PORT:?}:5000"
+    volumes:
+      - ./data/logs:/logs:ro
+      - ./data/positions:/data
+    environment:
+      TRAEFIK_LOG_DASHBOARD_ACCESS_PATH: /logs/access.log
+      TRAEFIK_LOG_DASHBOARD_ERROR_PATH: /logs/traefik.log
+      TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN: ${TLD_AGENT_TOKEN:?}
+      TRAEFIK_LOG_DASHBOARD_LOG_FORMAT: json
+      TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING: "false"
+      PORT: "5000"
+
+  traefik-dashboard:
+    image: ${TLD_V3_DASHBOARD_IMAGE:?set TLD_V3_DASHBOARD_IMAGE}
+    ports:
+      - "127.0.0.1:${TLD_DASHBOARD_PORT:?}:3000"
+    volumes:
+      - dashboard-data:/data
+    environment:
+      ALERT_SCHEDULER_INTERVAL_MS: "60000"
+      ALERT_ALLOW_PRIVATE_WEBHOOKS: "true"
+      GEOIP_PROVIDER_URLS: ""
+
+volumes:
+  dashboard-data:

@@ -1,0 +1,23 @@
+{
+  "description": "Finish signing in: both codes sent.",
+  "requestValid": false,
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sessions/second-factor",
+    "headers": {
+      "Cookie": "tld_signin=synthetic-challenge-0001"
+    },
+    "body": {
+      "totpCode": "123456",
+      "recoveryCode": "abcd-efgh-2345-6723"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "validation_failed",
+      "message": "Send one of totpCode or recoveryCode.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

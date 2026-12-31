@@ -2,8 +2,10 @@ package logs
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -81,6 +83,51 @@ func TestStreamFromPositionMaxBytes(t *testing.T) {
 	}
 	if len(logs) >= 3 {
 		t.Fatalf("expected fewer than 3 logs due to byte cap, got %d", len(logs))
+	}
+}
+
+// TestTailKeepsLinesAcrossBlocks asks for the end of logs many read blocks
+// long: every line comes back, also one that crosses a block border, is
+// longer than a block or has no newline yet.
+func TestTailKeepsLinesAcrossBlocks(t *testing.T) {
+	const total = 3000
+	lines := make([]string, total)
+	for i := range lines {
+		lines[i] = fmt.Sprintf(`{"RequestPath":"/%d","RequestMethod":"GET","DownstreamStatus":200,"request_User-Agent":"%s"}`,
+			i, strings.Repeat("a", i%97))
+	}
+	lines[total-5] = fmt.Sprintf(`{"RequestPath":"/%d","request_User-Agent":"%s"}`, total-5, strings.Repeat("a", 50_000))
+	complete := strings.Join(lines, "\n") + "\n"
+	for name, content := range map[string]string{
+		"complete":        complete,
+		"no last newline": strings.TrimSuffix(complete, "\n"),
+		"CRLF":            strings.ReplaceAll(complete, "\n", "\r\n"),
+		"blank lines":     strings.ReplaceAll(complete, "\n", "\n\n"),
+	} {
+		path := filepath.Join(t.TempDir(), "access.log")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range []int{0, 1, 2, 200, total, total + 1} {
+			got, err := tailLogFile(path, n)
+			if err != nil {
+				t.Fatalf("%s, last %d: %v", name, n, err)
+			}
+			want := min(n, total)
+			if len(got.Logs) != want {
+				t.Errorf("%s, last %d: %d records, want %d", name, n, len(got.Logs), want)
+				continue
+			}
+			for i, l := range got.Logs {
+				if p := fmt.Sprintf("/%d", total-want+i); l.RequestPath != p {
+					t.Errorf("%s, last %d: record %d is %s, want %s", name, n, i, l.RequestPath, p)
+					break
+				}
+			}
+			if len(got.Positions) != 1 || got.Positions[0].Position != int64(len(content)) {
+				t.Errorf("%s, last %d: positions %v, want the file's end %d", name, n, got.Positions, len(content))
+			}
+		}
 	}
 }
 

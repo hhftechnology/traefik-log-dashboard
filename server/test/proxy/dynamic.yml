@@ -1,0 +1,20 @@
+# Traefik routes of the proxy rehearsal. The basicAuth user is synthetic:
+# synthetic-proxy-user / synthetic-proxy-pass-0001, stored as {SHA} of the
+# password (printf %s "$PASS" | openssl dgst -sha1 -binary | base64).
+http:
+  middlewares:
+    proxy-basic:
+      basicAuth:
+        users:
+          - "synthetic-proxy-user:{SHA}UuwlhtfNyhPtdFbTFrxnT3hpAXA="
+  routers:
+    dashboard:
+      entryPoints: [web]
+      rule: PathPrefix(`/`)
+      middlewares: [proxy-basic]
+      service: dashboard
+  services:
+    dashboard:
+      loadBalancer:
+        servers:
+          - url: http://192.0.2.4:3000

@@ -1,0 +1,5 @@
+# Legacy imports that may stay for now, checked by legacy-import-guard.sh.
+# <file> <import text> <owner packet> [reason]. `-` lists a file that still
+# lives under src/components/ui/. This list only shrinks: the owner packet
+# removes its rows when it replaces the import.
+# Empty since T18.3 removed the last legacy files (the Leaflet map and its controls).

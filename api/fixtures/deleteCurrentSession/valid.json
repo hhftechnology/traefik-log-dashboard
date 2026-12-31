@@ -1,0 +1,13 @@
+{
+  "description": "Sign out: a successful call.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/sessions/current",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

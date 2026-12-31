@@ -1,0 +1,2 @@
+# Fixture logs are test data and are committed, unlike the logs the root rules ignore.
+!*.log

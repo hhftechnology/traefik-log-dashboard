@@ -1,0 +1,10 @@
+HTTP/1.1 200 OK
+Content-Type: text/event-stream; charset=utf-8
+Cache-Control: no-store
+X-Accel-Buffering: no
+X-Request-Id: fixture-invalid-truncated-json
+
+id: c1-agt-fixture-1-g1-o00000000
+event: log
+data: {"seq":1,"agentId":"agt-fixture-1","source":{"id":"src-fix
+

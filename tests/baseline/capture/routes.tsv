@@ -1,0 +1,57 @@
+# Every v3 HTTP route and the captures that record it. Written by hand from
+# the source, so check-captures.sh can tell a route nobody captured from a
+# capture nobody asked for. routes.py compares this list with the routes the
+# source declares.
+# service	method	path	captures (comma separated; "-" with a reason after it)
+agent	ANY	/	agent-root
+agent	ANY	/api/logs/status	agent-logs-status
+agent	ANY	/api/logs/access	agent-logs-access,agent-logs-access-unauthenticated,agent-logs-access-wrong-token,agent-logs-access-clf,agent-logs-access-empty
+agent	ANY	/api/logs/error	agent-logs-error,agent-logs-error-unauthenticated
+agent	ANY	/api/logs/get	agent-logs-get,agent-logs-get-file,agent-logs-get-relative-path
+agent	ANY	/api/logs/stream	agent-logs-stream,agent-logs-stream-unauthenticated
+agent	ANY	/stream	agent-stream-legacy
+agent	ANY	/api/system/logs	agent-system-logs
+agent	ANY	/api/system/resources	agent-system-resources,agent-system-resources-unauthenticated
+agent	ANY	/resources	agent-resources-legacy
+agent	ANY	/api/notify	agent-notify,agent-notify-unauthenticated
+dashboard	GET	/api/dashboard/agents	dashboard-agents,dashboard-agents-no-agents
+dashboard	POST	/api/dashboard/agents	dashboard-agents-create,dashboard-agents-create-invalid
+dashboard	PATCH	/api/dashboard/agents	dashboard-agents-update,dashboard-agents-update-wrong-agent
+dashboard	DELETE	/api/dashboard/agents	dashboard-agents-delete,dashboard-agents-delete-wrong-agent
+dashboard	GET	/api/dashboard/agents/selected	dashboard-agents-selected
+dashboard	POST	/api/dashboard/agents/selected	dashboard-agents-select,dashboard-agents-select-wrong-agent
+dashboard	POST	/api/dashboard/agents/check-status	dashboard-agents-check-status,dashboard-agents-check-status-down,dashboard-agents-check-status-wrong-agent
+dashboard	POST	/api/dashboard/agents/import	dashboard-agents-import,dashboard-agents-import-invalid
+dashboard	GET	/api/dashboard/alerts/webhooks	dashboard-alerts-webhooks
+dashboard	POST	/api/dashboard/alerts/webhooks	alerts-webhook-create-discord,alerts-webhook-create-telegram,alerts-webhook-create-generic,alerts-webhook-create-temporary,dashboard-alerts-webhook-create-unauthenticated
+dashboard	PATCH	/api/dashboard/alerts/webhooks	alerts-webhook-update
+dashboard	DELETE	/api/dashboard/alerts/webhooks	alerts-webhook-delete,alerts-webhook-delete-wrong-webhook
+dashboard	POST	/api/dashboard/alerts/webhooks/test	alerts-webhook-test-discord,alerts-webhook-test-telegram,alerts-webhook-test-generic
+dashboard	GET	/api/dashboard/alerts/rules	dashboard-alerts-rules
+dashboard	POST	/api/dashboard/alerts/rules	alerts-rule-create-threshold,alerts-rule-create-interval,alerts-rule-create-temporary
+dashboard	PATCH	/api/dashboard/alerts/rules	alerts-rule-update,alerts-rule-update-wrong-rule
+dashboard	DELETE	/api/dashboard/alerts/rules	alerts-rule-delete
+dashboard	POST	/api/dashboard/alerts/rules/test	alerts-rule-test-threshold,alerts-rule-test-interval
+dashboard	GET	/api/dashboard/alerts/history	dashboard-alerts-history
+dashboard	GET	/api/dashboard/alerts/stats	dashboard-alerts-stats
+dashboard	POST	/api/dashboard/alerts/run	alerts-run,dashboard-alerts-run-unauthenticated
+dashboard	GET	/api/dashboard-config	dashboard-config
+dashboard	GET	/api/dashboard-config.json	dashboard-config-json
+dashboard	GET	/api/location/status	dashboard-location-status
+dashboard	POST	/api/location/lookup	dashboard-location-lookup,dashboard-location-lookup-invalid
+dashboard	GET	/api/mobile/agents	mobile-agents,mobile-agents-unauthenticated,mobile-agents-wrong-key
+dashboard	GET	/api/mobile/agents/:id	mobile-agent,mobile-agent-wrong-agent
+dashboard	GET	/api/mobile/agents/:id/geo	mobile-agent-geo
+dashboard	GET	/api/mobile/alerts/rules	mobile-alerts-rules
+dashboard	GET	/api/mobile/alerts/webhooks	mobile-alerts-webhooks
+dashboard	GET	/api/mobile/alerts/history	mobile-alerts-history
+dashboard	GET	/api/mobile/alerts/stats	mobile-alerts-stats
+dashboard	GET	/api/mobile/config	mobile-config
+dashboard	GET	/api/mobile/overview	mobile-overview
+dashboard	GET	/api/mobile/location/status	mobile-location-status,mobile-location-status-unauthenticated
+dashboard	POST	/api/mobile/location/lookup	mobile-location-lookup,mobile-location-lookup-unauthenticated
+dashboard	ANY	/api/logs/*	dashboard-proxy-logs-access,dashboard-proxy-logs-status,dashboard-proxy-logs-error,dashboard-proxy-logs-get,dashboard-proxy-logs-stream,dashboard-proxy-missing-agent-header,dashboard-proxy-wrong-agent,dashboard-proxy-wrong-token,dashboard-proxy-agent-down
+dashboard	ANY	/api/system/*	dashboard-proxy-system-resources,dashboard-proxy-system-logs
+dashboard	GET	/runtime-config.js	runtime-config-js
+dashboard	GET	/assets/*	- built files; the screens load them
+dashboard	GET	*	dashboard-index,dashboard-invalid-url

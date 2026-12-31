@@ -113,3 +113,40 @@ func ThisMonth() Period {
 func Custom(start, end time.Time) Period {
 	return Period{Start: start, End: end}
 }
+
+// Preset is a named period the CLI cycles through with the p key.
+type Preset struct {
+	Name string
+	// Range returns the period; nil means every record.
+	Range func() Period
+	// UpToNow is true when the period ends now. Its end is then left to
+	// the agent's clock, so a CLI clock behind the agent's hides nothing.
+	UpToNow bool
+}
+
+// Presets are the periods the CLI offers, in the order p cycles them. The
+// first, every record, is the v3 behavior and the default. Custom has no
+// preset: the terminal UI has no way to type a range yet.
+var Presets = []Preset{
+	{Name: "all records", UpToNow: true},
+	{Name: "last hour", Range: LastHour, UpToNow: true},
+	{Name: "last 24 hours", Range: Last24Hours, UpToNow: true},
+	{Name: "last 7 days", Range: LastWeek, UpToNow: true},
+	{Name: "last 30 days", Range: LastMonth, UpToNow: true},
+	{Name: "today", Range: Today, UpToNow: true},
+	{Name: "yesterday", Range: Yesterday},
+	{Name: "this week", Range: ThisWeek, UpToNow: true},
+	{Name: "this month", Range: ThisMonth, UpToNow: true},
+}
+
+// Bounds returns the preset's start and end; zero values mean no limit.
+func (p Preset) Bounds() (start, end time.Time) {
+	if p.Range == nil {
+		return time.Time{}, time.Time{}
+	}
+	r := p.Range()
+	if p.UpToNow {
+		return r.Start, time.Time{}
+	}
+	return r.Start, r.End
+}

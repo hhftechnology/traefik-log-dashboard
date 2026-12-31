@@ -1,0 +1,26 @@
+{
+  "description": "The agent cannot be reached; details name it.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/agents/agt_01/logs/access",
+    "query": {
+      "limit": 50,
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 502,
+    "body": {
+      "error": "agent_unreachable",
+      "message": "Agent edge-01 did not answer.",
+      "requestId": "req-fixture-0001",
+      "details": {
+        "agentId": "agt_01"
+      }
+    }
+  }
+}

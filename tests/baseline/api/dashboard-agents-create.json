@@ -1,0 +1,17 @@
+{
+  "body": {
+    "id": "agent-006",
+    "location": "off-site",
+    "name": "Baseline temporary",
+    "number": 6,
+    "source": "user",
+    "status": "checking",
+    "token": "<redacted>",
+    "url": "http://127.0.0.1:5103"
+  },
+  "capture": "dashboard-agents-create",
+  "headers": {
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 201
+}

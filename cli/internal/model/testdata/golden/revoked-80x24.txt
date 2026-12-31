@@ -1,0 +1,22 @@
+                                                                                
+   Traefik Log Dashboard CLI  Disconnected              Last updated: 12:55:00  
+                                                                                
+                                                                                
+Error: credential rejected: the agent refused the token; restart with a new one 
+                                                                                
+Press 'q' to quit                                                               
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+  1: Dashboard • 2: Access Logs • 3: Error Logs • r: Refresh • d: Demo • q:     
+  Quit                                                                          

@@ -1,0 +1,8 @@
+# Arbitrary container names for the renamed services of the renamed
+# scenario (#230). The dashboard is pointed at the agent's container name
+# through TLD_AGENT_URL.
+services:
+  logs-collector:
+    container_name: ${TLD_TEST_NAME:?}-collector-box
+  logs-ui:
+    container_name: ${TLD_TEST_NAME:?}-ui-box

@@ -1,224 +1,187 @@
 'use client';
 
-import { memo, useMemo } from 'react';
-import { Users, Globe, Network, Monitor } from 'lucide-react';
-import { Bar, BarChart, XAxis, YAxis } from 'recharts';
-import { PieChart, Pie, Cell, Label } from 'recharts';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
-import type { ChartConfig } from '@/components/ui/chart';
-import { DashboardMetrics } from '@/utils/types';
-import { formatNumber } from '@/utils/utils';
+// Clients: who sent the requests of the selected range. User agents,
+// countries and hosts are ranked from the server's summaries
+// (getClientMetrics, getTrafficMetrics), each with an "Other" row, so every
+// list adds up to the range's requests, not only to the records this browser
+// holds (issue 188).
+//
+// The server's summaries keep no client address (owner decision P4), so the
+// address list is counted from the live records in this browser and says
+// so. Each address is shown in full as the server reads it; an IPv6 address
+// is never cut at its last colon (issue 232).
+import { memo, useMemo, useSyncExternalStore } from 'react';
+import { Globe, MapPin, Monitor, Users } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Table, type TableColumn } from '@/yads/components/Table';
+import { formatFullNumber } from '@/yads/components/Chart';
+import TimeRangeControl from '@/components/dashboard/TimeRangeControl';
+import SummaryStatus from '@/components/dashboard/SummaryStatus';
+import CountryFlag from '@/components/geo/CountryFlag';
+import ClientAddress from '@/components/dashboard/cards/ClientAddress';
+import { Ranking } from '@/components/dashboard/sections/TrafficSection';
+import type { ClientMetricsState } from '@/hooks/useClientMetrics';
+import type { SummaryRange, SummaryState } from '@/hooks/useSummaries';
+import { liveClientAddresses, namedCountries, type ClientMetrics } from '@/utils/client-metrics';
+import type { ExploreFilters } from '@/utils/explore';
+import type { TopList } from '@/utils/top-n';
+import type { TraefikLog } from '@/utils/types';
+import { selectionStore, useSelected } from '@/utils/stores/selection-store';
+import { locationCache } from '@/utils/stores/location-cache';
 
-interface ClientsSectionProps {
-  metrics: DashboardMetrics;
+export interface ClientsSectionProps {
+  clients: ClientMetricsState;
+  /** The overview and traffic summaries, for the host ranking. */
+  summary: SummaryState;
+  range: SummaryRange;
+  onRangeChange: (range: SummaryRange) => void;
+  /** Rows a ranking shows before "Other" (runtime config trafficTopItemsLimit). */
+  topItemsLimit: number;
+  /** The live records this browser holds, for the address list. */
+  liveLogs: readonly Pick<TraefikLog, 'ClientHost' | 'ClientAddr'>[];
+  /** Opens the request explorer from the host ranking. */
+  onExplore?: (filters: ExploreFilters) => void;
 }
 
-const barChartConfig = {
-  count: { label: 'Requests', color: 'var(--primary)' },
-} satisfies ChartConfig;
+interface AddressRow {
+  key: string;
+  address: string | null;
+  label: string;
+  requests: number;
+}
 
-const UA_COLORS = [
-  'var(--primary)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-  'var(--muted-foreground)',
-];
+function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs']; limit: number }) {
+  const live = useMemo(() => liveClientAddresses(logs), [logs]);
+  // An address's country comes from the places the log table already looked
+  // up this session; this list asks for none, so with none there is no flag.
+  useSyncExternalStore(locationCache.subscribe, locationCache.getVersion, locationCache.getVersion);
+  const located = live.items.some((item) => locationCache.get(item.address));
+  const countryOf = (address: string) => (located ? (locationCache.get(address)?.countryCode ?? null) : undefined);
+  const shown = live.items.slice(0, limit);
+  const rest = live.items.slice(limit);
+  const rows: AddressRow[] = shown.map((item) => ({ key: item.address, address: item.address, label: item.address, requests: item.requests }));
+  if (rest.length > 0) {
+    rows.push({
+      key: 'other',
+      address: null,
+      label: `Other (${rest.length} addresses)`,
+      requests: rest.reduce((sum, item) => sum + item.requests, 0),
+    });
+  }
+  if (live.unreadable > 0) rows.push({ key: 'unreadable', address: null, label: 'No IP address', requests: live.unreadable });
 
-function ClientsSection({ metrics }: ClientsSectionProps) {
-  const ipData = useMemo(() =>
-    metrics.topClientIPs.slice(0, 12).map(c => ({
-      name: c.ip.length > 18 ? c.ip.slice(0, 18) + '...' : c.ip,
-      fullName: c.ip,
-      count: c.count,
-    })),
-    [metrics.topClientIPs]
-  );
-
-  const hostData = useMemo(() =>
-    metrics.topRequestHosts.slice(0, 12).map(h => ({
-      name: h.host.length > 22 ? h.host.slice(0, 22) + '...' : h.host,
-      fullName: h.host,
-      count: h.count,
-    })),
-    [metrics.topRequestHosts]
-  );
-
-  const addressData = useMemo(() =>
-    metrics.topRequestAddresses.slice(0, 12).map(a => ({
-      name: a.addr.length > 18 ? a.addr.slice(0, 18) + '...' : a.addr,
-      fullName: a.addr,
-      count: a.count,
-    })),
-    [metrics.topRequestAddresses]
-  );
-
-  const totalUserAgentRequests = metrics.userAgents.reduce((sum, ua) => sum + ua.count, 0);
-
-  const topUA = metrics.userAgents.slice(0, 6);
-  const uaChartConfig = useMemo(() =>
-    topUA.reduce<ChartConfig>((acc, ua, idx) => {
-      acc[ua.browser] = { label: ua.browser, color: UA_COLORS[idx % UA_COLORS.length] };
-      return acc;
-    }, {}),
-    [topUA]
-  );
-
-  const uaPieData = useMemo(() =>
-    topUA.map(ua => ({ name: ua.browser, value: ua.count })),
-    [topUA]
-  );
+  const columns: TableColumn<AddressRow>[] = [
+    {
+      key: 'label',
+      header: 'Client address',
+      renderCell: (row) => (row.address ? <ClientAddress address={row.address} countryCode={countryOf(row.address)} /> : <span className="text-content-subtle">{row.label}</span>),
+    },
+    { key: 'requests', header: 'Records', numeric: true, align: 'right', renderCell: (row) => formatFullNumber(row.requests) },
+    {
+      key: 'share',
+      header: 'Share of loaded',
+      numeric: true,
+      align: 'right',
+      renderCell: (row) => (live.records > 0 ? `${((row.requests / live.records) * 100).toFixed(1)}%` : '—'),
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Client Data Tabs with horizontal bar charts */}
-      <Card className="hover:shadow-md transition-shadow">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Client Analysis</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Tabs defaultValue="ips" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="ips" className="gap-2">
-                <Users className="h-4 w-4" />
-                <span className="hidden sm:inline">Client IPs</span>
-              </TabsTrigger>
-              <TabsTrigger value="hosts" className="gap-2">
-                <Globe className="h-4 w-4" />
-                <span className="hidden sm:inline">Hosts</span>
-              </TabsTrigger>
-              <TabsTrigger value="addresses" className="gap-2">
-                <Network className="h-4 w-4" />
-                <span className="hidden sm:inline">Addresses</span>
-              </TabsTrigger>
-            </TabsList>
+    <Card role="group" aria-label="Client addresses">
+      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
+        <div>
+          <CardTitle>Client addresses</CardTitle>
+          <p className="mt-1 text-sm text-content-subtle" data-testid="client-addresses-summary">
+            Counted from the {formatFullNumber(live.records)} records loaded in this browser. The server&apos;s summaries keep no client addresses.
+          </p>
+        </div>
+        <Icon icon={Users} size="large" className="text-action-primary-background" />
+      </CardHeader>
+      <CardContent>
+        {rows.length === 0 ? (
+          <p className="text-sm text-content-subtle text-center py-8">No records loaded yet</p>
+        ) : (
+          <div className="max-h-96 overflow-auto">
+            <Table label="Client addresses, largest first" columns={columns} data={rows} idKey="key" density="compact" />
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
-            <TabsContent value="ips" className="mt-4">
-              {ipData.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">No client IP data available</p>
-              ) : (
-                <ChartContainer config={barChartConfig} className="w-full" style={{ height: Math.max(200, ipData.length * 32) }}>
-                  <BarChart data={ipData} layout="vertical" margin={{ top: 0, right: 20, left: 0, bottom: 0 }}>
-                    <XAxis type="number" axisLine={false} tickLine={false} />
-                    <YAxis type="category" dataKey="name" width={140} axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Bar dataKey="count" fill="var(--color-count)" radius={[0, 4, 4, 0]} barSize={20} />
-                  </BarChart>
-                </ChartContainer>
-              )}
-            </TabsContent>
+interface ServerFiguresProps extends Pick<ClientsSectionProps, 'topItemsLimit' | 'onExplore'> {
+  data: ClientMetrics;
+  hosts: TopList | null;
+}
 
-            <TabsContent value="hosts" className="mt-4">
-              {hostData.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">No host data available</p>
-              ) : (
-                <ChartContainer config={barChartConfig} className="w-full" style={{ height: Math.max(200, hostData.length * 32) }}>
-                  <BarChart data={hostData} layout="vertical" margin={{ top: 0, right: 20, left: 0, bottom: 0 }}>
-                    <XAxis type="number" axisLine={false} tickLine={false} />
-                    <YAxis type="category" dataKey="name" width={170} axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Bar dataKey="count" fill="var(--color-count)" radius={[0, 4, 4, 0]} barSize={20} />
-                  </BarChart>
-                </ChartContainer>
-              )}
-            </TabsContent>
+function ServerFigures({ data, hosts, topItemsLimit, onExplore }: ServerFiguresProps) {
+  const total = data.totals.requests;
+  const countries = useMemo(() => namedCountries(data.top.countries), [data.top.countries]);
+  // The country ranking shares the dashboard's selection with the geography
+  // table and map (D#184); its rows are named, so codes are looked up by row.
+  const country = useSelected('country');
+  const codeOf = useMemo(() => {
+    const codes = new Map<string, string>();
+    data.top.countries.items.forEach((item, i) => {
+      if (/^[A-Z]{2}$/.test(item.key)) codes.set(countries.items[i].key, item.key);
+    });
+    return codes;
+  }, [data.top.countries, countries]);
+  const countryKey = useMemo(() => {
+    for (const [key, code] of codeOf) if (code === country) return key;
+    return null;
+  }, [codeOf, country]);
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="clients-totals">
+        <Card className="p-4" role="group" aria-label="Requests in range">
+          <p className="text-sm text-content-subtle">Requests</p>
+          <p className="text-2xl font-semibold tabular-nums">{total === null ? 'Not known' : formatFullNumber(total)}</p>
+        </Card>
+        <Card className="p-4" role="group" aria-label="Distinct clients">
+          <p className="text-sm text-content-subtle">Distinct clients</p>
+          <p className="text-2xl font-semibold tabular-nums">
+            {data.totals.uniqueClients === null ? 'Not counted' : formatFullNumber(data.totals.uniqueClients)}
+          </p>
+        </Card>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Ranking title="User agents" keyHeader="User agent" noun="user agents" icon={Monitor} list={data.top.userAgents} limit={topItemsLimit} rangeTotal={total} />
+        <Ranking
+          title="Countries"
+          keyHeader="Country"
+          noun="locations"
+          icon={MapPin}
+          list={countries}
+          limit={topItemsLimit}
+          rangeTotal={total}
+          selection={countryKey}
+          mark={(key) => <CountryFlag code={codeOf.get(key)} />}
+          onSelect={(key) => selectionStore.select({ country: key === null ? null : codeOf.get(key) ?? null })}
+        />
+        {hosts && <Ranking title="Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={hosts} limit={topItemsLimit} rangeTotal={total} facet="host" onExplore={onExplore} />}
+        {data.top.clientIps.items.length > 0 && (
+          <Ranking title="Client IPs" keyHeader="Client IP" noun="addresses" icon={Users} list={data.top.clientIps} limit={topItemsLimit} rangeTotal={total} mono />
+        )}
+      </div>
+    </>
+  );
+}
 
-            <TabsContent value="addresses" className="mt-4">
-              {addressData.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">No address data available</p>
-              ) : (
-                <ChartContainer config={barChartConfig} className="w-full" style={{ height: Math.max(200, addressData.length * 32) }}>
-                  <BarChart data={addressData} layout="vertical" margin={{ top: 0, right: 20, left: 0, bottom: 0 }}>
-                    <XAxis type="number" axisLine={false} tickLine={false} />
-                    <YAxis type="category" dataKey="name" width={140} axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Bar dataKey="count" fill="var(--color-count)" radius={[0, 4, 4, 0]} barSize={20} />
-                  </BarChart>
-                </ChartContainer>
-              )}
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
-
-      {/* User Agents - Donut + List */}
-      <Card className="hover:shadow-md transition-shadow">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">User Agents</CardTitle>
-          <Monitor className="h-5 w-5 text-primary" />
-        </CardHeader>
-        <CardContent>
-          {metrics.userAgents.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">No user agent data available</p>
-          ) : (
-            <div className="flex flex-col lg:flex-row items-start gap-6">
-              {/* Donut chart */}
-              <ChartContainer config={uaChartConfig} className="h-48 w-48 shrink-0 mx-auto lg:mx-0">
-                <PieChart>
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Pie
-                    data={uaPieData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={50}
-                    outerRadius={70}
-                    paddingAngle={2}
-                    dataKey="value"
-                    nameKey="name"
-                  >
-                    {uaPieData.map((_, index) => (
-                      <Cell key={index} fill={UA_COLORS[index % UA_COLORS.length]} />
-                    ))}
-                    <Label
-                      content={({ viewBox }) => {
-                        if (viewBox && 'cx' in viewBox && 'cy' in viewBox) {
-                          return (
-                            <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
-                              <tspan x={viewBox.cx} y={viewBox.cy} className="fill-foreground text-xl font-bold">
-                                {topUA.length}
-                              </tspan>
-                              <tspan x={viewBox.cx} y={(viewBox.cy || 0) + 16} className="fill-muted-foreground text-xs">
-                                browsers
-                              </tspan>
-                            </text>
-                          );
-                        }
-                      }}
-                    />
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-
-              {/* User agent list */}
-              <div className="flex-1 space-y-2 w-full">
-                {metrics.userAgents.slice(0, 10).map((ua, idx) => {
-                  const percentage = totalUserAgentRequests > 0 ? (ua.count / totalUserAgentRequests) * 100 : 0;
-                  return (
-                    <div key={idx} className="flex items-center gap-3 text-sm">
-                      <div
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: idx < UA_COLORS.length ? UA_COLORS[idx] : 'var(--muted)' }}
-                      />
-                      <span className="flex-1 truncate font-medium" title={ua.browser}>{ua.browser}</span>
-                      <span className="font-semibold tabular-nums">{formatNumber(ua.count)}</span>
-                      <span className="text-muted-foreground tabular-nums w-12 text-right">{percentage.toFixed(1)}%</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-          {metrics.userAgents.length > 10 && (
-            <p className="text-xs text-muted-foreground text-center mt-4">
-              Showing top 10 of {metrics.userAgents.length} user agents
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+function ClientsSection({ clients, summary, range, onRangeChange, topItemsLimit, liveLogs, onExplore }: ClientsSectionProps) {
+  const { data, loading, error, reload } = clients;
+  const hosts = summary.data?.traffic.top.hosts ?? null;
+  return (
+    <section className="space-y-4" aria-labelledby="clients-heading">
+      <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <h2 id="clients-heading" className="text-base font-semibold">Clients</h2>
+        <TimeRangeControl value={range} onChange={onRangeChange} interval={data?.interval ?? null} />
+      </header>
+      {data ? <ServerFigures data={data} hosts={hosts} topItemsLimit={topItemsLimit} onExplore={onExplore} /> : <SummaryStatus tab="clients" loading={loading} error={error} onRetry={reload} />}
+      <LiveAddresses logs={liveLogs} limit={topItemsLimit} />
+    </section>
   );
 }
 

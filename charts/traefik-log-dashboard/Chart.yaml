@@ -1,8 +1,10 @@
 apiVersion: v2
 name: traefik-log-dashboard
-description: Real-time analytics dashboard for Traefik reverse proxy logs
-version: 0.1.0
-appVersion: "latest"
+description: Traefik Log Dashboard v4, the agent that reads Traefik's access logs and the dashboard that shows them
+# The chart's version follows the release it installs; image tags default to
+# appVersion. Both images are published as X.Y.Z (no "v").
+version: 4.0.0
+appVersion: "4.0.0"
 type: application
 keywords:
   - traefik

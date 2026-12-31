@@ -1,128 +1,99 @@
+// Package state holds the agent's read progress.
+//
+// Durable progress belongs to named readers, such as the dashboard's ingest,
+// and lives in Checkpoints: one entry per reader and per log source, written
+// to the agent's own v4 state directory by a single writer goroutine.
+//
+// Ad-hoc HTTP reads keep the cursor their client sends back. The shared
+// per-path cursor that GetFilePosition and SetFilePosition still offer to the
+// log handlers is kept in memory only and is never written to disk; the
+// handlers move to client-held cursors in T10.5.
 package state
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
+	"context"
+	"errors"
 	"sync"
 
 	"github.com/hhftechnology/traefik-log-dashboard/agent/internal/config"
-	"github.com/hhftechnology/traefik-log-dashboard/agent/pkg/logger"
 )
 
-// StateManager manages application state, specifically file positions
+// StateManager owns the agent's checkpoints and the in-memory HTTP cursor.
 type StateManager struct {
 	config        *config.Config
+	checkpoints   *Checkpoints
 	positions     map[string]int64
 	positionMutex sync.RWMutex
 }
 
-// NewStateManager creates a new StateManager
+// NewStateManager returns a manager without durable checkpoints. Tests and
+// callers that only need the HTTP cursor use it; the agent uses Open.
 func NewStateManager(cfg *config.Config) *StateManager {
-	sm := &StateManager{
-		config:    cfg,
-		positions: make(map[string]int64),
-	}
-
-	// Load positions from file on startup
-	if err := sm.LoadPositions(); err != nil {
-		logger.Log.Printf("Warning: Could not load positions from file: %v", err)
-	}
-
-	return sm
+	return &StateManager{config: cfg, positions: make(map[string]int64)}
 }
 
-// LoadPositions loads position data from the position file
-func (sm *StateManager) LoadPositions() error {
-	if sm.config.PositionFile == "" {
-		return nil
+// Open returns a manager whose checkpoints live in cfg.StateDir. It fails
+// when the state directory cannot hold them, for example when another agent
+// process holds the lock. A corrupt checkpoint file does not fail Open: it
+// is left as it is and the status reports it.
+func Open(cfg *config.Config) (*StateManager, error) {
+	if cfg.StateDir == "" {
+		return nil, errors.New("state: the v4 state directory is not set")
 	}
-
-	// Check if file exists
-	if _, err := os.Stat(sm.config.PositionFile); os.IsNotExist(err) {
-		logger.Log.Printf("Position file does not exist yet: %s", sm.config.PositionFile)
-		return nil
-	}
-
-	// Read file
-	data, err := os.ReadFile(sm.config.PositionFile)
+	cp, err := OpenCheckpoints(CheckpointOptions{Dir: cfg.StateDir, FlushInterval: cfg.CheckpointFlushInterval})
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	// Parse JSON
-	var positions map[string]int64
-	if err := json.Unmarshal(data, &positions); err != nil {
-		return err
-	}
-
-	sm.positionMutex.Lock()
-	sm.positions = positions
-	sm.positionMutex.Unlock()
-
-	logger.Log.Printf("Loaded %d position(s) from %s", len(positions), sm.config.PositionFile)
-	return nil
+	sm := NewStateManager(cfg)
+	sm.checkpoints = cp
+	return sm, nil
 }
 
-// SavePositions persists position data to the position file
-func (sm *StateManager) SavePositions() error {
-	if sm.config.PositionFile == "" {
+// Checkpoints returns the durable checkpoints, or nil when the manager was
+// made without them.
+func (sm *StateManager) Checkpoints() *Checkpoints { return sm.checkpoints }
+
+// CheckpointStatus reports the checkpoints' state for the status payload,
+// or nil when the manager has none.
+func (sm *StateManager) CheckpointStatus() *CheckpointStatus {
+	if sm == nil || sm.checkpoints == nil {
 		return nil
 	}
-
-	sm.positionMutex.RLock()
-	positions := make(map[string]int64, len(sm.positions))
-	for k, v := range sm.positions {
-		positions[k] = v
-	}
-	sm.positionMutex.RUnlock()
-
-	// Marshal to JSON
-	data, err := json.MarshalIndent(positions, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	// Ensure directory exists
-	dir := filepath.Dir(sm.config.PositionFile)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return err
-	}
-
-	// Write to file atomically (write to temp file, then rename)
-	tmpFile := sm.config.PositionFile + ".tmp"
-	if err := os.WriteFile(tmpFile, data, 0644); err != nil {
-		return err
-	}
-
-	if err := os.Rename(tmpFile, sm.config.PositionFile); err != nil {
-		os.Remove(tmpFile) // Clean up temp file on error
-		return err
-	}
-
-	return nil
+	s := sm.checkpoints.Status()
+	return &s
 }
 
-// GetFilePosition gets the tracked position for a file
+// Flush writes pending checkpoints and waits until they are durable.
+func (sm *StateManager) Flush(ctx context.Context) error {
+	if sm.checkpoints == nil {
+		return nil
+	}
+	return sm.checkpoints.Flush(ctx)
+}
+
+// Close flushes the checkpoints, stops their writer and releases the lock.
+func (sm *StateManager) Close(ctx context.Context) error {
+	if sm.checkpoints == nil {
+		return nil
+	}
+	return sm.checkpoints.Close(ctx)
+}
+
+// GetFilePosition returns the in-memory HTTP cursor for a path, or -1 when
+// there is none (the handlers then tail the file).
 func (sm *StateManager) GetFilePosition(path string) int64 {
 	sm.positionMutex.RLock()
 	defer sm.positionMutex.RUnlock()
 	if pos, exists := sm.positions[path]; exists {
 		return pos
 	}
-	return -1 // Return -1 to indicate first read (tail mode)
+	return -1
 }
 
-// SetFilePosition updates the tracked position for a file
+// SetFilePosition updates the in-memory HTTP cursor for a path. It is never
+// written to disk: ad-hoc reads do not write checkpoints.
 func (sm *StateManager) SetFilePosition(path string, position int64) {
 	sm.positionMutex.Lock()
 	sm.positions[path] = position
 	sm.positionMutex.Unlock()
-
-	// Save to disk asynchronously to avoid blocking
-	go func() {
-		if err := sm.SavePositions(); err != nil {
-			logger.Log.Printf("Error saving positions to file: %v", err)
-		}
-	}()
 }

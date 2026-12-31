@@ -1,0 +1,13 @@
+{
+  "description": "Delete a destination: a successful call.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/notifications/destinations/dst_01",
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "body": {
+    "agentsEnvOnly": false,
+    "baseDomain": "",
+    "basePath": "",
+    "chartPalette": [
+      "var(--chart-1)",
+      "var(--chart-2)",
+      "var(--chart-3)",
+      "var(--chart-4)",
+      "var(--chart-5)"
+    ],
+    "defaultAgentConfigured": true,
+    "defaultAgentUrl": "",
+    "density": "comfortable",
+    "hideInternalTrafficDefault": true,
+    "internalNoisePathPrefixes": [
+      "/api/system/resources",
+      "/api/logs/status",
+      "/api/location",
+      "/api/dashboard/agents/check-status"
+    ],
+    "internalNoiseServicePatterns": [
+      "dashboard",
+      "agent",
+      "traefik-log-dashboard",
+      "log-dashboard"
+    ],
+    "maxHistoryLoad": 5000,
+    "maxLogsDisplay": 1000,
+    "parserTrendWindowMinutes": 30,
+    "refreshIntervalMs": 5000,
+    "showDemoPage": true,
+    "skipIntroPage": false,
+    "themeTokens": {},
+    "trafficTopItemsLimit": 10
+  },
+  "capture": "mobile-config",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "cache-control": "no-store, no-cache, must-revalidate",
+    "content-type": "application/json; charset=utf-8"
+  },
+  "status": 200
+}

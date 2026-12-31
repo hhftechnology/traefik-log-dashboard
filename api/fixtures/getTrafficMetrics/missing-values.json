@@ -1,0 +1,92 @@
+{
+  "description": "Traffic metrics: values the server does not know are null, never 0 or empty.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/metrics/traffic",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "top": 10
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T03:04:05.678Z",
+        "to": "2026-01-02T03:04:05.678Z",
+        "complete": true
+      },
+      "bucketMs": 1250,
+      "series": [
+        {
+          "start": "2026-01-02T03:04:05.678Z",
+          "requests": null,
+          "errors": null,
+          "p95Ms": null,
+          "complete": true
+        }
+      ],
+      "totals": {
+        "requests": null,
+        "errors4xx": null,
+        "errors5xx": null,
+        "sizeBytes": null
+      },
+      "top": {
+        "services": {
+          "items": [
+            {
+              "key": "orders@docker",
+              "requests": 42
+            }
+          ],
+          "otherRequests": null
+        },
+        "routers": {
+          "items": [
+            {
+              "key": "orders@docker",
+              "requests": 42
+            }
+          ],
+          "otherRequests": null
+        },
+        "hosts": {
+          "items": [
+            {
+              "key": "orders@docker",
+              "requests": 42
+            }
+          ],
+          "otherRequests": null
+        },
+        "paths": {
+          "items": [
+            {
+              "key": "orders@docker",
+              "requests": 42
+            }
+          ],
+          "otherRequests": null
+        },
+        "statuses": {
+          "items": [
+            {
+              "key": "orders@docker",
+              "requests": 42
+            }
+          ],
+          "otherRequests": null
+        }
+      }
+    }
+  }
+}

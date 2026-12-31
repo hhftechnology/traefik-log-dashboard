@@ -1,0 +1,91 @@
+[
+  {
+    "n": 1,
+    "result": "error",
+    "record": {
+      "clientAddr": null,
+      "clientHostRaw": null,
+      "clientIP": "",
+      "clientPort": null,
+      "clientUsername": null,
+      "downstreamContentSize": null,
+      "downstreamStatus": null,
+      "durationNs": null,
+      "entryPointName": null,
+      "error": {
+        "level": "info",
+        "message": "Starting provider *file.Provider"
+      },
+      "format": "error_console",
+      "headers": {},
+      "kind": "error",
+      "originContentSize": null,
+      "originDurationNs": null,
+      "originStatus": null,
+      "overheadNs": null,
+      "requestAddr": null,
+      "requestContentSize": null,
+      "requestCount": null,
+      "requestHost": null,
+      "requestMethod": null,
+      "requestPath": null,
+      "requestPort": null,
+      "requestProtocol": null,
+      "requestScheme": null,
+      "retryAttempts": null,
+      "routerName": null,
+      "serviceAddr": null,
+      "serviceName": null,
+      "serviceURL": null,
+      "startUTC": "2026-12-14T10:00:00Z",
+      "statusValid": false
+    }
+  },
+  {
+    "n": 2,
+    "result": "error",
+    "record": {
+      "clientAddr": null,
+      "clientHostRaw": null,
+      "clientIP": "",
+      "clientPort": null,
+      "clientUsername": null,
+      "downstreamContentSize": null,
+      "downstreamStatus": null,
+      "durationNs": null,
+      "entryPointName": null,
+      "error": {
+        "fields": {
+          "entryPointName": "web",
+          "error": "the service \"missing@file\" does not exist",
+          "routerName": "broken@file"
+        },
+        "level": "error",
+        "message": "Error while building router"
+      },
+      "format": "error_console",
+      "headers": {},
+      "kind": "error",
+      "originContentSize": null,
+      "originDurationNs": null,
+      "originStatus": null,
+      "overheadNs": null,
+      "requestAddr": null,
+      "requestContentSize": null,
+      "requestCount": null,
+      "requestHost": null,
+      "requestMethod": null,
+      "requestPath": null,
+      "requestPort": null,
+      "requestProtocol": null,
+      "requestScheme": null,
+      "retryAttempts": null,
+      "routerName": null,
+      "serviceAddr": null,
+      "serviceName": null,
+      "serviceURL": null,
+      "startUTC": "2026-12-14T10:00:01Z",
+      "statusValid": false
+    }
+  }
+]

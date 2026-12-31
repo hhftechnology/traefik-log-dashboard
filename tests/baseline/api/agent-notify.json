@@ -1,0 +1,12 @@
+{
+  "body": {
+    "error": "url is required"
+  },
+  "capture": "agent-notify",
+  "headers": {
+    "access-control-allow-origin": "*",
+    "content-type": "application/json",
+    "x-content-type-options": "nosniff"
+  },
+  "status": 400
+}

@@ -16,5 +16,5 @@ func RenderResponseTime(avg, p95, p99 float64, width int) string {
 		styles.CardLabelStyle.Render(fmt.Sprintf("P99: %.0f ms", p99)),
 	)
 
-	return styles.CardStyle.Width(width).Render(content)
+	return styles.CardStyle.Copy().Width(width).Render(content)
 }
