@@ -5,6 +5,23 @@ configuration, JSON logging, request IDs, health routes, a graceful shutdown
 and the agent log stream, and it serves every operation of the v1 contract
 (`api/openapi.yaml`).
 
+To install the dashboard, use [Easy setup](../README.md#easy-setup) in the main
+README. This page is the reference for every setting and API operation.
+
+<table>
+<tr>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/dark/setup.webp">
+  <img src="../assets/screenshots/light/setup.webp" width="100%" alt="The setup page for the first administrator">
+</picture></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/dark/alerts.webp">
+  <img src="../assets/screenshots/light/alerts.webp" width="100%" alt="Alert rules in the dashboard">
+</picture></td>
+</tr>
+<tr><td align="center"><sub><a href="#first-administrator">First administrator</a></sub></td><td align="center"><sub>Alerts, checked by the server</sub></td></tr>
+</table>
+
 ## Run
 
 ```sh

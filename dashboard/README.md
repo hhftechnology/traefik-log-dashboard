@@ -1,6 +1,27 @@
 # Dashboard web app
 
-The web app of Traefik Log Dashboard: React 19, TanStack Router, Tailwind CSS 4 and Vite, in TypeScript. The Go server in [`../server`](../server/README.md) serves the built files and the API. To install the dashboard, start with the [main README](../README.md#quick-start); the server's settings are in the [server README](../server/README.md#settings).
+The web app of Traefik Log Dashboard: React 19, TanStack Router, Tailwind CSS 4 and Vite, in TypeScript. The Go server in [`../server`](../server/README.md) serves the built files and the API. To install the dashboard, start with the [main README](../README.md#easy-setup); the server's settings are in the [server README](../server/README.md#settings).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/dark/overview.webp">
+  <img src="../assets/screenshots/light/overview.webp" width="100%" alt="The dashboard, open on the Overview tab">
+</picture>
+
+<table>
+<tr>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/dark/globe.webp">
+  <img src="../assets/screenshots/light/globe.webp" width="100%" alt="The globe on the Geography tab">
+</picture></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/dark/explore.webp">
+  <img src="../assets/screenshots/light/explore.webp" width="100%" alt="The Explore requests panel">
+</picture></td>
+</tr>
+<tr><td align="center"><sub>Geography</sub></td><td align="center"><sub>Explore requests</sub></td></tr>
+</table>
+
+<sub>The traffic in these pictures is made up. The <a href="../README.md#a-tour">main README</a> shows every tab.</sub>
 
 ## Develop
 

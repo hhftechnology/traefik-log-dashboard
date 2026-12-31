@@ -2,7 +2,9 @@
 
 A terminal dashboard for Traefik access logs, built with [Bubble Tea](https://github.com/charmbracelet/bubbletea). It reads logs from a Traefik Log Dashboard agent, from a log file, or from built-in demo data.
 
-![Terminal dashboard showing request, status code and route cards with synthetic data](../assets/screenshots/cli-dashboard.svg)
+<img src="../assets/screenshots/cli-dashboard.svg" width="100%" alt="Terminal dashboard showing request, status code and route cards with synthetic data">
+
+Try it without an agent: `traefik-log-dashboard --demo`.
 
 The picture is drawn from the dashboard view with synthetic test data at 120 columns; `scripts/capture.sh` redraws it.
 
