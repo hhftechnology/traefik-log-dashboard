@@ -129,8 +129,8 @@ export default function SettingsAgentsPage() {
       width: proportional(3, 260),
       renderCell: (a) => (
         <span className="flex flex-col gap-1">
-          <span className="flex items-center gap-2">
-            <span className="min-w-24 font-semibold break-words text-content-emphasized">{a.name}</span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 font-semibold wrap-anywhere text-content-emphasized">{a.name}</span>
             {isEnvironmentAgent(a) && (
               <Badge color="neutral" startIcon={Lock}>
                 Environment

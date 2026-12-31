@@ -130,3 +130,27 @@ test('a flag sits beside each country, and none beside an unknown place', async 
   await expect(table.getByRole('row', { name: /United States/ }).locator('img')).toBeVisible();
   await expect(table.getByRole('row', { name: /Unknown location/ }).locator('img')).toHaveCount(0);
 });
+
+test('an agent’s name and labels stay inside their column at every width', async ({ page }) => {
+  const agent = {
+    id: 'agt_synthetic_1', name: 'Synthetic edge proxy agent', url: 'http://synthetic-agent.example.test:5000', enabled: true,
+    source: 'environment', description: null, tokenSet: true, status: 'online', lastCheckedAt: T0, createdAt: T0, updatedAt: T0,
+  };
+  await signedIn(page, [
+    { method: 'GET', path: '/api/v1/agents', body: { items: [agent, { ...agent, id: 'agt_synthetic_2', name: 'x'.repeat(80) }], nextCursor: null } },
+    { method: 'GET', path: '/api/v1/me/agent-selection', body: { agentIds: [agent.id], updatedAt: T0 } },
+  ]);
+  await page.goto('settings/agents');
+  const table = page.getByRole('table', { name: 'Agents' });
+  await expect(table.getByText('Selected', { exact: true })).toBeVisible();
+  for (const width of [390, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const spill = await table.locator('tbody tr').evaluateAll((rows) =>
+      rows.map((row) => {
+        const cell = row.querySelector('td')!.getBoundingClientRect();
+        return Math.max(...[...row.querySelectorAll('td:first-child *')].map((part) => part.getBoundingClientRect().right)) - cell.right;
+      }),
+    );
+    for (const past of spill) expect(past, `at ${width} px`).toBeLessThanOrEqual(0);
+  }
+});
