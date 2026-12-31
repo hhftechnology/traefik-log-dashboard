@@ -85,7 +85,7 @@ test('a new browser and "Load recent" ask for as many recent records as the tabl
 });
 
 test('the Logs section starts with a heading, and its cards come one level below', async ({ page }) => {
-  await open(page, {});
+  await open(page, { totals: { [A.id]: 20 } });
   const section = page.getByRole('region', { name: 'Logs', exact: true });
   await expect(section.getByRole('heading', { level: 2 })).toHaveText(['Logs']);
   await expect(section.getByRole('heading', { name: 'Recent Errors', level: 3 })).toBeVisible();
