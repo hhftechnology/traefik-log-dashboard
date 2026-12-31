@@ -201,7 +201,9 @@ services:
 
 ## Documentation
 
-The guides live in this repository:
+The documentation is on the HHF forum: **[Traefik Log Dashboard Docs](https://forum.hhf.technology/c/docs/traefik-log-dashboard-docs)**. It covers setup, configuration, deployment, notifications and troubleshooting.
+
+These guides are kept in this repository:
 
 - **[Quick Start Guide](QUICK_START_GUIDE.md)**: alerting (Discord and Telegram), historical data and troubleshooting
 - **[Agent](agent/README.md)**: agent deployment guide
@@ -213,7 +215,7 @@ The guides live in this repository:
 
 ## Community & Support
 
-- **Documentation**: [Quick Start Guide](QUICK_START_GUIDE.md) and [Changelog](CHANGELOG.md)
+- **Documentation**: [Traefik Log Dashboard Docs](https://forum.hhf.technology/c/docs/traefik-log-dashboard-docs) on the HHF forum
 - **Discord**: [Join our community](https://discord.gg/HDCt9MjyMJ)
 - **GitHub Issues**: [Report bugs](https://github.com/hhftechnology/traefik-log-dashboard/issues)
 - **Docker Hub**: [Agent](https://hub.docker.com/r/hhftechnology/traefik-log-dashboard-agent) | [Dashboard](https://hub.docker.com/r/hhftechnology/traefik-log-dashboard)
@@ -232,6 +234,6 @@ This project is licensed under the GNU AFFERO GENERAL PUBLIC LICENSE - see the [
 
 ⭐ Star this repo if you find it helpful!
 
-[GitHub](https://github.com/hhftechnology/traefik-log-dashboard) | [Discord](https://discord.gg/HDCt9MjyMJ) | [Changelog](CHANGELOG.md)
+[GitHub](https://github.com/hhftechnology/traefik-log-dashboard) | [Discord](https://discord.gg/HDCt9MjyMJ) | [Documentation](https://forum.hhf.technology/c/docs/traefik-log-dashboard-docs) | [Changelog](CHANGELOG.md)
 
 </div>
