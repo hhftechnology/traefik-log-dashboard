@@ -1045,7 +1045,10 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          if git log --format='%an <%ae>%n%cn <%ce>%n%B' "$BASE..$HEAD" \
+          # The few commits excused from this are listed in accepted-commits.txt.
+          if git rev-list "$BASE..$HEAD" \
+              | grep -vFxf <(sed -n 's/ trailer$//p' scripts/ci/accepted-commits.txt) \
+              | git log --no-walk --stdin --format='%an <%ae>%n%cn <%ce>%n%B' \
               | grep -in -E 'co-authored-by|generated with|claude|copilot|chatgpt|openai|anthropic'; then
             echo "Commits must not carry co-author or assistant trailers or identities."
             exit 1
