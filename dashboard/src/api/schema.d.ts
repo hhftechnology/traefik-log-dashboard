@@ -1105,26 +1105,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/metrics/system": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Host resources of several agents
-         * @description The host resources of each selected agent. An agent that cannot be reached has system null and an error code; the others still answer.
-         */
-        get: operations["getSystemMetrics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/geography/status": {
         parameters: {
             query?: never;
@@ -1423,26 +1403,6 @@ export interface paths {
          * @description Sends a test message with the stored settings.
          */
         post: operations["testNotificationDestination"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/notifications/deliveries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List deliveries
-         * @description Delivery attempts from the outbox, newest first, with cursor paging.
-         */
-        get: operations["listNotificationDeliveries"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2669,15 +2629,6 @@ export interface components {
                 countries: components["schemas"]["TopList"];
             };
         };
-        SystemMetrics: {
-            items: {
-                agentId: components["schemas"]["Id"];
-                /** @description Host resources; null when the agent could not be reached. */
-                system: components["schemas"]["AgentSystem"] | null;
-                /** @description Error code when it failed; null when it succeeded. */
-                error: components["schemas"]["ErrorCode"] | null;
-            }[];
-        };
         GeographyStatus: {
             /** @description Whether a location database is loaded. */
             available: boolean;
@@ -3183,32 +3134,6 @@ export interface components {
             error: components["schemas"]["ErrorCode"] | null;
             /** @description Why it failed, without the URL or token; null when it succeeded. */
             message: string | null;
-        };
-        Delivery: {
-            id: components["schemas"]["Id"];
-            /** @description Null after the destination was deleted. */
-            destinationId: components["schemas"]["Id"] | null;
-            /** @description Null for a test message. */
-            alertHistoryId: components["schemas"]["Id"] | null;
-            /** @enum {string} */
-            status: "pending" | "delivered" | "failed";
-            /**
-             * Format: int64
-             * @description Attempts so far.
-             */
-            attempts: number;
-            createdAt: components["schemas"]["Timestamp"];
-            /** @description Null before the first attempt. */
-            lastAttemptAt: components["schemas"]["Timestamp"] | null;
-            /** @description Null when no attempt is planned. */
-            nextAttemptAt: components["schemas"]["Timestamp"] | null;
-            /** @description Last failure, without the URL or token; null when none. */
-            lastError: string | null;
-        };
-        /** @description A page of deliveries, newest first. */
-        DeliveryPage: {
-            items: components["schemas"]["Delivery"][];
-            nextCursor: components["schemas"]["NextCursor"];
         };
         /** @description Settings the web client reads before sign-in, replacing v3's dashboard-config. They hold no secrets, agent URLs or tokens; v3's default agent URL is not carried over. */
         ClientSettings: {
@@ -3862,10 +3787,6 @@ export interface components {
         ExportFormatQuery: "ndjson" | "csv";
         /** @description Lowest level to include. */
         LevelQuery: "debug" | "info" | "warn" | "error" | "fatal" | "panic";
-        /** @description Only deliveries to this destination. */
-        DestinationIdQuery: components["schemas"]["Id"];
-        /** @description Only deliveries with this status. */
-        DeliveryStatusQuery: "pending" | "delivered" | "failed";
     };
     requestBodies: never;
     headers: {
@@ -6104,38 +6025,6 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
-    getSystemMetrics: {
-        parameters: {
-            query?: {
-                /** @description Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read. */
-                agentId?: components["parameters"]["AgentIdsQuery"];
-            };
-            header?: {
-                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
-                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Host resources per agent. */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["XRequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SystemMetrics"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
     getGeographyStatus: {
         parameters: {
             query?: never;
@@ -6818,45 +6707,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-            500: components["responses"]["InternalError"];
-        };
-    };
-    listNotificationDeliveries: {
-        parameters: {
-            query?: {
-                /** @description `nextCursor` from the previous page. Omit it for the first page. A cursor from another agent or resource is rejected with cursor_invalid; an expired one with cursor_expired. */
-                cursor?: components["parameters"]["CursorQuery"];
-                /** @description Items per page. Defaults to 100; values above 1000 are rejected with validation_failed. */
-                limit?: components["parameters"]["LimitQuery"];
-                /** @description Only deliveries to this destination. */
-                destinationId?: components["parameters"]["DestinationIdQuery"];
-                /** @description Only deliveries with this status. */
-                status?: components["parameters"]["DeliveryStatusQuery"];
-            };
-            header?: {
-                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
-                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A page of deliveries. */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["XRequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeliveryPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };

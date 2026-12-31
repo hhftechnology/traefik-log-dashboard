@@ -127,10 +127,12 @@ describe('session store', () => {
 });
 
 describe('permissions', () => {
-  it('follows the session, admins hold everything', () => {
+  it('follows the session, for administrators too', () => {
     expect(hasPermission(userA, 'logs:read')).toBe(true);
     expect(hasPermission(userA, 'agents:write')).toBe(false);
-    expect(hasPermission({ ...userA, role: 'admin' }, 'agents:write')).toBe(true);
+    const admin = { ...userA, role: 'admin' as const, permissions: ['agents:write', 'logs:read'] };
+    expect(hasPermission(admin, 'agents:write')).toBe(true);
+    expect(hasPermission(admin, 'logs:read-sensitive')).toBe(false);
     expect(hasPermission(null, 'logs:read')).toBe(false);
     expect(canSeeAgent(userA, 'agt_1')).toBe(true);
     expect(canSeeAgent(userA, 'agt_2')).toBe(false);

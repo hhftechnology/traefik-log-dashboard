@@ -61,6 +61,9 @@ type Options struct {
 	BasePath string
 	// RuntimeConfig is the body of runtime-config.js.
 	RuntimeConfig []byte
+	// MapSources are the CSP sources the page may load its map from; see
+	// MapSources. Nil allows none.
+	MapSources []string
 }
 
 // Handler serves the web app. Build it with New.
@@ -70,6 +73,7 @@ type Handler struct {
 	index     []byte
 	indexETag string
 	runtime   []byte
+	csp       string
 	warnings  []string
 }
 
@@ -81,6 +85,7 @@ func New(o Options) (*Handler, error) {
 		files:   o.Files,
 		base:    strings.TrimRight(o.BasePath, "/"),
 		runtime: bytes.Clone(o.RuntimeConfig),
+		csp:     contentSecurityPolicy(o.MapSources),
 	}
 	if h.files == nil {
 		h.warnings = append(h.warnings, "no web app directory is set, so only the API is served")
@@ -165,6 +170,8 @@ func (h *Handler) serveIndex(w http.ResponseWriter, r *http.Request) {
 	hd.Set("Content-Type", "text/html; charset=utf-8")
 	hd.Set("Cache-Control", CacheIndex)
 	hd.Set("ETag", h.indexETag)
+	hd.Set("Content-Security-Policy", h.csp)
+	hd.Set("X-Frame-Options", "SAMEORIGIN") // frame-ancestors, for older browsers
 	http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(h.index))
 }
 

@@ -1110,27 +1110,6 @@ func (e ClientSettingsAppearanceDensity) Valid() bool {
 	}
 }
 
-// Defines values for DeliveryStatus.
-const (
-	DeliveryStatusDelivered DeliveryStatus = "delivered"
-	DeliveryStatusFailed    DeliveryStatus = "failed"
-	DeliveryStatusPending   DeliveryStatus = "pending"
-)
-
-// Valid indicates whether the value is a known member of the DeliveryStatus enum.
-func (e DeliveryStatus) Valid() bool {
-	switch e {
-	case DeliveryStatusDelivered:
-		return true
-	case DeliveryStatusFailed:
-		return true
-	case DeliveryStatusPending:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for DestinationType.
 const (
 	DestinationTypeApprise  DestinationType = "apprise"
@@ -1533,27 +1512,6 @@ func (e BucketQuery) Valid() bool {
 	case BucketQueryN864e07:
 		return true
 	case BucketQueryN900000:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for DeliveryStatusQuery.
-const (
-	DeliveryStatusQueryDelivered DeliveryStatusQuery = "delivered"
-	DeliveryStatusQueryFailed    DeliveryStatusQuery = "failed"
-	DeliveryStatusQueryPending   DeliveryStatusQuery = "pending"
-)
-
-// Valid indicates whether the value is a known member of the DeliveryStatusQuery enum.
-func (e DeliveryStatusQuery) Valid() bool {
-	switch e {
-	case DeliveryStatusQueryDelivered:
-		return true
-	case DeliveryStatusQueryFailed:
-		return true
-	case DeliveryStatusQueryPending:
 		return true
 	default:
 		return false
@@ -2001,27 +1959,6 @@ func (e GetTrafficMetricsParamsBucketMs) Valid() bool {
 	case GetTrafficMetricsParamsBucketMsN864e07:
 		return true
 	case GetTrafficMetricsParamsBucketMsN900000:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ListNotificationDeliveriesParamsStatus.
-const (
-	ListNotificationDeliveriesParamsStatusDelivered ListNotificationDeliveriesParamsStatus = "delivered"
-	ListNotificationDeliveriesParamsStatusFailed    ListNotificationDeliveriesParamsStatus = "failed"
-	ListNotificationDeliveriesParamsStatusPending   ListNotificationDeliveriesParamsStatus = "pending"
-)
-
-// Valid indicates whether the value is a known member of the ListNotificationDeliveriesParamsStatus enum.
-func (e ListNotificationDeliveriesParamsStatus) Valid() bool {
-	switch e {
-	case ListNotificationDeliveriesParamsStatusDelivered:
-		return true
-	case ListNotificationDeliveriesParamsStatusFailed:
-		return true
-	case ListNotificationDeliveriesParamsStatusPending:
 		return true
 	default:
 		return false
@@ -3427,49 +3364,6 @@ type DashboardBuild struct {
 	Version string `json:"version"`
 }
 
-// Delivery defines model for Delivery.
-type Delivery struct {
-	// AlertHistoryId Null for a test message.
-	AlertHistoryId nullable.Nullable[Id] `json:"alertHistoryId"`
-
-	// Attempts Attempts so far.
-	Attempts int64 `json:"attempts"`
-
-	// CreatedAt RFC 3339 time in UTC with millisecond precision.
-	//
-	// Examples: 2026-01-02T03:04:05.678Z
-	CreatedAt Timestamp `json:"createdAt"`
-
-	// DestinationId Null after the destination was deleted.
-	DestinationId nullable.Nullable[Id] `json:"destinationId"`
-
-	// Id Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
-	//
-	// Examples: agt_01
-	Id Id `json:"id"`
-
-	// LastAttemptAt Null before the first attempt.
-	LastAttemptAt nullable.Nullable[Timestamp] `json:"lastAttemptAt"`
-
-	// LastError Last failure, without the URL or token; null when none.
-	LastError nullable.Nullable[string] `json:"lastError"`
-
-	// NextAttemptAt Null when no attempt is planned.
-	NextAttemptAt nullable.Nullable[Timestamp] `json:"nextAttemptAt"`
-	Status        DeliveryStatus               `json:"status"`
-}
-
-// DeliveryStatus defines model for Delivery.Status.
-type DeliveryStatus string
-
-// DeliveryPage A page of deliveries, newest first.
-type DeliveryPage struct {
-	Items []Delivery `json:"items"`
-
-	// NextCursor Cursor of the next page; null on the last page.
-	NextCursor nullable.Nullable[NextCursor] `json:"nextCursor"`
-}
-
 // DeliveryTestResult defines model for DeliveryTestResult.
 type DeliveryTestResult struct {
 	// DurationMs Round trip; null when it did not complete.
@@ -4348,22 +4242,6 @@ type SignOutResult struct {
 // SizeBytes A size in bytes. Fields of this type end in `Bytes`.
 type SizeBytes = int64
 
-// SystemMetrics defines model for SystemMetrics.
-type SystemMetrics struct {
-	Items []struct {
-		// AgentId Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
-		//
-		// Examples: agt_01
-		AgentId Id `json:"agentId"`
-
-		// Error Error code when it failed; null when it succeeded.
-		Error nullable.Nullable[ErrorCode] `json:"error"`
-
-		// System Host resources; null when the agent could not be reached.
-		System nullable.Nullable[AgentSystem] `json:"system"`
-	} `json:"items"`
-}
-
 // Timestamp RFC 3339 time in UTC with millisecond precision.
 //
 // Examples: 2026-01-02T03:04:05.678Z
@@ -4652,18 +4530,10 @@ type ClientIpQuery = IpAddress
 // CursorQuery Opaque page or resume position. Clients store and send it back unchanged and never parse it. The server binds it to one agent and one resource and authenticates it.
 type CursorQuery = Cursor
 
-// DeliveryStatusQuery defines model for DeliveryStatusQuery.
-type DeliveryStatusQuery string
-
 // DestinationIdPath Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
 //
 // Examples: agt_01
 type DestinationIdPath = Id
-
-// DestinationIdQuery Identifier of a resource: 1 to 64 letters, digits, underscores or dashes.
-//
-// Examples: agt_01
-type DestinationIdQuery = Id
 
 // DestinationTypeQuery defines model for DestinationTypeQuery.
 type DestinationTypeQuery string
@@ -5431,15 +5301,6 @@ type GetClientMetricsParams struct {
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
 
-// GetSystemMetricsParams defines parameters for GetSystemMetrics.
-type GetSystemMetricsParams struct {
-	// AgentId Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read.
-	AgentId *AgentIdsQuery `form:"agentId,omitempty" json:"agentId,omitempty"`
-
-	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
-	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
-}
-
 // GetTrafficMetricsParams defines parameters for GetTrafficMetrics.
 type GetTrafficMetricsParams struct {
 	// AgentId Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read.
@@ -5463,27 +5324,6 @@ type GetTrafficMetricsParams struct {
 
 // GetTrafficMetricsParamsBucketMs defines parameters for GetTrafficMetrics.
 type GetTrafficMetricsParamsBucketMs int
-
-// ListNotificationDeliveriesParams defines parameters for ListNotificationDeliveries.
-type ListNotificationDeliveriesParams struct {
-	// Cursor `nextCursor` from the previous page. Omit it for the first page. A cursor from another agent or resource is rejected with cursor_invalid; an expired one with cursor_expired.
-	Cursor *CursorQuery `form:"cursor,omitempty" json:"cursor,omitempty"`
-
-	// Limit Items per page. Defaults to 100; values above 1000 are rejected with validation_failed.
-	Limit *LimitQuery `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// DestinationId Only deliveries to this destination.
-	DestinationId *DestinationIdQuery `form:"destinationId,omitempty" json:"destinationId,omitempty"`
-
-	// Status Only deliveries with this status.
-	Status *ListNotificationDeliveriesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
-
-	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
-	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
-}
-
-// ListNotificationDeliveriesParamsStatus defines parameters for ListNotificationDeliveries.
-type ListNotificationDeliveriesParamsStatus string
 
 // ListNotificationDestinationsParams defines parameters for ListNotificationDestinations.
 type ListNotificationDestinationsParams struct {
@@ -5982,15 +5822,9 @@ type ServerInterface interface {
 	// GetClientMetrics Client metrics
 	// (GET /metrics/clients)
 	GetClientMetrics(w http.ResponseWriter, r *http.Request, params GetClientMetricsParams)
-	// GetSystemMetrics Host resources of several agents
-	// (GET /metrics/system)
-	GetSystemMetrics(w http.ResponseWriter, r *http.Request, params GetSystemMetricsParams)
 	// GetTrafficMetrics Traffic metrics
 	// (GET /metrics/traffic)
 	GetTrafficMetrics(w http.ResponseWriter, r *http.Request, params GetTrafficMetricsParams)
-	// ListNotificationDeliveries List deliveries
-	// (GET /notifications/deliveries)
-	ListNotificationDeliveries(w http.ResponseWriter, r *http.Request, params ListNotificationDeliveriesParams)
 	// ListNotificationDestinations List destinations
 	// (GET /notifications/destinations)
 	ListNotificationDestinations(w http.ResponseWriter, r *http.Request, params ListNotificationDestinationsParams)
@@ -9698,60 +9532,6 @@ func (siw *ServerInterfaceWrapper) GetClientMetrics(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
-// GetSystemMetrics operation middleware
-func (siw *ServerInterfaceWrapper) GetSystemMetrics(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetSystemMetricsParams
-
-	// ------------- Optional query parameter "agentId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "agentId", r.URL.Query(), &params.AgentId, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agentId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
-		}
-		return
-	}
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "X-Request-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
-		var XRequestId RequestIdHeader
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
-			return
-		}
-
-		params.XRequestId = &XRequestId
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSystemMetrics(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // GetTrafficMetrics operation middleware
 func (siw *ServerInterfaceWrapper) GetTrafficMetrics(w http.ResponseWriter, r *http.Request) {
 
@@ -9849,99 +9629,6 @@ func (siw *ServerInterfaceWrapper) GetTrafficMetrics(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetTrafficMetrics(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListNotificationDeliveries operation middleware
-func (siw *ServerInterfaceWrapper) ListNotificationDeliveries(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListNotificationDeliveriesParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "destinationId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "destinationId", r.URL.Query(), &params.DestinationId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "destinationId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "destinationId", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "status" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
-		}
-		return
-	}
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "X-Request-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
-		var XRequestId RequestIdHeader
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
-			return
-		}
-
-		params.XRequestId = &XRequestId
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListNotificationDeliveries(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11905,7 +11592,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/overview", wrapper.GetOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics/traffic", wrapper.GetTrafficMetrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics/clients", wrapper.GetClientMetrics)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics/system", wrapper.GetSystemMetrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/geography/status", wrapper.GetGeographyStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/geography/lookup", wrapper.LookupGeography)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/geography/countries", wrapper.GetGeographyCountries)
@@ -11926,7 +11612,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notifications/destinations/{destinationId}", wrapper.GetNotificationDestination)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/notifications/destinations/{destinationId}", wrapper.UpdateNotificationDestination)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/notifications/destinations/{destinationId}/test", wrapper.TestNotificationDestination)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/notifications/deliveries", wrapper.ListNotificationDeliveries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings/client", wrapper.GetClientSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings", wrapper.GetSettings)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/settings", wrapper.UpdateSettings)
@@ -21122,154 +20807,6 @@ func (response GetClientMetrics500JSONResponse) VisitGetClientMetricsResponse(w 
 	return err
 }
 
-type GetSystemMetricsRequestObject struct {
-	Params GetSystemMetricsParams
-}
-
-type GetSystemMetricsResponseObject interface {
-	VisitGetSystemMetricsResponse(w http.ResponseWriter) error
-}
-
-type GetSystemMetrics200ResponseHeaders struct {
-	XRequestId RequestId
-}
-
-type GetSystemMetrics200JSONResponse struct {
-	Body    SystemMetrics
-	Headers GetSystemMetrics200ResponseHeaders
-}
-
-func (response GetSystemMetrics200JSONResponse) VisitGetSystemMetricsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSystemMetrics400JSONResponse struct{ BadRequestJSONResponse }
-
-func (response GetSystemMetrics400JSONResponse) VisitGetSystemMetricsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSystemMetrics401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response GetSystemMetrics401JSONResponse) VisitGetSystemMetricsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSystemMetrics403JSONResponse struct{ ForbiddenJSONResponse }
-
-func (response GetSystemMetrics403JSONResponse) VisitGetSystemMetricsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSystemMetrics429JSONResponse struct{ TooManyRequestsJSONResponse }
-
-func (response GetSystemMetrics429JSONResponse) VisitGetSystemMetricsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header Retry-After: %w", err)
-		}
-		w.Header().Set("Retry-After", v)
-	}
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSystemMetrics500JSONResponse struct{ InternalErrorJSONResponse }
-
-func (response GetSystemMetrics500JSONResponse) VisitGetSystemMetricsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetTrafficMetricsRequestObject struct {
 	Params GetTrafficMetricsParams
 }
@@ -21400,175 +20937,6 @@ func (response GetTrafficMetrics429JSONResponse) VisitGetTrafficMetricsResponse(
 type GetTrafficMetrics500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response GetTrafficMetrics500JSONResponse) VisitGetTrafficMetricsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListNotificationDeliveriesRequestObject struct {
-	Params ListNotificationDeliveriesParams
-}
-
-type ListNotificationDeliveriesResponseObject interface {
-	VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error
-}
-
-type ListNotificationDeliveries200ResponseHeaders struct {
-	XRequestId RequestId
-}
-
-type ListNotificationDeliveries200JSONResponse struct {
-	Body    DeliveryPage
-	Headers ListNotificationDeliveries200ResponseHeaders
-}
-
-func (response ListNotificationDeliveries200JSONResponse) VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListNotificationDeliveries400JSONResponse struct{ BadRequestJSONResponse }
-
-func (response ListNotificationDeliveries400JSONResponse) VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListNotificationDeliveries401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response ListNotificationDeliveries401JSONResponse) VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListNotificationDeliveries403JSONResponse struct{ ForbiddenJSONResponse }
-
-func (response ListNotificationDeliveries403JSONResponse) VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListNotificationDeliveries409JSONResponse struct{ ConflictJSONResponse }
-
-func (response ListNotificationDeliveries409JSONResponse) VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListNotificationDeliveries429JSONResponse struct{ TooManyRequestsJSONResponse }
-
-func (response ListNotificationDeliveries429JSONResponse) VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header Retry-After: %w", err)
-		}
-		w.Header().Set("Retry-After", v)
-	}
-	{
-		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-		if err != nil {
-			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
-		}
-		w.Header().Set("X-Request-Id", v)
-	}
-	w.WriteHeader(429)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListNotificationDeliveries500JSONResponse struct{ InternalErrorJSONResponse }
-
-func (response ListNotificationDeliveries500JSONResponse) VisitListNotificationDeliveriesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -27623,15 +26991,9 @@ type StrictServerInterface interface {
 	// GetClientMetrics Client metrics
 	// (GET /metrics/clients)
 	GetClientMetrics(ctx context.Context, request GetClientMetricsRequestObject) (GetClientMetricsResponseObject, error)
-	// GetSystemMetrics Host resources of several agents
-	// (GET /metrics/system)
-	GetSystemMetrics(ctx context.Context, request GetSystemMetricsRequestObject) (GetSystemMetricsResponseObject, error)
 	// GetTrafficMetrics Traffic metrics
 	// (GET /metrics/traffic)
 	GetTrafficMetrics(ctx context.Context, request GetTrafficMetricsRequestObject) (GetTrafficMetricsResponseObject, error)
-	// ListNotificationDeliveries List deliveries
-	// (GET /notifications/deliveries)
-	ListNotificationDeliveries(ctx context.Context, request ListNotificationDeliveriesRequestObject) (ListNotificationDeliveriesResponseObject, error)
 	// ListNotificationDestinations List destinations
 	// (GET /notifications/destinations)
 	ListNotificationDestinations(ctx context.Context, request ListNotificationDestinationsRequestObject) (ListNotificationDestinationsResponseObject, error)
@@ -29306,32 +28668,6 @@ func (sh *strictHandler) GetClientMetrics(w http.ResponseWriter, r *http.Request
 	}
 }
 
-// GetSystemMetrics operation middleware
-func (sh *strictHandler) GetSystemMetrics(w http.ResponseWriter, r *http.Request, params GetSystemMetricsParams) {
-	var request GetSystemMetricsRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetSystemMetrics(ctx, request.(GetSystemMetricsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetSystemMetrics")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetSystemMetricsResponseObject); ok {
-		if err := validResponse.VisitGetSystemMetricsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // GetTrafficMetrics operation middleware
 func (sh *strictHandler) GetTrafficMetrics(w http.ResponseWriter, r *http.Request, params GetTrafficMetricsParams) {
 	var request GetTrafficMetricsRequestObject
@@ -29351,32 +28687,6 @@ func (sh *strictHandler) GetTrafficMetrics(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTrafficMetricsResponseObject); ok {
 		if err := validResponse.VisitGetTrafficMetricsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListNotificationDeliveries operation middleware
-func (sh *strictHandler) ListNotificationDeliveries(w http.ResponseWriter, r *http.Request, params ListNotificationDeliveriesParams) {
-	var request ListNotificationDeliveriesRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListNotificationDeliveries(ctx, request.(ListNotificationDeliveriesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListNotificationDeliveries")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListNotificationDeliveriesResponseObject); ok {
-		if err := validResponse.VisitListNotificationDeliveriesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

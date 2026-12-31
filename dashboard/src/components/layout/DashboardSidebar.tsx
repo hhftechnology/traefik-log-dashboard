@@ -1,6 +1,5 @@
 import type { ComponentType, SVGProps } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import packageJson from '../../../package.json';
 import {
   LayoutDashboard,
   Settings,
@@ -21,6 +20,8 @@ import { focusRing } from '@/yads/lib/focus';
 import { cn } from '@/yads/lib/cn';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 import { useSession } from '@/hooks/useSession';
+import { useApiResource } from '@/hooks/useApiResource';
+import { getServerVersion } from '@/api/version';
 
 type SocialItem = {
   label: string;
@@ -164,7 +165,15 @@ export function DashboardSidebar() {
   const { config } = useConfig();
   const { can } = useSession();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  return <DashboardNavigation pathname={pathname} showDemoPage={Boolean(config.showDemoPage)} can={can} />;
+  const release = useApiResource(getServerVersion);
+  return (
+    <DashboardNavigation
+      pathname={pathname}
+      showDemoPage={Boolean(config.showDemoPage)}
+      can={can}
+      version={release.data?.version}
+    />
+  );
 }
 
 /** The side rail and the phone bar, without the router and config hooks. */
@@ -172,12 +181,14 @@ export function DashboardNavigation({
   pathname,
   showDemoPage,
   can = () => true,
+  version,
 }: {
   pathname: string;
   showDemoPage: boolean;
   can?: (permission: string) => boolean;
+  /** The release the server reports. The entry is left out until it is known. */
+  version?: string;
 }) {
-  const appVersion = `v${packageJson.version}`;
   const mainNavItems = showDemoPage ? [...baseNavItems, demoNavItem] : baseNavItems;
   const settingsItems = settingsNavItems.filter((item) => !item.permission || can(item.permission));
 
@@ -186,12 +197,14 @@ export function DashboardNavigation({
   const utilities = (
     <>
       <SocialLinks />
-      <NavItem
-        render={<a href="https://github.com/hhftechnology/traefik-log-dashboard" target="_blank" rel="noopener noreferrer" />}
-        startIcon={Tag}
-      >
-        {appVersion}
-      </NavItem>
+      {version && (
+        <NavItem
+          render={<a href="https://github.com/hhftechnology/traefik-log-dashboard" target="_blank" rel="noopener noreferrer" />}
+          startIcon={Tag}
+        >
+          {version}
+        </NavItem>
+      )}
     </>
   );
 
