@@ -69,6 +69,20 @@ test('shows CPU, memory and every configured disk path; an unknown value is unkn
   await expect(group('Memory')).not.toContainText('0.0%');
 });
 
+test('asks the server for v1 operations only', async ({ page }) => {
+  // The v4 server has no other address under /api/, so a v3 one would fail
+  // and show its raw error.
+  const other: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (/\/api\/(?!v1\/)/.test(pathname)) other.push(pathname);
+  });
+  await openSystem(page, { status: 200, body: enabled });
+  await expect(page.getByRole('group', { name: 'CPU', exact: true })).toBeVisible();
+  await expect(page.getByText(/API Error/)).toHaveCount(0);
+  expect(other).toEqual([]);
+});
+
 test('says monitoring is disabled when the agent does not collect host resources', async ({ page }) => {
   await openSystem(page, { status: 200, body: disabled });
   await expect(page.getByText('Monitoring disabled')).toBeVisible();

@@ -11,6 +11,10 @@ overrides:
   # a dependency brings it back.
   esbuild: ^0.28.1
   launch-editor: ^2.14.2
+  # The router accepts seroval ^1.4.2 and the browser test runner ws ^8; the
+  # releases before these floors have published advisories.
+  seroval: ^1.6.8
+  ws: ^8.23.4
 
 # Dependencies whose install scripts may run. pnpm fails the install when a
 # dependency with an install script is missing from this list.

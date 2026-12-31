@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -177,16 +178,29 @@ func TestClientSettingsHeldToContractBounds(t *testing.T) {
 // basePathPattern is ClientSettings.basePath's pattern in the contract.
 var basePathPattern = regexp.MustCompile(`^(/[A-Za-z0-9._~-]+)*/?$`)
 
-func TestRuntimeConfigKeepsLegacyNames(t *testing.T) {
+// TestRuntimeConfigHoldsContractNamesOnly: runtime-config.js carries the
+// ClientSettings fields and no v3 name, which the web app would warn about.
+func TestRuntimeConfigHoldsContractNamesOnly(t *testing.T) {
 	cfg, err := RuntimeConfig(loadUI(t, map[string]string{"DASHBOARD_BASE_PATH": "/tld", "DASHBOARD_MAX_LOGS_DISPLAY": "50"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for k, want := range map[string]any{
-		"basePath": "/tld", "maxLogsDisplay": int64(50), "maxLogRows": float64(100), "apiVersion": APIVersion,
+		"basePath": "/tld", "maxLogRows": float64(100), "apiVersion": APIVersion,
 	} {
 		if cfg[k] != want {
 			t.Errorf("%s = %#v, want %#v", k, cfg[k], want)
+		}
+	}
+	typ := reflect.TypeFor[gen.ClientSettings]()
+	known := map[string]bool{}
+	for i := range typ.NumField() {
+		name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+		known[name] = true
+	}
+	for k := range cfg {
+		if !known[k] {
+			t.Errorf("%s is not a ClientSettings field", k)
 		}
 	}
 }
@@ -225,8 +239,8 @@ func TestClientSettingsGeographyFeature(t *testing.T) {
 			if s.Features.Geography != tc.want {
 				t.Errorf("features.geography = %v, want %v", s.Features.Geography, tc.want)
 			}
-			if s.Features.SystemMonitoring || s.Features.Alerts {
-				t.Errorf("other features changed: %+v", s.Features)
+			if !s.Features.SystemMonitoring || !s.Features.Alerts {
+				t.Errorf("host resources and alerts must be on: %+v", s.Features)
 			}
 		})
 	}

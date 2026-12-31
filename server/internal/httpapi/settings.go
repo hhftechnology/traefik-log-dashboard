@@ -28,8 +28,9 @@ const APIVersion = buildinfo.APIVersion
 //
 // features.geography follows the configuration (UISettings.Geography):
 // GeoIP on with a local database file. features.countryOutlines follows
-// DASHBOARD_COUNTRY_OUTLINES. map is the configured basemap. Host monitoring and alerts report
-// false until their packets land.
+// DASHBOARD_COUNTRY_OUTLINES. map is the configured basemap. Host
+// resources and alerts are always served, so both report true; an agent
+// with monitoring off says so in its own system answer.
 func ClientSettings(ui config.UISettings) gen.ClientSettings {
 	var s gen.ClientSettings
 	s.ApiVersion = APIVersion
@@ -43,6 +44,8 @@ func ClientSettings(ui config.UISettings) gen.ClientSettings {
 	s.ParserTrendWindowMs = ui.ParserTrendWindowMinutes * 60_000
 	s.AgentsManagedByEnvironment = ui.AgentsEnvOnly
 	s.Features.Geography = ui.Geography
+	s.Features.SystemMonitoring = true
+	s.Features.Alerts = true
 	s.Features.CountryOutlines = ui.CountryOutlines
 	s.Map = gen.MapSettings{
 		Enabled:       ui.Map.Enabled,
@@ -81,10 +84,8 @@ func HeldToContract(ui config.UISettings) []string {
 }
 
 // RuntimeConfig is what runtime-config.js puts in
-// window.__DASHBOARD_CONFIG__: the contract's ClientSettings, plus the v3
-// names the pre-v4 web app still reads, until T17.8 moves the app to the
-// contract's names and drops them. No name is in both sets with a
-// different meaning.
+// window.__DASHBOARD_CONFIG__: the contract's ClientSettings and nothing
+// else, because the web app names every other field in a console warning.
 func RuntimeConfig(ui config.UISettings) (map[string]any, error) {
 	b, err := json.Marshal(ClientSettings(ui))
 	if err != nil {
@@ -93,19 +94,6 @@ func RuntimeConfig(ui config.UISettings) (map[string]any, error) {
 	var out map[string]any
 	if err := json.Unmarshal(b, &out); err != nil {
 		return nil, fmt.Errorf("decode client settings: %w", err)
-	}
-	for k, v := range map[string]any{
-		"baseDomain":                   ui.BaseDomain,
-		"maxLogsDisplay":               ui.MaxLogsDisplay,
-		"maxHistoryLoad":               ui.MaxHistoryLoad,
-		"trafficTopItemsLimit":         ui.TrafficTopItemsLimit,
-		"parserTrendWindowMinutes":     ui.ParserTrendWindowMinutes,
-		"agentsEnvOnly":                ui.AgentsEnvOnly,
-		"hideInternalTrafficDefault":   ui.HideInternalTrafficDefault,
-		"internalNoisePathPrefixes":    slices.Clone(ui.InternalNoisePathPrefixes),
-		"internalNoiseServicePatterns": slices.Clone(ui.InternalNoiseServicePatterns),
-	} {
-		out[k] = v
 	}
 	return out, nil
 }
