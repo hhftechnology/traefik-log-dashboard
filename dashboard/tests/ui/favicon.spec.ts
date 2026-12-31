@@ -32,9 +32,10 @@ test('index.html links every icon under the base path, and each is served', asyn
 // The mark alone is thin lines in dark colors, which all but vanished in a
 // dark tab bar, so it sits on a light tile.
 for (const name of ['favicon.ico', 'favicon.svg']) {
-  test(`${name} stands out on a dark tab at 16 px`, async ({ page }) => {
-    await mockApi(page);
-    await page.goto('');
+  test(`${name} stands out on a dark tab at 16 px`, async ({ page, request }) => {
+    // Read apart from the page: Playwright refuses a page's favicon.ico.
+    const response = await request.get(name);
+    const source = `data:${response.headers()['content-type']};base64,${(await response.body()).toString('base64')}`;
     const light = await page.evaluate(async (src) => {
       const image = new Image();
       image.src = src;
@@ -49,7 +50,7 @@ for (const name of ['favicon.ico', 'favicon.svg']) {
       let count = 0;
       for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 600) count += 1;
       return count / 256;
-    }, name);
+    }, source);
     expect(light).toBeGreaterThan(0.5);
   });
 }
