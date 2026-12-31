@@ -1045,10 +1045,10 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          # The few commits excused from this are listed in accepted-commits.txt.
-          if git rev-list "$BASE..$HEAD" \
-              | grep -vFxf <(sed -n 's/ trailer$//p' scripts/ci/accepted-commits.txt) \
-              | git log --no-walk --stdin --format='%an <%ae>%n%cn <%ce>%n%B' \
+          # GitHub writes the branch name into a merge commit's subject; it
+          # credits nobody, so that line is left out.
+          if git log --format='%an <%ae>%n%cn <%ce>%n%B' "$BASE..$HEAD" \
+              | sed -E '/^Merge pull request #[0-9]+ from [^ ]+$/d' \
               | grep -in -E 'co-authored-by|generated with|claude|copilot|chatgpt|openai|anthropic'; then
             echo "Commits must not carry co-author or assistant trailers or identities."
             exit 1
