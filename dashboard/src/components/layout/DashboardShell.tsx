@@ -9,6 +9,7 @@ interface DashboardShellProps {
   children: React.ReactNode;
   title?: string;
   connected?: boolean;
+  agentUnreachable?: boolean;
   lastUpdate?: Date | null;
   isPaused?: boolean;
   onTogglePause?: () => void;
@@ -30,6 +31,7 @@ export function DashboardShell({
   children,
   title,
   connected,
+  agentUnreachable,
   lastUpdate,
   isPaused,
   onTogglePause,
@@ -48,6 +50,7 @@ export function DashboardShell({
         <DashboardHeader
           title={title}
           connected={connected}
+          agentUnreachable={agentUnreachable}
           lastUpdate={lastUpdate}
           isPaused={isPaused}
           onTogglePause={onTogglePause}

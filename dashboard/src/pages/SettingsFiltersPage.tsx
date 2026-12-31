@@ -348,7 +348,7 @@ export default function FilterSettingsPage() {
         <Section
           id="proxy"
           title="Proxy and real IP detection"
-          description="Where to find the client’s real address when a proxy sits in front of Traefik. Headers are checked in this order: CF-Connecting-IP, X-Real-IP, X-Forwarded-For, then your own."
+          description="Where to find the client’s real address when a proxy sits in front of Traefik. Headers are checked in this order: CF-Connecting-IP, X-Real-IP, X-Forwarded-For, then your own. Traefik only logs the headers its access log is set to keep."
         >
           <div className="flex flex-col gap-2">
             <Checkbox

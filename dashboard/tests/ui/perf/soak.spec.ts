@@ -109,8 +109,7 @@ test(`a ${MINUTES}-minute stream with tab and agent switches keeps streams, heap
     await chooseAgent(page, AGENT_A.name);
     await page.getByRole('tab', { name: 'Overview' }).click();
     await page.waitForTimeout(3_000);
-    const final = await sample(page, cdp, stream, steps, startedAt, 'Overview', AGENT_A.id);
-    samples.push(final);
+    let final = await sample(page, cdp, stream, steps, startedAt, 'Overview', AGENT_A.id);
 
     // The listener count on Overview varies a little with what the live
     // feed shows, so the baseline is the highest Overview count in the
@@ -119,6 +118,17 @@ test(`a ${MINUTES}-minute stream with tab and agent switches keeps streams, heap
     // past it.
     const early = samples.filter((s) => s.step === 6 || s.step === 12);
     const baseline = early.length > 0 ? early.reduce((a, b) => (b.listeners > a.listeners ? b : a)) : samples[0];
+    const listenerLimit = Math.max(baseline.listeners * 1.05, baseline.listeners + 20);
+    // React keeps the tab it removed last (about 400 nodes and 55 listeners)
+    // until a later render lets go of it, so a count can be that much higher
+    // for some seconds while the document stays the same. Look again before
+    // calling it a leak: what leaked never goes away.
+    for (let look = 0; look < 15 && final.listeners > listenerLimit; look += 1) {
+      await page.waitForTimeout(1_000);
+      final = await sample(page, cdp, stream, steps, startedAt, 'Overview', AGENT_A.id);
+    }
+    samples.push(final);
+
     const warm = samples.filter((s) => s.step >= 6 && s.step < steps);
     const third = Math.max(1, Math.floor(warm.length / 3));
     const heapFirst = median(warm.slice(0, third).map((s) => s.heapMB));
@@ -159,7 +169,7 @@ test(`a ${MINUTES}-minute stream with tab and agent switches keeps streams, heap
     // No upward heap trend after GC.
     expect(heapLast, `heap after GC, first third ${heapFirst.toFixed(1)} MB, last third ${heapLast.toFixed(1)} MB`).toBeLessThanOrEqual(heapFirst * 1.2 + 2);
     // Listeners back to the baseline.
-    expect(final.listeners, `listeners baseline ${baseline.listeners}`).toBeLessThanOrEqual(Math.max(baseline.listeners * 1.05, baseline.listeners + 20));
+    expect(final.listeners, `listeners baseline ${baseline.listeners}`).toBeLessThanOrEqual(listenerLimit);
     expect(errors).toEqual([]);
   } finally {
     await stream.close();

@@ -4,6 +4,7 @@ import React, { Component, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Icon } from '@/yads/components/Icon';
 import { Button } from '@/yads/components/Button';
+import { isPartFailure } from '@/utils/lazy-part';
 
 interface Props {
   children: ReactNode;
@@ -47,6 +48,12 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   handleReset = () => {
+    // React keeps a failed download for good, so showing it again would fail
+    // again; a new page downloads it. Offline there is no page to reload to.
+    if (isPartFailure(this.state.error)) {
+      if (navigator.onLine !== false) window.location.reload();
+      return;
+    }
     this.setState({
       hasError: false,
       error: null,
@@ -71,7 +78,9 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
 
             <p className="text-content-subtle mb-4">
-              An error occurred while rendering this component. This has been logged to the console.
+              {isPartFailure(this.state.error)
+                ? 'A part of this page could not be downloaded. Check your connection, then try again.'
+                : 'An error occurred while rendering this component. This has been logged to the console.'}
             </p>
 
             {import.meta.env.DEV && this.state.error && (

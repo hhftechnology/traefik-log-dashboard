@@ -6,6 +6,7 @@
 import type { TraefikLog } from '../types';
 import type { FilterSettings, FilterCondition } from '../types/filter';
 import { isPrivateIP, normalizeIP } from './ip-utils';
+import { requestHeader } from './log-utils';
 
 export interface InternalNoiseRules {
   pathPrefixes: string[];
@@ -132,21 +133,27 @@ export function matchesAnyIPPattern(address: string, patterns: string[]): boolea
   return patterns.some((p) => matchesIPPattern(address, parseIPPattern(p)));
 }
 
+/** The headers that may name the client, in the order the settings page gives. */
+function clientHeaders(proxy: FilterSettings['proxySettings']): string[] {
+  return [
+    ...(proxy.enableCFHeaders ? ['CF-Connecting-IP'] : []),
+    ...(proxy.enableXRealIP ? ['X-Real-IP'] : []),
+    ...(proxy.enableXForwardedFor ? ['X-Forwarded-For'] : []),
+    ...proxy.customHeaders,
+  ];
+}
+
 /**
- * The client's address after the proxy settings: a trusted header first,
- * then the logged client host or address. Canonical when it is an address.
+ * The client's address after the proxy settings: the first of the chosen
+ * headers that holds an address, then the logged client host or address.
+ * Traefik logs a dropped header as REDACTED and anyone can send nonsense, so
+ * a value that is no address is passed over. Canonical when it is an address.
  */
 export function clientIPOf(log: TraefikLog, settings: FilterSettings): string {
-  const proxy = settings.proxySettings;
-  if (proxy.enableCFHeaders && log['request_CF-Connecting-IP']) return canonicalAddress(log['request_CF-Connecting-IP']);
-  if (proxy.enableXRealIP && log['request_X-Real-IP']) return canonicalAddress(log['request_X-Real-IP']);
-  if (proxy.enableXForwardedFor && log['request_X-Forwarded-For']) {
-    // A list: the first entry is the client.
-    return canonicalAddress(log['request_X-Forwarded-For'].split(',')[0]);
-  }
-  for (const header of proxy.customHeaders) {
-    const value = (log as TraefikLog & Record<string, unknown>)[`request_${header.replace(/-/g, '_')}`];
-    if (typeof value === 'string' && value) return canonicalAddress(value);
+  for (const name of clientHeaders(settings.proxySettings)) {
+    // A list, as X-Forwarded-For is: the first entry is the client.
+    const address = normalizeIP(requestHeader(log, name)?.split(',')[0] ?? '');
+    if (address) return address;
   }
   return canonicalAddress(log.ClientHost || log.ClientAddr);
 }

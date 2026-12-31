@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { streamLogEvent } from '@/test/stream-fixtures';
+import { fromStreamEvent } from '@/utils/utils/log-utils';
 import type { TraefikLog } from '@/utils/types';
 import { defaultFilterSettings, type FilterCondition, type FilterSettings } from '@/utils/types/filter';
 import {
@@ -192,6 +194,48 @@ describe('client addresses from the shared table (#232)', () => {
   it('cuts no address at a colon in the filter code', () => {
     const source = readFileSync(fileURLToPath(new URL('./filter-utils.ts', import.meta.url)), 'utf8');
     expect(source.includes(".split(':')")).toBe(false);
+  });
+});
+
+describe('client addresses from the headers of a v4 record', () => {
+  // As the server sends them: names in Go's canonical form, not as typed.
+  const record = (n: number, request: Record<string, string>) =>
+    fromStreamEvent(streamLogEvent('agt-a', n, n, { clientHost: '203.0.113.200', clientAddr: '203.0.113.200:51000', headers: { request, origin: {}, downstream: {} } }).data);
+  const log = record(1, {
+    'Cf-Connecting-Ip': '198.51.100.101',
+    'X-Real-Ip': '203.0.113.11',
+    'X-Forwarded-For': '192.0.2.50, 10.0.0.1',
+    'X-Example-Client-Ip': '192.0.2.201',
+  });
+  const off = { enableCFHeaders: false, enableXRealIP: false, enableXForwardedFor: false, customHeaders: [], replaceClientIP: false };
+  const proxy = (changes: Partial<FilterSettings['proxySettings']>) => withSettings({ proxySettings: { ...off, ...changes } });
+
+  it.each([
+    ['Cloudflare', { enableCFHeaders: true }, '198.51.100.101'],
+    ['X-Real-IP', { enableXRealIP: true }, '203.0.113.11'],
+    ['X-Forwarded-For', { enableXForwardedFor: true }, '192.0.2.50'],
+    ['a custom header', { customHeaders: ['X-Example-Client-IP'] }, '192.0.2.201'],
+    ['a custom header in small letters', { customHeaders: ['x-example-client-ip'] }, '192.0.2.201'],
+    ['every header, Cloudflare first', { enableCFHeaders: true, enableXRealIP: true, enableXForwardedFor: true }, '198.51.100.101'],
+    ['no header', {}, '203.0.113.200'],
+  ])('%s', (_, changes, want) => {
+    expect(clientIPOf(log, proxy(changes))).toBe(want);
+    // The same address is filtered on and, when asked for, shown.
+    expect(applyFilters([log], { ...proxy(changes), excludedIPs: [want] })).toHaveLength(0);
+    expect(applyFilters([log], { ...proxy(changes), excludedIPs: ['198.51.100.1'] })).toHaveLength(1);
+    const [shown] = applyFilters([log], proxy({ ...changes, replaceClientIP: true }));
+    expect(shown.ClientHost).toBe(want);
+  });
+
+  it.each([['REDACTED'], ['unknown'], [''], ['198.51.100.999']])('passes over %j for the next header, then the logged client', (value) => {
+    const settings = proxy({ enableCFHeaders: true, enableXRealIP: true });
+    expect(clientIPOf(record(2, { 'Cf-Connecting-Ip': value, 'X-Real-Ip': '2001:db8::7' }), settings)).toBe('2001:db8::7');
+    expect(clientIPOf(record(3, { 'Cf-Connecting-Ip': value }), settings)).toBe('203.0.113.200');
+  });
+
+  it('reads the browser and referrer whatever case they were logged in', () => {
+    const read = record(4, { 'user-agent': 'ExampleBrowser/1.0', REFERER: 'https://app.example.com/' });
+    expect(read).toMatchObject({ RequestUserAgent: 'ExampleBrowser/1.0', RequestReferer: 'https://app.example.com/' });
   });
 });
 

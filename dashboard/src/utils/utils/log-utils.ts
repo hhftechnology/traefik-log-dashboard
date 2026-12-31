@@ -50,8 +50,8 @@ export function sortLogsByTime(logs: TraefikLog[], limit?: number): TraefikLog[]
 
 /**
  * A record from the v1 stream in the shape the sections read, with the v1
- * event kept beside it. key is unique per record (source, generation and
- * byte offset), so the same record read twice is dropped.
+ * event kept beside it. key is unique per record (see streamLogKey), so the
+ * same record read twice is dropped.
  */
 export interface StreamLog extends TraefikLog {
   key: string;
@@ -60,8 +60,36 @@ export interface StreamLog extends TraefikLog {
   record: LogRecord;
 }
 
-export function streamLogKey(event: LogEvent): string {
-  return `${event.source.id}:${event.source.generation}:${event.offset}`;
+/**
+ * One key per record: its log file, its place in the file and what tells it
+ * from another record there. The generation is left out on purpose: the agent
+ * counts it per stream, so a record received live and sent again as history
+ * after a restart carries two. A rotated file can hold another record at the
+ * same offset, which the time, the request count and the rest tell apart.
+ */
+export function streamLogKey({ source, offset, record: r }: LogEvent): string {
+  return [source.id, offset, r.timestamp, r.requestCount, r.durationMs, r.clientAddr, r.requestPath].join(':');
+}
+
+/**
+ * A request header the record logged, whatever case its name was logged in:
+ * the agent sends names in Go's canonical form (`Cf-Connecting-Ip`). Demo and
+ * v3 records have `request_<name>` fields instead.
+ */
+export function requestHeader(log: TraefikLog, name: string): string | undefined {
+  const headers = (log as Partial<StreamLog>).record?.headers?.request;
+  return headerOf(headers, name) ?? headerOf(log as unknown as Record<string, unknown>, `request_${name}`);
+}
+
+function headerOf(headers: Record<string, unknown> | null | undefined, name: string): string | undefined {
+  if (!headers) return undefined;
+  const wanted = name.toLowerCase();
+  for (const key in headers) {
+    if (key.length !== wanted.length || key.toLowerCase() !== wanted) continue;
+    const value = headers[key];
+    if (typeof value === 'string' && value !== '') return value;
+  }
+  return undefined;
 }
 
 /**
@@ -106,7 +134,7 @@ export function fromStreamEvent(event: LogEvent): StreamLog {
     StartLocal: '',
     StartUTC: text(r.timestamp),
     entryPointName: text(r.entryPointName),
-    RequestUserAgent: r.headers?.request?.['User-Agent'],
-    RequestReferer: r.headers?.request?.Referer,
+    RequestUserAgent: headerOf(r.headers?.request, 'User-Agent'),
+    RequestReferer: headerOf(r.headers?.request, 'Referer'),
   };
 }

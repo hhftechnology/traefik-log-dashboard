@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { ServerOff } from 'lucide-react';
 import { Banner } from '@/yads/components/Banner';
 import { Card } from '@/yads/components/Card';
@@ -9,10 +10,12 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import DashboardWithFilters from '@/components/dashboard/DashboardWithFilters';
 import { useFilters } from '@/utils/contexts/FilterContext';
+import { agentReachStore } from '@/utils/stores/agent-reach-store';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { settings, updateSettings } = useFilters();
+  const unreachable = useSyncExternalStore(agentReachStore.subscribe, agentReachStore.getUnreachable, agentReachStore.getUnreachable);
   const {
     logs,
     loading,
@@ -63,6 +66,7 @@ export default function DashboardPage() {
     <DashboardShell
       title="Dashboard"
       connected={connected}
+      agentUnreachable={agentId !== null && unreachable === agentId}
       lastUpdate={lastUpdate}
       isPaused={isPaused}
       onTogglePause={() => setIsPaused(!isPaused)}
