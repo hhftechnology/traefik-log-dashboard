@@ -176,7 +176,16 @@ jobs:
           [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "::error::No index digest: $DIGEST"; exit 1; }
           want='linux/amd64 linux/arm/v7 linux/arm64'
           for registry in docker.io ghcr.io; do
-            manifest="$(docker buildx imagetools inspect "$registry/hhftechnology/$IMAGE@$DIGEST" --format '{{json .Manifest}}')"
+            # A registry can answer "not found" for a moment after a push.
+            for try in 1 2 3 4 5 6; do
+              if manifest="$(docker buildx imagetools inspect "$registry/hhftechnology/$IMAGE@$DIGEST" --format '{{json .Manifest}}')"; then
+                break
+              elif [ "$try" -eq 6 ]; then
+                echo "::error::$registry does not serve $IMAGE@$DIGEST"
+                exit 1
+              fi
+              sleep 10
+            done
             got="$(jq -r .digest <<< "$manifest")"
             if [ "$got" != "$DIGEST" ]; then
               echo "::error::$registry holds $got for $IMAGE, not $DIGEST"
