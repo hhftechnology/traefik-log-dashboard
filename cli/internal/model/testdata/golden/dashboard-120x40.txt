@@ -21,19 +21,19 @@
 │  🔀 Top Routes                                           │  Service                    Metrics                        
 │                                                          │  ────────────────────────────────────────────────────      
 │                                                          │   backend-service            Req: 27  Avg: 394ms           
-│   1. /api/users                                          │                              Err: 47.7%                    
+│   1. /api/users                                          │                              Err: 25.9%                    
 │    ████████████████████████████  14 req  382 ms          │                              ███████████████████████       
 │                                                          │   api-service                Req: 24  Avg: 304ms           
-│   2. /api/orders                                         │                              Err: 58.9%                    
+│   2. /api/orders                                         │                              Err: 29.2%                    
 │    ██████████████████████████░░  13 req  280 ms          │                              ████████████████████░░░       
 │                                                          │   auth-service               Req: 19  Avg: 259ms           
-│   3. /api/products                                       │                              Err: 68.8%                    
+│   3. /api/products                                       │                              Err: 42.1%                    
 │    ████████████████████████░░░░  12 req  295 ms          │                              ████████████████░░░░░░░       
 │                                                          │   payment-service            Req: 17  Avg: 375ms           
-│   4. /health                                             │                              Err: 61.8%                    
+│   4. /health                                             │                              Err: 29.4%                    
 │    ██████████████████████░░░░░░  11 req  313 ms          │                              ██████████████░░░░░░░░░       
 │                                                          │   static-service             Req: 15  Avg: 134ms           
-│   5. /api/settings                                       │                              Err: 58.1%                    
+│   5. /api/settings                                       │                              Err: 40.0%                    
 │    ████████████████████░░░░░░░░  10 req  173 ms          │                              ████████████░░░░░░░░░░░       
 │                                                          │                                                            
 │   6. /api/sessions                                       │                                                            

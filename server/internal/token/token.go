@@ -27,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -63,6 +64,9 @@ const (
 	// touchEvery bounds last-used writes to one a minute per token.
 	touchEvery = time.Minute
 )
+
+// agentID is the contract's Id pattern.
+var agentID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 
 // ErrNoToken means the request carries no API token.
 var ErrNoToken = fmt.Errorf("%w: no API token", auth.ErrUnauthenticated)
@@ -199,6 +203,9 @@ func (s *Service) checkAgents(ctx context.Context, ids []string) ([]string, erro
 	for _, id := range ids {
 		if slices.Contains(out, id) {
 			continue
+		}
+		if !agentID.MatchString(id) {
+			return nil, &InputError{"agentIds", "holds a value that is not an agent ID"}
 		}
 		if s.o.AgentKnown != nil {
 			known, err := s.o.AgentKnown(ctx, id)
