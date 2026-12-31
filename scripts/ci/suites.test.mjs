@@ -16,7 +16,8 @@
 //   - checks.yml reads no secret, asks for no write access and pushes
 //     nothing, and in main.yml only the dev candidate jobs do, each only on
 //     a push to dev-dashboard, and the release job asks for write access
-//     only on a push to main, after the checks, reading no secret itself,
+//     only on a push to main, after the checks, and passes on only the two
+//     Docker Hub secrets that release.yml declares,
 //   - release.yml builds and pushes nothing: it re-tags by digest through
 //     scripts/release.mjs, one run at a time, in the release environment,
 //   - main.yml cancels superseded pull request and dev-dashboard runs and
@@ -250,7 +251,15 @@ test('no secret, write permission or push outside the dev candidate jobs', () =>
   assert.ok(main.release.includes(`    ${MAIN_PUSH}`), 'main.yml release does not run on a main push alone');
   assert.match(release, /needs: checks/);
   assert.match(release, /uses: \.\/\.github\/workflows\/release\.yml/);
-  assert.doesNotMatch(release, /secrets|steps:/, 'main.yml release reads a secret or runs steps itself');
+  assert.doesNotMatch(release, /steps:/, 'main.yml release runs steps itself');
+  // An environment secret is empty in a called workflow unless the caller
+  // passes it on, so every secret release.yml reads must be passed by name.
+  const wanted = [...new Set([...read(RELEASE).matchAll(/\$\{\{ secrets\.(\w+) \}\}/g)].map((m) => m[1]))]
+    .filter((name) => name !== 'GITHUB_TOKEN').sort();
+  const passed = [...release.matchAll(/^ {6}(\w+): \$\{\{ secrets\.\1 \}\}$/gm)].map((m) => m[1]).sort();
+  assert.deepEqual(passed, ['DOCKERHUB_TOKEN', 'DOCKERHUB_USERNAME']);
+  assert.deepEqual(wanted, passed, 'release.yml reads a secret that main.yml does not pass on');
+  assert.equal(release.match(/\bsecrets\./g).length, passed.length, 'main.yml release reads another secret');
   const mainRest = Object.entries(main).filter(([id]) => !PUBLISH_JOBS.includes(id) && id !== 'release')
     .map(([, l]) => l.join('\n')).join('\n');
   const header = read(MAIN).split('\njobs:\n')[0];
@@ -320,7 +329,7 @@ test('the dev candidate is built once, pushed to both registries, scanned and re
 test('release.yml only re-tags tested images, one run at a time', () => {
   const text = read(RELEASE);
   const on = text.split('\njobs:')[0];
-  assert.match(on, /^on:\n {2}workflow_call:\n\n/m, 'release.yml has a trigger of its own');
+  assert.match(on, /^on:\n {2}workflow_call:\n {4}secrets:\n(?: {6}\w+:\n {8}required: true\n)+\n/m, 'release.yml has a trigger of its own');
   const job = jobs(text).release.join('\n');
   assert.match(job, /environment: release/);
   assert.match(job, /group: release-main\n\s+cancel-in-progress: false/);

@@ -14,12 +14,18 @@ name: Release
 # Nothing is built here: the only image writes are docker buildx imagetools
 # create, by digest. The job waits for the release environment, so its
 # reviewer approves each release before anything is written. The Docker Hub
-# login reads DOCKERHUB_USERNAME and DOCKERHUB_TOKEN from that environment.
+# login reads DOCKERHUB_USERNAME and DOCKERHUB_TOKEN from that environment;
+# main.yml must still pass both on by name, or they are empty here.
 #
 # When a run stops, the Releases part of CONTRIBUTING.md says what to check
 # and when to run it again. Rolling back the tags is the owner's, from release-journal.txt.
 on:
   workflow_call:
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_TOKEN:
+        required: true
 
 permissions:
   contents: read

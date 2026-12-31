@@ -78,7 +78,7 @@ Under Settings, Environments:
 
 - **`dev-candidates`:** deployment branches limited to `dev-dashboard`. Used by the dev candidate build.
 - **`release`:** deployment branches limited to `main`. Add yourself as a required reviewer if you want to approve each release by hand.
-- Add `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` to both environments. Delete the repository-level copies only after the candidate build and the release script read them from the environments. A job that names an environment reads that environment's secrets directly; a reusable workflow cannot be handed environment secrets by its caller, so the job that needs them must name the environment itself.
+- Add `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` to both environments. Delete the repository-level copies only after the candidate build and the release script read them from the environments. A job that names an environment reads that environment's secrets directly. A job in a reusable workflow (`release.yml`) must name the environment too, and its caller (`main.yml`) must pass each secret on by name; GitHub leaves a secret that is not passed on empty, without an error.
 
 Under Settings, Secrets and variables, Actions, Variables:
 
