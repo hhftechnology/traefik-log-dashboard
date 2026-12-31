@@ -1,6 +1,6 @@
 # Quick Start Guide
 
-What to do once the dashboard runs and you have signed in as its first administrator. The [README](README.md#quick-start) covers the installation.
+What to do once the dashboard runs and you have signed in as its first administrator. The [README](README.md#easy-setup) covers the installation.
 
 ## 1. Add a notification destination
 

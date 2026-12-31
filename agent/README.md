@@ -1,6 +1,13 @@
 # Traefik Log Dashboard Agent
 
-A lightweight Go service for parsing and streaming Traefik logs in real-time.
+A small Go service that reads Traefik's logs and serves them to the dashboard. Its image is a 4.4 MB download, and it peaked at 7.18 MiB of memory in the [load test](../README.md#small-and-fast).
+
+**Most people don't install it by hand**: the Compose file in [Easy setup](../README.md#easy-setup) starts an agent and a dashboard together. Read on to run an agent by itself, for example on a second host, or to change its settings. Add it to the dashboard under **Settings → Agents**, where each agent shows whether it is online:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/dark/agents.webp">
+  <img src="../assets/screenshots/light/agents.webp" width="100%" alt="Agent management in the dashboard: two agents, both online">
+</picture>
 
 ## Deployment Guide
 

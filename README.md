@@ -1,66 +1,47 @@
 <div align="center">
-    <h1>Traefik Log Dashboard</h1>
-    <p>Comprehensive real-time analytics platform for Traefik reverse proxy logs</p>
+  <img src="dashboard/public/favicon.svg" alt="" width="96" />
+  <h1>Traefik Log Dashboard</h1>
+  <p><b>See who calls your Traefik, what they ask for and what fails, live.<br/>One small agent, one small dashboard, no database server to run.</b></p>
+  <p>
+    <a href="#easy-setup">Easy setup</a> ·
+    <a href="#whats-new-in-v4">What's new in v4</a> ·
+    <a href="#small-and-fast">Small and fast</a> ·
+    <a href="#a-tour">Tour</a> ·
+    <a href="#mobile-app">Mobile app</a> ·
+    <a href="https://forum.hhf.technology/c/docs/traefik-log-dashboard-docs">Documentation</a>
+  </p>
 
 [![Docker](https://img.shields.io/docker/pulls/hhftechnology/traefik-log-dashboard?style=flat-square)](https://hub.docker.com/r/hhftechnology/traefik-log-dashboard)
 [![Docker](https://img.shields.io/docker/pulls/hhftechnology/traefik-log-dashboard-agent?style=flat-square)](https://hub.docker.com/r/hhftechnology/traefik-log-dashboard-agent)
 ![Stars](https://img.shields.io/github/stars/hhftechnology/traefik-log-dashboard?style=flat-square)
 [![Discord](https://img.shields.io/discord/994247717368909884?logo=discord&style=flat-square)](https://discord.gg/HDCt9MjyMJ)
 [![Discuss on the HHF forum](https://img.shields.io/badge/discuss-forum.hhf.technology-AD1457?logo=discourse&logoColor=white)](https://forum.hhf.technology/c/traefik-plugins-tools/traefik-log-dashboard)
+
 </div>
 
-## Components
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/overview.webp">
+  <img src="assets/screenshots/light/overview.webp" width="100%" alt="The Overview tab: requests, error rate, latency, bytes sent and active services for the last 24 hours, above the request timeline and the active signals">
+</picture>
 
-| Component | Description |
-|-----------|-------------|
-| **Agent** | Go service that reads Traefik's logs and serves them to the dashboard |
-| **Dashboard** | Go server and web app: accounts, stored summaries, charts, map and alerts |
-| **CLI** | Terminal dashboard using Bubble Tea (optional) |
+<p align="center"><sub>Every picture follows your GitHub theme, light or dark. The traffic in them is made up.</sub></p>
 
----
-### Traefik Dashboard mobile app.
+<a id="quick-start"></a>
 
-<div align="center">
-<a href="https://apps.apple.com/us/app/#"><img width="135" height="39" alt="appstore" src="https://github.com/user-attachments/assets/45e31a11-cf6b-40a2-a083-6dc8d1f01291" /></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://play.google.com/store/apps/details?id=com.traefik.logdashboard"><img width="135" height="39" alt="googleplay" src="https://github.com/user-attachments/assets/acbba639-858f-4c74-85c7-92a4096efbf5" /></a>
-</div>
+## Easy setup
 
-### All apps are Pangolin and Basis auth supported.
----
-<img width="1920" height="1440" alt="dashboard" src="https://github.com/user-attachments/assets/711a026b-c779-4b56-8be6-8471b9a7c144" />
-<img width="1920" height="1440" alt="client_dashboard" src="https://github.com/user-attachments/assets/8b3e9c85-00bb-473d-a0d8-695829b8e7d0" />
-<img width="1920" height="1440" alt="traffic_dashboard" src="https://github.com/user-attachments/assets/0077490c-4677-4c5a-87d2-d1ea25c42899" />
-<img width="1920" height="1440" alt="system_dashboard" src="https://github.com/user-attachments/assets/d769d9be-5232-4360-9d40-605ead33a7e4" />
-<img width="1920" height="1440" alt="overview_dashboard" src="https://github.com/user-attachments/assets/e9abfc8b-cea3-4913-86db-e8efdd8879e8" />
-<img width="1920" height="1440" alt="maps_dashboard" src="https://github.com/user-attachments/assets/1ddfa5fd-eb15-43fd-a36a-39341d8c22ae" />
-<img width="1920" height="1440" alt="logs_dashboard" src="https://github.com/user-attachments/assets/ad535e44-d0f7-491e-be2f-de0a409597f6" />
-<img width="1920" height="1440" alt="filter_dashboard" src="https://github.com/user-attachments/assets/8412d9ce-e7df-404a-be66-d8639be0115d" />
+You need Docker with Compose, and Traefik. These steps are for v4. If you run v3, read [Upgrading from v3](#upgrading-from-v3) first.
 
-## Quick Start
-
-You need Docker with Compose, and Traefik writing an access log. These steps are for v4. If you run v3, read [Upgrading from v3](#upgrading-from-v3) first.
-
-### 1. Get the Compose files
+**1. Copy and paste this.** It makes a folder, gets the Compose file, and writes a `.env` file with the release to run and a new secret for the agent.
 
 ```bash
 mkdir -p traefik-log-dashboard/data/logs traefik-log-dashboard/data/positions
 cd traefik-log-dashboard
-base=https://raw.githubusercontent.com/hhftechnology/traefik-log-dashboard/main
-curl -fsSLO "$base/docker-compose.yml"
-curl -fsSL "$base/compose.env.example" -o .env
+curl -fsSLO https://raw.githubusercontent.com/hhftechnology/traefik-log-dashboard/main/docker-compose.yml
+printf 'TLD_IMAGE_TAG=4.0.0\nTLD_AGENT_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
 ```
 
-### 2. Fill in `.env`
-
-Set the two required values. Everything else in the file is optional.
-
-- `TLD_IMAGE_TAG`: the release to run, such as `4.0.0`
-- `TLD_AGENT_TOKEN`: the secret the dashboard sends to the agent; make one with `openssl rand -hex 32`
-
-If Traefik writes its logs somewhere else than `./data/logs`, set `TLD_TRAEFIK_LOGS` to that folder.
-
-### 3. Have Traefik write an access log
-
-In Traefik's static configuration, with the same folder mounted at `/logs`:
+**2. Have Traefik write an access log.** Mount the `data/logs` folder at `/logs` in Traefik's container, and add this to Traefik's static configuration:
 
 ```yaml
 accessLog:
@@ -68,31 +49,221 @@ accessLog:
   format: json
 ```
 
-The agent runs as user 65532 and only reads the files, so that user must be able to read them.
+Does Traefik already write its logs somewhere else? Add `TLD_TRAEFIK_LOGS=/that/folder` to `.env` instead. The file must be named `access.log`. The agent runs as user 65532 and only reads the files, so that user must be able to read them.
 
-### 4. Start
-
-```bash
-docker compose up -d
-docker compose ps    # both services report (healthy)
-```
-
-To let Traefik reach the dashboard by its service name, add [`docker-compose.traefik-network.yml`](docker-compose.traefik-network.yml). For PostgreSQL instead of SQLite, add [`docker-compose.postgres.yml`](docker-compose.postgres.yml). The top of each file shows how.
-
-### 5. Create the first administrator
-
-The dashboard writes a one-time setup token to its state volume. Copy it out:
+**3. Start it, and copy out the one-time setup token.**
 
 ```bash
+docker compose up -d --wait
 docker compose cp traefik-dashboard:/data/v4/dashboard/setup-token ./setup-token
 cat setup-token && rm -f setup-token
 ```
 
-Open http://localhost:3000, enter the token and choose a user name and a password of at least 15 characters.
+**4. Open http://localhost:3000**, enter the token, and choose a user name and a password of at least 15 characters. That's all: the charts fill as Traefik serves requests.
 
-The [Quick Start Guide](QUICK_START_GUIDE.md) goes on with notifications, alerts, history and backups. For Kubernetes, see [`k8s/`](k8s) and the Helm chart in [`charts/`](charts/traefik-log-dashboard).
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/setup.webp">
+  <img src="assets/screenshots/light/setup.webp" width="60%" alt="The setup page: setup token, administrator user name and password">
+</picture></p>
 
----
+The [Quick Start Guide](QUICK_START_GUIDE.md) goes on with notifications, alerts, history and backups.
+
+<details>
+<summary><b>More options: Traefik's network, PostgreSQL, Kubernetes, every setting</b></summary>
+
+- **Traefik's Docker network**: add [`docker-compose.traefik-network.yml`](docker-compose.traefik-network.yml), so Traefik reaches the dashboard by its service name.
+- **PostgreSQL instead of SQLite**: add [`docker-compose.postgres.yml`](docker-compose.postgres.yml). The top of each file shows how.
+- **Kubernetes**: see [`k8s/`](k8s) and the Helm chart in [`charts/`](charts/traefik-log-dashboard).
+- **Every Compose setting**, such as ports and memory limits: [`compose.env.example`](compose.env.example).
+
+</details>
+
+## What's new in v4
+
+- **A globe of your traffic.** Requests by country on a globe you can turn and zoom, with country flags, in light and dark. The map needs no API key.
+- **Every agent counts.** Several Traefik instances in one dashboard, each read all the time, whether or not a browser is open.
+- **Up to 30 days at a click.** The server keeps summaries by minute, hour and day, so charts no longer depend on what one browser has loaded, and log rotation doesn't reset them.
+- **Click a figure, see its requests.** Error rates, services, routes and status codes open the requests behind them.
+- **Sign-in built in.** Accounts with roles, two-step sign-in, OpenID Connect, and API tokens for scripts and the phone app.
+- **Alerts from the server.** Thresholds and scheduled reports to Discord, Telegram, Slack, Apprise or any webhook, with a delivery history.
+- **Filters you can save.** By address or range, status, response time, service, router, path, user agent or country.
+- **No Node server any more.** The dashboard is now one Go program that serves the web app and the API.
+- **SQLite or PostgreSQL**, with online backup and restore for SQLite.
+
+The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+## Small and fast
+
+| | Dashboard | Agent |
+| --- | --- | --- |
+| Image download (amd64) | 10.8 MB | 4.4 MB |
+| Peak memory | 28.56 MiB | 7.18 MiB |
+| Peak CPU | 12.11% of one core | 10.22% of one core |
+
+The memory and CPU figures come from a load test on a virtual machine: 50,000 real HTTP requests through Traefik, up to 3,105 a second. **Every one of the 50,000 was logged and counted, with no transport errors and no restarts.** 95% of the requests were answered within 75 ms.
+
+<sub>Measured on 2026-12-31 with the published v4 development images of commit <code>62530df</code>, with 16 routers and made-up client addresses from 12 countries. The Traefik proxies in the test had a CPU limit and were the bottleneck, so 3,105 a second is not the dashboard's own limit, which has not been measured. The figures are for the dashboard and the one agent it was counting, and yours depend on your traffic. Image sizes are the compressed downloads of the same images.</sub>
+
+## A tour
+
+### Geography
+
+Where requests come from, on a globe and in a table. Turn the globe, or choose a country to fly to it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/globe.webp">
+  <img src="assets/screenshots/light/globe.webp" width="100%" alt="The globe on the Geography tab, with a circle on each country showing its number of requests">
+</picture>
+
+<table>
+<tr>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/map-country.webp">
+  <img src="assets/screenshots/light/map-country.webp" width="100%" alt="The map zoomed in on Germany, with the number of requests on each country around it">
+</picture></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/countries.webp">
+  <img src="assets/screenshots/light/countries.webp" width="100%" alt="Requests by location: a table of countries with flags, requests and share of the total">
+</picture></td>
+</tr>
+<tr><td align="center"><sub>Choose a country to zoom in</sub></td><td align="center"><sub>The same figures as a table</sub></td></tr>
+</table>
+
+This needs a location database file; see [GeoIP](#geoip).
+
+### Traffic and requests
+
+<table>
+<tr>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/traffic.webp">
+  <img src="assets/screenshots/light/traffic.webp" width="100%" alt="The Traffic tab: response mix, top services and top routers">
+</picture></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/explore.webp">
+  <img src="assets/screenshots/light/explore.webp" width="100%" alt="The Explore requests panel: the failed requests of the last hour, narrowed by service">
+</picture></td>
+</tr>
+<tr><td align="center"><sub>Services, routers, routes and hosts</sub></td><td align="center"><sub>Click a figure to see its requests</sub></td></tr>
+<tr>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/logs.webp">
+  <img src="assets/screenshots/light/logs.webp" width="100%" alt="The Logs tab: a live table of requests with time, client address, method, path, status, duration and service">
+</picture></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/clients.webp">
+  <img src="assets/screenshots/light/clients.webp" width="100%" alt="The Clients tab: user agents, and countries with flags">
+</picture></td>
+</tr>
+<tr><td align="center"><sub>The live log</sub></td><td align="center"><sub>Clients</sub></td></tr>
+</table>
+
+### Alerts, agents and account
+
+<table>
+<tr>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/alerts.webp">
+  <img src="assets/screenshots/light/alerts.webp" width="100%" alt="Alert rules: two thresholds and a daily summary, each with its destination and state">
+</picture></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/agents.webp">
+  <img src="assets/screenshots/light/agents.webp" width="100%" alt="Agent management: two agents, both online">
+</picture></td>
+</tr>
+<tr><td align="center"><sub>Alert rules</sub></td><td align="center"><sub>Several agents</sub></td></tr>
+<tr>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/account.webp">
+  <img src="assets/screenshots/light/account.webp" width="100%" alt="The Account page: two-step sign-in, devices and API tokens">
+</picture></td>
+<td width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/system.webp">
+  <img src="assets/screenshots/light/system.webp" width="100%" alt="The System tab: CPU, memory and disk use of the host">
+</picture></td>
+</tr>
+<tr><td align="center"><sub>Two-step sign-in and API tokens</sub></td><td align="center"><sub>The host</sub></td></tr>
+</table>
+
+### In the terminal
+
+The optional [command-line dashboard](cli/README.md) reads an agent or a log file.
+
+<p align="center"><img src="assets/screenshots/cli-dashboard.svg" width="70%" alt="The terminal dashboard with request, status code and route cards"></p>
+
+## Mobile app
+
+The phone app shows the same traffic, with the globe, in light and dark. It signs in directly, through a proxy with Basic Auth, or through Pangolin. Create an API token for it under **Settings → Account**.
+
+<p align="center"><a href="https://play.google.com/store/apps/details?id=com.traefik.logdashboard"><img width="135" height="39" alt="googleplay" src="https://github.com/user-attachments/assets/acbba639-858f-4c74-85c7-92a4096efbf5" /></a></p>
+
+<table>
+<tr>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/intro-1.webp">
+  <img src="assets/screenshots/light/mobile/intro-1.webp" width="100%" alt="Mobile app: First intro page: your Traefik traffic, on your phone">
+</picture></td>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/intro-2.webp">
+  <img src="assets/screenshots/light/mobile/intro-2.webp" width="100%" alt="Mobile app: Second intro page: traffic, clients, geography and system">
+</picture></td>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/intro-3.webp">
+  <img src="assets/screenshots/light/mobile/intro-3.webp" width="100%" alt="Mobile app: Third intro page: the address, token and proxy sign-in to have ready">
+</picture></td>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/login.webp">
+  <img src="assets/screenshots/light/mobile/login.webp" width="100%" alt="Mobile app: Sign-in screen with direct, proxy and Pangolin connections">
+</picture></td>
+</tr>
+<tr><td align="center"><sub>Intro</sub></td><td align="center"><sub>What it shows</sub></td><td align="center"><sub>What you need</sub></td><td align="center"><sub>Sign in</sub></td></tr>
+<tr>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/dashboard.webp">
+  <img src="assets/screenshots/light/mobile/dashboard.webp" width="100%" alt="Mobile app: Dashboard screen with the live request rate, quick stats and services">
+</picture></td>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/traffic.webp">
+  <img src="assets/screenshots/light/mobile/traffic.webp" width="100%" alt="Mobile app: Traffic screen with totals, the request timeline, status codes and latency">
+</picture></td>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/clients.webp">
+  <img src="assets/screenshots/light/mobile/clients.webp" width="100%" alt="Mobile app: Clients screen with the top client addresses">
+</picture></td>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/more.webp">
+  <img src="assets/screenshots/light/mobile/more.webp" width="100%" alt="Mobile app: The More menu with Geography, System, Settings and About">
+</picture></td>
+</tr>
+<tr><td align="center"><sub>Dashboard</sub></td><td align="center"><sub>Traffic</sub></td><td align="center"><sub>Clients</sub></td><td align="center"><sub>More</sub></td></tr>
+<tr>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/globe.webp">
+  <img src="assets/screenshots/light/mobile/globe.webp" width="100%" alt="Mobile app: Geography screen with the globe and requests by country">
+</picture></td>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/system.webp">
+  <img src="assets/screenshots/light/mobile/system.webp" width="100%" alt="Mobile app: System screen with CPU, memory and disk">
+</picture></td>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/settings.webp">
+  <img src="assets/screenshots/light/mobile/settings.webp" width="100%" alt="Mobile app: Settings screen with the connection and the active agent">
+</picture></td>
+<td width="25%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark/mobile/about.webp">
+  <img src="assets/screenshots/light/mobile/about.webp" width="100%" alt="Mobile app: About screen with the version and links">
+</picture></td>
+</tr>
+<tr><td align="center"><sub>Geography</sub></td><td align="center"><sub>System</sub></td><td align="center"><sub>Settings</sub></td><td align="center"><sub>About</sub></td></tr>
+</table>
+
+## How it works
+
+| Component | What it does |
+| --- | --- |
+| **Agent** | A Go service beside Traefik that reads its logs and serves them to the dashboard. It never changes them. |
+| **Dashboard** | A Go server and web app: accounts, stored summaries, charts, map and alerts |
+| **CLI** | A terminal dashboard (optional) |
 
 ## Upgrading from v3
 
@@ -102,21 +273,7 @@ The [Quick Start Guide](QUICK_START_GUIDE.md) goes on with notifications, alerts
 - **v3's files stay as they are.** v4 never changes them, so you can put v3 back. The Compose file mounts them read-only, only so that v4 can say in its log that they exist.
 - **Outside location services are off** until you name them; see [GeoIP](#geoip).
 
----
-
-## Key Features
-
-- **Multi-agent**: several Traefik instances in one dashboard
-- **Accounts**: roles, two-step sign-in, OpenID Connect and API tokens
-- **Stored summaries**: totals and charts for up to 30 days at a click, whether or not a browser is open
-- **Drill-down**: open any figure to see the requests behind it
-- **Geography**: requests by country, on a map that needs no API key
-- **Alerts**: thresholds and scheduled reports to Discord, Telegram, Slack, Apprise or any webhook
-- **Terminal dashboard**: a CLI with Bubble Tea (optional)
-
----
-
-## Environment Variables
+## Settings
 
 `compose.env.example` lists what the Compose files read. These are the settings people change most; the [server](server/README.md#settings) and [agent](agent/README.md) READMEs have the full lists.
 
@@ -162,8 +319,6 @@ services:
 
 Then run `docker compose up -d`. The dashboard can also ask an outside service about single addresses the file doesn't know. That sends your visitors' addresses to the service, so it is off unless you name one of `ipwhois`, `internetdata` or `ip2location` in `DASHBOARD_GEOIP_PROVIDERS`. These answers are not used for the counts by country.
 
----
-
 ## Documentation
 
 The documentation is on the HHF forum: **[Traefik Log Dashboard Docs](https://forum.hhf.technology/c/docs/traefik-log-dashboard-docs)**. It covers setup, configuration, deployment, notifications and troubleshooting.
@@ -177,8 +332,6 @@ These guides are kept in this repository:
 - **[CLI](cli/README.md)**: experimental terminal dashboard
 - **[Changelog](CHANGELOG.md)**: release history and upgrade notes
 
----
-
 ## Community & Support
 
 - **Documentation**: [Traefik Log Dashboard Docs](https://forum.hhf.technology/c/docs/traefik-log-dashboard-docs) on the HHF forum
@@ -186,13 +339,9 @@ These guides are kept in this repository:
 - **GitHub Issues**: [Report bugs](https://github.com/hhftechnology/traefik-log-dashboard/issues)
 - **Docker Hub**: [Agent](https://hub.docker.com/r/hhftechnology/traefik-log-dashboard-agent) | [Dashboard](https://hub.docker.com/r/hhftechnology/traefik-log-dashboard)
 
----
-
 ## License
 
 This project is licensed under the GNU AFFERO GENERAL PUBLIC LICENSE - see the [LICENSE](LICENSE) file for details.
-
----
 
 <div align="center">
 
