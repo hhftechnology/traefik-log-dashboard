@@ -96,6 +96,7 @@ func (s *Subscriber) read(buf []event) ([]event, *overflow) {
 	}
 	if behind {
 		ov := &overflow{gap: h.skipped(s.next)}
+		ov.gap.restart = h.restart >= s.next // it was among the skipped events
 		now := o.Now()
 		ov.slow = !s.overflowAt.IsZero() && now.Sub(s.overflowAt) < o.OverflowWindow
 		s.overflowAt = now

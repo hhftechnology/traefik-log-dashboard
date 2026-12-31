@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -24,13 +25,22 @@ import (
 //	version | issuedAt (unix seconds) | count | count x position | MAC
 //
 // where each position is a source ID (the first 8 bytes of the SHA-256 of
-// the file's path), device, inode, generation and offset, all as varints.
+// the file's path), device, inode, generation and offset, all as varints,
+// and since version 2 a mark: how many bytes before the offset it covers (0
+// for no mark), then 8 bytes of their HMAC-SHA256 under the cursor key. The
+// mark finds the log again after it was copied to another inode, and tells a
+// file refilled under the same inode from the one read. Version 1 cursors
+// are still read. Marks are left out when a cursor would grow past
+// cursorMaxLen.
 // The MAC is the first 16 bytes of HMAC-SHA256 under the agent's cursor key
 // over the agent ID and everything before it, so a cursor from another
 // agent, or one changed by hand, fails before the stream opens. Clients
 // never parse cursors.
 const (
-	cursorVersion  = 1
+	cursorVersion  = 2
+	cursorNoMarks  = 1 // the version without marks
+	cursorMaxLen   = 1024
+	markMaxBytes   = 4096
 	cursorMACBytes = 16
 	// CursorKeyFile holds the agent's cursor key in its v4 state directory.
 	CursorKeyFile = "cursor.key"
@@ -47,6 +57,14 @@ type cursorPos struct {
 	ID     [8]byte
 	Source logs.RecordSource // Path is filled from the configured files
 	Offset int64
+	Mark   cursorMark
+}
+
+// cursorMark is a keyed hash of the N bytes before a position; N is 0 when
+// there is none.
+type cursorMark struct {
+	N   int64
+	Sum [8]byte
 }
 
 type streamCursor struct {
@@ -83,10 +101,59 @@ func (s cursorSigner) mac(payload []byte) []byte {
 	return m.Sum(nil)[:cursorMACBytes]
 }
 
+// mark covers up to the last markMaxBytes of tail, the bytes before a
+// position. The key keeps a cursor from giving away anything about them.
+func (s cursorSigner) mark(tail []byte) cursorMark {
+	if len(tail) == 0 {
+		return cursorMark{}
+	}
+	tail = tail[max(len(tail)-markMaxBytes, 0):]
+	m := hmac.New(sha256.New, s.key)
+	m.Write([]byte("tld-cursor-mark\x00"))
+	m.Write(tail)
+	mk := cursorMark{N: int64(len(tail))}
+	copy(mk.Sum[:], m.Sum(nil))
+	return mk
+}
+
+// lineMark is the mark at the end of l, over the line alone.
+func (s cursorSigner) lineMark(l logs.Line) cursorMark {
+	switch l.Length - int64(len(l.Text)) {
+	case 1:
+		return s.mark([]byte(l.Text + "\n"))
+	case 2:
+		return s.mark([]byte(l.Text + "\r\n"))
+	}
+	return cursorMark{}
+}
+
+// resumePoint is where a follower goes on from p.
+func (s cursorSigner) resumePoint(p cursorPos) logs.ResumePoint {
+	rp := logs.ResumePoint{Source: p.Source, Offset: p.Offset}
+	if p.Mark.N > 0 {
+		rp.Verify = func(f io.ReaderAt) bool {
+			buf := make([]byte, p.Mark.N)
+			if n, _ := f.ReadAt(buf, p.Offset-p.Mark.N); n != len(buf) {
+				return false
+			}
+			return s.mark(buf) == p.Mark
+		}
+	}
+	return rp
+}
+
 func (s cursorSigner) encode(c streamCursor) string {
+	text := s.encodeVersion(c, cursorVersion)
+	if len(text) > cursorMaxLen {
+		text = s.encodeVersion(c, cursorNoMarks)
+	}
+	return text
+}
+
+func (s cursorSigner) encodeVersion(c streamCursor, version byte) string {
 	pos := append([]cursorPos(nil), c.Positions...)
 	sort.Slice(pos, func(i, j int) bool { return bytes.Compare(pos[i].ID[:], pos[j].ID[:]) < 0 })
-	b := []byte{cursorVersion}
+	b := []byte{version}
 	b = binary.AppendUvarint(b, uint64(c.IssuedAt.Unix())) //nolint:gosec // times after 1970
 	b = binary.AppendUvarint(b, uint64(len(pos)))
 	for _, p := range pos {
@@ -95,6 +162,12 @@ func (s cursorSigner) encode(c streamCursor) string {
 		b = binary.AppendUvarint(b, p.Source.Inode)
 		b = binary.AppendUvarint(b, uint64(p.Source.Generation)) //nolint:gosec // never negative
 		b = binary.AppendUvarint(b, uint64(p.Offset))            //nolint:gosec // never negative
+		if version != cursorNoMarks {
+			b = binary.AppendUvarint(b, uint64(p.Mark.N)) //nolint:gosec // never negative
+			if p.Mark.N > 0 {
+				b = append(b, p.Mark.Sum[:]...)
+			}
+		}
 	}
 	b = append(b, s.mac(b)...)
 	return base64.RawURLEncoding.EncodeToString(b)
@@ -102,11 +175,11 @@ func (s cursorSigner) encode(c streamCursor) string {
 
 // decode checks a cursor's MAC and reads it. Paths are left empty.
 func (s cursorSigner) decode(text string) (streamCursor, error) {
-	if text == "" || len(text) > 1024 {
+	if text == "" || len(text) > cursorMaxLen {
 		return streamCursor{}, errCursorInvalid
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(text)
-	if err != nil || len(raw) < 1+cursorMACBytes || raw[0] != cursorVersion {
+	if err != nil || len(raw) < 1+cursorMACBytes || raw[0] != cursorVersion && raw[0] != cursorNoMarks {
 		return streamCursor{}, errCursorInvalid
 	}
 	payload, sum := raw[:len(raw)-cursorMACBytes], raw[len(raw)-cursorMACBytes:]
@@ -138,6 +211,18 @@ func (s cursorSigner) decode(text string) (streamCursor, error) {
 		}
 		p.Source = logs.RecordSource{Device: dev, Inode: ino, Generation: int64(gen)} //nolint:gosec // bounded above
 		p.Offset = int64(off)                                                         //nolint:gosec // bounded above
+		if raw[0] != cursorNoMarks {
+			n, ok := next()
+			if !ok || n > markMaxBytes || n > off {
+				return streamCursor{}, errCursorInvalid
+			}
+			p.Mark.N = int64(n)
+			if n > 0 {
+				if got, _ := r.Read(p.Mark.Sum[:]); got != len(p.Mark.Sum) {
+					return streamCursor{}, errCursorInvalid
+				}
+			}
+		}
 		c.Positions = append(c.Positions, p)
 	}
 	if r.Len() != 0 {
