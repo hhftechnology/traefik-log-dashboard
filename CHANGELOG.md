@@ -237,6 +237,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Fixed
 
+- **Browser tab icon**: The HHF mark was drawn in thin dark lines and could hardly be seen in a tab, least of all in a dark one. It now has bolder lines on a white tile, and browsers fetch it again instead of keeping the old icon or its absence.
 - **Client address from proxy headers**: The Cloudflare, X-Real-IP, X-Forwarded-For and custom header settings had no effect on live records, because the dashboard dropped the logged headers. The chosen header now decides the address that is shown and filtered on. A value that is not an address is passed over for the next header.
 - **Live records shown twice after a restart**: After the dashboard restarted, a record written while the browser reconnected could be sent twice and stay in the list twice. Each record is now sent and shown once. A different record at the same place of a rotated file is kept.
 - **System page healthy while the agent is stopped**: When the agent stops answering, the System page says so, marks the values as last known and shows the health as unknown. The header reads "Agent unreachable" instead of "Connected". Both recover on their own when the agent answers. Values are taken away when access to the agent ends.
