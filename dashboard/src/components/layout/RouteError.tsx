@@ -1,5 +1,6 @@
 import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Button } from '@/yads/components/Button';
 
 /**
@@ -13,9 +14,9 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     void router.invalidate();
   };
   return (
-    <main className="flex min-h-[60vh] items-center justify-center p-6">
+    <main className="flex min-h-96 items-center justify-center p-6">
       <div role="alert" className="flex max-w-md flex-col items-center gap-4 text-center">
-        <AlertTriangle className="size-10 text-content-danger" aria-hidden />
+        <Icon icon={AlertTriangle} size="x-large" className="text-content-danger" />
         <h1 className="text-2xl font-semibold text-content-emphasized">Something went wrong</h1>
         <p className="text-content-subtle">This page couldn’t be shown. Try again, or reload the page.</p>
         {import.meta.env.DEV && error instanceof Error && (

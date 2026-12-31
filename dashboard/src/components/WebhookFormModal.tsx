@@ -8,6 +8,7 @@
 // was typed is cleared once it is sent.
 import { useState, type FormEvent } from 'react';
 import { KeyRound, Send } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
 import { Checkbox } from '@/yads/components/Checkbox';
@@ -295,7 +296,7 @@ function DestinationForm({
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 flex items-center gap-2 text-base font-semibold text-content-emphasized">
-          <KeyRound className="size-4" aria-hidden /> {telegram ? 'Bot token' : urlName}
+          <Icon icon={KeyRound} /> {telegram ? 'Bot token' : urlName}
         </legend>
         {editing && (
           <p className="text-sm text-content-subtle">

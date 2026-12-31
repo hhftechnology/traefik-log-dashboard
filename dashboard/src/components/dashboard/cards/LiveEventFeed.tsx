@@ -2,6 +2,7 @@
 
 import { memo } from 'react';
 import { Radio } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Badge } from '@/yads/components/Badge';
 import { httpMethodHue, httpStatusHue } from '@/utils/status-badge';
@@ -30,26 +31,18 @@ function LiveEventFeed({ logs, maxItems = 10 }: LiveEventFeedProps) {
   const { formatTime } = useTimeFormat();
 
   return (
-    <Card className="hover:shadow-md transition-shadow">
+    <Card>
       <CardHeader className="pb-2">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <div className="w-2 h-2 bg-success rounded-full" />
-              <div className="absolute inset-0 w-2 h-2 bg-success rounded-full animate-ping opacity-75" />
-            </div>
-            <span className="text-xs font-semibold uppercase text-success">Live</span>
-          </div>
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">
-            Event Feed
-          </CardTitle>
+        <div className="flex items-center gap-2">
+          <CardTitle>Event feed</CardTitle>
+          <Badge color="green">Live</Badge>
         </div>
       </CardHeader>
       <CardContent className="p-0">
         {recentLogs.length === 0 ? (
-          <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-            <Radio className="h-5 w-5 mr-2 opacity-50" />
-            Waiting for events...
+          <div className="flex items-center justify-center py-8 text-sm text-content-subtle">
+            <Icon icon={Radio} size="large" className="mr-2 opacity-50" />
+            Waiting for events…
           </div>
         ) : (
           <table className="w-full border-separate border-spacing-0 font-sans text-sm">
@@ -66,26 +59,26 @@ function LiveEventFeed({ logs, maxItems = 10 }: LiveEventFeedProps) {
             <Table.Body>
               {recentLogs.map((log, idx) => (
                 <Table.Row key={logRowKey(log, idx)} className="text-xs">
-                  <Table.Cell className="text-muted-foreground tabular-nums py-2">
+                  <Table.Cell className="text-content-subtle tabular-nums py-2">
                     {logTimeText(formatTime, log)}
                   </Table.Cell>
                   <Table.Cell className="py-2">
-                    <Badge color={httpMethodHue(log.RequestMethod)} className="text-[10px] px-1.5 py-0">
+                    <Badge color={httpMethodHue(log.RequestMethod)}>
                       {log.RequestMethod}
                     </Badge>
                   </Table.Cell>
-                  <Table.Cell className="font-mono truncate max-w-[300px] py-2" title={log.RequestPath}>
+                  <Table.Cell className="font-mono truncate max-w-75 py-2" title={log.RequestPath}>
                     {log.RequestPath}
                   </Table.Cell>
                   <Table.Cell className="py-2">
-                    <Badge color={httpStatusHue(log.DownstreamStatus)} className="text-[10px] px-1.5 py-0">
+                    <Badge color={httpStatusHue(log.DownstreamStatus)}>
                       {log.DownstreamStatus}
                     </Badge>
                   </Table.Cell>
                   <Table.Cell align="right" className="text-content-subtle tabular-nums py-2">
                     {formatDuration(log.Duration)}
                   </Table.Cell>
-                  <Table.Cell className="truncate max-w-[120px] text-muted-foreground py-2" title={log.ServiceName}>
+                  <Table.Cell className="truncate max-w-30 text-content-subtle py-2" title={log.ServiceName}>
                     {log.ServiceName || '-'}
                   </Table.Cell>
                 </Table.Row>

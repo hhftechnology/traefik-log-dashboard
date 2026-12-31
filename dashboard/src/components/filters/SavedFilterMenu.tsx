@@ -43,7 +43,7 @@ export default function SavedFilterMenu({ userId, current, onApply, store = save
   const [deleting, setDeleting] = useState<string | null>(null);
 
   if (!userId) {
-    return <p className="text-sm text-muted-foreground">Sign in to save filters.</p>;
+    return <p className="text-sm text-content-subtle">Sign in to save filters.</p>;
   }
 
   const save = (event: FormEvent) => {
@@ -73,14 +73,14 @@ export default function SavedFilterMenu({ userId, current, onApply, store = save
   return (
     <div className="space-y-4">
       {sets.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No saved filters yet. Save the filters that are on to use them again later.</p>
+        <p className="text-sm text-content-subtle">No saved filters yet. Save the filters that are on to use them again later.</p>
       ) : (
         <ul className="space-y-2" aria-label="Your saved filters">
           {sets.map((set) => {
             const count = set.customConditions.length + set.hiddenServices.length;
             const isDefault = set.id === defaultId;
             return (
-              <li key={set.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3">
+              <li key={set.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-surface-border p-3">
                 {renaming?.id === set.id ? (
                   <form onSubmit={rename} className="flex flex-1 flex-wrap items-end gap-2" aria-label={`Rename ${set.name}`}>
                     <Field label="New name" error={renaming.error}>
@@ -103,8 +103,8 @@ export default function SavedFilterMenu({ userId, current, onApply, store = save
                   </form>
                 ) : (
                   <>
-                    <span className="font-medium text-foreground">{set.name}</span>
-                    <span className="text-xs text-muted-foreground">{`${count} filter${count === 1 ? '' : 's'}`}</span>
+                    <span className="font-semibold text-content-primary">{set.name}</span>
+                    <span className="text-xs text-content-subtle">{`${count} filter${count === 1 ? '' : 's'}`}</span>
                     {isDefault && <Badge color="blue">Default</Badge>}
                     <div className="ml-auto flex flex-wrap gap-1">
                       <Button
@@ -191,7 +191,7 @@ export default function SavedFilterMenu({ userId, current, onApply, store = save
           Save
         </Button>
       </form>
-      <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
+      <p role="status" aria-live="polite" className="text-sm text-content-subtle">
         {notice ?? ''}
       </p>
     </div>

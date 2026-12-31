@@ -1,0 +1,51 @@
+/* The space around the globe. Like the palettes in mapStyle.ts it is part of
+   the picture, so it has colors of its own. */
+.globe-sky {
+  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #dcebf4 55%, #c4dcea 100%);
+}
+.dark .globe-sky {
+  background:
+    radial-gradient(1px 1px at 12% 18%, #ffffffcc, transparent),
+    radial-gradient(1px 1px at 83% 12%, #ffffffb3, transparent),
+    radial-gradient(1.5px 1.5px at 91% 64%, #ffffffcc, transparent),
+    radial-gradient(1px 1px at 7% 71%, #ffffff99, transparent),
+    radial-gradient(1.5px 1.5px at 20% 92%, #ffffffb3, transparent),
+    radial-gradient(1px 1px at 70% 95%, #ffffff99, transparent),
+    radial-gradient(1px 1px at 32% 6%, #ffffff99, transparent),
+    radial-gradient(1px 1px at 96% 36%, #ffffff80, transparent),
+    radial-gradient(1px 1px at 4% 42%, #ffffff80, transparent),
+    radial-gradient(circle at 50% 50%, #17375c 0%, #0b1a30 60%, #060d1a 100%);
+}
+
+/* MapLibre's own controls on the design system's surfaces. */
+.globe-sky .maplibregl-ctrl-attrib {
+  background-color: var(--surface-background-primary);
+  color: var(--content-subtle);
+}
+.globe-sky .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.globe-sky .maplibregl-popup-content {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-container-inner);
+  background-color: var(--surface-background-primary);
+  color: var(--content-primary);
+  padding: 0.25rem 0.5rem;
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.globe-sky .maplibregl-popup-tip {
+  display: none;
+}
+
+/* On a touch screen the page keeps up and down swipes and globe.ts takes the
+   sideways ones, so the hint about two fingers would be wrong. */
+.globe-sky .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-cooperative-gestures,
+.globe-sky .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-cooperative-gestures .maplibregl-canvas {
+  touch-action: pan-y;
+}
+@media (pointer: coarse) {
+  .globe-sky .maplibregl-cooperative-gesture-screen {
+    display: none;
+  }
+}

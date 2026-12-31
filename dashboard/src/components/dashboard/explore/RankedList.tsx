@@ -2,6 +2,7 @@
 // of the largest one; a row that can't be filtered by is plain text, so it
 // never looks like it leads somewhere.
 import { ChevronRight } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { cn } from '@/yads/lib/cn';
 import { focusRing } from '@/yads/lib/focus';
 import { formatNumber } from '@/utils/utils';
@@ -53,7 +54,7 @@ export function RankedRowItem({ label, count, onSelect, max, mono = false, actio
       className={cn(layout, 'group cursor-pointer hover:bg-surface-canvas-overlay', focusRing)}
     >
       {content}
-      <ChevronRight aria-hidden className="relative -mr-1 size-4 shrink-0 text-content-subtle group-hover:text-content-emphasized" />
+      <Icon icon={ChevronRight} className="relative -mr-1 text-content-subtle group-hover:text-content-emphasized" />
     </button>
   );
 }

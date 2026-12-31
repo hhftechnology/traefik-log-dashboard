@@ -1,6 +1,6 @@
 // Breakdown charts and gauges in a production build, under / and /tld/,
 // against the 30,000-event oracle with a few unknown (0) and 1xx statuses
-// mixed in: the status card's classes and the Top Services table both add
+// mixed in: the status card's classes and the Top services table both add
 // up to the oracle's total, unknown statuses included (#188), and the
 // latency meters show the server's percentiles exactly, "No data" for a
 // missing one. With reduced motion nothing in these cards animates.
@@ -79,10 +79,10 @@ test('the status card lists every class, unknown included, and adds up to the to
   await expect(rows.last()).toContainText('100.0%');
 });
 
-test('the Top Services table view adds up to the total with an Other row (#188)', async ({ page }) => {
+test('the Top services table view adds up to the total with an Other row (#188)', async ({ page }) => {
   await open(page);
   await page.getByRole('tab', { name: 'Traffic' }).click();
-  const card = page.getByRole('group', { name: 'Top Services' });
+  const card = page.getByRole('group', { name: 'Top services' });
   await card.getByRole('radio', { name: 'Table' }).click();
   const rows = card.getByTestId('ranking-table').locator('tbody tr');
   await expect(rows).toHaveCount(12); // 10 services, Other, Total

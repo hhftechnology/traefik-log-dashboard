@@ -1,6 +1,7 @@
 // The destination form: secrets write-only ("Unchanged", never shown), the
 // server's test result for saved and unsaved settings, server refusals on
 // the right field, 403, the keyboard path and both themes.
+import { pickOption } from '@/test/select';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
@@ -100,7 +101,7 @@ describe('WebhookFormModal', () => {
   it('asks for a Telegram bot token and chat ID', async () => {
     const { screen, onSubmit } = await open();
     await userEvent.fill(screen.getByRole('textbox', { name: 'Name' }), 'Synthetic bot');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'telegram');
+    await pickOption(screen, 'Type', 'Telegram');
     await userEvent.click(screen.getByRole('button', { name: 'Add destination' }));
     await expect.element(screen.getByText('Enter the bot token.')).toBeVisible();
     await expect.element(screen.getByText('Enter the chat ID.')).toBeVisible();

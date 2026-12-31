@@ -1,7 +1,8 @@
 // A time-series chart in YADS chrome: a content block with its title, a
 // Chart | Table switch, the chart (engine/TimeSeriesPlot) or its table view
 // (ChartTableView), and a one-paragraph text summary linked to the chart by
-// aria-describedby. All three read the same rows from utils/series.ts.
+// aria-describedby. The table lists every interval the server sent; the chart
+// merges them to at most MAX_POINTS and, with `highlight`, names the busiest.
 // Streaming updates are batched (at most one redraw a second), the value
 // axis only grows within a range, and the time labels follow the reader's
 // 12- or 24-hour choice.
@@ -11,15 +12,19 @@ import { SegmentedControl } from '@/yads/components/SegmentedControl';
 import { Skeleton } from '@/yads/components/Skeleton';
 import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
-import type { ChartSeries } from '@/yads/components/Chart';
+import { formatFullNumber, type ChartSeries } from '@/yads/components/Chart';
+import { Text } from '@/yads/components/Text';
 import { useTimeFormat } from '@/hooks/useTimeFormat';
 import { hourCycleFor } from '@/utils/stores/preferences-store';
 import { formatDateTime, formatTick } from '@/utils/time-format';
-import { seriesMax, type SeriesRowBase } from '@/utils/series';
+import { coarsen, seriesFacts, seriesMax, type SeriesRowBase } from '@/utils/series';
 import { TimeSeriesPlot } from './engine/TimeSeriesPlot';
 import { CHART_FLUSH_MS, useBatchedValue, useReducedMotion, useStableMax } from './engine/hooks';
-import { describeSeries } from './engine/describe';
+import { describeSeries, durationName } from './engine/describe';
 import ChartTableView from './ChartTableView';
+
+/** More points than this read as noise, on a phone above all. The mobile app draws as many. */
+const MAX_POINTS = 24;
 
 export type ChartView = 'chart' | 'table';
 
@@ -40,7 +45,10 @@ export interface TimeSeriesChartProps {
   onRetry?: () => void;
   /** The selected bucket start, when the parent owns the selection. */
   selection?: number | null;
-  onSelect?: (start: number | null) => void;
+  /** Gets the start and the length of the picked interval, which may be several merged buckets. */
+  onSelect?: (start: number | null, stepMs: number) => void;
+  /** The series whose busiest interval is marked on the chart and named above it. */
+  highlight?: string;
   /** A key for the current view (range and agent): a new key redraws at once and resets the axis. */
   resetKey?: unknown;
   /** Longest wait between redraws while data streams in, in ms; 0 redraws on every change. */
@@ -66,6 +74,7 @@ function TimeSeriesChart({
   onRetry,
   selection,
   onSelect,
+  highlight,
   resetKey,
   flushMs = CHART_FLUSH_MS,
   timeZone,
@@ -85,14 +94,25 @@ function TimeSeriesChart({
   const span = shown.length > 0 ? shown[shown.length - 1].end - shown[0].t : 0;
   const formatX = useMemo(() => (t: number) => formatTick(t, span, options), [span, options]);
   const formatFull = useMemo(() => (t: number) => formatDateTime(t, { ...options, noSeconds: true }), [options]);
-  const summary = useMemo(() => describeSeries(shown, series, formatFull), [shown, series, formatFull]);
+  const drawn = useMemo(() => coarsen(shown, series.map((s) => s.key), MAX_POINTS), [shown, series]);
+  const described = view === 'table' ? shown : drawn;
+  const summary = useMemo(() => describeSeries(described, series, formatFull), [described, series, formatFull]);
+  const peak = useMemo(() => {
+    const found = highlight ? seriesFacts(drawn, highlight).peak : null;
+    const row = found && found.value > 0 ? drawn.find((r) => r.t === found.t) : undefined;
+    return found && row ? { ...found, length: row.end - row.t } : null;
+  }, [drawn, highlight]);
   const yMax = useStableMax(
-    seriesMax(shown, series.map((s) => s.key)),
+    seriesMax(drawn, series.map((s) => s.key)),
     resetKey ?? (shown.length > 0 ? `${shown[0].t}|${span}` : ''),
   );
 
   const selected = selection === undefined ? ownSelection : selection;
-  const select = onSelect ?? setOwnSelection;
+  const select = (start: number | null) => {
+    const row = start === null ? undefined : drawn.find((r) => r.t === start);
+    if (onSelect) onSelect(start, row ? row.end - row.t : 0);
+    else setOwnSelection(start);
+  };
 
   let body: ReactNode;
   if (error) {
@@ -106,14 +126,31 @@ function TimeSeriesChart({
       </Banner>
     );
   } else if (loading && shown.length === 0) {
-    body = <Skeleton className="w-full" style={{ height: height ?? 256 }} data-testid="chart-loading" />;
+    body = (
+      <div aria-busy="true" className="flex flex-col gap-2" data-testid="chart-loading">
+        <span className="sr-only">{`Loading ${title.toLowerCase()}…`}</span>
+        {highlight && <Skeleton.Text size="xl" className="w-1/3" />}
+        <Skeleton appearance="subtle" className="w-full rounded-lg" style={{ height: height ?? 256 }} />
+      </div>
+    );
   } else if (view === 'table') {
     body = <ChartTableView rows={shown} series={series} label={label} formatTime={formatFull} unit={unit} />;
   } else {
     body = (
-      <div role="group" aria-label={label} aria-describedby={summaryId}>
+      <div role="group" aria-label={label} aria-describedby={summaryId} className="flex flex-col gap-2">
+        {peak && (
+          <p className="flex flex-wrap items-baseline gap-x-2" data-testid="chart-peak">
+            <Text size="2xl" weight="semibold" color="emphasized" className="tabular-nums">
+              {formatFullNumber(peak.value)}
+            </Text>
+            <Text size="sm" color="subtle">
+              {`${unit ? `${unit} ` : ''}in ${durationName(peak.length)} · busiest at ${formatX(peak.t)}`}
+            </Text>
+          </p>
+        )}
         <TimeSeriesPlot
-          data={shown}
+          data={drawn}
+          peak={highlight && peak ? { key: highlight, t: peak.t, value: peak.value } : null}
           series={series}
           label={label}
           reducedMotion={reducedMotion}

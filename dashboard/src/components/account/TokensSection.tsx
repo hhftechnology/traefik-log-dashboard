@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { KeyRound, Plus } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
 import { Checkbox } from '@/yads/components/Checkbox';
@@ -146,7 +147,7 @@ export function TokensSection({ permissions, canWrite }: { permissions: string[]
       header: 'Name',
       renderCell: (t) => (
         <span className="flex items-center gap-2">
-          <KeyRound className="size-4 shrink-0" aria-hidden />
+          <Icon icon={KeyRound} />
           {t.name}
         </span>
       ),

@@ -26,7 +26,7 @@ function sum(from: number, to: number): number {
 }
 
 function servicesCard(screen: Awaited<ReturnType<typeof render>>) {
-  return screen.getByRole('group', { name: 'Top Services' });
+  return screen.getByRole('group', { name: 'Top services' });
 }
 
 describe('TrafficSection', () => {
@@ -89,7 +89,7 @@ describe('TrafficSection', () => {
   it('says when the user may not see the agent', async () => {
     const screen = await renderTraffic(state({ error: new ApiError(403, { error: 'forbidden', message: 'x' }) }));
     await expect.element(screen.getByText('You don’t have permission to see these metrics.')).toBeVisible();
-    await expect.element(screen.getByRole('group', { name: 'Top Services' })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('group', { name: 'Top services' })).not.toBeInTheDocument();
   });
 
   it('shows unknown figures as unknown, never as zero', async () => {

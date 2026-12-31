@@ -17,9 +17,14 @@ test('favicon.ico is served as an image under the base path', async ({ request, 
   expect(body.readUInt16LE(4)).toBeGreaterThan(0);
 });
 
-test('index.html links the favicon under the base path', async ({ page, baseURL }) => {
+test('index.html links every icon under the base path, and each is served', async ({ page, request, baseURL }) => {
   await mockApi(page);
   await page.goto('');
-  const href = await page.locator('link[rel="icon"]').evaluate((link) => (link as HTMLLinkElement).href);
-  expect(href).toBe(new URL('favicon.ico', baseURL).toString());
+  const links = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((all) => all.map((link) => (link as HTMLLinkElement).href));
+  expect(links).toEqual(['favicon.ico', 'favicon.svg', 'apple-touch-icon.png'].map((name) => new URL(name, baseURL).toString()));
+  for (const link of links) {
+    const response = await request.get(link);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toMatch(/^image\//);
+  }
 });

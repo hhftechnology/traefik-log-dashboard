@@ -6,6 +6,7 @@
 // the loaded records only and say so; range totals stay with the summaries.
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Lock, RefreshCw, SearchX } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { ApiError, errorText } from '@/api/client';
 import { CopyButton } from '@/components/account/CopyButton';
 import { Button } from '@/yads/components/Button';
@@ -55,7 +56,7 @@ function Problem({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   if (error instanceof ApiError && error.status === 403) {
     return (
       <div role="status" className="flex flex-col items-center gap-2 py-12 text-center">
-        <Lock className="size-6 text-content-subtle" aria-hidden />
+        <Icon icon={Lock} size="x-large" className="text-content-subtle" />
         <p className="font-semibold">You don’t have permission to read this agent’s requests.</p>
         <p className="text-sm text-content-subtle">Ask an administrator for access to its logs.</p>
       </div>
@@ -63,7 +64,7 @@ function Problem({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   }
   return (
     <div role="alert" className="flex flex-col items-center gap-3 py-12 text-center">
-      <AlertTriangle className="size-6 text-content-danger" aria-hidden />
+      <Icon icon={AlertTriangle} size="x-large" className="text-content-danger" />
       <p className="font-semibold">Couldn’t load the requests</p>
       <p className="text-sm text-content-subtle">{problemText(error)}</p>
       <Button size="small" appearance="secondary" onClick={onRetry}>
@@ -177,14 +178,18 @@ function ExploreContent({ agentId, filters, range, onExplore, fetcher }: Explore
       {error ? (
         <Problem error={error} onRetry={reload} />
       ) : loading ? (
-        <div role="status" aria-label="Loading requests" className="flex flex-col gap-3">
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-64 w-full" />
+        <div role="status" aria-busy="true" aria-label="Loading requests" className="flex flex-col gap-3">
+          <Skeleton className="h-14 w-full rounded-container-inner" />
+          <Skeleton appearance="subtle" className="h-24 w-full rounded-container-inner" />
+          <div className="flex flex-col gap-2">
+            {['w-4/5', 'w-full', 'w-2/3', 'w-11/12', 'w-3/4', 'w-5/6'].map((width) => (
+              <Skeleton.Text key={width} className={width} />
+            ))}
+          </div>
         </div>
       ) : records.length === 0 ? (
         <div role="status" className="flex flex-col items-center gap-2 py-12 text-center">
-          <SearchX className="size-6 text-content-subtle" aria-hidden />
+          <Icon icon={SearchX} size="x-large" className="text-content-subtle" />
           <p className="font-semibold">No matching requests in the agent’s log</p>
           <p className="max-w-sm text-sm text-content-subtle">
             Summaries are kept longer than log records, so an older range can have totals but no requests left to read.

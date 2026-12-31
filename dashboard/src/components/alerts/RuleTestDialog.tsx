@@ -46,7 +46,7 @@ function Measure({ m }: { m: AlertMeasure }) {
   return (
     <li className="flex flex-col gap-0.5">
       <span className="flex flex-wrap items-center gap-2">
-        <span className="font-medium text-content-emphasized">{info.label}</span>
+        <span className="font-semibold text-content-emphasized">{info.label}</span>
         {m.met === true && <Badge color="red">Over the threshold</Badge>}
         {m.met === false && <Badge color="green">Within the threshold</Badge>}
       </span>
@@ -83,7 +83,7 @@ export default function RuleTestDialog({ open, onOpenChange, ruleName, result, e
                 {result.agents.map((a) => {
                   const state = STATE_LABELS[a.status];
                   return (
-                    <section key={a.agentId} aria-label={agentName(a.agentId)} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                    <section key={a.agentId} aria-label={agentName(a.agentId)} className="flex flex-col gap-2 rounded-lg border border-surface-border p-3">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-content-emphasized">{agentName(a.agentId)}</span>
                         <Badge color={state.tone}>{state.label}</Badge>

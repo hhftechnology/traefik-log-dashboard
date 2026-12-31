@@ -13,6 +13,7 @@
 // the server is still shown, and an optimistic change is put back.
 import { useState, useSyncExternalStore } from 'react';
 import { Bell, Lock, Pencil, Play, Plus, Send, TestTube, Trash2 } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Badge } from '@/yads/components/Badge';
 import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
@@ -104,7 +105,7 @@ export default function SettingsAlertsPage() {
 
   if (!canRead || rules.state === 'denied') {
     return (
-      <DashboardShell title="Alert Configuration">
+      <DashboardShell title="Alert configuration">
         <div className="mx-auto w-full max-w-6xl">
           <Banner type="warning" title="You don’t have permission to see alerts.">
             Ask an administrator for the alerts:read permission.
@@ -206,7 +207,7 @@ export default function SettingsAlertsPage() {
       renderCell: (r) => (
         <span className="flex flex-col gap-1">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-content-emphasized">{r.name}</span>
+            <span className="font-semibold text-content-emphasized">{r.name}</span>
             <Badge color="blue">{TRIGGER_LABELS[r.triggerType]}</Badge>
             {!r.enabled && <Badge color="neutral">Off</Badge>}
           </span>
@@ -261,7 +262,7 @@ export default function SettingsAlertsPage() {
         if (!canEditRule(r)) {
           return (
             <span className="flex items-center justify-end gap-1 text-sm text-content-subtle">
-              <Lock className="size-3.5" aria-hidden /> Needs access to every agent
+              <Icon icon={Lock} size="small" /> Needs access to every agent
             </span>
           );
         }
@@ -310,7 +311,7 @@ export default function SettingsAlertsPage() {
       header: 'Destination',
       renderCell: (d) => (
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-content-emphasized">{d.name}</span>
+          <span className="font-semibold text-content-emphasized">{d.name}</span>
           {!d.enabled && <Badge color="neutral">Off</Badge>}
         </span>
       ),
@@ -383,7 +384,7 @@ export default function SettingsAlertsPage() {
   const destinationsLoading = destinations.state === 'idle' || destinations.state === 'loading';
 
   return (
-    <DashboardShell title="Alert Configuration">
+    <DashboardShell title="Alert configuration">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
         <p className="text-content-subtle">The server checks these rules and sends the notifications, whether or not this page is open.</p>
         {!canWriteRules && (
@@ -436,7 +437,7 @@ export default function SettingsAlertsPage() {
               ) : rules.state === 'ready' && rules.items.length === 0 ? (
                 <Card padding={4}>
                   <div className="flex flex-col items-center gap-3 text-center">
-                    <Bell className="size-10 text-content-subtle" aria-hidden />
+                    <Icon icon={Bell} size="x-large" className="text-content-subtle" />
                     <h2 className="text-lg font-semibold text-content-emphasized">No alert rules yet</h2>
                     <p className="max-w-prose text-content-subtle">
                       A rule watches an agent’s traffic and sends a notification when a threshold is crossed, or a report on a

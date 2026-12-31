@@ -110,7 +110,7 @@ function CommandBlock({ command }: { command: UpgradeCommand }) {
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 id={labelId} className="text-sm font-medium text-content-emphasized">
+        <h4 id={labelId} className="text-sm font-semibold text-content-emphasized">
           {command.label}
         </h4>
         <Button

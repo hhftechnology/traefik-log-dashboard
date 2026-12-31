@@ -64,8 +64,8 @@ export default function ArchiveSearch({ agentId }: { agentId: string }) {
   return (
     <Card role="region" aria-label="Search archived requests">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-semibold uppercase tracking-wide">Archived requests</CardTitle>
-        <p className="text-sm text-muted-foreground" data-testid="archive-range">
+        <CardTitle>Archived requests</CardTitle>
+        <p className="text-sm text-content-subtle" data-testid="archive-range">
           {off
             ? 'The raw archive is off, so past requests exist only as summaries on Overview and Traffic.'
             : range
@@ -152,7 +152,7 @@ export default function ArchiveSearch({ agentId }: { agentId: string }) {
                 )}
               </Table.Body>
             </table>
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <div className="flex items-center gap-3 text-xs text-content-subtle">
               <span>{`${formatNumber(archive.items.length)} shown`}</span>
               {archive.nextCursor && (
                 <Button appearance="secondary" size="small" onClick={() => void archive.more()} disabled={archive.phase === 'loading'}>

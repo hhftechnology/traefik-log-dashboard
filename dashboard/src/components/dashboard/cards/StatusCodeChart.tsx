@@ -45,9 +45,9 @@ function StatusCodeChart({ breakdown, errorRate, onExplore }: StatusCodeChartPro
   }));
 
   return (
-    <Card className="hover:shadow-md transition-shadow" role="group" aria-label={TITLE}>
+    <Card role="group" aria-label={TITLE}>
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-semibold uppercase tracking-wide">{TITLE}</CardTitle>
+        <CardTitle>{TITLE}</CardTitle>
         <p className="mt-1 text-sm text-content-subtle" data-testid="status-total">
           {formatNumber(breakdown.total)} requests{breakdown.estimate ? ' · the server didn’t itemize every status' : ''}
         </p>
@@ -65,7 +65,7 @@ function StatusCodeChart({ breakdown, errorRate, onExplore }: StatusCodeChartPro
           canExplore={isStatusClass}
         />
         <div className="pt-3 border-t flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">Error rate (4xx and 5xx)</span>
+          <span className="text-sm text-content-subtle">Error rate (4xx and 5xx)</span>
           <span className="text-lg font-bold tabular-nums" data-testid="status-error-rate">
             {errorRate === null ? 'No data' : `${errorRate.toFixed(2)}%`}
           </span>

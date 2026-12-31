@@ -96,6 +96,9 @@ async function markerSamples(page: Page): Promise<number[]> {
   await expect.poll(async () => page.getByTestId('map-places').locator('li').count(), { timeout: 20_000 }).toBeGreaterThan(0);
   // The map card sits under the table; the mouse can only reach what is on screen.
   await page.getByTestId('geo-map').scrollIntoViewIfNeeded();
+  // The globe turns until the first press, and its list of places is read again then.
+  await page.getByTestId('geo-map').click({ position: { x: 6, y: 6 } });
+  await page.waitForTimeout(500);
   const { code } = await singleMarker(page);
   const place = page.getByTestId('map-places').locator(`li[data-codes="${code}"]`);
   const samples: number[] = [];

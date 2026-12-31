@@ -77,7 +77,7 @@ test('overview totals equal the oracle beyond the 1,000-row display limit (#223)
 test('traffic ranking shows the top 10 and an Other row that closes the total (#188)', async ({ page }) => {
   await openDashboard(page);
   await page.getByRole('tab', { name: 'Traffic' }).click();
-  const card = page.getByRole('group', { name: 'Top Services' });
+  const card = page.getByRole('group', { name: 'Top services' });
   await expect(card.getByTestId('ranking-summary')).toHaveText(`${fmt(EVENTS)} requests · ${SERVICES} services`);
   await expect(card.getByRole('listitem')).toHaveCount(11);
 

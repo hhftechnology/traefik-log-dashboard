@@ -1,4 +1,7 @@
-import { ServerOff, Loader2, Database } from 'lucide-react';
+import { ServerOff } from 'lucide-react';
+import { Banner } from '@/yads/components/Banner';
+import { Card } from '@/yads/components/Card';
+import { Icon } from '@/yads/components/Icon';
 import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@/yads/components/Button';
 import { useLogContext } from '@/utils/contexts/LogContext';
@@ -32,23 +35,19 @@ export default function DashboardPage() {
   if (error && !connected && logs.length === 0 && error.includes('No agent selected or available')) {
     return (
       <DashboardShell title="Dashboard" showControls={false}>
-        <div className="flex items-center justify-center h-[60vh]">
-          <div className="text-center max-w-md mx-auto p-8 bg-card rounded-xl shadow-sm border">
-            <div className="mx-auto w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center mb-6">
-              <ServerOff className="w-8 h-8 text-destructive" />
-            </div>
-            <h2 className="text-2xl font-bold mb-3">
-              No Agents Configured
-            </h2>
-            <p className="text-muted-foreground mb-6">
+        <div className="flex items-center justify-center h-96">
+          <Card padding={4} className="mx-auto max-w-md items-center text-center">
+            <Icon icon={ServerOff} size="x-large" className="text-content-danger" />
+            <h2 className="text-xl font-semibold text-content-emphasized">No agents configured</h2>
+            <p className="mb-2 text-content-subtle">
               There are no Traefik agents currently configured or available. Please configure an agent to start collecting logs.
             </p>
             <Button
               onClick={() => navigate({ to: '/settings/agents' })}
             >
-              Configure Agent
+              Configure agent
             </Button>
-          </div>
+          </Card>
         </div>
       </DashboardShell>
     );
@@ -77,25 +76,9 @@ export default function DashboardPage() {
       onLoadRecent={resetAndLoadRecent}
       dedupeDebug={dedupeDebug}
     >
-      {liveNotice && (
-        <div role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-border/50 bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
-          {loading ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <ServerOff className="h-4 w-4" aria-hidden />}
-          <span>{liveNotice}</span>
-        </div>
-      )}
-      {!liveNotice && (isCatchingUp || isCached) && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-border/50 bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
-          {isCatchingUp ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Loading historical logs...</span>
-            </>
-          ) : isCached ? (
-            <>
-              <Database className="h-4 w-4" />
-              <span>Showing cached logs &mdash; reconnecting for live updates...</span>
-            </>
-          ) : null}
+      {(liveNotice || isCatchingUp || isCached) && (
+        <div role="status" className="mb-4">
+          <Banner type={liveNotice && !loading ? 'warning' : 'info'} title={liveNotice ?? (isCatchingUp ? 'Loading earlier log records…' : 'Showing cached records while the live updates reconnect')} />
         </div>
       )}
       <ErrorBoundary>

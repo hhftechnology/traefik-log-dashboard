@@ -47,7 +47,7 @@ describe('DashboardHeader on YADS', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Resume updates' }));
     expect(onTogglePause).toHaveBeenCalledOnce();
-    await expect.element(screen.getByRole('button', { name: 'Internal Hidden' })).toHaveAttribute('aria-pressed', 'true');
+    await expect.element(screen.getByRole('button', { name: 'Internal hidden' })).toHaveAttribute('aria-pressed', 'true');
     await expect.element(screen.getByRole('button', { name: 'Load recent' })).toBeInTheDocument();
     await expect.element(screen.getByText('Disconnected')).toBeInTheDocument();
   });

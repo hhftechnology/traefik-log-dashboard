@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mockApi } from './support/api-mocks';
 import { serveRuntimeConfig } from './support/runtime-config';
 
-const DEMO_TEXT = /Demo Mode|simulated data|demo dashboard/i;
+const DEMO_TEXT = /Demo mode|simulated data|demo dashboard/i;
 
 /** Records whether demo content ever reached the page, even for one frame. */
 async function watchForDemoContent(page: Page) {
@@ -31,10 +31,10 @@ test.describe('demo page disabled', () => {
 
   test('a direct visit shows not-found with no demo content, after a hard reload too', async ({ page }) => {
     await page.goto('dashboard/demo');
-    await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
     expect(await sawDemo(page)).toBe(false);
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
     expect(await sawDemo(page)).toBe(false);
   });
 
@@ -62,10 +62,10 @@ test.describe('demo page enabled', () => {
     await mockApi(page);
     await serveRuntimeConfig(page, { showDemoPage: true });
     await page.goto('');
-    const link = page.getByRole('link', { name: 'Try Demo' });
+    const link = page.getByRole('link', { name: 'Try the demo' });
     await expect(link).toBeVisible();
     await link.click();
-    await expect(page.getByRole('heading', { name: 'Demo Mode', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Demo mode', exact: true })).toBeVisible();
     expect(page.url()).toBe(new URL('dashboard/demo', baseURL).toString());
   });
 });

@@ -5,7 +5,8 @@
 // an agent that cannot be reached and a caller without access each get their
 // own plain state; an unknown value shows as unknown, never as 0%.
 import { memo } from 'react';
-import { Cpu, HardDrive, MemoryStick, Server } from 'lucide-react';
+import { Cpu, HardDrive, MemoryStick, Server, type LucideIcon } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Card, CardContent } from '@/components/layout/SectionCard';
 import { Badge } from '@/yads/components/Badge';
 import { usageTone, variantHue } from '@/utils/status-badge';
@@ -37,7 +38,7 @@ function usedPercent(used: number | null, total: number | null): number | null {
 function getTextColor(percentage: number): string {
   if (percentage < 50) return 'text-success';
   if (percentage < 75) return 'text-warning';
-  return 'text-destructive';
+  return 'text-content-danger';
 }
 
 function getStatusLabel(percentage: number): string {
@@ -48,23 +49,23 @@ function getStatusLabel(percentage: number): string {
 }
 
 /** A resource whose share is unknown: no gauge, so no made-up 0%. */
-function UnknownGauge({ label, icon: Icon, details }: {
+function UnknownGauge({ label, icon, details }: {
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: LucideIcon;
   details: { label: string; value: string }[];
 }) {
   return (
-    <Card className="hover:shadow-md transition-shadow" role="group" aria-label={label}>
+    <Card role="group" aria-label={label}>
       <CardContent className="p-4 space-y-2">
         <div className="flex items-center gap-2">
-          <Icon className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-semibold uppercase tracking-wide">{label}</span>
+          <Icon icon={icon} className="text-content-subtle" />
+          <span className="font-semibold text-content-emphasized">{label}</span>
         </div>
-        <p className="text-sm text-muted-foreground">Unknown: the agent did not report this value.</p>
+        <p className="text-sm text-content-subtle">Unknown: the agent did not report this value.</p>
         {details.map((detail) => (
           <div key={detail.label} className="flex justify-between text-xs">
-            <span className="text-muted-foreground">{detail.label}</span>
-            <span className="font-medium tabular-nums">{detail.value}</span>
+            <span className="text-content-subtle">{detail.label}</span>
+            <span className="font-semibold tabular-nums">{detail.value}</span>
           </div>
         ))}
       </CardContent>
@@ -72,23 +73,23 @@ function UnknownGauge({ label, icon: Icon, details }: {
   );
 }
 
-function ResourceGauge({ label, percentage, icon: Icon, details }: {
+function ResourceGauge({ label, percentage, icon, details }: {
   label: string;
   percentage: number;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: LucideIcon;
   details: { label: string; value: string }[];
 }) {
   const textColor = getTextColor(percentage);
 
   return (
-    <Card className="hover:shadow-md transition-shadow" role="group" aria-label={label}>
+    <Card role="group" aria-label={label}>
       <CardContent className="p-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Icon className={`h-4 w-4 ${textColor}`} />
-            <span className="text-sm font-semibold uppercase tracking-wide">{label}</span>
+            <Icon icon={icon} className={textColor} />
+            <span className="font-semibold text-content-emphasized">{label}</span>
           </div>
-          <Badge color={variantHue(percentage < 50 ? 'success' : percentage < 75 ? 'warning' : 'destructive')} className="text-[10px] px-1.5 py-0">
+          <Badge color={variantHue(percentage < 50 ? 'success' : percentage < 75 ? 'warning' : 'destructive')}>
             {getStatusLabel(percentage)}
           </Badge>
         </div>
@@ -108,8 +109,8 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
           <div className="flex-1 space-y-1.5">
             {details.map((detail) => (
               <div key={detail.label} className="flex justify-between text-xs">
-                <span className="text-muted-foreground">{detail.label}</span>
-                <span className="font-medium tabular-nums">{detail.value}</span>
+                <span className="text-content-subtle">{detail.label}</span>
+                <span className="font-semibold tabular-nums">{detail.value}</span>
               </div>
             ))}
           </div>
@@ -121,13 +122,11 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
 
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card className="hover:shadow-md transition-shadow">
-      <CardContent className="flex items-center justify-center py-12 text-muted-foreground">
+    <Card>
+      <CardContent className="flex items-center justify-center py-12 text-content-subtle">
         <div className="text-center space-y-2" role="status">
-          <div className="mx-auto w-12 h-12 bg-muted rounded-full flex items-center justify-center">
-            <Server className="h-6 w-6" />
-          </div>
-          <p className="text-sm font-medium">{title}</p>
+          <Icon icon={Server} size="x-large" />
+          <p className="text-sm font-semibold">{title}</p>
           <p className="text-xs">{children}</p>
         </div>
       </CardContent>
@@ -142,7 +141,7 @@ function Resources({ system }: { system: AgentSystem }) {
   const disks = system.disks.map((disk) => ({ ...disk, percent: usedPercent(disk.usedBytes, disk.totalBytes) }));
   const known = [cpu, memory, ...disks.map((d) => d.percent)].filter((p): p is number => p !== null);
 
-  const gauge = (label: string, percent: number | null, icon: React.ComponentType<{ className?: string }>, details: { label: string; value: string }[]) =>
+  const gauge = (label: string, percent: number | null, icon: LucideIcon, details: { label: string; value: string }[]) =>
     percent === null ? (
       <UnknownGauge key={label} label={label} icon={icon} details={details} />
     ) : (
@@ -151,10 +150,10 @@ function Resources({ system }: { system: AgentSystem }) {
 
   return (
     <>
-      <p className="text-xs text-muted-foreground" data-testid="system-collected-at">
+      <p className="text-xs text-content-subtle" data-testid="system-collected-at">
         {`Read ${formatDateTime(system.collectedAt)}`}
       </p>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {gauge('CPU', cpu, Cpu, [{ label: 'Cores', value: system.cpu.cores === null ? 'Unknown' : String(system.cpu.cores) }])}
         {gauge('Memory', memory, MemoryStick, [
           { label: 'Used', value: formatBytes(system.memory.usedBytes) },
@@ -167,13 +166,13 @@ function Resources({ system }: { system: AgentSystem }) {
           ]),
         )}
       </div>
-      {disks.length === 0 && <p className="text-sm text-muted-foreground">No disk paths are set up on this agent.</p>}
+      {disks.length === 0 && <p className="text-sm text-content-subtle">No disk paths are set up on this agent.</p>}
       <HealthBar
-        label="System Health"
+        label="System health"
         segments={[
           { label: 'Normal', count: known.filter((p) => p < 75).length, color: 'var(--success)', variant: 'success' },
           { label: 'Warning', count: known.filter((p) => p >= 75 && p < 90).length, color: 'var(--warning)', variant: 'warning' },
-          { label: 'Critical', count: known.filter((p) => p >= 90).length, color: 'var(--destructive)', variant: 'destructive' },
+          { label: 'Critical', count: known.filter((p) => p >= 90).length, color: 'var(--content-danger)', variant: 'destructive' },
         ]}
       />
     </>
@@ -208,9 +207,10 @@ function ResourceState({ state }: { state: SystemStatsState }) {
 
 function SystemSection({ systemStats }: SystemSectionProps) {
   return (
-    <div className="space-y-6">
+    <section className="space-y-4" aria-labelledby="system-heading">
+      <h2 id="system-heading" className="text-base font-semibold">System</h2>
       <ResourceState state={systemStats} />
-    </div>
+    </section>
   );
 }
 

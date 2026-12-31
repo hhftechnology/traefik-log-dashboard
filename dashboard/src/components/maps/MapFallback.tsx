@@ -50,7 +50,7 @@ function MapFallback({ placed, reason, selected, action }: MapFallbackProps) {
           {message.text}
         </Banner>
       ) : (
-        <p className="text-xs text-muted-foreground">The basemap is turned off, so this outline is drawn without one.</p>
+        <p className="text-xs text-content-subtle">The basemap is turned off, so this outline is drawn without one.</p>
       )}
       <svg
         viewBox="0 0 360 180"

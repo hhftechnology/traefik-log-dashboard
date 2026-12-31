@@ -2,6 +2,7 @@
 
 import { memo } from 'react';
 import { ChevronRight, TrendingUp, TrendingDown } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import type { LucideIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/layout/SectionCard';
 import { Badge } from '@/yads/components/Badge';
@@ -36,11 +37,11 @@ const markerText = {
 const focusRingInset = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-focus-outer-border';
 
 const variantStyles = {
-  default: { text: 'text-foreground', bg: 'bg-muted' },
-  success: { text: 'text-success', bg: 'bg-success-muted' },
-  warning: { text: 'text-warning', bg: 'bg-warning-muted' },
-  destructive: { text: 'text-destructive', bg: 'bg-destructive-muted' },
-  info: { text: 'text-info', bg: 'bg-info-muted' },
+  default: 'text-content-primary',
+  success: 'text-success',
+  warning: 'text-warning',
+  destructive: 'text-content-danger',
+  info: 'text-info',
 };
 
 function KpiCard({
@@ -49,15 +50,15 @@ function KpiCard({
   description,
   trend,
   sparklineData,
-  icon: Icon,
+  icon,
   colorVariant = 'default',
   marker,
   action,
 }: KpiCardProps) {
-  const styles = variantStyles[colorVariant];
+  const tone = variantStyles[colorVariant];
 
   return (
-    <Card className={cn('relative overflow-hidden', action && 'transition-shadow hover:shadow-medium')} role="group" aria-label={title}>
+    <Card className={cn('relative overflow-hidden', action && 'hover:bg-surface-background-subtle')} role="group" aria-label={title}>
       {action && (
         <button
           type="button"
@@ -77,19 +78,17 @@ function KpiCard({
               </Badge>
             )}
           </span>
-          <div className={`shrink-0 rounded-input p-1.5 ${styles.bg}`}>
-            <Icon className={`h-4 w-4 ${styles.text}`} />
-          </div>
+          <Icon icon={icon} className="mt-1.5 shrink-0 text-content-subtle" />
         </div>
         <div className="flex items-end gap-1 mb-1">
-          <span className={`text-2xl font-bold tracking-tight ${styles.text}`}>{value}</span>
-          {action && <ChevronRight className="mb-1.5 size-4 shrink-0 text-content-subtle" aria-hidden />}
+          <span className={`text-2xl font-semibold tabular-nums ${tone}`}>{value}</span>
+          {action && <Icon icon={ChevronRight} className="mb-1.5 text-content-subtle" />}
           {trend !== undefined && trend !== 0 && (
             <Badge
               color={variantHue(trend > 0 ? 'success' : 'destructive')}
               className="gap-0.5"
             >
-              {trend > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+              {trend > 0 ? <Icon icon={TrendingUp} size="small" /> : <Icon icon={TrendingDown} size="small" />}
               {trend > 0 ? '+' : ''}{trend.toFixed(1)}%
             </Badge>
           )}

@@ -13,8 +13,9 @@
 // and unknown requests never get a country or a place on the map.
 import { memo, Suspense, lazy, useMemo } from 'react';
 import { AlertTriangle, Globe, Lock } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
-import { Skeleton } from '@/yads/components/Skeleton';
+import { GeoMapSkeleton } from '@/components/maps/GeoMapSkeleton';
 import { formatFullNumber } from '@/yads/components/Chart';
 import TimeRangeControl from '@/components/dashboard/TimeRangeControl';
 import SummaryStatus from '@/components/dashboard/SummaryStatus';
@@ -42,12 +43,23 @@ function Diagnostic({ diagnostic }: { diagnostic: GeoDiagnostic }) {
     <Card className="border-warning/40 bg-warning-muted" role="status" data-testid="geo-diagnostic" data-reason={diagnostic.reason}>
       <CardContent className="p-4">
         <div className="flex items-start gap-3">
-          <AlertTriangle className="h-4 w-4 mt-0.5 text-warning" aria-hidden />
+          <Icon icon={AlertTriangle} className="mt-0.5 text-warning" />
           <div className="space-y-1 text-sm">
-            <p className="font-medium text-warning">{diagnostic.message}</p>
+            <p className="font-semibold text-warning">{diagnostic.message}</p>
             {diagnostic.providerHint && <p className="text-warning/80">{diagnostic.providerHint}</p>}
           </div>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** The map card while its code loads. */
+function GeoMapCardSkeleton() {
+  return (
+    <Card>
+      <CardContent className="p-4">
+        <GeoMapSkeleton />
       </CardContent>
     </Card>
   );
@@ -65,15 +77,15 @@ function Figures({ data }: { data: GeographySummary }) {
 
   return (
     <>
-      <Card className="hover:shadow-md transition-shadow" role="group" aria-label="Requests by location">
+      <Card role="group" aria-label="Requests by location">
         <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
           <div>
-            <CardTitle className="text-sm font-semibold uppercase tracking-wide">Requests by location</CardTitle>
-            <p className="text-xs text-muted-foreground mt-1">
+            <CardTitle>Requests by location</CardTitle>
+            <p className="text-xs text-content-subtle mt-1">
               Countries are worked out on the server when each request arrives. Cities are not recorded.
             </p>
           </div>
-          <Globe className="h-5 w-5 text-primary" aria-hidden />
+          <Icon icon={Globe} size="large" className="text-action-primary-background" />
         </CardHeader>
         <CardContent className="space-y-3">
           <LocationTable rows={rows} total={data.total} selected={selected} onSelectCountry={setSelected} outlines={countryOutlines} />
@@ -87,13 +99,7 @@ function Figures({ data }: { data: GeographySummary }) {
       </Card>
 
       {locations.length > 0 && (
-        <Suspense
-          fallback={(
-            <div className="h-[500px] rounded-lg border bg-card p-6">
-              <Skeleton className="h-full w-full" />
-            </div>
-          )}
-        >
+        <Suspense fallback={<GeoMapCardSkeleton />}>
           <InteractiveGeoMap locations={locations} selected={selected} onSelectCountry={setSelected} />
         </Suspense>
       )}
@@ -104,21 +110,21 @@ function Figures({ data }: { data: GeographySummary }) {
 function GeographySection({ geography, range, onRangeChange, diagnostic = null, denied = false }: GeographySectionProps) {
   const { data, loading, error, reload } = geography;
   return (
-    <section className="space-y-6" aria-labelledby="geography-heading">
+    <section className="space-y-4" aria-labelledby="geography-heading">
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <h2 id="geography-heading" className="text-base font-semibold">Geography</h2>
         <TimeRangeControl value={range} onChange={onRangeChange} interval={data?.interval ?? null} />
       </header>
       {denied ? (
-        <div role="status" className="flex flex-col items-center gap-2 rounded-lg border bg-card py-12 text-center text-muted-foreground">
-          <Lock className="h-6 w-6" aria-hidden />
-          <p className="text-sm font-medium text-foreground">You don’t have permission to see locations.</p>
+        <div role="status" className="flex flex-col items-center gap-2 rounded-lg border bg-surface-background-primary py-12 text-center text-content-subtle">
+          <Icon icon={Lock} size="x-large" />
+          <p className="text-sm font-semibold text-content-primary">You don’t have permission to see locations.</p>
           <p className="text-xs">Ask an administrator for the geography permission.</p>
         </div>
       ) : (
         <>
           {diagnostic && <Diagnostic diagnostic={diagnostic} />}
-          {data ? <Figures data={data} /> : <SummaryStatus loading={loading} error={error} onRetry={reload} />}
+          {data ? <Figures data={data} /> : <SummaryStatus tab="geography" loading={loading} error={error} onRetry={reload} />}
         </>
       )}
     </section>

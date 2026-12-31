@@ -1,5 +1,6 @@
 // Alert history: loading, empty, error, populated with a partial failure,
 // denied, filters from the keyboard, paging, and both themes.
+import { pickOption } from '@/test/select';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
@@ -141,9 +142,9 @@ describe('DeliveryHistory', () => {
       return page([entry], 'next');
     });
     const screen = await view();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'failed');
+    await pickOption(screen, 'Status', 'Failed');
     await expect.poll(() => paths.some((p) => p.includes('status=failed'))).toBe(true);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Period' }), '7d');
+    await pickOption(screen, 'Period', 'Last 7 days');
     await expect.poll(() => paths.some((p) => p.startsWith('/alerts/history/stats?from=2025-12-26'))).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Show older alerts' }));
     await expect.element(screen.getByText('Synthetic older alert')).toBeVisible();

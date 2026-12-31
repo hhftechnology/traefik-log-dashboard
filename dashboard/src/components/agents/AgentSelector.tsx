@@ -56,7 +56,7 @@ export function AgentPicker({ agents, selectedId, onSelect, checking = {}, class
       onValueChange={(value) => {
         if (typeof value === 'string') onSelect(value);
       }}
-      className={className ?? 'w-[280px]'}
+      className={className ?? 'w-70'}
     >
       <Select.Group label={`Available Agents (${agents.length})`}>
         {agents.map((agent) => (

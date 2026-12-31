@@ -18,7 +18,7 @@ export interface Signal {
 }
 
 const severityConfig = {
-  critical: { dot: 'bg-destructive', label: 'Critical', icon: AlertCircle },
+  critical: { dot: 'bg-content-danger', label: 'Critical', icon: AlertCircle },
   warning: { dot: 'bg-warning', label: 'Warning', icon: AlertTriangle },
   info: { dot: 'bg-info', label: 'Note', icon: Zap },
 };
@@ -89,11 +89,11 @@ interface ActiveSignalsProps {
 
 function ActiveSignals({ signals, onExplore }: ActiveSignalsProps) {
   return (
-    <Card className="hover:shadow-md transition-shadow h-full" role="group" aria-label="Active signals">
+    <Card className="h-full" role="group" aria-label="Active signals">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">
-            Active Signals
+          <CardTitle>
+            Active signals
           </CardTitle>
           <Badge color="neutral" className="tabular-nums">
             {signals.length}
@@ -102,14 +102,9 @@ function ActiveSignals({ signals, onExplore }: ActiveSignalsProps) {
       </CardHeader>
       <CardContent>
         {signals.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-            <div className="w-10 h-10 rounded-full bg-success-muted flex items-center justify-center mb-3">
-              <Zap className="h-5 w-5 text-success" aria-hidden />
-            </div>
-            <p className="text-sm">All systems normal</p>
-          </div>
+          <p className="py-8 text-center text-sm text-content-subtle">All systems normal</p>
         ) : (
-          <ScrollRegion label="Active signals" className="h-[220px]">
+          <ScrollRegion label="Active signals" className="h-55">
             <ul className="space-y-3">
               {signals.map((signal) => {
                 const config = severityConfig[signal.severity];

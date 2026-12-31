@@ -99,11 +99,11 @@ export function variantHue(variant: LegacyBadgeVariant): BadgeHue {
  * follow light and dark. Text beside the mark never takes this color.
  */
 export const TONE_FILL: Record<StatusTone, string> = {
-  neutral: 'var(--muted-foreground)',
+  neutral: 'var(--content-subtle)',
   info: 'var(--info)',
   success: 'var(--success)',
   warning: 'var(--warning)',
-  danger: 'var(--destructive)',
+  danger: 'var(--content-danger)',
 };
 
 /** Tone for a usage percentage, the same steps as usageHue. */

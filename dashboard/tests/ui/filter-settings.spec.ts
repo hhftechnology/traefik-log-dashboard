@@ -6,7 +6,7 @@ import { mockSessions, viewerA } from './support/auth';
 test.beforeEach(async ({ page }) => {
   await mockSessions(page, { signedIn: viewerA });
   await page.goto('settings/filters');
-  await expect(page.getByRole('heading', { name: 'Log Filters & Settings', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Log filters and settings', level: 1 })).toBeVisible();
 });
 
 test('has the navigation, with Filters as the current page', async ({ page }) => {
@@ -15,14 +15,14 @@ test('has the navigation, with Filters as the current page', async ({ page }) =>
 });
 
 test('adds a status code once, and says why a value is refused', async ({ page }) => {
-  const field = page.getByRole('textbox', { name: 'Excluded Status Codes' });
+  const field = page.getByRole('textbox', { name: 'Excluded status codes' });
   await field.fill('42');
   await field.press('Enter');
   await expect(page.getByText('Enter a status code from 100 to 599.')).toBeVisible();
 
   await field.fill('404');
   await page.getByRole('button', { name: 'Add status code to exclude' }).click();
-  const list = page.getByRole('list', { name: 'Excluded Status Codes' });
+  const list = page.getByRole('list', { name: 'Excluded status codes' });
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await expect(field).toHaveValue('');
 
@@ -44,7 +44,7 @@ test('keeps an address in one form and survives a reload', async ({ page }) => {
 });
 
 test('resets only once the dialog is confirmed', async ({ page }) => {
-  const bots = page.getByRole('checkbox', { name: 'Exclude Bots & Crawlers' });
+  const bots = page.getByRole('checkbox', { name: 'Exclude bots & crawlers' });
   await bots.click();
   await expect(bots).toBeChecked();
 

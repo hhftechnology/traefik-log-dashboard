@@ -220,7 +220,7 @@ export function DataTable<TData>({
                       tabIndex={open ? 0 : undefined}
                       className={cn(
                         'absolute top-0 left-0 flex w-full items-center border-b border-surface-border hover:bg-surface-canvas-overlay',
-                        linked && 'bg-primary/10',
+                        linked && 'bg-action-primary-background/10',
                         open && ['cursor-pointer', rowFocus],
                       )}
                       style={{ height: `${virtualRow.size}px`, transform: `translateY(${virtualRow.start}px)` }}
@@ -289,7 +289,7 @@ export function DataTable<TData>({
                   <Table.Row
                     key={row.id}
                     data-linked={isRowLinked?.(row.original) || undefined}
-                    className={isRowLinked?.(row.original) ? 'bg-primary/10' : undefined}
+                    className={isRowLinked?.(row.original) ? 'bg-action-primary-background/10' : undefined}
                     hoverable
                     clickable={Boolean(onRowClick)}
                     onClick={onRowClick ? () => onRowClick(row.original) : undefined}

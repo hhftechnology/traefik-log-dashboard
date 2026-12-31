@@ -4,6 +4,7 @@
 // otherwise. "Test connection" asks the server to check the saved agent now.
 import { useState, type FormEvent } from 'react';
 import { KeyRound, PlugZap } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
 import { Checkbox } from '@/yads/components/Checkbox';
@@ -154,7 +155,7 @@ function AgentForm({
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 flex items-center gap-2 text-base font-semibold text-content-emphasized">
-          <KeyRound className="size-4" aria-hidden /> Agent token
+          <Icon icon={KeyRound} /> Agent token
         </legend>
         {tokenMode === 'replace' ? (
           <>

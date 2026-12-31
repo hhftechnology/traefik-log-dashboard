@@ -54,8 +54,8 @@ describe('StatusCodeChart', () => {
     expect(fills[1]).toContain('--success');
     expect(fills[2]).toContain('--info');
     expect(fills[3]).toContain('--warning');
-    expect(fills[4]).toContain('--destructive');
-    expect(fills[5]).toContain('--muted-foreground');
+    expect(fills[4]).toContain('--content-danger');
+    expect(fills[5]).toContain('--content-subtle');
   });
 
   it('has a table view with shares and the total', async () => {

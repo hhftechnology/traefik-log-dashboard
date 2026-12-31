@@ -96,7 +96,7 @@ test('(b) without settings:read there is no card and no release request', async 
     { method: 'GET', path: '/api/v1/releases/status', respond: () => ({ status: 403, body: { error: 'forbidden', message: 'You don’t have permission for this.', requestId: 'synthetic-request-0003' } }) },
   ]);
   await page.goto('settings');
-  await expect(page.getByRole('heading', { name: 'Agent Management' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agent management' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Releases' })).toHaveCount(0);
   expect(mock.calls.filter((c) => c.includes('/releases/'))).toEqual([]);
 });

@@ -15,17 +15,17 @@ interface RouteCase {
 const routes: RouteCase[] = [
   { path: '', heading: 'Traefik Log Dashboard' },
   { path: 'dashboard', heading: 'Dashboard' },
-  { path: 'dashboard/demo', heading: 'Demo Mode' },
+  { path: 'dashboard/demo', heading: 'Demo mode' },
   { path: 'settings', heading: 'Settings' },
-  { path: 'settings/agents', heading: 'Agent Management' },
-  { path: 'settings/alerts', heading: 'Alert Configuration' },
-  { path: 'settings/filters', heading: 'Log Filters & Settings' },
+  { path: 'settings/agents', heading: 'Agent management' },
+  { path: 'settings/alerts', heading: 'Alert configuration' },
+  { path: 'settings/filters', heading: 'Log filters and settings' },
   { path: 'settings/account', heading: 'Account' },
   { path: 'sign-in', heading: 'Sign in', signedOut: true },
   { path: 'setup', heading: 'Set up the dashboard', signedOut: true },
 ];
 
-const invalidRoute: RouteCase = { path: 'synthetic-missing-page', heading: 'Page Not Found' };
+const invalidRoute: RouteCase = { path: 'synthetic-missing-page', heading: 'Page not found' };
 
 const signedOutOverrides = [
   {

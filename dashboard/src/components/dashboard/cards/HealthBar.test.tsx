@@ -8,8 +8,8 @@ import HealthBar from './HealthBar';
 
 const segments = (online: number | null, offline: number | null, unknown: number | null) => [
   { label: 'Online', count: online, color: 'var(--success)', variant: 'success' as const },
-  { label: 'Offline', count: offline, color: 'var(--destructive)', variant: 'destructive' as const },
-  { label: 'Not checked', count: unknown, color: 'var(--muted-foreground)', variant: 'neutral' as const },
+  { label: 'Offline', count: offline, color: 'var(--content-danger)', variant: 'destructive' as const },
+  { label: 'Not checked', count: unknown, color: 'var(--content-subtle)', variant: 'neutral' as const },
 ];
 
 describe('HealthBar', () => {

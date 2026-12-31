@@ -91,7 +91,7 @@ export default function AgentBulkOperations({ agents, state, canWrite, envOnly, 
         />
       ),
     },
-    { key: 'name', header: 'Agent', renderCell: (a) => <span className="font-medium text-content-emphasized">{a.name}</span> },
+    { key: 'name', header: 'Agent', renderCell: (a) => <span className="font-semibold text-content-emphasized">{a.name}</span> },
     { key: 'enabled', header: 'State', renderCell: (a) => (a.enabled === false ? 'Disabled' : 'Enabled') },
     {
       key: 'source',

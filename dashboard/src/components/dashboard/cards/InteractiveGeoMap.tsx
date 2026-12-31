@@ -11,9 +11,10 @@
 // Private, unknown and "other" requests never get a place on the map.
 import { Suspense, lazy, memo, useMemo, useState } from 'react';
 import { Globe } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Button } from '@/yads/components/Button';
-import { Skeleton } from '@/yads/components/Skeleton';
+import { GeoMapSkeleton } from '@/components/maps/GeoMapSkeleton';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 import { countryName } from '@/utils/geography';
 import { placeCountries } from '@/utils/geo-features';
@@ -54,15 +55,15 @@ function InteractiveGeoMap({ locations, selected = null, onSelectCountry }: Prop
   };
 
   return (
-    <Card className="hover:shadow-md transition-shadow" role="group" aria-label="Map of requests by country">
+    <Card role="group" aria-label="Map of requests by country">
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
         <div>
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Map of requests by country</CardTitle>
-          <p className="text-xs text-muted-foreground mt-1">
+          <CardTitle>Map of requests by country</CardTitle>
+          <p className="text-xs text-content-subtle mt-1">
             Each country sits at its centre; nearby countries join into one circle with their summed requests.
           </p>
         </div>
-        <Globe className="h-5 w-5 text-primary" aria-hidden />
+        <Icon icon={Globe} size="large" className="text-action-primary-background" />
       </CardHeader>
       <CardContent className="space-y-3">
         {failure ? (
@@ -79,22 +80,20 @@ function InteractiveGeoMap({ locations, selected = null, onSelectCountry }: Prop
             }
           />
         ) : (
-          <div className="h-[420px] overflow-hidden rounded-lg border" data-testid="map-frame">
-            <Suspense fallback={<Skeleton className="h-full w-full" />}>
-              <GeoMap
-                key={attempt}
-                placed={placed}
-                provider={provider}
-                selected={selected}
-                onSelectCountry={select}
-                onFailure={(reason: MapFailure) => setFailure(reason)}
-                label="Map of requests by country"
-              />
-            </Suspense>
-          </div>
+          <Suspense fallback={<GeoMapSkeleton />}>
+            <GeoMap
+              key={attempt}
+              placed={placed}
+              provider={provider}
+              selected={selected}
+              onSelectCountry={select}
+              onFailure={(reason: MapFailure) => setFailure(reason)}
+              label="Globe of requests by country"
+            />
+          </Suspense>
         )}
         {unplaced.length > 0 && (
-          <p className="text-xs text-muted-foreground" data-testid="map-unplaced">
+          <p className="text-xs text-content-subtle" data-testid="map-unplaced">
             Not on the map (no known centre): {unplaced.map((c) => `${countryName(c.code)} (${c.code})`).join(', ')}.
           </p>
         )}
