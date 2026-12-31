@@ -6,25 +6,17 @@
 // own plain state; an unknown value shows as unknown, never as 0%.
 import { memo } from 'react';
 import { Cpu, HardDrive, MemoryStick, Server } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
+import { Card, CardContent } from '@/components/layout/SectionCard';
 import { Badge } from '@/yads/components/Badge';
 import { usageTone, variantHue } from '@/utils/status-badge';
 import Meter from '@/components/charts/Meter';
-import { ParserMetrics } from '@/utils/types';
-import SparklineChart from '@/components/charts/SparklineChart';
 import HealthBar from '@/components/dashboard/cards/HealthBar';
-import type { ParserRatioTrendPoint } from '@/hooks/useAgentStatus';
 import type { AgentSystem, SystemStatsState } from '@/hooks/useSystemStats';
 import { useTimeFormat } from '@/hooks/useTimeFormat';
 import { errorText } from '@/api/client';
 
 interface SystemSectionProps {
   systemStats: SystemStatsState;
-  parserMetrics?: ParserMetrics;
-  parserTrend?: ParserRatioTrendPoint[];
-  statusLoading?: boolean;
-  statusError?: string | null;
-  statusLastUpdate?: Date | null;
 }
 
 function formatBytes(bytes: number | null): string {
@@ -127,114 +119,6 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
   );
 }
 
-function getParserHealth(metrics: ParserMetrics): { label: string; variant: 'success' | 'warning' | 'destructive' } {
-  const parsedTotal = metrics.json + metrics.traefik_clf + metrics.generic_clf;
-  const totalSeen = parsedTotal + metrics.unknown;
-  const unknownRate = totalSeen > 0 ? metrics.unknown / totalSeen : 0;
-  const errorRate = parsedTotal > 0 ? metrics.errors / parsedTotal : 0;
-
-  if (errorRate > 0.03 || unknownRate > 0.2) return { label: 'Critical', variant: 'destructive' };
-  if (errorRate > 0.01 || unknownRate > 0.1) return { label: 'Warning', variant: 'warning' };
-  return { label: 'Healthy', variant: 'success' };
-}
-
-function ParserMetricsPanel({
-  parserMetrics,
-  parserTrend,
-  statusLoading,
-  statusError,
-  statusLastUpdate,
-}: {
-  parserMetrics?: ParserMetrics;
-  parserTrend?: ParserRatioTrendPoint[];
-  statusLoading?: boolean;
-  statusError?: string | null;
-  statusLastUpdate?: Date | null;
-}) {
-  const { formatTime } = useTimeFormat();
-  if (!parserMetrics && !statusLoading && !statusError) return null;
-
-  const metrics = parserMetrics || { json: 0, traefik_clf: 0, generic_clf: 0, unknown: 0, errors: 0 };
-  const parsedTotal = metrics.json + metrics.traefik_clf + metrics.generic_clf;
-  const totalSeen = parsedTotal + metrics.unknown;
-  const unknownRate = totalSeen > 0 ? metrics.unknown / totalSeen : 0;
-  const errorRate = parsedTotal > 0 ? metrics.errors / parsedTotal : 0;
-  const health = getParserHealth(metrics);
-  const unknownTrend = (parserTrend ?? []).map((p) => p.unknownRatio * 100);
-  const errorTrend = (parserTrend ?? []).map((p) => p.errorRatio * 100);
-
-  return (
-    <Card className="hover:shadow-md transition-shadow">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-semibold uppercase tracking-wide">Parser Health</CardTitle>
-        <Badge color={variantHue(health.variant)} className="text-[10px] px-1.5 py-0">{health.label}</Badge>
-      </CardHeader>
-      <CardContent>
-        {statusError ? (
-          <p className="text-sm text-destructive">{statusError}</p>
-        ) : (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-              {[
-                { label: 'JSON', value: metrics.json },
-                { label: 'Traefik CLF', value: metrics.traefik_clf },
-                { label: 'Generic CLF', value: metrics.generic_clf },
-                { label: 'Unknown', value: metrics.unknown, warn: true },
-                { label: 'Errors', value: metrics.errors, error: true },
-              ].map((item) => (
-                <div key={item.label} className={`rounded-md p-3 ${
-                  item.error && item.value > 0 ? 'bg-destructive-muted border border-destructive/20' :
-                  item.warn && item.value > 0 ? 'bg-warning-muted border border-warning/20' :
-                  'bg-muted/40'
-                }`}>
-                  <p className="text-[10px] text-muted-foreground uppercase">{item.label}</p>
-                  <p className="text-lg font-semibold tabular-nums">{item.value}</p>
-                </div>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Unknown ratio</span>
-                <span className="font-medium tabular-nums">{(unknownRate * 100).toFixed(1)}%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Error ratio</span>
-                <span className="font-medium tabular-nums">{(errorRate * 100).toFixed(1)}%</span>
-              </div>
-            </div>
-            {(unknownTrend.length > 1 || errorTrend.length > 1) && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {unknownTrend.length > 1 && (
-                  <div className="rounded-md border border-warning/20 bg-warning-muted/50 p-3">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] text-muted-foreground uppercase">Unknown ratio trend</span>
-                      <span className="text-xs font-semibold tabular-nums">{(unknownRate * 100).toFixed(2)}%</span>
-                    </div>
-                    <SparklineChart data={unknownTrend} color="var(--warning)" height={40} />
-                  </div>
-                )}
-                {errorTrend.length > 1 && (
-                  <div className="rounded-md border border-destructive/20 bg-destructive-muted/50 p-3">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] text-muted-foreground uppercase">Error ratio trend</span>
-                      <span className="text-xs font-semibold tabular-nums">{(errorRate * 100).toFixed(2)}%</span>
-                    </div>
-                    <SparklineChart data={errorTrend} color="var(--destructive)" height={40} />
-                  </div>
-                )}
-              </div>
-            )}
-            <div className="text-xs text-muted-foreground">
-              {statusLoading ? 'Refreshing parser status...' : `Last update: ${statusLastUpdate ? formatTime(statusLastUpdate) : 'n/a'}`}
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Card className="hover:shadow-md transition-shadow">
@@ -322,11 +206,10 @@ function ResourceState({ state }: { state: SystemStatsState }) {
   return <Resources system={state.data} />;
 }
 
-function SystemSection({ systemStats, parserMetrics, parserTrend, statusLoading, statusError, statusLastUpdate }: SystemSectionProps) {
+function SystemSection({ systemStats }: SystemSectionProps) {
   return (
     <div className="space-y-6">
       <ResourceState state={systemStats} />
-      <ParserMetricsPanel parserMetrics={parserMetrics} parserTrend={parserTrend} statusLoading={statusLoading} statusError={statusError} statusLastUpdate={statusLastUpdate} />
     </div>
   );
 }

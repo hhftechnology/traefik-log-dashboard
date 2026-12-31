@@ -15,7 +15,6 @@ export interface DashboardConfig {
   maxLogsDisplay: number;
   maxHistoryLoad: number;
   trafficTopItemsLimit: number;
-  parserTrendWindowMinutes: number;
   agentsEnvOnly: boolean;
   hideInternalTrafficDefault: boolean;
   internalNoisePathPrefixes: string[];
@@ -37,7 +36,6 @@ export function toDashboardConfig(s: ClientSettings): DashboardConfig {
     maxLogsDisplay: s.maxLogRows,
     maxHistoryLoad: s.maxHistoryRows,
     trafficTopItemsLimit: s.topItems,
-    parserTrendWindowMinutes: Math.max(1, Math.round(s.parserTrendWindowMs / 60_000)),
     agentsEnvOnly: s.agentsManagedByEnvironment,
     hideInternalTrafficDefault: s.internalTraffic.hiddenByDefault,
     internalNoisePathPrefixes: s.internalTraffic.pathPrefixes,

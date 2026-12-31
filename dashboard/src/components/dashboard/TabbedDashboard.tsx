@@ -10,7 +10,6 @@ import { useClientMetrics } from '@/hooks/useClientMetrics';
 import { useSession } from '@/hooks/useSession';
 import { hasPermission } from '@/utils/stores/session-store';
 import { useSystemStats } from '@/hooks/useSystemStats';
-import { useAgentStatus } from '@/hooks/useAgentStatus';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 import { recentErrors } from '@/utils/utils/metric-calculator';
 import { sortLogsByTime } from '@/utils/utils/log-utils';
@@ -135,18 +134,6 @@ export default function TabbedDashboard({
 }: TabbedDashboardProps) {
   const { config } = useConfig();
   const systemStats = useSystemStats(demoMode);
-  const {
-    status: agentStatus,
-    loading: isStatusLoading,
-    error: statusError,
-    lastUpdate: statusLastUpdate,
-    parserTrend,
-  } = useAgentStatus({
-    agentId,
-    demoMode,
-    intervalMs: 15000,
-    trendWindowMinutes: config.parserTrendWindowMinutes,
-  });
 
   // Overview and traffic read the server's summaries for a time range, so
   // their totals don't depend on how many records the browser holds. The
@@ -259,14 +246,7 @@ export default function TabbedDashboard({
 
         <Tabs.Panel value="system" className="mt-6">
           <Suspense fallback={<SectionSkeleton />}>
-            <SystemSection
-              systemStats={systemStats}
-              parserMetrics={agentStatus?.parser_metrics}
-              statusLoading={isStatusLoading}
-              statusError={statusError}
-              statusLastUpdate={statusLastUpdate}
-              parserTrend={parserTrend}
-            />
+            <SystemSection systemStats={systemStats} />
           </Suspense>
         </Tabs.Panel>
 
