@@ -1,11 +1,9 @@
-# Commits already merged into dev-dashboard that the commit checks refuse, most
-# of them older than the checks. A pull request into main, and the push that merges it, check them again, and
+# Commits merged into dev-dashboard before the commit checks existed. A pull
+# request into main, and the push that merges it, check them again, and
 # history on dev-dashboard is never rewritten, so each is excused by its full
 # hash from the one check it fails. Do not add new commits: fix them instead.
 #
-# <full hash> <check: identity (attribution.sh), message (guard in checks.yml)
-#              or trailer (hygiene in checks.yml)>
+# <full hash> <check: identity (attribution.sh) or message (checks.yml)>
 9c99cc5b8b9fba0cf92c78b76566c44fa3658583 identity
 22943439a83d2bf36e472f5a316b6c4af7bcead5 message
 4e10744bc8240c7e092384d4786e6f589462c8ac message
-bb47da57174592463d97511b5538ca158d0d2d54 trailer
