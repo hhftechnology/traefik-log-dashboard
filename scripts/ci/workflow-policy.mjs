@@ -14,7 +14,9 @@
 //     the release job an if: that runs it on a push to main alone
 //   - a reference to secrets in a workflow that a pull request starts,
 //     except in the dev candidate jobs (PUBLISH_JOBS below) when their if:
-//     runs them only on a push to dev-dashboard
+//     runs them only on a push to dev-dashboard, and except for the two
+//     Docker Hub secrets that the release job passes on by name (PASSED_ON
+//     below) when its if: runs it on a push to main alone
 //
 // Usage: node scripts/ci/workflow-policy.mjs [file or directory...]
 //        (default .github/workflows). Exit 0 clean, 1 findings, 2 usage error.
@@ -47,6 +49,8 @@ const PINNED = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+){0,2}\S*$/;
 const DIGEST = /^docker:\/\/\S+@sha256:[0-9a-f]{64}$/;
 const WRITE_CMD = /\bgit\s+(push|tag)\b|\bgh\s+api\b.*(-X|--method)\s*['"]?(POST|PATCH|PUT|DELETE)\b/;
 const SECRET = /\bsecrets\s*(\.|\[)|toJSON\(\s*secrets|secrets:\s*inherit/;
+// The only secrets the release job hands to release.yml, each by its own name.
+const PASSED_ON = /^ {6}(DOCKERHUB_USERNAME|DOCKERHUB_TOKEN): \$\{\{ secrets\.\1 \}\}$/;
 
 // Strips a comment that starts at a space-preceded # outside quotes.
 function code(line) {
@@ -174,7 +178,7 @@ export function checkWorkflow(file, text) {
     if (WRITE_CMD.test(l) && !RELEASE_JOBS.includes(job)) {
       add(n, `${where} pushes, tags or writes through the API`);
     }
-    if (fromPullRequest && SECRET.test(l) && !pushOnly(job)) {
+    if (fromPullRequest && SECRET.test(l) && !pushOnly(job) && !(mainOnly(job) && PASSED_ON.test(l))) {
       add(n, `${where} reads a secret in a workflow that a pull request starts`);
     }
   }

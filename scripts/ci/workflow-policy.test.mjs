@@ -94,6 +94,36 @@ test('write access fails outside the publishing jobs and at the top level', () =
   assert.equal(top('permissions:\n  contents: read\n  pull-requests: write'), '');
 });
 
+test('the release job may pass on only the two Docker Hub secrets, on a push to main', () => {
+  const gate = "    if: github.event_name == 'push' && github.ref == 'refs/heads/main'\n";
+  const caller = (line, condition = gate, job = 'release') => `on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  ${job}:
+${condition}    uses: ./.github/workflows/release.yml
+    secrets:
+      ${line}
+`;
+  const user = 'DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}';
+  const token = 'DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}';
+  assert.deepEqual(findings(caller(user)), []);
+  assert.deepEqual(findings(caller(token)), []);
+  for (const text of [
+    caller('OTHER: ${{ secrets.OTHER }}'),
+    caller('DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_TOKEN }}'),
+    caller(token, ''),
+    caller(token, "    if: github.event_name == 'push'\n"),
+    caller(token, gate, 'build'),
+    caller(token).replace(`secrets:\n      ${token}`, 'secrets: inherit'),
+  ]) {
+    assert.match(findings(text).join('\n'), /reads a secret/, text);
+  }
+});
+
 test('a secret in a workflow that a pull request starts fails', () => {
   const secret = clean.replace(STEP, 'echo "${{ secrets.TOKEN }}"');
   assert.match(findings(secret).join('\n'), /reads a secret/);

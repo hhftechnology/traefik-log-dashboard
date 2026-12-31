@@ -29,8 +29,8 @@
 # still applies to them.
 #
 # The release job of main.yml (MAIN_ONLY below) may ask for write access and
-# call the release workflow, but only while its if: runs it on a push to main
-# alone. The workflow it calls is then not one that a pull request calls, so
+# call the release workflow, passing on the two Docker Hub secrets by name
+# (PASSED_ON below), but only while its if: runs it on a push to main alone. The workflow it calls is then not one that a pull request calls, so
 # it is not checked by these rules; scripts/ci/workflow-policy.mjs still
 # checks it.
 #
@@ -99,6 +99,8 @@ DEV_REF = re.compile(r"github\.ref\s*==\s*'refs/heads/dev-dashboard'")
 MAIN_ONLY = {
     ("main.yml", "release"): "calls the release workflow",
 }
+# The only secrets that job may hand to the workflow it calls.
+PASSED_ON = {name: "${{ secrets.%s }}" % name for name in ("DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN")}
 MAIN_REF = re.compile(r"github\.ref\s*==\s*'refs/heads/main'")
 
 
@@ -275,6 +277,9 @@ def check(text, name="workflow.yml", called=False):
         if job_id in publishing:
             continue
         job_findings = []
+        if job_id in releasing and isinstance(job.get("secrets"), dict):
+            kept = {k: v for k, v in job["secrets"].items() if PASSED_ON.get(k) != v}
+            job = {**job, "secrets": kept}
         references(job, f" (jobs.{job_id})", job_findings)
         if isinstance(job, dict) and grants_write(job.get("permissions")) and job_id not in releasing:
             job_findings.append(f"grants write access (jobs.{job_id}): {job['permissions']}")
@@ -409,6 +414,11 @@ jobs:
     uses: ./.github/workflows/release.yml
 """
 
+RELEASE_SECRETS = """\
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+"""
 
 CALLED = GOOD.replace("  pull_request:\n    branches: [main]", "  workflow_call:\n    secrets:\n      TOKEN:\n        required: false")
 
@@ -482,6 +492,14 @@ def self_test():
         ("release job on any push fails", check(RELEASE_CALLER.replace(
             " && github.ref == 'refs/heads/main'", ""), "main.yml")[1], 1),
         ("release job in another workflow fails", check(RELEASE_CALLER, "other.yml")[1], 1),
+        ("release job passing on the Docker Hub secrets passes", check(
+            RELEASE_CALLER + RELEASE_SECRETS, "main.yml")[1], 0),
+        ("release job passing on another secret fails", check(
+            RELEASE_CALLER + RELEASE_SECRETS + "      OTHER: ${{ secrets.OTHER }}\n", "main.yml")[1], 1),
+        ("release job passing on a secret under another name fails", check(
+            RELEASE_CALLER + RELEASE_SECRETS.replace("secrets.DOCKERHUB_TOKEN", "secrets.OTHER"), "main.yml")[1], 1),
+        ("release job passing on secrets on any push fails", check((RELEASE_CALLER + RELEASE_SECRETS).replace(
+            " && github.ref == 'refs/heads/main'", ""), "main.yml")[1], 3),
         ("release job still fails on a secret", check(RELEASE_CALLER.replace(
             "    uses: ./.github/workflows/release.yml", "    uses: ./.github/workflows/release.yml\n    secrets: inherit"),
             "main.yml")[1], 1),
