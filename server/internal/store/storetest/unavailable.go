@@ -101,8 +101,9 @@ func RunUnavailable(t *testing.T, s store.Store, f *Faults) {
 // storeCalls uses every domain of the store, in an order in which each
 // call finds what it needs.
 func storeCalls(s store.Store) []storeCall {
-	// Just ahead of the store's own clock, so what it queues is due.
-	now := time.Now().UTC().Truncate(time.Minute).Add(time.Minute)
+	// Ahead of the store's own clock for the whole run, so what it queues is
+	// due. Rounding up to the next minute alone could leave under a second.
+	now := time.Now().UTC().Truncate(time.Minute).Add(10 * time.Minute)
 	later := now.Add(time.Hour)
 	day := now.Truncate(24 * time.Hour)
 	hash := func(c string) string { return strings.Repeat(c, 64) }
