@@ -186,10 +186,13 @@ export function createSessionStore(env: SessionStoreEnv) {
 
 export type SessionStore = ReturnType<typeof createSessionStore>;
 
-/** Whether the user holds a permission. The server still enforces it. */
+/**
+ * Whether the user holds a permission. The session lists all of them, its
+ * role's and its grants. An administrator gets no shortcut: no role holds
+ * logs:read-sensitive or logs:export. The server still enforces it.
+ */
 export function hasPermission(user: SessionUser | null, permission: string): boolean {
-  if (!user) return false;
-  return user.role === 'admin' || user.permissions.includes(permission);
+  return user?.permissions.includes(permission) ?? false;
 }
 
 /** Whether the user may see an agent. The server still enforces it. */
