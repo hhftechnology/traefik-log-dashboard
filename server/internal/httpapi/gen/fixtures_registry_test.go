@@ -424,14 +424,6 @@ var responseTypes = map[string]map[int]responseType{
 		500: {json: true, new: func() any { return new(GetSetupStatus500JSONResponse) }},
 		503: {json: true, new: func() any { return new(GetSetupStatus503JSONResponse) }},
 	},
-	"getSystemMetrics": {
-		200: {json: true, new: func() any { return new(GetSystemMetrics200JSONResponse) }},
-		400: {json: true, new: func() any { return new(GetSystemMetrics400JSONResponse) }},
-		401: {json: true, new: func() any { return new(GetSystemMetrics401JSONResponse) }},
-		403: {json: true, new: func() any { return new(GetSystemMetrics403JSONResponse) }},
-		429: {json: true, new: func() any { return new(GetSystemMetrics429JSONResponse) }},
-		500: {json: true, new: func() any { return new(GetSystemMetrics500JSONResponse) }},
-	},
 	"getTrafficMetrics": {
 		200: {json: true, new: func() any { return new(GetTrafficMetrics200JSONResponse) }},
 		400: {json: true, new: func() any { return new(GetTrafficMetrics400JSONResponse) }},
@@ -545,15 +537,6 @@ var responseTypes = map[string]map[int]responseType{
 		500: {json: true, new: func() any { return new(ListErrorLogs500JSONResponse) }},
 		502: {json: true, new: func() any { return new(ListErrorLogs502JSONResponse) }},
 		504: {json: true, new: func() any { return new(ListErrorLogs504JSONResponse) }},
-	},
-	"listNotificationDeliveries": {
-		200: {json: true, new: func() any { return new(ListNotificationDeliveries200JSONResponse) }},
-		400: {json: true, new: func() any { return new(ListNotificationDeliveries400JSONResponse) }},
-		401: {json: true, new: func() any { return new(ListNotificationDeliveries401JSONResponse) }},
-		403: {json: true, new: func() any { return new(ListNotificationDeliveries403JSONResponse) }},
-		409: {json: true, new: func() any { return new(ListNotificationDeliveries409JSONResponse) }},
-		429: {json: true, new: func() any { return new(ListNotificationDeliveries429JSONResponse) }},
-		500: {json: true, new: func() any { return new(ListNotificationDeliveries500JSONResponse) }},
 	},
 	"listNotificationDestinations": {
 		200: {json: true, new: func() any { return new(ListNotificationDestinations200JSONResponse) }},

@@ -2,8 +2,8 @@
 
 The Go API server that replaces the Node dashboard server in v4. It has
 configuration, JSON logging, request IDs, health routes, a graceful shutdown
-and the agent log stream. Every other v1 operation answers
-`501 not_implemented` with the standard error body until its packet lands.
+and the agent log stream, and it serves every operation of the v1 contract
+(`api/openapi.yaml`).
 
 ## Run
 
@@ -73,7 +73,7 @@ warning.
 | `GET /api/v1/audit-events` | the audit log, administrators only; see "Audit log" |
 | `GET /api/v1/version`, `GET /api/v1/versions` | the release and API version (public), and the build and each visible agent's reported versions (signed in); see "Update checks" |
 | `GET /api/v1/releases/status`, `POST /api/v1/releases/refresh` | the update check status, and a check run at once, administrators only; see "Update checks" |
-| Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session, then `501 not_implemented` with `details.operation` naming the route |
+| Other v1 operations | `403 setup_required` until setup completes, then `401 unauthorized` without a session |
 | Other paths under `/api/` | `404 not_found`, or `405 method_not_allowed` with `Allow` |
 | Everything else | the web app, see "Web app" below |
 
@@ -1145,6 +1145,14 @@ rebuilding: Vite builds with a relative base, and the server adds
 | `/runtime-config.js` | `window.__DASHBOARD_CONFIG__`, made from the settings above | `no-store` |
 | a missing file (`/assets/...` or a name with an extension) | plain `404`, never the app | `no-cache` |
 | `/api/...` | the API; an unknown path gets the typed JSON `404` | `no-store` on errors |
+
+`index.html` carries a `Content-Security-Policy` that takes scripts from
+this server only, and it lets no other site show the dashboard in a frame
+(`frame-ancestors 'self'`, with `X-Frame-Options: SAMEORIGIN` for older
+browsers). The policy lets the page reach one outside place, the map: the
+host of the default styles, any `https` (or `http`) host when
+`DASHBOARD_MAP_STYLE_LIGHT` or `DASHBOARD_MAP_STYLE_DARK` names a style of
+your own, and none with `DASHBOARD_MAP_ENABLED=false`.
 
 With a base path such as `/logs`, the base itself redirects to `/logs/`,
 paths outside it answer `404`, and the API answers under both `/api/` and

@@ -12,11 +12,11 @@ import { setTheme } from '@/test/theme';
 import { textContrast } from '@/test/contrast';
 import { DashboardNavigation } from './DashboardSidebar';
 
-async function renderAt(pathname: string, showDemoPage = false, can?: (permission: string) => boolean) {
+async function renderAt(pathname: string, showDemoPage = false, can?: (permission: string) => boolean, version?: string) {
   const rootRoute = createRootRoute({
     component: () => (
       <AppShell>
-        <DashboardNavigation pathname={pathname} showDemoPage={showDemoPage} can={can} />
+        <DashboardNavigation pathname={pathname} showDemoPage={showDemoPage} can={can} version={version} />
         <AppShell.Page>
           <AppShell.Content>Synthetic page</AppShell.Content>
         </AppShell.Page>
@@ -78,6 +78,16 @@ describe('DashboardNavigation on YADS SideNav and MobileNav', () => {
 
     await expect.element(nav.getByRole('link', { name: 'Discord' })).toHaveAttribute('rel', 'noopener noreferrer');
     expect(nav.getByText(/coming soon/i).elements()).toHaveLength(0);
+  });
+
+  it("shows the server's release, and no version until it is known", async () => {
+    await page.viewport(1440, 900);
+    let screen = await renderAt('/dashboard');
+    expect(screen.getByRole('link', { name: /^v?\d+\.\d+/ }).elements()).toHaveLength(0);
+    await screen.unmount();
+
+    screen = await renderAt('/dashboard', false, undefined, 'v4.0.0');
+    await expect.element(screen.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'v4.0.0' })).toBeVisible();
   });
 
   it('hides the pages the session lacks permission for', async () => {
