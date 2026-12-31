@@ -58,13 +58,13 @@ export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, range
             {listTotal === null ? 'Total not known' : `${formatNumber(listTotal)} requests`} · {distinctLabel(distinct)} {noun}
           </p>
         </div>
-        <Icon className="h-5 w-5 text-primary" aria-hidden />
+        <Icon className="h-5 w-5 text-action-primary-background" aria-hidden />
       </CardHeader>
       <CardContent>
         {unknown ? (
-          <p className="text-sm text-muted-foreground text-center py-8">Not known for this range yet</p>
+          <p className="text-sm text-content-subtle text-center py-8">Not known for this range yet</p>
         ) : empty ? (
-          <p className="text-sm text-muted-foreground text-center py-8">No {noun} in this range</p>
+          <p className="text-sm text-content-subtle text-center py-8">No {noun} in this range</p>
         ) : (
           <>
           <BarChart
@@ -115,7 +115,7 @@ function TrafficFigures({ data, topItemsLimit, onExplore }: { data: SummaryData;
           { label: '2xx', count: groups ? groups.status2xx : null, color: 'var(--success)', variant: 'success', onSelect: byStatus('2xx') },
           { label: '3xx', count: groups ? groups.status3xx : null, color: 'var(--info)', variant: 'info', healthy: true, onSelect: byStatus('3xx') },
           { label: '4xx', count: groups ? groups.status4xx : null, color: 'var(--warning)', variant: 'warning', onSelect: byStatus('4xx') },
-          { label: '5xx', count: groups ? groups.status5xx : null, color: 'var(--destructive)', variant: 'destructive', onSelect: byStatus('5xx') },
+          { label: '5xx', count: groups ? groups.status5xx : null, color: 'var(--content-danger)', variant: 'destructive', onSelect: byStatus('5xx') },
         ]}
       />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

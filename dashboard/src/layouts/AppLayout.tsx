@@ -8,7 +8,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const { user } = useSession();
   return (
     <Providers key={user?.id ?? 'signed-out'}>
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-surface-canvas">
         {children}
       </div>
     </Providers>

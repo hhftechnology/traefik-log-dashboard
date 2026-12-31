@@ -37,8 +37,8 @@ export default function DemoDashboardClient() {
       <DashboardShell title="Demo Mode" showControls={false}>
         <div className="flex items-center justify-center h-[60vh]">
           <div className="text-center">
-            <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
-            <p className="text-muted-foreground">Loading demo dashboard...</p>
+            <Loader2 className="h-12 w-12 animate-spin text-action-primary-background mx-auto mb-4" />
+            <p className="text-content-subtle">Loading demo dashboard...</p>
           </div>
         </div>
       </DashboardShell>

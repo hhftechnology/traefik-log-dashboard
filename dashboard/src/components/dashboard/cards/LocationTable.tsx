@@ -44,7 +44,7 @@ function LocationTable({ rows, total, selected = null, onSelectCountry, outlines
       rowTarget: true,
       renderCell: (row) => {
         if (row.kind !== 'country' || !row.code) {
-          return <span className="text-muted-foreground">{label(null, row.name)}</span>;
+          return <span className="text-content-subtle">{label(null, row.name)}</span>;
         }
         const code = row.code;
         const pressed = selected === code;
@@ -52,7 +52,7 @@ function LocationTable({ rows, total, selected = null, onSelectCountry, outlines
           <button
             type="button"
             aria-pressed={pressed}
-            className={`rounded px-1 text-left font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 ${pressed ? 'bg-muted' : ''}`}
+            className={`rounded px-1 text-left font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 ${pressed ? 'bg-surface-background-subtle' : ''}`}
             onClick={() => onSelectCountry?.(pressed ? null : code)}
           >
             {label(code, row.name)}
@@ -67,7 +67,7 @@ function LocationTable({ rows, total, selected = null, onSelectCountry, outlines
 
   if (rows.length === 0) {
     return (
-      <p className="py-8 text-center text-sm text-muted-foreground" data-testid="location-table-empty">
+      <p className="py-8 text-center text-sm text-content-subtle" data-testid="location-table-empty">
         {total === null ? 'Not known for this range yet' : 'No requests in this range'}
       </p>
     );
@@ -78,7 +78,7 @@ function LocationTable({ rows, total, selected = null, onSelectCountry, outlines
       <div className="max-h-[28rem] overflow-auto">
         <Table label="Requests by location" columns={columns} data={rows} idKey="key" density="compact" />
       </div>
-      <p className="text-xs text-muted-foreground" data-testid="location-table-total">
+      <p className="text-xs text-content-subtle" data-testid="location-table-total">
         {total === null ? 'Total not known' : `Total ${formatFullNumber(total)} requests`}
         {sum !== null && total !== null && sum !== total ? ` · rows add up to ${formatFullNumber(sum)}` : ''}
       </p>

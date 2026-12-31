@@ -37,7 +37,7 @@ export function SelectField({ label, value, options, onChange, description, erro
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 rounded-lg border border-border bg-background px-3 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+        className="h-9 rounded-lg border border-surface-border bg-surface-canvas px-3 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value} disabled={o.disabled}>

@@ -76,7 +76,7 @@ const columnsFor = (formatTime: TimeText, placesVersion: number): ColumnDef<Trae
     header: 'Time',
     size: 90,
     cell: ({ row }) => (
-      <span className="text-xs text-muted-foreground tabular-nums">
+      <span className="text-xs text-content-subtle tabular-nums">
         {logTimeText(formatTime, row.original)}
       </span>
     ),
@@ -130,7 +130,7 @@ const columnsFor = (formatTime: TimeText, placesVersion: number): ColumnDef<Trae
     header: 'Duration',
     size: 85,
     cell: ({ getValue }) => (
-      <span className="text-xs text-muted-foreground tabular-nums">
+      <span className="text-xs text-content-subtle tabular-nums">
         {formatDuration(getValue() as number)}
       </span>
     ),
@@ -187,7 +187,7 @@ const columnsFor = (formatTime: TimeText, placesVersion: number): ColumnDef<Trae
     cell: ({ getValue }) => {
       const size = getValue() as number;
       return (
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span className="text-xs text-content-subtle tabular-nums">
           {size ? `${(size / 1024).toFixed(1)}KB` : '-'}
         </span>
       );
@@ -264,16 +264,17 @@ function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
   };
 
   return (
-    <div className="space-y-6">
+    <section className="space-y-6" aria-labelledby="logs-heading">
+      <h2 id="logs-heading" className="text-base font-semibold">Logs</h2>
       {/* Errors Card */}
       <Card className="hover:shadow-md transition-shadow">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-semibold uppercase tracking-wide">Recent Errors</CardTitle>
-          <AlertCircle className="h-5 w-5 text-destructive" />
+          <AlertCircle className="h-5 w-5 text-content-danger" />
         </CardHeader>
         <CardContent>
           {errors.length === 0 ? (
-            <div className="flex items-center justify-center py-6 text-sm text-muted-foreground">
+            <div className="flex items-center justify-center py-6 text-sm text-content-subtle">
               <div className="text-center">
                 <div className="w-10 h-10 rounded-full bg-success-muted flex items-center justify-center mx-auto mb-2">
                   <AlertCircle className="h-5 w-5 text-success" />
@@ -285,8 +286,8 @@ function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
             <div className="space-y-2">
               <div className={cn('max-h-48 space-y-2 overflow-y-auto', focusRing)} tabIndex={0} role="region" aria-label="Recent errors">
               {errors.slice(0, ERRORS_SHOWN).map((error, idx) => (
-                <div key={idx} className="flex items-start gap-3 p-2.5 rounded-lg bg-destructive-muted/50 border border-destructive/20">
-                  <div className="w-1.5 h-1.5 rounded-full bg-destructive mt-1.5 shrink-0" />
+                <div key={idx} className="flex items-start gap-3 p-2.5 rounded-lg bg-destructive-muted/50 border border-content-danger/20">
+                  <div className="w-1.5 h-1.5 rounded-full bg-content-danger mt-1.5 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
                       <Badge color={variantHue(error.level === 'error' ? 'destructive' : 'warning')}>
@@ -297,7 +298,7 @@ function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
                         {errorTime(error.timestamp)}
                       </span>
                     </div>
-                    <p className="text-xs font-mono text-foreground truncate">{error.message}</p>
+                    <p className="text-xs font-mono text-content-primary truncate">{error.message}</p>
                   </div>
                 </div>
               ))}
@@ -368,7 +369,7 @@ function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
         (hasPermission(user, 'logs:read-sensitive') ? (
           <ArchiveSearch key={stream.agentId} agentId={stream.agentId} />
         ) : (
-          <p className="text-sm text-muted-foreground" data-testid="archive-note">
+          <p className="text-sm text-content-subtle" data-testid="archive-note">
             Older requests exist only as summaries on Overview and Traffic. Searching raw archived requests needs the
             logs:read-sensitive permission.
           </p>
@@ -379,7 +380,7 @@ function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
         open={!!selectedLog}
         onOpenChange={(open) => !open && setSelectedLog(null)}
       />
-    </div>
+    </section>
   );
 }
 

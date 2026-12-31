@@ -25,7 +25,7 @@ export default function FilterChips({
 }: FilterChipsProps) {
   const active = conditions.filter((c) => c.enabled);
   if (active.length === 0 && hiddenServices.length === 0) {
-    return <p className="text-sm text-muted-foreground">No filters on: every loaded request is shown.</p>;
+    return <p className="text-sm text-content-subtle">No filters on: every loaded request is shown.</p>;
   }
   return (
     <div className="flex flex-wrap items-center gap-2">

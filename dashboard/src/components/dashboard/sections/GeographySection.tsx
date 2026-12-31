@@ -69,11 +69,11 @@ function Figures({ data }: { data: GeographySummary }) {
         <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
           <div>
             <CardTitle className="text-sm font-semibold uppercase tracking-wide">Requests by location</CardTitle>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-content-subtle mt-1">
               Countries are worked out on the server when each request arrives. Cities are not recorded.
             </p>
           </div>
-          <Globe className="h-5 w-5 text-primary" aria-hidden />
+          <Globe className="h-5 w-5 text-action-primary-background" aria-hidden />
         </CardHeader>
         <CardContent className="space-y-3">
           <LocationTable rows={rows} total={data.total} selected={selected} onSelectCountry={setSelected} outlines={countryOutlines} />
@@ -89,7 +89,7 @@ function Figures({ data }: { data: GeographySummary }) {
       {locations.length > 0 && (
         <Suspense
           fallback={(
-            <div className="h-[500px] rounded-lg border bg-card p-6">
+            <div className="h-[500px] rounded-lg border bg-surface-background-primary p-6">
               <Skeleton className="h-full w-full" />
             </div>
           )}
@@ -110,9 +110,9 @@ function GeographySection({ geography, range, onRangeChange, diagnostic = null, 
         <TimeRangeControl value={range} onChange={onRangeChange} interval={data?.interval ?? null} />
       </header>
       {denied ? (
-        <div role="status" className="flex flex-col items-center gap-2 rounded-lg border bg-card py-12 text-center text-muted-foreground">
+        <div role="status" className="flex flex-col items-center gap-2 rounded-lg border bg-surface-background-primary py-12 text-center text-content-subtle">
           <Lock className="h-6 w-6" aria-hidden />
-          <p className="text-sm font-medium text-foreground">You don’t have permission to see locations.</p>
+          <p className="text-sm font-medium text-content-primary">You don’t have permission to see locations.</p>
           <p className="text-xs">Ask an administrator for the geography permission.</p>
         </div>
       ) : (

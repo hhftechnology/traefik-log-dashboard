@@ -76,7 +76,7 @@ function ResponseTimeGauge({ latency, thresholds = DEFAULT_LATENCY_THRESHOLDS }:
         <div>
           <CardTitle className="text-sm font-semibold uppercase tracking-wide">{TITLE}</CardTitle>
           {none && (
-            <p className="text-xs text-muted-foreground mt-1 normal-case tracking-normal">
+            <p className="text-xs text-content-subtle mt-1 normal-case tracking-normal">
               Duration is unavailable for this range (generic CLF lines may omit it).
             </p>
           )}
@@ -105,7 +105,7 @@ function ResponseTimeGauge({ latency, thresholds = DEFAULT_LATENCY_THRESHOLDS }:
             ))}
           </div>
         )}
-        <p className="text-sm text-muted-foreground" data-testid="latency-mean">
+        <p className="text-sm text-content-subtle" data-testid="latency-mean">
           Mean {latency.averageMs === null ? 'no data' : ms(latency.averageMs)}
         </p>
         <p id={summaryId} className="text-xs text-content-subtle" data-testid="latency-summary">

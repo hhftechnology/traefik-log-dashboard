@@ -33,14 +33,14 @@ export default function DashboardPage() {
     return (
       <DashboardShell title="Dashboard" showControls={false}>
         <div className="flex items-center justify-center h-[60vh]">
-          <div className="text-center max-w-md mx-auto p-8 bg-card rounded-xl shadow-sm border">
-            <div className="mx-auto w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center mb-6">
-              <ServerOff className="w-8 h-8 text-destructive" />
+          <div className="text-center max-w-md mx-auto p-8 bg-surface-background-primary rounded-xl shadow-sm border">
+            <div className="mx-auto w-16 h-16 bg-content-danger/10 rounded-full flex items-center justify-center mb-6">
+              <ServerOff className="w-8 h-8 text-content-danger" />
             </div>
             <h2 className="text-2xl font-bold mb-3">
               No Agents Configured
             </h2>
-            <p className="text-muted-foreground mb-6">
+            <p className="text-content-subtle mb-6">
               There are no Traefik agents currently configured or available. Please configure an agent to start collecting logs.
             </p>
             <Button
@@ -78,13 +78,13 @@ export default function DashboardPage() {
       dedupeDebug={dedupeDebug}
     >
       {liveNotice && (
-        <div role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-border/50 bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
+        <div role="status" className="mb-4 flex items-center gap-2 rounded-lg border border-surface-border/50 bg-surface-background-subtle/50 px-4 py-2 text-sm text-content-subtle">
           {loading ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden /> : <ServerOff className="h-4 w-4" aria-hidden />}
           <span>{liveNotice}</span>
         </div>
       )}
       {!liveNotice && (isCatchingUp || isCached) && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-border/50 bg-muted/50 px-4 py-2 text-sm text-muted-foreground">
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-surface-border/50 bg-surface-background-subtle/50 px-4 py-2 text-sm text-content-subtle">
           {isCatchingUp ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />

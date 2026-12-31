@@ -188,8 +188,8 @@ function OverviewFigures({ data, topItemsLimit, liveLogs, onExplore, onShowServi
         emptyText="No agents selected."
         segments={[
           { label: 'Online', count: overview.agents.online, color: 'var(--success)', variant: 'success' },
-          { label: 'Offline', count: overview.agents.offline, color: 'var(--destructive)', variant: 'destructive' },
-          { label: 'Not checked', count: overview.agents.unknown, color: 'var(--muted-foreground)', variant: 'neutral' },
+          { label: 'Offline', count: overview.agents.offline, color: 'var(--content-danger)', variant: 'destructive' },
+          { label: 'Not checked', count: overview.agents.unknown, color: 'var(--content-subtle)', variant: 'neutral' },
         ]}
       />
 
@@ -198,7 +198,7 @@ function OverviewFigures({ data, topItemsLimit, liveLogs, onExplore, onShowServi
           <StatusCodeChart breakdown={statuses} errorRate={errors} onExplore={exploreStatus} />
         ) : (
           <Card role="group" aria-label="Status codes">
-            <CardContent className="py-12 text-center text-sm text-muted-foreground">No status codes summarized for this range yet.</CardContent>
+            <CardContent className="py-12 text-center text-sm text-content-subtle">No status codes summarized for this range yet.</CardContent>
           </Card>
         )}
         <ResponseTimeGauge latency={overview.latency} />

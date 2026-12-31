@@ -59,6 +59,7 @@ async function openSystem(page: Page, answer: MockAnswer) {
 
 test('shows CPU, memory and every configured disk path; an unknown value is unknown', async ({ page }) => {
   await openSystem(page, { status: 200, body: enabled });
+  await expect(page.getByRole('region', { name: 'System', exact: true }).getByRole('heading', { level: 2 })).toHaveText('System');
   const group = (name: string) => page.getByRole('group', { name, exact: true });
   await expect(group('CPU')).toContainText('Cores8');
   await expect(group('Disk /')).toContainText('Used50 GB');

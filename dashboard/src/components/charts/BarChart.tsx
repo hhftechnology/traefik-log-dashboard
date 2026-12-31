@@ -221,7 +221,7 @@ function BarChart({
             <li className="px-2 py-1.5 border-t border-dashed" data-testid={`${testId}-other`}>
               <span className="flex items-center gap-2">
                 {colored && <ChartSwatch color={placeholder} aria-hidden className="shrink-0" />}
-                <span className="flex-1 min-w-0 text-sm text-muted-foreground">{otherRow.label}</span>
+                <span className="flex-1 min-w-0 text-sm text-content-subtle">{otherRow.label}</span>
                 <span className="text-sm font-semibold tabular-nums shrink-0">{count(otherRow.value)}</span>
               </span>
               <span className="mt-1 block h-1.5 w-full" aria-hidden>

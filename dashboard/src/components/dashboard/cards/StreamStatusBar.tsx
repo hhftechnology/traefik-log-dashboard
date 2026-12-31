@@ -69,7 +69,7 @@ export default function StreamStatusBar({ stream, shown }: { stream: Stream | un
         <Badge color={state.color} data-testid="stream-state">
           {state.text}
         </Badge>
-        <p className="text-sm text-muted-foreground tabular-nums" data-testid="log-counts" aria-live="polite">
+        <p className="text-sm text-content-subtle tabular-nums" data-testid="log-counts" aria-live="polite">
           {`${formatNumber(shown)} shown · ${formatNumber(loaded)} loaded · ${formatNumber(stream.received)} received`}
           {stream.isPaused && stream.pending > 0 ? ` · ${formatNumber(stream.pending)} waiting` : ''}
         </p>
@@ -99,7 +99,7 @@ export default function StreamStatusBar({ stream, shown }: { stream: Stream | un
           </Button>
         </div>
       </div>
-      {stream.error && <p className="text-sm text-destructive">{stream.error}</p>}
+      {stream.error && <p className="text-sm text-content-danger">{stream.error}</p>}
       <GapBanner gaps={stream.gaps} />
     </div>
   );

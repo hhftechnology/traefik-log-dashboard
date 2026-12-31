@@ -83,7 +83,7 @@ export default function RuleTestDialog({ open, onOpenChange, ruleName, result, e
                 {result.agents.map((a) => {
                   const state = STATE_LABELS[a.status];
                   return (
-                    <section key={a.agentId} aria-label={agentName(a.agentId)} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                    <section key={a.agentId} aria-label={agentName(a.agentId)} className="flex flex-col gap-2 rounded-lg border border-surface-border p-3">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-content-emphasized">{agentName(a.agentId)}</span>
                         <Badge color={state.tone}>{state.label}</Badge>

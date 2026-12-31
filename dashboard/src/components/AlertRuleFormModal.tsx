@@ -72,7 +72,7 @@ function ParameterRow({
   limitError?: string;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-2 rounded-lg border border-surface-border p-3 sm:flex-row sm:items-start sm:justify-between">
       <Checkbox
         className="sm:max-w-sm"
         name={`param-${info.parameter}`}
@@ -307,7 +307,7 @@ function RuleForm({
             onChange={(e) => set({ windowMinutes: e.target.value })}
           />
         </Field>
-        <div className="flex items-start gap-2 rounded-lg border border-border p-3" aria-live="polite" data-testid="rule-schedule-preview">
+        <div className="flex items-start gap-2 rounded-lg border border-surface-border p-3" aria-live="polite" data-testid="rule-schedule-preview">
           <CalendarClock className="mt-0.5 size-4 shrink-0 text-content-subtle" aria-hidden />
           <div className="flex flex-col gap-1 text-sm">
             <p className="text-content-primary">{preview.summary}</p>

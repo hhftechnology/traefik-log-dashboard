@@ -73,7 +73,7 @@ function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs'];
     {
       key: 'label',
       header: 'Client address',
-      renderCell: (row) => (row.address ? <ClientAddress address={row.address} countryCode={countryOf(row.address)} /> : <span className="text-muted-foreground">{row.label}</span>),
+      renderCell: (row) => (row.address ? <ClientAddress address={row.address} countryCode={countryOf(row.address)} /> : <span className="text-content-subtle">{row.label}</span>),
     },
     { key: 'requests', header: 'Records', numeric: true, align: 'right', renderCell: (row) => formatFullNumber(row.requests) },
     {
@@ -94,11 +94,11 @@ function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs'];
             Counted from the {formatFullNumber(live.records)} records loaded in this browser. The server&apos;s summaries keep no client addresses.
           </p>
         </div>
-        <Users className="h-5 w-5 text-primary" aria-hidden />
+        <Users className="h-5 w-5 text-action-primary-background" aria-hidden />
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-8">No records loaded yet</p>
+          <p className="text-sm text-content-subtle text-center py-8">No records loaded yet</p>
         ) : (
           <div className="max-h-96 overflow-auto">
             <Table label="Client addresses, largest first" columns={columns} data={rows} idKey="key" density="compact" />
@@ -134,11 +134,11 @@ function ServerFigures({ data, hosts, topItemsLimit, onExplore }: ServerFiguresP
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="clients-totals">
-        <div className="rounded-lg border bg-card p-4" role="group" aria-label="Requests in range">
+        <div className="rounded-lg border bg-surface-background-primary p-4" role="group" aria-label="Requests in range">
           <p className="text-sm text-content-subtle">Requests</p>
           <p className="text-2xl font-semibold tabular-nums">{total === null ? 'Not known' : formatFullNumber(total)}</p>
         </div>
-        <div className="rounded-lg border bg-card p-4" role="group" aria-label="Distinct clients">
+        <div className="rounded-lg border bg-surface-background-primary p-4" role="group" aria-label="Distinct clients">
           <p className="text-sm text-content-subtle">Distinct clients</p>
           <p className="text-2xl font-semibold tabular-nums">
             {data.totals.uniqueClients === null ? 'Not counted' : formatFullNumber(data.totals.uniqueClients)}

@@ -37,7 +37,7 @@ function usedPercent(used: number | null, total: number | null): number | null {
 function getTextColor(percentage: number): string {
   if (percentage < 50) return 'text-success';
   if (percentage < 75) return 'text-warning';
-  return 'text-destructive';
+  return 'text-content-danger';
 }
 
 function getStatusLabel(percentage: number): string {
@@ -57,13 +57,13 @@ function UnknownGauge({ label, icon: Icon, details }: {
     <Card className="hover:shadow-md transition-shadow" role="group" aria-label={label}>
       <CardContent className="p-4 space-y-2">
         <div className="flex items-center gap-2">
-          <Icon className="h-4 w-4 text-muted-foreground" />
+          <Icon className="h-4 w-4 text-content-subtle" />
           <span className="text-sm font-semibold uppercase tracking-wide">{label}</span>
         </div>
-        <p className="text-sm text-muted-foreground">Unknown: the agent did not report this value.</p>
+        <p className="text-sm text-content-subtle">Unknown: the agent did not report this value.</p>
         {details.map((detail) => (
           <div key={detail.label} className="flex justify-between text-xs">
-            <span className="text-muted-foreground">{detail.label}</span>
+            <span className="text-content-subtle">{detail.label}</span>
             <span className="font-medium tabular-nums">{detail.value}</span>
           </div>
         ))}
@@ -108,7 +108,7 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
           <div className="flex-1 space-y-1.5">
             {details.map((detail) => (
               <div key={detail.label} className="flex justify-between text-xs">
-                <span className="text-muted-foreground">{detail.label}</span>
+                <span className="text-content-subtle">{detail.label}</span>
                 <span className="font-medium tabular-nums">{detail.value}</span>
               </div>
             ))}
@@ -122,9 +122,9 @@ function ResourceGauge({ label, percentage, icon: Icon, details }: {
 function Notice({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Card className="hover:shadow-md transition-shadow">
-      <CardContent className="flex items-center justify-center py-12 text-muted-foreground">
+      <CardContent className="flex items-center justify-center py-12 text-content-subtle">
         <div className="text-center space-y-2" role="status">
-          <div className="mx-auto w-12 h-12 bg-muted rounded-full flex items-center justify-center">
+          <div className="mx-auto w-12 h-12 bg-surface-background-subtle rounded-full flex items-center justify-center">
             <Server className="h-6 w-6" />
           </div>
           <p className="text-sm font-medium">{title}</p>
@@ -151,7 +151,7 @@ function Resources({ system }: { system: AgentSystem }) {
 
   return (
     <>
-      <p className="text-xs text-muted-foreground" data-testid="system-collected-at">
+      <p className="text-xs text-content-subtle" data-testid="system-collected-at">
         {`Read ${formatDateTime(system.collectedAt)}`}
       </p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -167,13 +167,13 @@ function Resources({ system }: { system: AgentSystem }) {
           ]),
         )}
       </div>
-      {disks.length === 0 && <p className="text-sm text-muted-foreground">No disk paths are set up on this agent.</p>}
+      {disks.length === 0 && <p className="text-sm text-content-subtle">No disk paths are set up on this agent.</p>}
       <HealthBar
         label="System Health"
         segments={[
           { label: 'Normal', count: known.filter((p) => p < 75).length, color: 'var(--success)', variant: 'success' },
           { label: 'Warning', count: known.filter((p) => p >= 75 && p < 90).length, color: 'var(--warning)', variant: 'warning' },
-          { label: 'Critical', count: known.filter((p) => p >= 90).length, color: 'var(--destructive)', variant: 'destructive' },
+          { label: 'Critical', count: known.filter((p) => p >= 90).length, color: 'var(--content-danger)', variant: 'destructive' },
         ]}
       />
     </>
@@ -208,9 +208,10 @@ function ResourceState({ state }: { state: SystemStatsState }) {
 
 function SystemSection({ systemStats }: SystemSectionProps) {
   return (
-    <div className="space-y-6">
+    <section className="space-y-6" aria-labelledby="system-heading">
+      <h2 id="system-heading" className="text-base font-semibold">System</h2>
       <ResourceState state={systemStats} />
-    </div>
+    </section>
   );
 }
 

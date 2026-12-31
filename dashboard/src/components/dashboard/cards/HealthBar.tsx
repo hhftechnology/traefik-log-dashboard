@@ -43,7 +43,7 @@ function HealthBar({ label, segments, shareLabel = 'healthy', emptyText = 'Nothi
           {healthPercentage !== null && (
             <span
               className={`text-lg font-bold tabular-nums ${
-                healthPercentage >= 80 ? 'text-success' : healthPercentage >= 50 ? 'text-warning' : 'text-destructive'
+                healthPercentage >= 80 ? 'text-success' : healthPercentage >= 50 ? 'text-warning' : 'text-content-danger'
               }`}
               title={`${healthPercentage}% ${shareLabel}`}
             >
@@ -54,9 +54,9 @@ function HealthBar({ label, segments, shareLabel = 'healthy', emptyText = 'Nothi
       </CardHeader>
       <CardContent>
         {healthPercentage === null ? (
-          <p className="text-sm text-muted-foreground">{known ? emptyText : 'Not known for this range yet.'}</p>
+          <p className="text-sm text-content-subtle">{known ? emptyText : 'Not known for this range yet.'}</p>
         ) : (
-          <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div className="flex h-3 w-full overflow-hidden rounded-full bg-surface-background-subtle" aria-hidden>
             {segments.map((segment) => {
               if (!segment.count) return null;
               return (

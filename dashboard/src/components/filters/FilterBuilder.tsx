@@ -124,7 +124,7 @@ export default function FilterBuilder({
       className="grid grid-cols-1 gap-3 md:grid-cols-4"
     >
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-semibold text-foreground">Matching requests</span>
+        <span className="text-sm font-semibold text-content-primary">Matching requests</span>
         <Select
           aria-label="Matching requests"
           value={mode}
@@ -135,7 +135,7 @@ export default function FilterBuilder({
         </Select>
       </div>
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-semibold text-foreground">Filter by</span>
+        <span className="text-sm font-semibold text-content-primary">Filter by</span>
         <Select
           aria-label="Filter by"
           value={type}
@@ -153,7 +153,7 @@ export default function FilterBuilder({
       {needsValue && (
         <>
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold text-foreground">Comparison</span>
+            <span className="text-sm font-semibold text-content-primary">Comparison</span>
             <Select
               aria-label="Comparison"
               value={operator}
@@ -182,7 +182,7 @@ export default function FilterBuilder({
       )}
       {suggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 md:col-span-4" role="group" aria-label="Common values on screen">
-          <span className="text-xs text-muted-foreground">On screen:</span>
+          <span className="text-xs text-content-subtle">On screen:</span>
           {suggestions.map((s) => (
             <Token
               key={s.value}
@@ -201,7 +201,7 @@ export default function FilterBuilder({
         <Input value={name} onChange={(event: { target: { value: string } }) => setName(event.target.value)} />
       </Field>
       {!needsValue && error && (
-        <p role="alert" className="text-sm text-destructive md:col-span-4">
+        <p role="alert" className="text-sm text-content-danger md:col-span-4">
           {error}
         </p>
       )}

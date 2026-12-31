@@ -47,7 +47,7 @@ function LiveEventFeed({ logs, maxItems = 10 }: LiveEventFeedProps) {
       </CardHeader>
       <CardContent className="p-0">
         {recentLogs.length === 0 ? (
-          <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+          <div className="flex items-center justify-center py-8 text-sm text-content-subtle">
             <Radio className="h-5 w-5 mr-2 opacity-50" />
             Waiting for events...
           </div>
@@ -66,7 +66,7 @@ function LiveEventFeed({ logs, maxItems = 10 }: LiveEventFeedProps) {
             <Table.Body>
               {recentLogs.map((log, idx) => (
                 <Table.Row key={logRowKey(log, idx)} className="text-xs">
-                  <Table.Cell className="text-muted-foreground tabular-nums py-2">
+                  <Table.Cell className="text-content-subtle tabular-nums py-2">
                     {logTimeText(formatTime, log)}
                   </Table.Cell>
                   <Table.Cell className="py-2">
@@ -85,7 +85,7 @@ function LiveEventFeed({ logs, maxItems = 10 }: LiveEventFeedProps) {
                   <Table.Cell align="right" className="text-content-subtle tabular-nums py-2">
                     {formatDuration(log.Duration)}
                   </Table.Cell>
-                  <Table.Cell className="truncate max-w-[120px] text-muted-foreground py-2" title={log.ServiceName}>
+                  <Table.Cell className="truncate max-w-[120px] text-content-subtle py-2" title={log.ServiceName}>
                     {log.ServiceName || '-'}
                   </Table.Cell>
                 </Table.Row>

@@ -65,7 +65,7 @@ function StatusCodeChart({ breakdown, errorRate, onExplore }: StatusCodeChartPro
           canExplore={isStatusClass}
         />
         <div className="pt-3 border-t flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">Error rate (4xx and 5xx)</span>
+          <span className="text-sm text-content-subtle">Error rate (4xx and 5xx)</span>
           <span className="text-lg font-bold tabular-nums" data-testid="status-error-rate">
             {errorRate === null ? 'No data' : `${errorRate.toFixed(2)}%`}
           </span>

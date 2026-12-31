@@ -18,7 +18,7 @@ export interface Signal {
 }
 
 const severityConfig = {
-  critical: { dot: 'bg-destructive', label: 'Critical', icon: AlertCircle },
+  critical: { dot: 'bg-content-danger', label: 'Critical', icon: AlertCircle },
   warning: { dot: 'bg-warning', label: 'Warning', icon: AlertTriangle },
   info: { dot: 'bg-info', label: 'Note', icon: Zap },
 };
@@ -102,7 +102,7 @@ function ActiveSignals({ signals, onExplore }: ActiveSignalsProps) {
       </CardHeader>
       <CardContent>
         {signals.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
+          <div className="flex flex-col items-center justify-center py-8 text-content-subtle">
             <div className="w-10 h-10 rounded-full bg-success-muted flex items-center justify-center mb-3">
               <Zap className="h-5 w-5 text-success" aria-hidden />
             </div>

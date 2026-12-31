@@ -40,7 +40,7 @@ function Meter({ label, value, max, valueText, tone, status, marks = [], descrip
         <span className="ml-auto text-sm font-semibold tabular-nums" data-testid="meter-value">{text}</span>
       </div>
       <div
-        className="relative h-2 w-full rounded-full bg-muted"
+        className="relative h-2 w-full rounded-full bg-surface-background-subtle"
         {...(known
           ? {
               role: 'meter',

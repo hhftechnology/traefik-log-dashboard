@@ -22,7 +22,7 @@ function Glyph({ code }: { code: string }) {
     void loadOutlineSprite();
   });
   return (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className="size-4 shrink-0 fill-current text-muted-foreground" data-code={code}>
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className="size-4 shrink-0 fill-current text-content-subtle" data-code={code}>
       <use href={`#cc-${code}`} />
     </svg>
   );

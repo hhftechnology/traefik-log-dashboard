@@ -58,11 +58,11 @@ function InteractiveGeoMap({ locations, selected = null, onSelectCountry }: Prop
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
         <div>
           <CardTitle className="text-sm font-semibold uppercase tracking-wide">Map of requests by country</CardTitle>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-content-subtle mt-1">
             Each country sits at its centre; nearby countries join into one circle with their summed requests.
           </p>
         </div>
-        <Globe className="h-5 w-5 text-primary" aria-hidden />
+        <Globe className="h-5 w-5 text-action-primary-background" aria-hidden />
       </CardHeader>
       <CardContent className="space-y-3">
         {failure ? (
@@ -94,7 +94,7 @@ function InteractiveGeoMap({ locations, selected = null, onSelectCountry }: Prop
           </div>
         )}
         {unplaced.length > 0 && (
-          <p className="text-xs text-muted-foreground" data-testid="map-unplaced">
+          <p className="text-xs text-content-subtle" data-testid="map-unplaced">
             Not on the map (no known centre): {unplaced.map((c) => `${countryName(c.code)} (${c.code})`).join(', ')}.
           </p>
         )}

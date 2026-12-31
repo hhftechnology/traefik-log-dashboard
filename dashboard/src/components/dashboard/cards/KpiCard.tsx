@@ -36,10 +36,10 @@ const markerText = {
 const focusRingInset = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-focus-outer-border';
 
 const variantStyles = {
-  default: { text: 'text-foreground', bg: 'bg-muted' },
+  default: { text: 'text-content-primary', bg: 'bg-surface-background-subtle' },
   success: { text: 'text-success', bg: 'bg-success-muted' },
   warning: { text: 'text-warning', bg: 'bg-warning-muted' },
-  destructive: { text: 'text-destructive', bg: 'bg-destructive-muted' },
+  destructive: { text: 'text-content-danger', bg: 'bg-destructive-muted' },
   info: { text: 'text-info', bg: 'bg-info-muted' },
 };
 
