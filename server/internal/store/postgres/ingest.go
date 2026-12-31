@@ -74,6 +74,11 @@ func (x ingest) Commit(ctx context.Context, b store.IngestBatch, apply func(cont
 				return err
 			}
 		}
+		if b.Restart {
+			if _, err := tx.Exec(ctx, `DELETE FROM ingest_progress WHERE agent_id = $1`, b.AgentID); err != nil {
+				return err
+			}
+		}
 		for _, p := range b.Progress {
 			tag, err := tx.Exec(ctx, `INSERT INTO ingest_progress AS cur (agent_id, source, generation, "offset", seq, updated_at)
 				VALUES ($1, $2, $3, $4, $5, $6)

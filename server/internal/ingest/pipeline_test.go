@@ -78,9 +78,14 @@ func TestGapRecordedOnCursorExpired(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a.Reset() // the agent's state was replaced; it now starts from its first record
-		a.Append(200)
+		a.Reset() // the agent's state was replaced; it now starts at its live end
+		opened := a.Opens()
 		r2 := start(t, ingest.Options{AgentID: "agent-001", Source: ingest.HubSource{Hubs: hubs(t), Agent: sa}, Store: s.Ingest()})
+		// Refused with the old cursor, then opened without one.
+		if !ingesttest.WaitFor(context.Background(), 60*time.Second, func() bool { return a.Opens() == opened+2 }) {
+			t.Fatal("the stream was not opened again")
+		}
+		a.Append(200)
 		committed(t, r2.p, 200)
 		exactly(t, s, "agent-001", 700)
 		gaps, err := s.Ingest().Gaps(context.Background(), "agent-001")

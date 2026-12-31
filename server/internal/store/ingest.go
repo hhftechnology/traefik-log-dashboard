@@ -74,7 +74,10 @@ type IngestState struct {
 type IngestBatch struct {
 	AgentID string
 	// Cursor is the agent cursor after the batch; "" keeps the stored one.
-	Cursor   string
+	Cursor string
+	// Restart forgets the agent's stored progress before Progress is
+	// stored: its sources are read anew, at offsets that may be lower.
+	Restart  bool
 	Progress []IngestProgress
 	Gaps     []IngestGap
 }
@@ -89,7 +92,8 @@ type Ingest interface {
 	// nothing does. A progress row that is not ahead of the stored one
 	// (an older generation, or the same generation at the same or an
 	// earlier offset) is ErrConflict and nothing commits, so a replayed
-	// batch is never applied twice.
+	// batch is never applied twice. A batch with Restart is compared with
+	// no stored row.
 	Commit(ctx context.Context, b IngestBatch, apply func(ctx context.Context, tx Tx) error) error
 	// Gaps returns the agent's recorded gaps, oldest first.
 	Gaps(ctx context.Context, agentID string) ([]IngestGap, error)

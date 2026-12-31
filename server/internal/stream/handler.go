@@ -5,8 +5,7 @@
 // Each agent has one hub (hub.go): one connection to the agent's v1 stream,
 // shared by every subscriber, each with its own bounded position in a
 // shared ring of recent events (subscriber.go). A slow reader skips ahead
-// with a gap and never stalls the others. The agent registry comes with
-// T11.1. Each stream is authorized on connect and re-checked while it is
+// with a gap and never stalls the others. Each stream is authorized on connect and re-checked while it is
 // open (policy): at least every RecheckInterval, and at once when the
 // caller's role, access, account or sessions change. A caller that lost
 // access gets end with reason revoked.
@@ -57,7 +56,17 @@ type Agent struct {
 	Client *agentclient.Client
 	// open replaces Client in tests.
 	open opener
+
+	// Guarded by Hubs.mu. retired says why this connection is over;
+	// durable closes, and joined is set, once the durable subscriber has
+	// joined; durable is nil when nobody waits for that.
+	retired error
+	durable chan struct{}
+	joined  bool
 }
+
+// ErrUnknownAgent: no agent with the ID is registered.
+var ErrUnknownAgent = errors.New("agent not registered")
 
 // Options configure New.
 type Options struct {
@@ -72,8 +81,11 @@ type Options struct {
 	// RecheckInterval is how often an open stream re-checks its caller;
 	// zero means DefaultRecheckInterval.
 	RecheckInterval time.Duration
-	// Agent is the configured agent; nil means none, and every agent ID is
-	// not found.
+	// Agents finds a registered agent: ErrUnknownAgent when there is none,
+	// ErrAgentDisabled when it is not read. It returns the same Agent for
+	// as long as its registration stays. Nil means only Agent.
+	Agents func(id string) (*Agent, error)
+	// Agent is the only agent when Agents is nil; nil means none.
 	Agent *Agent
 	// Logger receives one record per stream; nil discards them.
 	Logger *slog.Logger
@@ -134,6 +146,14 @@ func New(o Options) *Handler {
 	if o.Hub.Now == nil {
 		o.Hub.Now = o.Now
 	}
+	if o.Agents == nil {
+		o.Agents = func(id string) (*Agent, error) {
+			if o.Agent == nil || o.Agent.ID != id {
+				return nil, ErrUnknownAgent
+			}
+			return o.Agent, nil
+		}
+	}
 	return &Handler{o: o, hubs: NewHubs(o.Hub)}
 }
 
@@ -150,6 +170,7 @@ const (
 	codeCursorExpired     = "cursor_expired"
 	codeAgentUnreachable  = "agent_unreachable"
 	codeAgentIncompatible = "agent_incompatible"
+	codeAgentDisabled     = "agent_disabled"
 	codeUnavailable       = "unavailable"
 	codeSlowConsumer      = "slow_consumer"
 	codeValidationFailed  = "validation_failed"
@@ -180,9 +201,9 @@ func (h *Handler) StreamAgentLogs(w http.ResponseWriter, r *http.Request, agentI
 		httpapi.WriteError(w, r, http.StatusForbidden, codeForbidden, "You don't have access to this agent's stream.", nil)
 		return
 	}
-	agent := h.o.Agent
-	if agent == nil || agent.ID != agentID {
-		httpapi.WriteError(w, r, http.StatusNotFound, codeNotFound, "No agent has this ID.", nil)
+	agent, err := h.o.Agents(agentID)
+	if err != nil {
+		h.writeUpstreamError(w, r, err)
 		return
 	}
 
@@ -300,6 +321,12 @@ func (h *Handler) writeUpstreamError(w http.ResponseWriter, r *http.Request, err
 	switch {
 	case errors.Is(err, ErrShutdown):
 		httpapi.WriteError(w, r, http.StatusServiceUnavailable, codeUnavailable, "The server is shutting down.", nil)
+	case errors.Is(err, ErrAgentChanged):
+		httpapi.WriteError(w, r, http.StatusServiceUnavailable, codeUnavailable, "The agent's settings are changing. Try again.", nil)
+	case errors.Is(err, ErrAgentDisabled):
+		httpapi.WriteError(w, r, http.StatusBadGateway, codeAgentDisabled, "The agent is disabled; enable it to read from it.", nil)
+	case errors.Is(err, ErrUnknownAgent), errors.Is(err, ErrAgentRemoved):
+		httpapi.WriteError(w, r, http.StatusNotFound, codeNotFound, "No agent has this ID.", nil)
 	case errors.As(err, &se) && (se.Status == http.StatusTooManyRequests || se.Status == http.StatusServiceUnavailable):
 		httpapi.WriteError(w, r, http.StatusServiceUnavailable, codeUnavailable,
 			"The agent has too many open streams. Try again later.", map[string]any{"agentStatus": se.Status})
@@ -472,6 +499,14 @@ func (s *session) ended(err error) string {
 	case errors.Is(err, ErrShutdown):
 		s.end("server_shutdown")
 		return "server-shutdown"
+	case errors.Is(err, ErrAgentChanged):
+		s.errorEvent(codeUnavailable, "The agent's settings changed; connect again.")
+		_ = s.flush()
+		return "agent-changed"
+	case errors.Is(err, ErrAgentDisabled):
+		s.errorEvent(codeAgentDisabled, "The agent was disabled.")
+		_ = s.flush()
+		return "agent-disabled"
 	case errors.Is(err, ErrAgentRemoved):
 		s.errorEvent(codeNotFound, "The agent was removed.")
 		_ = s.flush()

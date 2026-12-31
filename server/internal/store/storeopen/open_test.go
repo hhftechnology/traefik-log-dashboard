@@ -149,7 +149,8 @@ func TestEnginesDoNotShareAStateDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = s.Close()
-	if _, _, err := storeopen.Open(ctx, postgresSettings(t), dir, installID); !errors.Is(err, store.ErrUnavailable) {
+	if _, _, err := storeopen.Open(ctx, postgresSettings(t), dir, installID); !errors.Is(err, store.ErrOtherEngine) ||
+		store.PublicMessage(err) != store.ErrOtherEngine.Error() {
 		t.Fatalf("postgres over a SQLite state directory = %v", err)
 	}
 
@@ -159,7 +160,8 @@ func TestEnginesDoNotShareAStateDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = s.Close()
-	if _, _, err := storeopen.Open(ctx, sqliteSettings(), dir, installID); !errors.Is(err, store.ErrUnavailable) {
+	if _, _, err := storeopen.Open(ctx, sqliteSettings(), dir, installID); !errors.Is(err, store.ErrOtherEngine) ||
+		store.PublicMessage(err) != store.ErrOtherEngine.Error() {
 		t.Fatalf("sqlite over a PostgreSQL state directory = %v", err)
 	}
 	if slices.Contains(names(t, dir), "dashboard.db") {

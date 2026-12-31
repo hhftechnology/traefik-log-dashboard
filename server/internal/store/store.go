@@ -42,12 +42,15 @@ var (
 	ErrDiskFull = fmt.Errorf("%w: the disk or volume holding the database is full", ErrUnavailable)
 	ErrDamaged  = fmt.Errorf("%w: the database file is damaged; restore it from a backup", ErrUnavailable)
 	ErrReadOnly = fmt.Errorf("%w: the database can't be written", ErrUnavailable)
+	// ErrOtherEngine: the state directory's data is in the other engine.
+	ErrOtherEngine = fmt.Errorf("%w: this state directory belongs to the other database engine, and data is not moved between engines; "+
+		"set DASHBOARD_STORE back, or use a new state directory", ErrUnavailable)
 )
 
 // PublicMessage names the typed error in err without its detail, which can
 // hold host paths, for the readiness report callers see.
 func PublicMessage(err error) string {
-	for _, e := range []error{ErrIdentityMismatch, ErrSchemaTooNew, ErrDiskFull, ErrDamaged, ErrReadOnly, ErrUnavailable, ErrNotFound,
+	for _, e := range []error{ErrIdentityMismatch, ErrSchemaTooNew, ErrDiskFull, ErrDamaged, ErrReadOnly, ErrOtherEngine, ErrUnavailable, ErrNotFound,
 		ErrConflict, ErrInvalid, ErrImmutable} {
 		if errors.Is(err, e) {
 			return e.Error()

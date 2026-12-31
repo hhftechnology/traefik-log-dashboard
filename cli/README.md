@@ -108,9 +108,11 @@ Demo and file modes skip the check.
 
 | Status | Meaning |
 |---|---|
-| 0 | Normal exit. |
+| 0 | Normal exit, including `q` while the dashboard shows an error. |
 | 1 | The settings, a token file or a password file can't be used. |
 | 2 | The agent refused this CLI: an older agent, another API major version, a minimum CLI version, or a refused token. |
+
+An agent that can't be reached, or an access log that can't be read with `--file`, does not stop the CLI: the dashboard opens, shows the error and tries again on each refresh. Quitting it then is a normal exit, so a script should check the agent's `/api/v1/health/live` instead of this status.
 
 ## Views and keys
 

@@ -183,7 +183,7 @@ func readRecord(path string) (*record, error) {
 		return nil, fmt.Errorf("%w: %s is not valid and was left as it is", store.ErrUnavailable, RecordName)
 	}
 	if r.Engine != engine {
-		return nil, fmt.Errorf("%w: %s records engine %q, not %q", store.ErrUnavailable, RecordName, r.Engine, engine)
+		return nil, fmt.Errorf("%w (%s records %q, not %q)", store.ErrOtherEngine, RecordName, r.Engine, engine)
 	}
 	return &r, nil
 }

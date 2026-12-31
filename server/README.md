@@ -295,7 +295,12 @@ contract and are at the same schema version.
   an empty schema once `store.json` records a database, so pointing the URL
   at the wrong database never starts an empty dashboard.
 - A state directory belongs to one engine. Switching between SQLite and
-  PostgreSQL is refused, since v4 does not move data between engines.
+  PostgreSQL is refused, since v4 does not move data between engines. The
+  dashboard keeps running but unready, as for every state it can't use:
+  liveness answers `200`, readiness answers `503` and its `store` check says
+  that the directory belongs to the other engine. Nothing in the directory
+  is changed. Set `DASHBOARD_STORE` back, or use a new state directory, and
+  restart.
 
 Tests: the PostgreSQL suite needs two disposable servers and is never
 skipped. `scripts/postgres-test.sh run` starts them in Docker, runs the
@@ -892,7 +897,24 @@ not share a URL (`409 agent_url_exists`; scheme and host compare without
 case). Each agent can be disabled, which stops its background health
 checks until it is enabled again, and keeps `createdAt` and `updatedAt`;
 health results don't change `updatedAt`. Every change made here reaches
-the health checker at once.
+the health checker and ingestion at once.
+
+Every enabled agent is ingested from start to shutdown, each on its own:
+
+- **Added**: ingestion starts at the end of the agent's log, before the
+  request that added it is answered. Older records can be read in the log
+  table but are not in the figures.
+- **Disabled, or the dashboard restarted**: the position is kept.
+  Ingestion goes on from there, so what was logged meanwhile is counted
+  once, as long as the agent still has it.
+- **New URL or token**: the same agent goes on from its position. When the
+  URL leads to another agent, that agent is read from the end of its log
+  and a `cursor_expired` gap is recorded.
+- **Deleted**: ingestion and open streams stop.
+- The registry is also read again every 30 seconds, for changes made by
+  another dashboard on the same PostgreSQL database.
+- Two agents from the environment with one URL are both ingested, so their
+  requests count twice; the start log warns about it.
 
 - **Environment agents** are listed with `source: environment`; changing
   or deleting one answers `409 agent_env_managed`.
@@ -923,9 +945,11 @@ the health checker at once.
 ## Log stream
 
 `GET /api/v1/agents/{agentId}/logs/stream` follows the access log of the
-one agent set with `DASHBOARD_AGENT_URL`. Agents from the registry (below)
-are listed and stored but not streamed yet; a later packet streams every
-registered agent.
+registered agent named in the path: one from the environment or one added
+in Settings. An agent that is disabled answers `502 agent_disabled`, and an
+ID nobody registered `404 not_found`. When an agent's URL or token changes,
+its open streams end with an `error` event (`unavailable`) and the client
+connects again.
 
 - **Sign-in and access**: the caller must be signed in with a session or send
   an API token that holds `logs:read` (and names this agent, if it is
