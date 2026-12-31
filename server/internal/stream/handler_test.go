@@ -94,8 +94,8 @@ func (a *fakeAgent) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"error":%q,"message":"no","requestId":"agt-1"}`, code)
 		return
 	}
-	// The stream counts as open before its answer goes out, as at the agent:
-	// a second stream opened after that answer can't come first in next.
+	// Queued before the answer goes out: the server may open its next stream
+	// as soon as it has this one, and next hands them out in order.
 	ch := make(chan string, 64)
 	a.conns <- ch
 	w.Header().Set("Content-Type", "text/event-stream")
