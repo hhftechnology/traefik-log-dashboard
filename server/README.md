@@ -945,6 +945,13 @@ registered agent.
   the last one back as `Last-Event-ID` (or `?cursor=`) to resume after it;
   without one the stream starts at the end of the log. A cursor of another
   agent, or one the server did not issue, gets `400 cursor_invalid`.
+- **Recent records**: with `?tail=N` (up to 5,000) a stream that has no
+  cursor, or whose cursor expired, first sends the newest N records of each
+  log file the agent follows. The server reads them over a second, short
+  agent stream, so the agent needs one free slot in
+  `TRAEFIK_LOG_DASHBOARD_STREAM_MAX_CLIENTS`; when the agent can't send
+  them, the stream logs a warning and goes on with new records. A record is
+  never sent twice on one connection, and ingestion never reads them.
 - **Ends**: `end` with reason `timeout` when the agent's or the dashboard's
   time limit is reached, `server_shutdown` when the server stops, `revoked`
   when the caller lost access (above); `error`

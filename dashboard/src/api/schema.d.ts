@@ -977,6 +977,12 @@ export interface paths {
          *     - A resumed stream opens with a checkpoint whose seq is 0, then goes on
          *       after the cursor. Without a cursor the stream starts at the end of
          *       the log.
+         *     - With tail, a stream without a cursor, or whose cursor has expired,
+         *       first sends up to that many of the newest records of each log file
+         *       the agent follows, oldest first, then goes on with new ones. No
+         *       record is sent twice on one connection. They are best effort: when
+         *       the agent can't send them, the stream starts without them. A stream
+         *       that breaks while they are sent resumes at the new records.
          *     - seq counts the log events of one connection from 1 with no holes.
          *       Records the server skipped are announced with a gap event.
          *     - The server sends a `: ping` comment line about every 15 seconds while
@@ -985,7 +991,8 @@ export interface paths {
          *       permission and an agent too old to stream are refused before the
          *       stream opens, with a JSON error. An expired cursor is not refused:
          *       the stream sends a cursor_expired error event and a gap, then reads
-         *       on from the oldest record the agent still holds.
+         *       on from the oldest record the server still holds, or from the
+         *       records tail asks for.
          *     - end closes the stream on purpose; nothing follows it. A broken
          *       connection without an end event should be resumed at once.
          */
@@ -3787,6 +3794,8 @@ export interface components {
         CursorQuery: components["schemas"]["Cursor"];
         /** @description Where to resume a stream: the id of the last log or checkpoint frame received. For clients that cannot set Last-Event-ID, which wins when both are sent. */
         StreamCursorQuery: components["schemas"]["Cursor"];
+        /** @description How many recent records to send before new ones when the stream has no cursor to resume from. Defaults to 0; values above 5000 are rejected with validation_failed. */
+        StreamTailQuery: number;
         /** @description Where to resume a stream, as browsers send it on reconnect: the id of the last log or checkpoint frame received. */
         LastEventIdHeader: components["schemas"]["Cursor"];
         /** @description Items per page. Defaults to 100; values above 1000 are rejected with validation_failed. */
@@ -5865,6 +5874,8 @@ export interface operations {
             query?: {
                 /** @description Where to resume a stream: the id of the last log or checkpoint frame received. For clients that cannot set Last-Event-ID, which wins when both are sent. */
                 cursor?: components["parameters"]["StreamCursorQuery"];
+                /** @description How many recent records to send before new ones when the stream has no cursor to resume from. Defaults to 0; values above 5000 are rejected with validation_failed. */
+                tail?: components["parameters"]["StreamTailQuery"];
             };
             header?: {
                 /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */

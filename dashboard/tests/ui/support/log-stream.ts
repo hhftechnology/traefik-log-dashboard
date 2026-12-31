@@ -51,6 +51,8 @@ export function record(n: number, overrides: Partial<LogRecord> = {}): LogRecord
 export interface StreamRequest {
   agentId: string;
   lastEventId: string | null;
+  /** How many recent records the app asked for. */
+  tail: string | null;
 }
 
 export interface FakeStream {
@@ -76,11 +78,11 @@ export async function mockLogStream(page: Pick<Page, 'route'>, options: FakeStre
   const idleRetryMs = options.idleRetryMs ?? 60_000;
   const stream: FakeStream = { requests: [], totals: { ...options.totals } };
 
-  await page.route('**/api/v1/agents/*/logs/stream', async (route) => {
+  await page.route(/\/api\/v1\/agents\/[^/]+\/logs\/stream(\?|$)/, async (route) => {
     const request: Request = route.request();
     const agentId = decodeURIComponent(/\/agents\/([^/]+)\/logs\/stream/.exec(new URL(request.url()).pathname)?.[1] ?? '');
     const lastEventId = (await request.allHeaders())['last-event-id'] ?? null;
-    stream.requests.push({ agentId, lastEventId });
+    stream.requests.push({ agentId, lastEventId, tail: new URL(request.url()).searchParams.get('tail') });
 
     const match = lastEventId ? /^cur_(.+)_(\d+)$/.exec(lastEventId) : null;
     if (lastEventId && match?.[1] !== agentId) {

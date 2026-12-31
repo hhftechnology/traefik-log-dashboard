@@ -107,7 +107,7 @@ export function DashboardHeader({
                 startIcon={RotateCcw}
                 onClick={onLoadRecent}
                 aria-label="Load recent"
-                title="Load recent logs (reset position and fetch tail)"
+                title="Clear the list and load the most recent records"
               >
                 <span className="hidden 2xl:inline">Load recent</span>
               </Button>

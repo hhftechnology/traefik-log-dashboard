@@ -135,7 +135,7 @@ export async function startRateStream(options: { eventsPerSecond: number; tickMs
   const { port } = server.address() as AddressInfo;
 
   stream.attach = async (page) => {
-    await page.route('**/api/v1/agents/*/logs/stream', async (route) => {
+    await page.route(/\/api\/v1\/agents\/[^/]+\/logs\/stream(\?|$)/, async (route) => {
       const agentId = /\/agents\/([^/]+)\/logs\/stream/.exec(new URL(route.request().url()).pathname)?.[1] ?? '';
       await route.continue({ url: `http://127.0.0.1:${port}/stream/${agentId}` });
     });

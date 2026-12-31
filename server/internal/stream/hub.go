@@ -641,7 +641,7 @@ func (h *hub) read(src frameSource, resume string) (string, bool, error) {
 		}
 		switch f.Event {
 		case "log":
-			ev, err := h.logEvent(f.Data)
+			ev, err := logEvent(h.agent.ID, f.Data)
 			if err != nil {
 				return resume, got, err
 			}
@@ -684,7 +684,7 @@ var errBadEvent = fmt.Errorf("%w: the agent sent an event this dashboard cannot 
 
 // logEvent turns the agent's log event into the ring's form, with the
 // dashboard's agent ID.
-func (h *hub) logEvent(data string) (event, error) {
+func logEvent(agentID, data string) (event, error) {
 	var l upstreamLog
 	if err := json.Unmarshal([]byte(data), &l); err != nil || l.Source == nil || l.Offset == nil ||
 		l.Source.ID == "" || l.Source.Path == "" || l.Source.Generation < 1 || *l.Offset < 0 ||
@@ -696,7 +696,7 @@ func (h *hub) logEvent(data string) (event, error) {
 	}
 	_ = json.Unmarshal(l.Record, &ts)
 	src, _ := json.Marshal(l.Source)
-	id, _ := json.Marshal(h.agent.ID)
+	id, _ := json.Marshal(agentID)
 	var b bytes.Buffer
 	b.Grow(len(l.Record) + len(src) + 64)
 	b.WriteString(`,"agentId":`)

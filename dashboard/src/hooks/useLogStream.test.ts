@@ -85,4 +85,20 @@ describe('runLogStream', () => {
     expect(server.stats.maxOpen).toBe(1);
     expect(server.stats.refusedCursors).toBe(0);
   });
+
+  it('asks for as many recent records as the view shows, up to what the server allows (#198)', async () => {
+    for (const [limit, tail] of [[500, '500'], [10_000, '5000']] as const) {
+      const server = createFakeStreamServer({ [A]: 1 });
+      const urls: string[] = [];
+      const store = createLogStore({ limit, notifyDelayMs: 0 });
+      store.select(A);
+      const run = start(store, A, ((input: RequestInfo | URL, init?: RequestInit) => {
+        urls.push(String(input));
+        return server.fetch(input, init);
+      }) as typeof fetch);
+      await until(() => receivedOf(store) === 1, 'the record');
+      await run.stop();
+      expect(new URL(urls[0], 'http://127.0.0.1').searchParams.get('tail')).toBe(tail);
+    }
+  });
 });

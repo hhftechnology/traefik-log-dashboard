@@ -72,6 +72,18 @@ for (const limit of [1000, 2000, 5000]) {
   });
 }
 
+test('a new browser and "Load recent" ask for as many recent records as the table shows', async ({ page }) => {
+  const stream = await open(page, { totals: { [A.id]: 20 } }, 500);
+  await expect(counts(page)).toHaveText('20 shown · 20 loaded · 20 received');
+  expect(stream.requests[0]).toEqual({ agentId: A.id, lastEventId: null, tail: '500' });
+
+  const before = stream.requests.length;
+  await page.getByRole('button', { name: 'Load recent' }).click();
+  await expect.poll(() => stream.requests.length).toBeGreaterThan(before);
+  expect(stream.requests[before]).toEqual({ agentId: A.id, lastEventId: null, tail: '500' });
+  await expect(counts(page)).toHaveText('20 shown · 20 loaded · 20 received');
+});
+
 test('switching agents and back keeps each agent its own records and cursor', async ({ page }) => {
   const stream = await open(page, { totals: { [A.id]: 5000, [B.id]: 300 }, perConnection: 1000 });
   await expect(counts(page)).toContainText('5,000 received', { timeout: 15_000 });

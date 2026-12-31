@@ -2319,6 +2319,12 @@ paths:
         - A resumed stream opens with a checkpoint whose seq is 0, then goes on
           after the cursor. Without a cursor the stream starts at the end of
           the log.
+        - With tail, a stream without a cursor, or whose cursor has expired,
+          first sends up to that many of the newest records of each log file
+          the agent follows, oldest first, then goes on with new ones. No
+          record is sent twice on one connection. They are best effort: when
+          the agent can't send them, the stream starts without them. A stream
+          that breaks while they are sent resumes at the new records.
         - seq counts the log events of one connection from 1 with no holes.
           Records the server skipped are announced with a gap event.
         - The server sends a `: ping` comment line about every 15 seconds while
@@ -2327,7 +2333,8 @@ paths:
           permission and an agent too old to stream are refused before the
           stream opens, with a JSON error. An expired cursor is not refused:
           the stream sends a cursor_expired error event and a gap, then reads
-          on from the oldest record the agent still holds.
+          on from the oldest record the server still holds, or from the
+          records tail asks for.
         - end closes the stream on purpose; nothing follows it. A broken
           connection without an end event should be resumed at once.
       security:
@@ -2346,6 +2353,7 @@ paths:
         - $ref: '#/components/parameters/RequestIdHeader'
         - $ref: '#/components/parameters/AgentIdPath'
         - $ref: '#/components/parameters/StreamCursorQuery'
+        - $ref: '#/components/parameters/StreamTailQuery'
         - $ref: '#/components/parameters/LastEventIdHeader'
       responses:
         '200':
@@ -3679,6 +3687,19 @@ components:
         both are sent.
       schema:
         $ref: '#/components/schemas/Cursor'
+    StreamTailQuery:
+      name: tail
+      in: query
+      required: false
+      description: >-
+        How many recent records to send before new ones when the stream has no
+        cursor to resume from. Defaults to 0; values above 5000 are rejected
+        with validation_failed.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 5000
+        default: 0
     LastEventIdHeader:
       name: Last-Event-ID
       in: header
