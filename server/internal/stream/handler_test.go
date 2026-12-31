@@ -94,11 +94,13 @@ func (a *fakeAgent) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"error":%q,"message":"no","requestId":"agt-1"}`, code)
 		return
 	}
+	// The stream counts as open before its answer goes out, as at the agent:
+	// a second stream opened after that answer can't come first in next.
+	ch := make(chan string, 64)
+	a.conns <- ch
 	w.Header().Set("Content-Type", "text/event-stream")
 	_, _ = io.WriteString(w, ": stream opened\n\n")
 	w.(http.Flusher).Flush()
-	ch := make(chan string, 64)
-	a.conns <- ch
 	for {
 		select {
 		case <-r.Context().Done():
