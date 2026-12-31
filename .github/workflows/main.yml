@@ -420,3 +420,9 @@ jobs:
       packages: write
       attestations: read
     uses: ./.github/workflows/release.yml
+    # GitHub leaves an environment's secrets empty in a called workflow unless
+    # the caller passes them on. The values are the release environment's,
+    # which release.yml's job names.
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
