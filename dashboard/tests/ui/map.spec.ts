@@ -11,12 +11,16 @@
 // nothing else; no test reaches a tile provider.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect as baseExpect, test, type Page } from '@playwright/test';
 import { mockSessions, viewerA, type FakeServer } from './support/auth';
 import { mockLogStream } from './support/log-stream';
 
 // Headless Chrome on CI machines has no GPU; SwiftShader gives it WebGL2.
 test.use({ launchOptions: { chromiumSandbox: true, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] } });
+// It also draws slowly: one redraw of the globe has taken over 5 s on a CI
+// runner, longer than expect waits by default.
+const expect = baseExpect.configure({ timeout: 20_000 });
+test.describe.configure({ timeout: 60_000 });
 
 const viewer = {
   ...viewerA,
