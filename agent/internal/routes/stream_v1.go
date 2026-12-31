@@ -160,8 +160,9 @@ func (h *Handler) HandleStreamLogs(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, cp := range list {
 			if known[cp.Source.Path] {
-				resume = append(resume, logs.ResumePoint{Source: cp.Source, Offset: cp.Offset})
-				s.setPosition(cp.Source, cp.Offset)
+				rp := logs.ResumePoint{Source: cp.Source, Offset: cp.Offset}
+				resume = append(resume, rp)
+				s.setPosition(cp.Source, cp.Offset, signer.mark(logs.ResumeTail(rp)))
 			}
 		}
 		s.reader = reader
@@ -178,6 +179,7 @@ func (h *Handler) HandleStreamLogs(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			var rps []logs.ResumePoint
+			var resumed []cursorPos
 			available := time.Since(c.IssuedAt) <= cursorMaxAge
 			for _, p := range c.Positions {
 				path, ok := byID[p.ID]
@@ -186,14 +188,19 @@ func (h *Handler) HandleStreamLogs(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				p.Source.Path = path
-				rp := logs.ResumePoint{Source: p.Source, Offset: p.Offset}
+				rp := signer.resumePoint(p)
 				available = available && logs.ResumeAvailable(rp)
 				rps = append(rps, rp)
+				if p.Mark.N == 0 {
+					// A cursor of an older agent: mark its position now.
+					p.Mark = signer.mark(logs.ResumeTail(rp))
+				}
+				resumed = append(resumed, p)
 			}
 			if available {
 				resume = rps
-				for _, rp := range rps {
-					s.setPosition(rp.Source, rp.Offset)
+				for _, p := range resumed {
+					s.setPosition(p.Source, p.Offset, p.Mark)
 				}
 			} else {
 				expired = true
@@ -344,8 +351,8 @@ type tailDone struct {
 	records  int64
 }
 
-func (s *streamSession) setPosition(src logs.RecordSource, off int64) {
-	s.positions[src.Path] = cursorPos{ID: sourceID(src.Path), Source: src, Offset: off}
+func (s *streamSession) setPosition(src logs.RecordSource, off int64, mark cursorMark) {
+	s.positions[src.Path] = cursorPos{ID: sourceID(src.Path), Source: src, Offset: off, Mark: mark}
 }
 
 func (s *streamSession) cursor() string {
@@ -432,7 +439,7 @@ func (s *streamSession) logLine(src logs.RecordSource, l logs.Line, historical b
 		return
 	}
 	if id == "" {
-		s.setPosition(src, l.Offset+l.Length)
+		s.setPosition(src, l.Offset+l.Length, s.signer.lineMark(l))
 		id = s.cursor()
 	}
 	s.seq++
@@ -470,7 +477,7 @@ func (s *streamSession) planTail(paths []string, n int) *tailPlan {
 		}
 		p.windows = append(p.windows, win)
 		p.resume = append(p.resume, logs.ResumePoint{Source: win.Source, Offset: win.Boundary})
-		s.setPosition(win.Source, win.Boundary)
+		s.setPosition(win.Source, win.Boundary, s.signer.mark(win.Tail()))
 	}
 	return p
 }
@@ -514,7 +521,7 @@ func (s *streamSession) batch(b logs.FollowBatch) error {
 	for _, l := range b.Lines {
 		s.logLine(b.Source, l, false, "")
 	}
-	s.setPosition(b.Source, b.End)
+	s.setPosition(b.Source, b.End, s.signer.mark(b.Tail))
 	s.checkpoint()
 	if err := s.flush(); err != nil {
 		return err

@@ -268,7 +268,8 @@ JSON object on one `data:` line, with schemas in `events/` (also exposed as
   `checkpoint` repeats the last `seq`, a `gap` gives it as `afterSeq`, and a
   resumed stream opens with a `checkpoint` whose `seq` is 0.
 - Offsets only grow within one source generation. A rotated file starts a new
-  generation.
+  generation, not always at offset 0. After a `cursor_expired` gap of an
+  agent, its generations count from 1 again.
 - Nothing follows `end`. An `error` event repeats the request ID of the
   response; `cursor_expired` is followed by a `gap` and the stream goes on.
 - A missing credential or permission, a cursor from another agent and an

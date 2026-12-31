@@ -198,3 +198,35 @@ func fellBehind(hs *Hubs, before uint64, buffer int) bool {
 	}
 	return hubGaps(hs) > before
 }
+
+// The gap of a cursor the agent could not place says that reading began
+// anew, also when a reader fell behind and never saw that gap itself.
+func TestUpstreamExpiryRestarts(t *testing.T) {
+	frames := make(chan agentclient.Frame, 64)
+	hs, a := newTestHubs(t, HubOptions{ReplayEvents: 8, BufferEvents: 4}, feed(frames))
+	d, err := hs.Subscribe(t.Context(), a, SubscribeOptions{Durable: true, AgentCursor: "ac-0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	expired := agentclient.Frame{Event: "gap", Data: `{"reason":"cursor_expired","afterSeq":0}`}
+	send(t, frames, expired)
+	send(t, frames, logFrame(1))
+	if items := readAll(t, d, 1); !items[0].Restart || items[0].GapReason != "cursor_expired" {
+		t.Fatalf("items = %+v, want a restart first", items)
+	}
+	for round, first := range []agentclient.Frame{expired, logFrame(100)} {
+		gaps := hubGaps(hs)
+		send(t, frames, first)
+		for n := 2; n <= 21; n++ {
+			send(t, frames, logFrame(round*100+n))
+		}
+		for i := 0; i < 400 && !fellBehind(hs, gaps, 20); i++ {
+			time.Sleep(5 * time.Millisecond)
+		}
+		items := d.ReadItems(make([]Item, 16))
+		if len(items) != 1 || items[0].GapReason != "buffer_overflow" || items[0].Restart != (round == 0) {
+			t.Fatalf("round %d: items = %+v", round, items)
+		}
+	}
+}

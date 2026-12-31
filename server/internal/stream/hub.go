@@ -357,7 +357,7 @@ type event struct {
 	// `{"reason":R,"afterSeq":N`.
 	body   []byte
 	reason string // gap reason
-	// restart marks the gap where the agent refused our position and
+	// restart marks the gap where the agent no longer had our position and
 	// reading began again at its live end.
 	restart bool
 	source  *logSource // log source, for gap reports
@@ -392,6 +392,7 @@ type hub struct {
 	n       int     // events held
 	bytes   int     // bytes held
 	first   uint64  // seq of the oldest event held (last+1 when empty)
+	restart uint64  // seq of the newest restart gap, 0 before any
 	last    uint64  // seq of the newest event, 0 before any
 	baseCum uint64  // cum of the event before first
 	subs    map[*Subscriber]struct{}
@@ -538,6 +539,9 @@ func (h *hub) append(ev event) {
 	}
 	h.last++
 	ev.seq = h.last
+	if ev.restart {
+		h.restart = ev.seq
+	}
 	ev.cum = h.baseCum + uint64(h.bytes+ev.size) //nolint:gosec // sizes are positive
 	h.ring[(h.head+h.n)%len(h.ring)] = ev
 	h.n++
@@ -726,6 +730,9 @@ func (h *hub) read(src frameSource, resume string) (string, bool, error) {
 			if err != nil {
 				return resume, got, err
 			}
+			// The agent knew the cursor but lost the place in its log, so it
+			// goes on at the live end and counts generations from 1 again.
+			ev.restart = ev.reason == "cursor_expired"
 			h.append(ev)
 		case "end":
 			var e struct {

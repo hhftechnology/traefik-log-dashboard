@@ -43,7 +43,7 @@ TRAEFIK_LOG_DASHBOARD_ACCESS_PATH=/path/to/traefik/access.log
 TRAEFIK_LOG_DASHBOARD_ACCESS_PATH=/logs/edge/access.log,/logs/internal
 ```
 
-The agent follows each access log by its path through rotation: logrotate's rename (with `create`) or `copytruncate`, a file replaced by a new one, and a file that appears only after the agent starts. It only reads log files and never renames, changes or deletes them.
+The agent follows each access log by its path through rotation: logrotate's rename (with `create`) or `copytruncate`, a file replaced by a new one, and a file that appears only after the agent starts. It only reads log files and never renames, changes or deletes them. A log replaced by an identical copy, for example when it moves to another disk or machine, is read on from the same place, as long as the agent's state directory is kept.
 
 | Setting | Default | Range | Meaning |
 | --- | --- | --- | --- |

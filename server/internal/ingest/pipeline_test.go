@@ -99,6 +99,60 @@ func TestGapRecordedOnCursorExpired(t *testing.T) {
 	})
 }
 
+// An agent whose log moved keeps its cursors but not the place they name,
+// and counts generations from 1 again, below the stored one. Its new
+// records are counted all the same, once, also after another restart.
+func TestExpiredPlaceCountsNewRecords(t *testing.T) {
+	each(t, func(t *testing.T, loc location) {
+		s := loc.open(t)
+		t.Cleanup(func() { _ = s.Close() })
+		a, sa := agent(t, "agent-001", ingesttest.AgentOptions{Total: 500})
+		a.SetGeneration(4)
+		run := func() running {
+			return start(t, ingest.Options{AgentID: "agent-001", Source: ingest.HubSource{Hubs: hubs(t), Agent: sa}, Store: s.Ingest()})
+		}
+		r := run()
+		committed(t, r.p, 500)
+		_ = r.stop()
+		a.Expire()
+		opened := a.Opens()
+		r = run()
+		if !ingesttest.WaitFor(context.Background(), 60*time.Second, func() bool { return a.Opens() == opened+1 }) {
+			t.Fatal("the stream was not opened again")
+		}
+		a.Append(200)
+		committed(t, r.p, 200)
+		_ = r.stop()
+		a.Append(50)
+		r = run()
+		committed(t, r.p, 50)
+		exactly(t, s, "agent-001", 750)
+		gaps, err := s.Ingest().Gaps(context.Background(), "agent-001")
+		if err != nil || len(gaps) != 1 || gaps[0].Reason != store.GapCursorExpired {
+			t.Fatalf("gaps = %+v, %v; want one cursor_expired gap", gaps, err)
+		}
+	})
+}
+
+// A dashboard that refused such records earlier stored the agent's newer
+// cursor beside the old generation. It counts again from there.
+func TestStuckGenerationRecovers(t *testing.T) {
+	each(t, func(t *testing.T, loc location) {
+		s := loc.open(t)
+		t.Cleanup(func() { _ = s.Close() })
+		a, sa := agent(t, "agent-001", ingesttest.AgentOptions{Total: 500})
+		a.SetGeneration(4)
+		r := start(t, ingest.Options{AgentID: "agent-001", Source: ingest.HubSource{Hubs: hubs(t), Agent: sa}, Store: s.Ingest()})
+		committed(t, r.p, 500)
+		_ = r.stop()
+		a.SetGeneration(1)
+		a.Append(100)
+		r = start(t, ingest.Options{AgentID: "agent-001", Source: ingest.HubSource{Hubs: hubs(t), Agent: sa}, Store: s.Ingest()})
+		committed(t, r.p, 100)
+		exactly(t, s, "agent-001", 600)
+	})
+}
+
 // Each agent has its own pipeline, progress and failures.
 func TestIngestPerAgentIndependent(t *testing.T) {
 	each(t, func(t *testing.T, loc location) {

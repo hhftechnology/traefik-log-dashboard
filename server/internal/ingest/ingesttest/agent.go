@@ -30,7 +30,8 @@ const (
 // "c:<epoch>:<n>": resuming after it sends record n-Overlap+1 onwards, so
 // every resume replays Overlap records the reader already had, as a real
 // agent may after a crash. A cursor from another epoch is answered 400, as
-// an agent whose state was reset answers. Without a cursor the agent of the
+// an agent whose state was reset answers, or after Expire with an open
+// stream and a cursor_expired gap. Without a cursor the agent of the
 // first epoch sends every record, and a later one starts at its live end, as
 // a real agent does.
 type Agent struct {
@@ -44,6 +45,7 @@ type Agent struct {
 	chunk      int
 	pace       time.Duration
 	opens      int
+	expired    bool // cursors of earlier epochs are expired, not refused
 	changed    chan struct{}
 }
 
@@ -105,6 +107,25 @@ func (a *Agent) Reset() {
 	a.mu.Unlock()
 }
 
+// Expire keeps the agent's cursors but loses the place they name, as when
+// its log was moved to another machine: a resume opens the stream with a
+// cursor_expired gap at the live end, and generations count from 1 again.
+func (a *Agent) Expire() {
+	a.mu.Lock()
+	a.epoch++
+	a.expired = true
+	a.generation = 1
+	a.wake()
+	a.mu.Unlock()
+}
+
+// SetGeneration numbers the records from here on with generation g.
+func (a *Agent) SetGeneration(g int64) {
+	a.mu.Lock()
+	a.generation = g
+	a.mu.Unlock()
+}
+
 // Opens counts stream requests.
 func (a *Agent) Opens() int {
 	a.mu.Lock()
@@ -144,9 +165,11 @@ func (a *Agent) serve(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	a.opens++
 	next := 1
+	expired := false
 	if c := r.Header.Get("Last-Event-ID"); c != "" {
 		n, ok := a.after(c)
-		if !ok {
+		expired = !ok && a.expired
+		if !ok && !expired {
 			a.mu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
@@ -154,6 +177,9 @@ func (a *Agent) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		next = max(1, n+1-a.overlap)
+		if expired {
+			next = a.total + 1
+		}
 	} else if a.epoch > 1 {
 		next = a.total + 1
 	}
@@ -183,6 +209,12 @@ func (a *Agent) serve(w http.ResponseWriter, r *http.Request) {
 			fl.Flush()
 		}
 		return nil
+	}
+	if expired {
+		if send("error", "", map[string]any{"error": "cursor_expired"}) != nil ||
+			send("gap", "", map[string]any{"reason": "cursor_expired"}) != nil {
+			return
+		}
 	}
 	a.mu.Lock()
 	first := a.cursor(next - 1)

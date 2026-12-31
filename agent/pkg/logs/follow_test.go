@@ -919,3 +919,51 @@ func jsonLines(from, to int) string {
 	}
 	return b.String()
 }
+
+// TestFollowCopyTakesPlace: a copy of the log that replaces it while it is
+// followed is read on from where the two part, also when the old file got
+// more lines after the copy or the copy is seen half written.
+func TestFollowCopyTakesPlace(t *testing.T) {
+	swap := func(t *testing.T, p, content string) {
+		t.Helper()
+		if err := os.Rename(p, p+".orig"); err != nil {
+			t.Fatal(err)
+		}
+		appendTo(t, p, content)
+	}
+	follow := func(t *testing.T) (string, *Follower, *collector) {
+		p := filepath.Join(t.TempDir(), "access.log")
+		appendTo(t, p, seqLines(1, 200))
+		fl, _ := newTestFollower(t, FollowOptions{Paths: []string{p}})
+		c := newCollector()
+		mustPoll(t, fl, c)
+		return p, fl, c
+	}
+	t.Run("complete", func(t *testing.T) {
+		p, fl, c := follow(t)
+		appendTo(t, p, seqLines(201, 205))
+		swap(t, p, seqLines(1, 205))
+		appendTo(t, p, seqLines(206, 210))
+		mustPoll(t, fl, c)
+		mustPoll(t, fl, c)
+		c.expect(t, p, 1, 210)
+	})
+	t.Run("old file went on", func(t *testing.T) {
+		p, fl, c := follow(t)
+		appendTo(t, p, seqLines(201, 203))
+		swap(t, p, seqLines(1, 201)+seqLines(204, 206))
+		mustPoll(t, fl, c)
+		mustPoll(t, fl, c)
+		c.expect(t, p, 1, 206)
+	})
+	t.Run("half written", func(t *testing.T) {
+		p, fl, c := follow(t)
+		all := seqLines(1, 203)
+		swap(t, p, all[:len(all)/2])
+		mustPoll(t, fl, c)
+		appendTo(t, p, all[len(all)/2:])
+		mustPoll(t, fl, c)
+		mustPoll(t, fl, c)
+		c.expect(t, p, 1, 203)
+	})
+}

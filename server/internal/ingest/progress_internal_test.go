@@ -86,3 +86,40 @@ func TestGapTimeSurvivesCommit(t *testing.T) {
 		t.Fatalf("gap %s to %s, want 10:00:40 to %s", g.FirstAt.Format(time.TimeOnly), g.LastAt.Format(time.TimeOnly), read.Format(time.TimeOnly))
 	}
 }
+
+func recordOf(source string, gen, off int64) stream.Item {
+	it := record(off, gapT0)
+	it.Source.ID, it.Source.Generation = source, gen
+	return it
+}
+
+// TestOlderGeneration: in the agent's order an older generation is a new
+// count and replaces only that source's position. In a feed that began at
+// the hub's oldest event it may be a repeat, until a record is new.
+func TestOlderGeneration(t *testing.T) {
+	stored := store.IngestState{Cursor: "c", Progress: []store.IngestProgress{
+		{Source: "a", Generation: 4, Offset: 100, Seq: 9}, {Source: "b", Generation: 2, Offset: 50, Seq: 5}}}
+
+	p := newProgress(stored)
+	p.add(recordOf("a", 1, 10), gapT0)
+	p.add(recordOf("a", 1, 10), gapT0)
+	p.add(recordOf("b", 2, 50), gapT0)
+	b, got := p.batch("agent")
+	if len(got.Records) != 1 || p.duplicates != 2 || !b.Restart || b.After != "c" || len(b.Progress) != 2 ||
+		b.Progress[0].Generation != 1 || b.Progress[0].Offset != 10 || b.Progress[1].Offset != 50 || b.Progress[1].Seq != 5 {
+		t.Fatalf("batch = %+v with %d records, %d repeats", b, len(got.Records), p.duplicates)
+	}
+
+	p = newProgress(stored)
+	p.add(stream.Item{Kind: stream.ItemGap, GapReason: store.GapCursorExpired}, gapT0)
+	p.add(recordOf("a", 3, 70), gapT0)
+	p.add(recordOf("a", 4, 100), gapT0)
+	if b, got := p.batch("agent"); len(got.Records) != 0 || b.Restart {
+		t.Fatalf("repeated records were taken: %+v", b)
+	}
+	p.add(recordOf("a", 4, 110), gapT0)
+	p.add(recordOf("a", 1, 10), gapT0)
+	if b, got := p.batch("agent"); len(got.Records) != 2 || !b.Restart {
+		t.Fatalf("batch = %+v with %d records, want the new count", b, len(got.Records))
+	}
+}
