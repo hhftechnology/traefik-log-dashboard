@@ -61,13 +61,9 @@ The agent listens on `:5000` by default. Set `TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR`
 
 `GET /api/v1/health/live` answers `{"status":"ok"}` while the agent serves. It needs no token, is outside the rate limiter and shows no paths or settings, so container and Kubernetes probes can use it freely.
 
-### Locations
-
-IP-location inference can be set up quickly, utilising <a href="https://www.maxmind.com/en/home">MaxMind's free GeoLite2 database</a>. Simply drop the `GeoLite2-Country.mmdb` or `GeoLite2-City.mmdb` file in the root folder of the agent deployment.
-
 ### System Monitoring
 
-By default, system monitoring is disabled. To enable it, set the `TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING` environment variable to `true`, or with the `--system-monitoring` command line argument.
+System monitoring is on by default. Set `TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING=false` to turn it off.
 
 Disk usage is measured for the paths in `TRAEFIK_LOG_DASHBOARD_DISK_PATHS`
 (comma-separated absolute paths, at most 16). By default these are the access

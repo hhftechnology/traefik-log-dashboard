@@ -11,11 +11,11 @@
 
 ## Components
 
-| Component | Description | Image Size (linux/amd64) |
-|-----------|-------------|------------------------|
-| **Agent** | Lightweight Go service that parses Traefik logs and exposes metrics via REST API | <!-- AGENT_IMAGE_SIZE_START -->15MB<!-- AGENT_IMAGE_SIZE_END --> |
-| **Dashboard** | Vite web UI with real-time analytics, charts, and geographic visualization | <!-- DASHBOARD_IMAGE_SIZE_START -->151MB<!-- DASHBOARD_IMAGE_SIZE_END --> |
-| **CLI** | Terminal-based dashboard using Bubble Tea (optional) | N/A |
+| Component | Description |
+|-----------|-------------|
+| **Agent** | Go service that reads Traefik's logs and serves them to the dashboard |
+| **Dashboard** | Go server and web app: accounts, stored summaries, charts, map and alerts |
+| **CLI** | Terminal dashboard using Bubble Tea (optional) |
 
 ---
 ### Traefik Dashboard mobile app.
@@ -35,156 +35,121 @@
 <img width="1920" height="1440" alt="logs_dashboard" src="https://github.com/user-attachments/assets/ad535e44-d0f7-491e-be2f-de0a409597f6" />
 <img width="1920" height="1440" alt="filter_dashboard" src="https://github.com/user-attachments/assets/8412d9ce-e7df-404a-be66-d8639be0115d" />
 
-image.png
-
 ## Quick Start
 
-Get started in under 5 minutes with Docker Compose:
+You need Docker with Compose, and Traefik writing an access log. These steps are for v4. If you run v3, read [Upgrading from v3](#upgrading-from-v3) first.
 
-### 1. Create Project Structure
+### 1. Get the Compose files
 
 ```bash
-mkdir -p traefik-dashboard/data/{logs,positions,dashboard}
-cd traefik-dashboard
+mkdir -p traefik-log-dashboard/data/logs traefik-log-dashboard/data/positions
+cd traefik-log-dashboard
+base=https://raw.githubusercontent.com/hhftechnology/traefik-log-dashboard/main
+curl -fsSLO "$base/docker-compose.yml"
+curl -fsSL "$base/compose.env.example" -o .env
 ```
 
-### 2. Create docker-compose.yml
+### 2. Fill in `.env`
+
+Set the two required values. Everything else in the file is optional.
+
+- `TLD_IMAGE_TAG`: the release to run, such as `4.0.0`
+- `TLD_AGENT_TOKEN`: the secret the dashboard sends to the agent; make one with `openssl rand -hex 32`
+
+If Traefik writes its logs somewhere else than `./data/logs`, set `TLD_TRAEFIK_LOGS` to that folder.
+
+### 3. Have Traefik write an access log
+
+In Traefik's static configuration, with the same folder mounted at `/logs`:
 
 ```yaml
-services:
-  traefik-agent:
-    image: hhftechnology/traefik-log-dashboard-agent:latest
-    container_name: traefik-log-dashboard-agent
-    restart: unless-stopped
-    ports:
-      - "5000:5000"
-    volumes:
-      - ./data/logs:/logs:ro
-      - ./data/positions:/data
-    environment:
-      - TRAEFIK_LOG_DASHBOARD_ACCESS_PATH=/logs/access.log
-      - TRAEFIK_LOG_DASHBOARD_ERROR_PATH=/logs/traefik.log
-      - TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN=your_secure_token_here
-      - TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING=true
-      - TRAEFIK_LOG_DASHBOARD_LOG_FORMAT=json
-    healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5000/api/logs/status"]
-      interval: 2m
-      timeout: 10s
-      retries: 3
-      start_period: 30s
-    networks:
-      - pangolin
-
-  traefik-dashboard:
-    image: hhftechnology/traefik-log-dashboard:latest
-    container_name: traefik-log-dashboard
-    restart: unless-stopped
-    ports:
-      - "3000:3000"
-    volumes:
-      - ./data/dashboard:/app/data
-      - ./data/positions:/data
-    environment:
-      # Agent Configuration - REPLACE WITH YOUR TOKEN
-      - AGENT_API_URL=http://traefik-agent:5000
-      - AGENT_API_TOKEN=d41d8cd98f00b204e9800998ecf8427e
-      - AGENT_NAME=Default Agent
-      
-      # Node Environment
-      - NODE_ENV=production
-      - PORT=3000
-      
-      # Display Configuration
-      - NEXT_PUBLIC_SHOW_DEMO_PAGE=true
-      - NEXT_PUBLIC_MAX_LOGS_DISPLAY=500
-    depends_on:
-      traefik-agent:
-        condition: service_healthy
-    networks:
-      - pangolin
-
-networks:
-  pangolin:
-    external: true
+accessLog:
+  filePath: /logs/access.log
+  format: json
 ```
 
-### 3. Generate Secure Token
+The agent runs as user 65532 and only reads the files, so that user must be able to read them.
+
+### 4. Start
 
 ```bash
-openssl rand -hex 32
-```
-
-Update both `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN` and `AGENT_API_TOKEN` with this value.
-
-### 4. Start Services
-
-```bash
-# Create network if it doesn't exist
-docker network create traefik-network 2>/dev/null || true
-
-# Start services
 docker compose up -d
+docker compose ps    # both services report (healthy)
 ```
 
-### 5. Access Dashboard
+To let Traefik reach the dashboard by its service name, add [`docker-compose.traefik-network.yml`](docker-compose.traefik-network.yml). For PostgreSQL instead of SQLite, add [`docker-compose.postgres.yml`](docker-compose.postgres.yml). The top of each file shows how.
 
-Open http://localhost:3000 in your browser.
+### 5. Create the first administrator
+
+The dashboard writes a one-time setup token to its state volume. Copy it out:
+
+```bash
+docker compose cp traefik-dashboard:/data/v4/dashboard/setup-token ./setup-token
+cat setup-token && rm -f setup-token
+```
+
+Open http://localhost:3000, enter the token and choose a user name and a password of at least 15 characters.
+
+The [Quick Start Guide](QUICK_START_GUIDE.md) goes on with notifications, alerts, history and backups. For Kubernetes, see [`k8s/`](k8s) and the Helm chart in [`charts/`](charts/traefik-log-dashboard).
+
+---
+
+## Upgrading from v3
+
+- **Move the dashboard and every agent together.** A v4 dashboard refuses a v3 agent.
+- **Use the v4 `docker-compose.yml`.** The v3 file doesn't work with v4: its health check runs `wget`, which the v4 images don't have, so the dashboard would wait forever for a healthy agent.
+- **v4 starts with its own empty state.** Create the administrator, alert rules and notification destinations again. Agents named in the environment (`AGENT_1_URL`, `DASHBOARD_AGENTS_JSON`, `AGENT_API_URL`) are still read.
+- **v3's files stay as they are.** v4 never changes them, so you can put v3 back. The Compose file mounts them read-only, only so that v4 can say in its log that they exist.
+- **Outside location services are off** until you name them; see [GeoIP](#geoip).
 
 ---
 
 ## Key Features
 
-- **Multi-Agent Architecture** - Manage multiple Traefik instances from a single dashboard
-- **Interactive 3D Globe** - Geographic visualization with smooth map transitions
-- **Automatic GeoIP** - IP geolocation works out of the box (no setup required)
-- **Advanced Filtering** - Include/exclude modes, geographic and custom filters
-- **Background Alerting** - Discord webhooks, daily summaries, threshold alerts
-- **High Performance** - Go-based agent, optimized log parsing, position tracking
-- **Terminal Dashboard** - Beautiful CLI with Bubble Tea (optional)
+- **Multi-agent**: several Traefik instances in one dashboard
+- **Accounts**: roles, two-step sign-in, OpenID Connect and API tokens
+- **Stored summaries**: totals and charts for up to 30 days at a click, whether or not a browser is open
+- **Drill-down**: open any figure to see the requests behind it
+- **Geography**: requests by country, on a map that needs no API key
+- **Alerts**: thresholds and scheduled reports to Discord, Telegram, Slack, Apprise or any webhook
+- **Terminal dashboard**: a CLI with Bubble Tea (optional)
 
 ---
 
 ## Environment Variables
 
+`compose.env.example` lists what the Compose files read. These are the settings people change most; the [server](server/README.md#settings) and [agent](agent/README.md) READMEs have the full lists.
+
 ### Agent
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `TRAEFIK_LOG_DASHBOARD_ACCESS_PATH` | Path to access log file/directory | `/var/log/traefik/access.log` |
-| `TRAEFIK_LOG_DASHBOARD_ERROR_PATH` | Path to error log file/directory | `/var/log/traefik/traefik.log` |
-| `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN` | Authentication token | Required |
-| `TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING` | Enable system monitoring | `true` |
-| `TRAEFIK_LOG_DASHBOARD_LOG_FORMAT` | Log format (`json` or `common`) | `json` |
-| `PORT` | Agent listen port | `5000` |
+| `TRAEFIK_LOG_DASHBOARD_ACCESS_PATH` | Access log file or folder; several with commas | `/var/log/traefik/access.log` |
+| `TRAEFIK_LOG_DASHBOARD_ERROR_PATH` | Traefik's own log, file or folder | `/var/log/traefik/traefik.log` |
+| `TRAEFIK_LOG_DASHBOARD_AUTH_TOKEN` | The secret callers must send | Required |
+| `TRAEFIK_LOG_DASHBOARD_SYSTEM_MONITORING` | Report the host's CPU, memory and disks | `true` |
+| `TRAEFIK_LOG_DASHBOARD_LISTEN_ADDR` | Address the agent listens on | `:5000` |
 
 ### Dashboard
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `AGENT_1_URL` | First environment agent URL | Required (or `DASHBOARD_AGENTS_JSON`) |
-| `AGENT_1_TOKEN` | First environment agent token | Optional |
-| `AGENT_1_NAME` | First environment agent name | `Agent 1` |
-| `AGENT_2_URL`, `AGENT_3_URL`, ... | Additional environment agents | Optional |
-| `DASHBOARD_AGENTS_ENV_ONLY` | Disable UI/API agent mutations | `false` |
-| `DASHBOARD_REFRESH_INTERVAL_MS` | Refresh interval | `5000` |
-| `DASHBOARD_MAX_LOGS_DISPLAY` | Max logs retained in dashboard state | `1000` |
-| `DASHBOARD_TRAFFIC_TOP_ITEMS_LIMIT` | Top-N shown in Traffic lists | `10` |
-| `DASHBOARD_PARSER_TREND_WINDOW_MINUTES` | Parser sparkline trend window (15-30) | `30` |
-| `SHOW_DEMO_PAGE` | Show demo mode link | `true` |
-| `GEOIP_LOOKUP_ENABLED` | Enable dashboard GeoIP lookup API | `true` |
-| `GEOIP_PROVIDER_BASE_URL` | GeoIP provider base URL | `https://ipwho.is` |
-| `GEOIP_PROVIDER_URLS` | Comma-separated GeoIP provider fallback list | Uses `GEOIP_PROVIDER_BASE_URL` |
-| `GEOIP_LOCAL_DB_PATH` | Optional local MaxMind MMDB path | `""` (disabled) |
-| `GEOIP_UNKNOWN_CACHE_TTL_MS` | Cache TTL for unresolved lookups | `300000` |
+| `DASHBOARD_AGENT_URL`, `DASHBOARD_AGENT_TOKEN` | The agent to read, and its secret | none |
+| `AGENT_1_URL`, `AGENT_1_TOKEN`, `AGENT_1_NAME`, `AGENT_2_URL`, ... | Several agents from the environment; more can be added in Settings | none |
+| `DASHBOARD_AGENTS_ENV_ONLY` | Allow agents from the environment only | `false` |
+| `DASHBOARD_LISTEN_ADDR` | Address the dashboard listens on | `:3000` |
+| `DASHBOARD_BASE_PATH` | Serve under a path, such as `/logs` | none |
+| `DASHBOARD_REFRESH_INTERVAL_MS` | How often the page refreshes | `5000` |
+| `DASHBOARD_MAX_LOGS_DISPLAY` | Log rows a browser keeps | `1000` |
+| `DASHBOARD_TRAFFIC_TOP_ITEMS_LIMIT` | Rows in the top lists | `10` |
+| `DASHBOARD_SHOW_DEMO_PAGE` | Show the demo page | `true` |
+| `DASHBOARD_SKIP_INTRO` | Open the dashboard instead of the landing page | `false` |
+| `DASHBOARD_GEOIP_LOCAL_DB_PATH` | Location database file (MMDB) | none |
+| `DASHBOARD_GEOIP_PROVIDERS` | Outside location services to ask, in order | none |
 
-Legacy fallback (still supported): `AGENT_API_URL`, `AGENT_API_TOKEN`, `AGENT_NAME`.
+### GeoIP
 
-> **GeoIP mode**: The dashboard uses a hybrid resolver chain:
-> 1) Optional local MMDB (`GEOIP_LOCAL_DB_PATH`)
-> 2) HTTP provider fallback (`GEOIP_PROVIDER_URLS` / `GEOIP_PROVIDER_BASE_URL`)
-
-Example production GeoIP configuration:
+Requests by country need a location database in MMDB format, such as MaxMind's free GeoLite2 City or DB-IP's Lite files. Put the file in `./data/geoip` and add this in `docker-compose.override.yml`:
 
 ```yaml
 services:
@@ -192,10 +157,10 @@ services:
     volumes:
       - ./data/geoip:/geoip:ro
     environment:
-      - GEOIP_LOCAL_DB_PATH=/geoip/GeoLite2-City.mmdb
-      - GEOIP_PROVIDER_URLS=https://ipwho.is,https://ip-api.com/json
-      - GEOIP_UNKNOWN_CACHE_TTL_MS=300000
+      DASHBOARD_GEOIP_LOCAL_DB_PATH: /geoip/GeoLite2-City.mmdb
 ```
+
+Then run `docker compose up -d`. The dashboard can also ask an outside service about single addresses the file doesn't know. That sends your visitors' addresses to the service, so it is off unless you name one of `ipwhois`, `internetdata` or `ip2location` in `DASHBOARD_GEOIP_PROVIDERS`. These answers are not used for the counts by country.
 
 ---
 
@@ -205,9 +170,10 @@ The documentation is on the HHF forum: **[Traefik Log Dashboard Docs](https://fo
 
 These guides are kept in this repository:
 
-- **[Quick Start Guide](QUICK_START_GUIDE.md)**: alerting (Discord and Telegram), historical data and troubleshooting
+- **[Quick Start Guide](QUICK_START_GUIDE.md)**: notifications, alerts, history, backups and troubleshooting
 - **[Agent](agent/README.md)**: agent deployment guide
-- **[Dashboard](dashboard/README.md)**: dashboard configuration, development and Docker deployment
+- **[Dashboard](dashboard/README.md)**: web app development
+- **[Server](server/README.md)**: every setting and API operation of the dashboard server
 - **[CLI](cli/README.md)**: experimental terminal dashboard
 - **[Changelog](CHANGELOG.md)**: release history and upgrade notes
 
