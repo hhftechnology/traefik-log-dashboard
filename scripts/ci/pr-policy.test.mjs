@@ -68,6 +68,25 @@ test('any other author or committer fails, naming only the commit', (t) => {
   }
 });
 
+test('a commit accepted by its full hash skips only the identity check', (t) => {
+  const { dir, commit, base } = scratch(t);
+  const other = { name: 'someone', email: 'someone@example.com' };
+  const old = commit('fix(agent): x', other);
+  const list = join(dir, 'accepted.txt');
+  const check = (lines) => {
+    writeFileSync(list, lines);
+    return run(dir, ['--range', `${base}..HEAD`], { env: { ACCEPTED_COMMITS: list } });
+  };
+  assert.equal(check(`${old} identity\n`).status, 0);
+  assert.equal(check(`${old} message\n`).status, 1);
+  assert.equal(check(`${old.slice(0, 12)} identity\n`).status, 1);
+  const trailer = commit(`fix(agent): y\n\n${TRAILER}: Someone <someone@example.com>`, other);
+  const r = check(`${old} identity\n${trailer} identity\n`);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /has a co-author trailer/);
+  assert.doesNotMatch(r.stderr, /identity\.$/m);
+});
+
 test('a co-author trailer or a generator line fails without echoing the message', (t) => {
   const { dir, commit, base } = scratch(t);
   const a = commit(`fix(agent): x\n\n${TRAILER}: Someone <someone@example.com>`);

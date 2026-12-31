@@ -7,7 +7,8 @@
 #       each commit that git rev-list A..B lists: its author and committer
 #       are an identity in ALLOWED below, and its message has no co-author
 #       trailer, no line that credits a generator and no word from
-#       ATTRIBUTION_WORDS
+#       ATTRIBUTION_WORDS. The identity of a commit that accepted-commits.txt
+#       lists as "identity" is not checked; its message still is.
 #   scripts/ci/attribution.sh --text LABEL
 #       the text on standard input (a pull request title or description):
 #       no co-author trailer, no generator line, no word from
@@ -29,6 +30,7 @@ GITHUB_COMMITTER='GitHub <noreply@github.com>'
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 hook="$here/../../.githooks/commit-msg"
+accepted="${ACCEPTED_COMMITS:-$here/accepted-commits.txt}"
 
 usage() {
 	echo "usage: $0 --range A..B | --text LABEL" >&2
@@ -78,6 +80,10 @@ case "$1" in
 		short="${commit::12}"
 		author="$(git log -1 --format='%an <%ae>' "$commit")"
 		committer="$(git log -1 --format='%cn <%ce>' "$commit")"
+		if grep -Fxq -- "$commit identity" "$accepted"; then
+			author="${ALLOWED_AUTHORS%%$'\n'*}"
+			committer="$author"
+		fi
 		if ! grep -Fxq -- "$author" <<<"$ALLOWED_AUTHORS"; then
 			echo "commit $short: the author is not an allowed identity." >&2
 			status=1

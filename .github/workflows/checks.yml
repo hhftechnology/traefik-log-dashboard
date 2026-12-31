@@ -86,7 +86,8 @@ jobs:
         run: scripts/guard-paths.sh --range "$RANGE"
 
       # The same rules as the commit-msg hook: a Conventional Commits subject,
-      # no co-author trailer and no line that credits a generator.
+      # no co-author trailer and no line that credits a generator. The few
+      # commits older than these rules are listed in accepted-commits.txt.
       - name: Check each commit message
         if: steps.range.outputs.range != ''
         env:
@@ -95,6 +96,9 @@ jobs:
           status=0
           message="$(mktemp)"
           for commit in $(git rev-list "$RANGE"); do
+            if grep -Fxq "$commit message" scripts/ci/accepted-commits.txt; then
+              continue
+            fi
             git log -1 --format=%B "$commit" > "$message"
             if ! GUARD_MESSAGE_ONLY=1 .githooks/commit-msg "$message"; then
               echo "::error::Commit ${commit::12} does not pass the commit message rules."
