@@ -2579,39 +2579,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /metrics/system:
-    get:
-      operationId: getSystemMetrics
-      tags: [metrics]
-      summary: Host resources of several agents
-      description: >-
-        The host resources of each selected agent. An agent that cannot be
-        reached has system null and an error code; the others still answer.
-      security:
-        - session: []
-        - apiToken: []
-      x-permission: metrics:read
-      x-timeout-class: read
-      x-agent-authorization: each
-      parameters:
-        - $ref: '#/components/parameters/RequestIdHeader'
-        - $ref: '#/components/parameters/AgentIdsQuery'
-      responses:
-        '200':
-          description: Host resources per agent.
-          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-          content: {application/json: {schema: {$ref: '#/components/schemas/SystemMetrics'}}}
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
   /geography/status:
     get:
       operationId: getGeographyStatus
@@ -3314,43 +3281,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /notifications/deliveries:
-    get:
-      operationId: listNotificationDeliveries
-      tags: [notifications]
-      summary: List deliveries
-      description: >-
-        Delivery attempts from the outbox, newest first, with cursor paging.
-      security:
-        - session: []
-        - apiToken: []
-      x-permission: notifications:read
-      x-timeout-class: read
-      x-agent-authorization: none
-      parameters:
-        - $ref: '#/components/parameters/RequestIdHeader'
-        - $ref: '#/components/parameters/CursorQuery'
-        - $ref: '#/components/parameters/LimitQuery'
-        - $ref: '#/components/parameters/DestinationIdQuery'
-        - $ref: '#/components/parameters/DeliveryStatusQuery'
-      responses:
-        '200':
-          description: A page of deliveries.
-          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
-          content: {application/json: {schema: {$ref: '#/components/schemas/DeliveryPage'}}}
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
   /settings/client:
     get:
       operationId: getClientSettings
@@ -3991,23 +3921,6 @@ components:
         - error
         - fatal
         - panic
-    DestinationIdQuery:
-      name: destinationId
-      in: query
-      required: false
-      description: Only deliveries to this destination.
-      schema: *id001
-    DeliveryStatusQuery:
-      name: status
-      in: query
-      required: false
-      description: Only deliveries with this status.
-      schema:
-        type: string
-        enum:
-        - pending
-        - delivered
-        - failed
   headers:
     XRequestId:
       description: The request ID used for this request.
@@ -6534,27 +6447,6 @@ components:
               $ref: '#/components/schemas/TopList'
             countries:
               $ref: '#/components/schemas/TopList'
-    SystemMetrics:
-      type: object
-      required:
-      - items
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            required:
-            - agentId
-            - system
-            - error
-            properties:
-              agentId: *id001
-              system:
-                description: Host resources; null when the agent could not be reached.
-                oneOf:
-                - $ref: '#/components/schemas/AgentSystem'
-                - type: 'null'
-              error: *id004
     GeographyStatus:
       type: object
       required:
@@ -7627,71 +7519,6 @@ components:
           - 'null'
           maxLength: 512
           description: Why it failed, without the URL or token; null when it succeeded.
-    Delivery:
-      type: object
-      required:
-      - id
-      - destinationId
-      - alertHistoryId
-      - status
-      - attempts
-      - createdAt
-      - lastAttemptAt
-      - nextAttemptAt
-      - lastError
-      properties:
-        id: *id001
-        destinationId:
-          description: Null after the destination was deleted.
-          oneOf:
-          - *id001
-          - type: 'null'
-        alertHistoryId:
-          description: Null for a test message.
-          oneOf:
-          - *id001
-          - type: 'null'
-        status:
-          type: string
-          enum:
-          - pending
-          - delivered
-          - failed
-        attempts:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Attempts so far.
-        createdAt: *id002
-        lastAttemptAt:
-          description: Null before the first attempt.
-          oneOf:
-          - *id002
-          - type: 'null'
-        nextAttemptAt:
-          description: Null when no attempt is planned.
-          oneOf:
-          - *id002
-          - type: 'null'
-        lastError:
-          type:
-          - string
-          - 'null'
-          maxLength: 512
-          description: Last failure, without the URL or token; null when none.
-    DeliveryPage:
-      type: object
-      description: A page of deliveries, newest first.
-      required:
-      - items
-      - nextCursor
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Delivery'
-        nextCursor:
-          $ref: '#/components/schemas/NextCursor'
     ClientSettings:
       type: object
       description: Settings the web client reads before sign-in, replacing v3's dashboard-config. They
