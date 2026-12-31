@@ -26,7 +26,7 @@ export function DisplaySection() {
       description="How times appear in logs, charts, alerts and section headers. Kept in this browser for your account."
     >
       <div className="flex flex-col gap-2">
-        <span className="text-sm font-medium text-content-primary" aria-hidden>
+        <span className="text-sm font-semibold text-content-primary" aria-hidden>
           Time format
         </span>
         <SegmentedControl

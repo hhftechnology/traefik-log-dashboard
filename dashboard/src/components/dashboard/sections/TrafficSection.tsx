@@ -7,6 +7,7 @@
 // runtime config (trafficTopItemsLimit).
 import { memo, useState } from 'react';
 import { Globe, Network, Route, Server } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import type { LucideIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Button } from '@/yads/components/Button';
@@ -41,7 +42,7 @@ interface RankingProps {
   onExplore?: (filters: ExploreFilters) => void;
 }
 
-export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, rangeTotal, mono = false, selection, onSelect, facet, onExplore }: RankingProps) {
+export function Ranking({ title, noun, keyHeader, icon, list, limit, rangeTotal, mono = false, selection, onSelect, facet, onExplore }: RankingProps) {
   const [expanded, setExpanded] = useState(false);
   const { rows, other, total, distinct } = topN(list, expanded ? Infinity : limit);
   const listTotal = total ?? rangeTotal;
@@ -50,15 +51,15 @@ export function Ranking({ title, noun, keyHeader, icon: Icon, list, limit, range
   const empty = rows.length === 0 && other === 0;
 
   return (
-    <Card className="hover:shadow-md transition-shadow" role="group" aria-label={title}>
+    <Card role="group" aria-label={title}>
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
         <div>
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">{title}</CardTitle>
+          <CardTitle>{title}</CardTitle>
           <p className="mt-1 text-sm text-content-subtle" data-testid="ranking-summary">
             {listTotal === null ? 'Total not known' : `${formatNumber(listTotal)} requests`} · {distinctLabel(distinct)} {noun}
           </p>
         </div>
-        <Icon className="h-5 w-5 text-action-primary-background" aria-hidden />
+        <Icon icon={icon} size="large" className="text-action-primary-background" />
       </CardHeader>
       <CardContent>
         {unknown ? (
@@ -118,9 +119,9 @@ function TrafficFigures({ data, topItemsLimit, onExplore }: { data: SummaryData;
           { label: '5xx', count: groups ? groups.status5xx : null, color: 'var(--content-danger)', variant: 'destructive', onSelect: byStatus('5xx') },
         ]}
       />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Ranking
-          title="Top Services"
+          title="Top services"
           keyHeader="Service"
           noun="services"
           icon={Server}
@@ -132,9 +133,9 @@ function TrafficFigures({ data, topItemsLimit, onExplore }: { data: SummaryData;
           facet="service"
           onExplore={onExplore}
         />
-        <Ranking title="Top Routers" keyHeader="Router" noun="routers" icon={Network} list={traffic.top.routers} limit={topItemsLimit} rangeTotal={rangeTotal} facet="router" onExplore={onExplore} />
-        <Ranking title="Top Routes" keyHeader="Path" noun="paths" icon={Route} list={traffic.top.paths} limit={topItemsLimit} rangeTotal={rangeTotal} facet="path" onExplore={onExplore} mono />
-        <Ranking title="Top Hosts" keyHeader="Host" noun="hosts" icon={Globe} list={traffic.top.hosts} limit={topItemsLimit} rangeTotal={rangeTotal} facet="host" onExplore={onExplore} />
+        <Ranking title="Top routers" keyHeader="Router" noun="routers" icon={Network} list={traffic.top.routers} limit={topItemsLimit} rangeTotal={rangeTotal} facet="router" onExplore={onExplore} />
+        <Ranking title="Top routes" keyHeader="Path" noun="paths" icon={Route} list={traffic.top.paths} limit={topItemsLimit} rangeTotal={rangeTotal} facet="path" onExplore={onExplore} mono />
+        <Ranking title="Top hosts" keyHeader="Host" noun="hosts" icon={Globe} list={traffic.top.hosts} limit={topItemsLimit} rangeTotal={rangeTotal} facet="host" onExplore={onExplore} />
       </div>
     </>
   );
@@ -143,7 +144,7 @@ function TrafficFigures({ data, topItemsLimit, onExplore }: { data: SummaryData;
 function TrafficSection({ summary, range, onRangeChange, topItemsLimit, onExplore }: SummarySectionProps & { onExplore?: OnExplore }) {
   const { data, loading, error, reload } = summary;
   return (
-    <section className="space-y-6" aria-labelledby="traffic-heading">
+    <section className="space-y-4" aria-labelledby="traffic-heading">
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <h2 id="traffic-heading" className="text-base font-semibold">Traffic</h2>
         <TimeRangeControl
@@ -153,7 +154,7 @@ function TrafficSection({ summary, range, onRangeChange, topItemsLimit, onExplor
           sizeBytes={data ? data.traffic.totals.sizeBytes : undefined}
         />
       </header>
-      {data ? <TrafficFigures data={data} topItemsLimit={topItemsLimit} onExplore={onExplore} /> : <SummaryStatus loading={loading} error={error} onRetry={reload} />}
+      {data ? <TrafficFigures data={data} topItemsLimit={topItemsLimit} onExplore={onExplore} /> : <SummaryStatus tab="traffic" loading={loading} error={error} onRetry={reload} />}
     </section>
   );
 }

@@ -9,6 +9,7 @@
 // user confirms.
 import { useId, useState, type ChangeEvent } from 'react';
 import { Download, Upload } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
 import { Card } from '@/yads/components/Card';
@@ -165,7 +166,7 @@ export default function AgentImportExport({ agents, state, canWrite, envOnly, on
                 Takes a file exported from this page or the agent list from v3. You see what would change before anything does.
               </p>
               <label htmlFor={inputId} className="flex w-fit items-center gap-2 text-sm font-semibold text-content-emphasized">
-                <Upload className="size-4" aria-hidden /> Choose a file to import
+                <Icon icon={Upload} /> Choose a file to import
               </label>
               <input
                 key={inputKey}
@@ -193,7 +194,7 @@ export default function AgentImportExport({ agents, state, canWrite, envOnly, on
                   <ul className="flex flex-col gap-2">
                     {preview.conflicts.map((c) => (
                       <li key={c.index} className="rounded-button border border-border-default p-3">
-                        <p className="font-medium text-content-emphasized">{c.name}</p>
+                        <p className="font-semibold text-content-emphasized">{c.name}</p>
                         <p className="text-sm text-content-subtle">{c.url}</p>
                         {c.envManaged ? (
                           <p className="mt-1 text-sm">

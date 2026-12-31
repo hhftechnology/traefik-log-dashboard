@@ -66,11 +66,13 @@ function OverviewFigures({ data, topItemsLimit, liveLogs, onExplore, onShowServi
   const bucket = useSelected('bucket');
   const { formatRange } = useTimeFormat();
 
-  const selectedStart = bucket && bucket.stepMs === traffic.bucketMs ? bucket.start : null;
-  const bucketRange: SummaryRange | null =
-    selectedStart === null
-      ? null
-      : { kind: 'custom', from: new Date(selectedStart).toISOString(), to: new Date(selectedStart + traffic.bucketMs).toISOString() };
+  // It may span several of the server's intervals, which the chart merges.
+  const picked = bucket && bucket.stepMs % traffic.bucketMs === 0 ? bucket : null;
+  const bucketRange: SummaryRange | null = picked && {
+    kind: 'custom',
+    from: new Date(picked.start).toISOString(),
+    to: new Date(picked.start + picked.stepMs).toISOString(),
+  };
 
   // One row per bucket of the range: a bucket with no summary, sent or not,
   // stays null, so the chart, its table and the sparkline leave a gap instead
@@ -85,7 +87,6 @@ function OverviewFigures({ data, topItemsLimit, liveLogs, onExplore, onShowServi
     [traffic.series, traffic.interval.from, traffic.interval.to, traffic.bucketMs],
   );
   const sparkline = useMemo(() => timeline.map((row) => row.requests), [timeline]);
-  const unsummarized = timeline.filter((row) => row.state !== 'complete').length;
 
   const errorColor = errors === null ? 'default' as const : errors < 5 ? 'success' as const : errors < 10 ? 'warning' as const : 'destructive' as const;
   // The same thresholds as the response-time meters (utils/latency.ts).
@@ -145,7 +146,7 @@ function OverviewFigures({ data, topItemsLimit, liveLogs, onExplore, onShowServi
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <TimeSeriesChart
           className="lg:col-span-2"
           title="Request timeline"
@@ -154,29 +155,23 @@ function OverviewFigures({ data, topItemsLimit, liveLogs, onExplore, onShowServi
           series={TIMELINE_SERIES}
           unit="requests"
           resetKey={`${traffic.interval.from}|${traffic.interval.to}|${traffic.bucketMs}`}
-          selection={selectedStart}
-          onSelect={(start) => selectionStore.select({ bucket: start === null ? null : { start, stepMs: traffic.bucketMs } })}
+          highlight="requests"
+          selection={picked?.start ?? null}
+          onSelect={(start, stepMs) => selectionStore.select({ bucket: start === null ? null : { start, stepMs } })}
           footnote={
-            <>
-              {bucketRange && (
-                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Selected interval">
-                  <span className="text-sm text-content-subtle">{formatRange(bucketRange.from, bucketRange.to)}</span>
-                  <Button size="small" appearance="secondary" startIcon={ZoomIn} onClick={() => onRangeChange(bucketRange)}>
-                    Zoom in
+            bucketRange && (
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Selected interval">
+                <span className="text-sm text-content-subtle">{formatRange(bucketRange.from, bucketRange.to)}</span>
+                <Button size="small" appearance="secondary" startIcon={ZoomIn} onClick={() => onRangeChange(bucketRange)}>
+                  Zoom in
+                </Button>
+                {onExplore && (
+                  <Button size="small" appearance="secondary" startIcon={List} onClick={() => onExplore({}, bucketRange)}>
+                    See requests
                   </Button>
-                  {onExplore && (
-                    <Button size="small" appearance="secondary" startIcon={List} onClick={() => onExplore({}, bucketRange)}>
-                      See requests
-                    </Button>
-                  )}
-                </div>
-              )}
-              {unsummarized > 0 && (
-                <p className="text-sm text-content-subtle">
-                  {unsummarized} of {timeline.length} intervals aren’t fully summarized; gaps have no data, not zero requests.
-                </p>
-              )}
-            </>
+                )}
+              </div>
+            )
           }
         />
         <ActiveSignals signals={signals} onExplore={exploreStatus} />
@@ -193,7 +188,7 @@ function OverviewFigures({ data, topItemsLimit, liveLogs, onExplore, onShowServi
         ]}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {statuses ? (
           <StatusCodeChart breakdown={statuses} errorRate={errors} onExplore={exploreStatus} />
         ) : (
@@ -212,7 +207,7 @@ function OverviewFigures({ data, topItemsLimit, liveLogs, onExplore, onShowServi
 function OverviewSection({ summary, range, onRangeChange, topItemsLimit, liveLogs = [], onExplore, onShowServices }: OverviewSectionProps) {
   const { data, loading, error, reload } = summary;
   return (
-    <section className="space-y-6" aria-labelledby="overview-heading">
+    <section className="space-y-4" aria-labelledby="overview-heading">
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <h2 id="overview-heading" className="text-base font-semibold">Overview</h2>
         <TimeRangeControl
@@ -232,7 +227,7 @@ function OverviewSection({ summary, range, onRangeChange, topItemsLimit, liveLog
           onRangeChange={onRangeChange}
         />
       ) : (
-        <SummaryStatus loading={loading} error={error} onRetry={reload} />
+        <SummaryStatus tab="overview" loading={loading} error={error} onRetry={reload} />
       )}
     </section>
   );

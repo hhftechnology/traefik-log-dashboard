@@ -2,6 +2,7 @@
 // record, and each value there narrows the exploration to itself.
 import { memo } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Badge } from '@/yads/components/Badge';
 import { Token } from '@/yads/components/Token';
 import { cn } from '@/yads/lib/cn';
@@ -96,10 +97,7 @@ function RequestList({ records, filters, openId, onOpen, onNarrow }: RequestList
                 focusRing,
               )}
             >
-              <ChevronRight
-                aria-hidden
-                className={cn('size-4 shrink-0 text-content-subtle transition-transform motion-reduce:transition-none', open && 'rotate-90')}
-              />
+              <Icon icon={ChevronRight} className={cn('size-4 shrink-0 text-content-subtle transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
               <Badge color={record.status === null ? 'neutral' : httpStatusHue(record.status)}>{record.status ?? 'No status'}</Badge>
               <Badge color={httpMethodHue(record.method ?? undefined)}>{record.method ?? '—'}</Badge>
               <span className="order-last w-full min-w-0 truncate pl-6 font-mono text-sm sm:order-none sm:w-auto sm:flex-1 sm:pl-0">{record.path ?? '—'}</span>

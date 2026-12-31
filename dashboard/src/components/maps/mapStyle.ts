@@ -1,4 +1,6 @@
-// The app's layers on top of a provider's MapLibre style. Every app source
+// The app's globe and layers on top of a provider's MapLibre style. The
+// palettes here are the one place with raw colors: they paint a picture of
+// the earth, and MapLibre takes no CSS variables. Every app source
 // and layer id starts with "app-", so a theme switch (a diffed setStyle with
 // transformStyle) can carry them from the old style to the new one and the
 // camera never moves. Clusters sum the countries' requests through
@@ -13,6 +15,7 @@ import type {
 } from 'maplibre-gl';
 import type { FeatureCollection, Point } from 'geojson';
 import type { CountryProperties } from '@/utils/geo-features';
+import { DEFAULT_CLIENT_SETTINGS } from '@/utils/config/runtime-config';
 
 export interface MapProvider {
   enabled: boolean;
@@ -30,8 +33,54 @@ export const CLUSTER_LABEL_LAYER = 'app-cluster-labels';
 export const POINT_LAYER = 'app-points';
 export const POINT_LABEL_LAYER = 'app-point-labels';
 export const SELECTED_LAYER = 'app-selected';
+export const GLOW_LAYER = 'app-glow';
+export const PULSE_LAYER = 'app-pulse';
 /** Above this zoom every country is drawn on its own. */
 export const CLUSTER_MAX_ZOOM = 6;
+
+/** The basemaps used unless the server's owner chooses others. */
+const DEFAULT_STYLES: Record<MapTheme, string> = {
+  light: DEFAULT_CLIENT_SETTINGS.map.lightStyleUrl,
+  dark: DEFAULT_CLIENT_SETTINGS.map.darkStyleUrl,
+};
+
+/** Colors for the default basemaps, whose own dark style is close to black on black. */
+interface Palette {
+  land: string;
+  forest: string;
+  water: string;
+  border: string;
+  road: string;
+  label: string;
+  halo: string;
+  sky: string;
+  horizon: string;
+}
+
+const PALETTES: Record<MapTheme, Palette> = {
+  light: {
+    land: '#fbf5ea',
+    forest: '#e6ecd3',
+    water: '#a9cfe6',
+    border: '#a08d7c',
+    road: '#e3d5c3',
+    label: '#3c2a21',
+    halo: '#fffaf2',
+    sky: '#7fb8dc',
+    horizon: '#ffffff',
+  },
+  dark: {
+    land: '#6484a8',
+    forest: '#668ea0',
+    water: '#1a3f6b',
+    border: '#d3e2f2',
+    road: '#86a3c2',
+    label: '#ffffff',
+    halo: '#16283f',
+    sky: '#2f6fb0',
+    horizon: '#8fc6ff',
+  },
+};
 
 export interface MapColors {
   marker: string;
@@ -81,8 +130,12 @@ export function cssColor(value: string, fallback: string): string {
   return `rgba(${r}, ${g}, ${b}, ${(a / 255).toFixed(3)})`;
 }
 
-/** The marker colors for the current theme, from the YADS tokens on <html>. */
-export function readColors(): MapColors {
+/**
+ * The marker colors for a theme. Light takes the YADS tokens on <html>. On the
+ * dark globe requests glow amber, because the chart blue sinks into the sea.
+ */
+export function readColors(theme: MapTheme): MapColors {
+  if (theme === 'dark') return { marker: '#ffb84d', markerText: '#2a1600', outline: '#fff1d6', selected: '#ffffff' };
   const css = typeof document === 'undefined' ? null : getComputedStyle(document.documentElement);
   const token = (name: string) => css?.getPropertyValue(name).trim() ?? '';
   return {
@@ -105,7 +158,12 @@ export function appSource(data: FeatureCollection<Point, CountryProperties>): Ge
   };
 }
 
-const RADIUS: ExpressionSpecification = ['interpolate', ['linear'], ['sqrt', ['get', 'requests']], 1, 9, 30, 18, 300, 30];
+/** Marker radius by request count, times `scale`. */
+export function markerRadius(scale: number): ExpressionSpecification {
+  return ['interpolate', ['linear'], ['sqrt', ['get', 'requests']], 1, 9 * scale, 30, 18 * scale, 300, 30 * scale];
+}
+
+const RADIUS = markerRadius(1);
 
 /**
  * The app's layers. Labels show requests, never point_count; they need the
@@ -113,6 +171,20 @@ const RADIUS: ExpressionSpecification = ['interpolate', ['linear'], ['sqrt', ['g
  * are left out when the style has no glyphs (the circles still show).
  */
 export function appLayers(colors: MapColors, font: string[] | null, selected: string | null): LayerSpecification[] {
+  // The light around every circle, and the ring that grows out of it while
+  // the globe turns (globe.ts).
+  const glow: CircleLayerSpecification = {
+    id: GLOW_LAYER,
+    type: 'circle',
+    source: APP_SOURCE,
+    paint: { 'circle-color': colors.marker, 'circle-radius': markerRadius(2.6), 'circle-blur': 1, 'circle-opacity': 0.5 },
+  };
+  const pulse: CircleLayerSpecification = {
+    id: PULSE_LAYER,
+    type: 'circle',
+    source: APP_SOURCE,
+    paint: { 'circle-color': colors.marker, 'circle-radius': RADIUS, 'circle-opacity': 0 },
+  };
   const cluster: CircleLayerSpecification = {
     id: CLUSTER_LAYER,
     type: 'circle',
@@ -120,7 +192,6 @@ export function appLayers(colors: MapColors, font: string[] | null, selected: st
     filter: ['has', 'point_count'],
     paint: {
       'circle-color': colors.marker,
-      'circle-opacity': 0.85,
       'circle-radius': RADIUS,
       'circle-stroke-width': 2,
       'circle-stroke-color': colors.outline,
@@ -150,7 +221,7 @@ export function appLayers(colors: MapColors, font: string[] | null, selected: st
       'circle-stroke-color': colors.selected,
     },
   };
-  const layers: LayerSpecification[] = [cluster, point, ring];
+  const layers: LayerSpecification[] = [glow, pulse, cluster, point, ring];
   if (font) {
     const label = (id: string, filter: SymbolLayerSpecification['filter']): SymbolLayerSpecification => ({
       id,
@@ -171,33 +242,78 @@ export function appLayers(colors: MapColors, font: string[] | null, selected: st
   return layers;
 }
 
-/** A font stack the style itself uses for text, or null when it has no glyphs. */
+/** An upright font stack the style itself uses for text, or null when it has none. */
 export function styleFont(style: StyleSpecification): string[] | null {
   if (!style.glyphs) return null;
   for (const layer of style.layers) {
     if (layer.type !== 'symbol') continue;
     const font = layer.layout?.['text-font'];
-    if (Array.isArray(font) && font.length > 0 && font.every((f) => typeof f === 'string')) return font as string[];
+    if (Array.isArray(font) && font.length > 0 && font.every((f) => typeof f === 'string' && !/italic/i.test(f))) return font as string[];
   }
   return null;
 }
 
+/** One layer of a default basemap in the globe's colors. */
+function recolorLayer(layer: LayerSpecification, colors: Palette): LayerSpecification {
+  const sourceLayer = 'source-layer' in layer ? layer['source-layer'] : undefined;
+  switch (layer.type) {
+    case 'background':
+      return { ...layer, paint: { 'background-color': colors.land } };
+    case 'fill': {
+      const color = sourceLayer === 'water' ? colors.water : /wood|park/.test(layer.id) ? colors.forest : colors.land;
+      return { ...layer, paint: { 'fill-color': color } };
+    }
+    case 'line': {
+      const color = sourceLayer === 'boundary' ? colors.border : sourceLayer === 'waterway' ? colors.water : colors.road;
+      return { ...layer, paint: { ...layer.paint, 'line-color': color } };
+    }
+    case 'symbol':
+      return {
+        ...layer,
+        paint: {
+          ...layer.paint,
+          'text-color': colors.label,
+          'text-halo-color': colors.halo,
+          'text-halo-width': 1.4,
+          'text-halo-blur': 0,
+        },
+      };
+    default:
+      return layer;
+  }
+}
+
+export interface GlobeStyleOptions {
+  theme: MapTheme;
+  /** The address the style came from. One the owner chose keeps its own colors. */
+  styleUrl: string;
+  colors: MapColors;
+  selected: string | null;
+}
+
 /**
- * The provider's style with the app's source and layers on top. Used both
- * for the first style and as transformStyle on a theme switch, so nothing
- * the app added is lost and the camera stays where it was.
+ * The provider's style on a globe, with the app's source and layers on top.
+ * Used both for the first style and as transformStyle on a theme switch, so
+ * nothing the app added is lost and the camera stays where it was.
  */
 export function withAppLayers(
   next: StyleSpecification,
   data: FeatureCollection<Point, CountryProperties>,
-  colors: MapColors,
-  selected: string | null,
+  { theme, styleUrl, colors, selected }: GlobeStyleOptions,
 ): StyleSpecification {
+  const palette = PALETTES[theme];
   const sources = Object.fromEntries(Object.entries(next.sources).filter(([id]) => !id.startsWith('app-')));
-  const layers = next.layers.filter((l) => !l.id.startsWith('app-'));
+  const own = next.layers.filter((l) => !l.id.startsWith('app-'));
+  const base = styleUrl === DEFAULT_STYLES[theme] ? own.map((l) => recolorLayer(l, palette)) : own;
   return {
     ...next,
+    projection: { type: 'globe' },
+    sky: {
+      'sky-color': palette.sky,
+      'horizon-color': palette.horizon,
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0],
+    },
     sources: { ...sources, [APP_SOURCE]: appSource(data) },
-    layers: [...layers, ...appLayers(colors, styleFont(next), selected)],
+    layers: [...base, ...appLayers(colors, styleFont(next), selected)],
   };
 }

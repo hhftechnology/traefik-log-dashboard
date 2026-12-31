@@ -1,6 +1,7 @@
 // The rule form: every v3 rule setting, checks that match the server's, the
 // schedule preview, server refusals on the field they name, agent scope
 // limited to the agents the user may see, the keyboard path and both themes.
+import { pickOption } from '@/test/select';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
@@ -102,7 +103,7 @@ describe('AlertRuleFormModal', () => {
   it('previews when an interval report runs and which window it measures', async () => {
     const { screen } = await open();
     await userEvent.click(screen.getByRole('radio', { name: 'Interval report' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Report every' }), '6h');
+    await pickOption(screen, 'Report every', '6 hours');
     await userEvent.fill(screen.getByRole('textbox', { name: 'Window (minutes)' }), '360');
     await expect.element(screen.getByText(/Sends a report every 6 hours/)).toBeVisible();
     await expect.element(screen.getByText('Next window: 06:00 to 2026-01-02 12:00 UTC, sent shortly after it closes.')).toBeVisible();
@@ -124,12 +125,11 @@ describe('AlertRuleFormModal', () => {
   it('offers only the user’s agents, and every agent only with access to every agent', async () => {
     const { screen } = await open({ canWatchEveryAgent: false, rule: stored });
     const select = screen.getByRole('combobox', { name: 'Agent' });
-    await expect.element(select).toHaveValue('agt_synthetic_1');
-    const options = Array.from((select.element() as HTMLSelectElement).options).map((o) => [o.textContent, o.disabled]);
-    expect(options).toEqual([
-      ['Every agent (needs access to every agent)', true],
-      ['Synthetic edge', false],
-    ]);
+    await expect.element(select).toMatchTextContent('Synthetic edge');
+    await userEvent.click(select);
+    await expect.element(screen.getByRole('option', { name: 'Every agent (needs access to every agent)' })).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(screen.getByRole('option', { name: 'Synthetic edge' })).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('option').elements()).toHaveLength(2);
   });
 
   it('keeps the destinations of a rule when the user can’t list them', async () => {

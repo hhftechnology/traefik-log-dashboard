@@ -22,6 +22,7 @@ import { TraefikLog } from '@/utils/types';
 import TabbedDashboard from './TabbedDashboard';
 import { Badge } from '@/yads/components/Badge';
 import { Filter } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@/yads/components/Button';
 
@@ -96,7 +97,7 @@ export default function DashboardWithFilters({ logs, demoMode = false, agentId }
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
-              <Filter className="size-4 text-content-subtle" aria-hidden />
+              <Icon icon={Filter} className="text-content-subtle" />
               <span className="text-sm font-semibold">Filters</span>
             </div>
             <FilterChips
@@ -126,7 +127,7 @@ export default function DashboardWithFilters({ logs, demoMode = false, agentId }
               <Button render={<Link to="/settings/filters" />}
                 appearance="secondary"
                 size="small"
-              >Manage Filters</Button>
+              >Manage filters</Button>
             </div>
           </div>
           {building && (

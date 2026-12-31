@@ -103,7 +103,7 @@ export default function SavedFilterMenu({ userId, current, onApply, store = save
                   </form>
                 ) : (
                   <>
-                    <span className="font-medium text-content-primary">{set.name}</span>
+                    <span className="font-semibold text-content-primary">{set.name}</span>
                     <span className="text-xs text-content-subtle">{`${count} filter${count === 1 ? '' : 's'}`}</span>
                     {isDefault && <Badge color="blue">Default</Badge>}
                     <div className="ml-auto flex flex-wrap gap-1">

@@ -1,0 +1,18 @@
+/* The HHF Technology brand's two colors, as tokens beside the design system's
+   own; the values are middleware-manager's. Light keeps the logo's red and
+   navy, dark lifts both so they stay readable on the dark canvas. Red marks
+   the brand only, never an error: errors keep the feedback tokens. */
+@theme inline {
+  --color-brand-red: var(--brand-red);
+  --color-brand-navy: var(--brand-navy);
+}
+
+:root {
+  --brand-red: #d41813;
+  --brand-navy: #1c4475;
+}
+
+.dark {
+  --brand-red: #f25c55;
+  --brand-navy: #7fa6e0;
+}

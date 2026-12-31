@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { Tabs } from '@/yads/components/Tabs';
-import { Skeleton } from '@/yads/components/Skeleton';
+import { SectionSkeleton } from './SectionSkeleton';
 import { TraefikLog } from '@/utils/types';
 import { deriveGeoDiagnostic, loadGeoStatus, useGeoStatus } from '@/hooks/useGeoLocation';
 import { useGeography } from '@/hooks/useGeography';
@@ -36,26 +36,6 @@ const GeographySection = lazy(() => import('./sections/GeographySection'));
 const SystemSection = lazy(() => import('./sections/SystemSection'));
 const LogsSection = lazy(() => import('./sections/LogsSection'));
 const ExplorePanel = lazy(() => import('./explore/ExplorePanel'));
-
-// Section skeleton for loading
-function SectionSkeleton() {
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {[...Array(4)].map((_, i) => (
-          <div key={i} className="h-32 rounded-lg border bg-surface-background-primary p-4">
-            <Skeleton className="h-4 w-24 mb-3" />
-            <Skeleton className="h-8 w-16 mb-2" />
-            <Skeleton className="h-3 w-20" />
-          </div>
-        ))}
-      </div>
-      <div className="h-64 rounded-lg border bg-surface-background-primary p-6">
-        <Skeleton className="h-full w-full" />
-      </div>
-    </div>
-  );
-}
 
 interface TabbedDashboardProps {
   logs: TraefikLog[];
@@ -195,8 +175,8 @@ export default function TabbedDashboard({
           ))}
         </Tabs.List>
 
-        <Tabs.Panel value="overview" className="mt-6">
-          <Suspense fallback={<SectionSkeleton />}>
+        <Tabs.Panel value="overview" className="mt-4">
+          <Suspense fallback={<SectionSkeleton tab="overview" />}>
             <OverviewSection
               summary={summary}
               range={range}
@@ -209,14 +189,14 @@ export default function TabbedDashboard({
           </Suspense>
         </Tabs.Panel>
 
-        <Tabs.Panel value="traffic" className="mt-6">
-          <Suspense fallback={<SectionSkeleton />}>
+        <Tabs.Panel value="traffic" className="mt-4">
+          <Suspense fallback={<SectionSkeleton tab="traffic" />}>
             <TrafficSection summary={summary} range={range} onRangeChange={setRange} topItemsLimit={topItemsLimit} onExplore={explore} />
           </Suspense>
         </Tabs.Panel>
 
-        <Tabs.Panel value="clients" className="mt-6">
-          <Suspense fallback={<SectionSkeleton />}>
+        <Tabs.Panel value="clients" className="mt-4">
+          <Suspense fallback={<SectionSkeleton tab="clients" />}>
             <ClientsPanel
               agentId={agentId}
               range={range}
@@ -231,8 +211,8 @@ export default function TabbedDashboard({
           </Suspense>
         </Tabs.Panel>
 
-        <Tabs.Panel value="geography" className="mt-6">
-          <Suspense fallback={<SectionSkeleton />}>
+        <Tabs.Panel value="geography" className="mt-4">
+          <Suspense fallback={<SectionSkeleton tab="geography" />}>
             <GeographyPanel
               agentId={agentId}
               range={range}
@@ -244,14 +224,14 @@ export default function TabbedDashboard({
           </Suspense>
         </Tabs.Panel>
 
-        <Tabs.Panel value="system" className="mt-6">
-          <Suspense fallback={<SectionSkeleton />}>
+        <Tabs.Panel value="system" className="mt-4">
+          <Suspense fallback={<SectionSkeleton tab="system" />}>
             <SystemSection systemStats={systemStats} />
           </Suspense>
         </Tabs.Panel>
 
-        <Tabs.Panel value="logs" className="mt-6">
-          <Suspense fallback={<SectionSkeleton />}>
+        <Tabs.Panel value="logs" className="mt-4">
+          <Suspense fallback={<SectionSkeleton tab="logs" />}>
             <LogsSection logs={metrics.logs} errors={metrics.errors} onExplore={explore} />
           </Suspense>
         </Tabs.Panel>

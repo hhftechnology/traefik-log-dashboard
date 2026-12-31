@@ -52,7 +52,7 @@ function LocationTable({ rows, total, selected = null, onSelectCountry, outlines
           <button
             type="button"
             aria-pressed={pressed}
-            className={`rounded px-1 text-left font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 ${pressed ? 'bg-surface-background-subtle' : ''}`}
+            className={`rounded px-1 text-left font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 ${pressed ? 'bg-surface-background-subtle' : ''}`}
             onClick={() => onSelectCountry?.(pressed ? null : code)}
           >
             {label(code, row.name)}
@@ -75,7 +75,7 @@ function LocationTable({ rows, total, selected = null, onSelectCountry, outlines
 
   return (
     <div className="space-y-2" data-testid="location-table">
-      <div className="max-h-[28rem] overflow-auto">
+      <div className="max-h-112 overflow-auto">
         <Table label="Requests by location" columns={columns} data={rows} idKey="key" density="compact" />
       </div>
       <p className="text-xs text-content-subtle" data-testid="location-table-total">

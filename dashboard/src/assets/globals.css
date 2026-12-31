@@ -3,6 +3,7 @@
    packages in main.tsx, so no stylesheet or font loads from another site.
    App-only rules go in @layer components with semantic tokens only. */
 @import "../yads/styles/theme.css";
+@import "./brand.css";
 
 /* ---- App tokens ------------------------------------------------------------
    Status colors and tints that YADS has no single token for, made from YADS

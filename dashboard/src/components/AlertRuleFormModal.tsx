@@ -9,6 +9,7 @@
 // the server's, and a refusal it sends is shown on the field it names.
 import { useState, type FormEvent } from 'react';
 import { CalendarClock } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
 import { Checkbox } from '@/yads/components/Checkbox';
@@ -16,6 +17,7 @@ import { Dialog } from '@/yads/components/Dialog';
 import { Field } from '@/yads/components/Field';
 import { Input } from '@/yads/components/Input';
 import { ApiError, errorText } from '@/api/client';
+import { SegmentedControl } from '@/yads/components/SegmentedControl';
 import { SelectField } from '@/components/alerts/SelectField';
 import {
   DESTINATION_TYPE_LABELS,
@@ -261,14 +263,13 @@ function RuleForm({
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-base font-semibold text-content-emphasized">When it runs</legend>
-        <div role="radiogroup" aria-label="Trigger" className="flex flex-wrap gap-4">
+        <SegmentedControl aria-label="Trigger" value={values.triggerType} onValueChange={(next) => set({ triggerType: next as AlertTriggerType })}>
           {(Object.keys(TRIGGER_LABELS) as AlertTriggerType[]).map((t) => (
-            <label key={t} className="flex items-center gap-2 text-sm text-content-primary">
-              <input type="radio" name="triggerType" value={t} checked={values.triggerType === t} onChange={() => set({ triggerType: t })} />
+            <SegmentedControl.Item key={t} value={t}>
               {TRIGGER_LABELS[t]}
-            </label>
+            </SegmentedControl.Item>
           ))}
-        </div>
+        </SegmentedControl>
         {values.triggerType === 'interval' && (
           <SelectField
             label="Report every"
@@ -308,7 +309,7 @@ function RuleForm({
           />
         </Field>
         <div className="flex items-start gap-2 rounded-lg border border-surface-border p-3" aria-live="polite" data-testid="rule-schedule-preview">
-          <CalendarClock className="mt-0.5 size-4 shrink-0 text-content-subtle" aria-hidden />
+          <Icon icon={CalendarClock} className="mt-0.5 text-content-subtle" />
           <div className="flex flex-col gap-1 text-sm">
             <p className="text-content-primary">{preview.summary}</p>
             {preview.next && <p className="text-content-subtle">{preview.next}</p>}
@@ -319,15 +320,13 @@ function RuleForm({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-base font-semibold text-content-emphasized">What it measures</legend>
         {errorFor('parameters') && <p className="text-sm text-content-danger">{errorFor('parameters')}</p>}
-        <div role="radiogroup" aria-label="Thresholds to exceed" className="flex flex-wrap gap-4 text-sm text-content-primary">
-          <label className="flex items-center gap-2">
-            <input type="radio" name="ruleMatch" value="any" checked={values.match === 'any'} onChange={() => set({ match: 'any' })} />
-            Alert when any threshold is exceeded
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="radio" name="ruleMatch" value="all" checked={values.match === 'all'} onChange={() => set({ match: 'all' })} />
-            Only when all are
-          </label>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-content-primary">
+          Alert when
+          <SegmentedControl aria-label="Thresholds to exceed" size="small" value={values.match} onValueChange={(next) => set({ match: next === 'all' ? 'all' : 'any' })}>
+            <SegmentedControl.Item value="any">Any</SegmentedControl.Item>
+            <SegmentedControl.Item value="all">All</SegmentedControl.Item>
+          </SegmentedControl>
+          {values.match === 'all' ? 'thresholds are exceeded' : 'threshold is exceeded'}
         </div>
         <h3 className="mt-2 text-sm font-semibold text-content-emphasized">Numbers</h3>
         {thresholds.map((info) => (

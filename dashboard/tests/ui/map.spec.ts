@@ -207,18 +207,25 @@ test('without WebGL2 the card shows the static map, a banner and the table', asy
 test('every circle shows the sum of its countries in the table', async ({ page }) => {
   const seen = await open(page);
   await expect.poll(async () => (await places(page)).length).toBeGreaterThan(0);
-  const shown = await places(page);
   const table = page.getByRole('table', { name: 'Requests by location' });
-  for (const place of shown) {
-    let sum = 0;
-    for (const code of place.codes) {
-      const row = table.getByRole('row').filter({ has: page.getByText(code, { exact: true }) });
-      sum += Number((await row.getByRole('cell').nth(2).innerText()).replace(/,/g, ''));
+  const drawn = new Set<string>();
+  const check = async () => {
+    for (const place of await places(page)) {
+      let sum = 0;
+      for (const code of place.codes) {
+        const row = table.getByRole('row').filter({ has: page.getByText(code, { exact: true }) });
+        sum += Number((await row.getByRole('cell').nth(2).innerText()).replace(/,/g, ''));
+        drawn.add(code);
+      }
+      expect(place.requests).toBe(sum);
     }
-    expect(place.requests).toBe(sum);
-  }
-  expect(shown.reduce((s, p) => s + p.requests, 0)).toBe(12);
-  expect(shown.flatMap((p) => p.codes).sort()).toEqual(Object.keys(COUNTS).sort());
+  };
+  await check();
+  // The far side of the globe is out of sight until it is turned to.
+  await page.getByRole('button', { name: /^United States ·/ }).click();
+  await expect.poll(async () => (await places(page)).flatMap((p) => p.codes)).toContain('US');
+  await check();
+  expect([...drawn].sort()).toEqual(Object.keys(COUNTS).sort());
   expect(seen.errors).toEqual([]);
 });
 

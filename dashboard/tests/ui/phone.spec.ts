@@ -49,9 +49,9 @@ test.use({ viewport: { width: 375, height: 812 } });
 const pages = [
   { path: 'dashboard', heading: 'Dashboard', nav: 'Dashboard' },
   { path: 'settings', heading: 'Settings', nav: 'General' },
-  { path: 'settings/agents', heading: 'Agent Management', nav: 'Agents' },
-  { path: 'settings/alerts', heading: 'Alert Configuration', nav: 'Alerts' },
-  { path: 'settings/filters', heading: 'Log Filters & Settings', nav: 'Filters' },
+  { path: 'settings/agents', heading: 'Agent management', nav: 'Agents' },
+  { path: 'settings/alerts', heading: 'Alert configuration', nav: 'Alerts' },
+  { path: 'settings/filters', heading: 'Log filters and settings', nav: 'Filters' },
   { path: 'settings/account', heading: 'Account', nav: 'Account' },
 ];
 
@@ -80,14 +80,14 @@ test('the menu sheet has the project links and the version', async ({ page }) =>
   await page.goto('settings');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button').click();
   const sheet = page.getByRole('dialog', { name: 'Main' });
-  await expect(sheet.getByRole('link', { name: 'Discord' })).toBeVisible();
-  await expect(sheet.getByRole('link', { name: /^v\d/ })).toBeVisible();
+  await expect(sheet.getByRole('link', { name: 'Discord (opens in new tab)' })).toBeVisible();
+  await expect(sheet.getByRole('link', { name: /^Version v\d/ })).toBeVisible();
 });
 
 test('the landing page does not scroll sideways', async ({ page }) => {
   await mockApi(page);
   await page.goto('');
-  await expect(page.getByRole('link', { name: 'Launch Dashboard' })).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'View dashboard' })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 

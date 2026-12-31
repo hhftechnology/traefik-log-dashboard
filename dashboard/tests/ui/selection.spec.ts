@@ -58,7 +58,7 @@ async function chooseAgent(page: Page, name: string) {
 test('a service picked in traffic highlights its log rows, and an agent switch clears it', async ({ page }) => {
   await open(page);
   await page.getByRole('tab', { name: 'Traffic' }).click();
-  const services = page.getByRole('group', { name: 'Top Services' });
+  const services = page.getByRole('group', { name: 'Top services' });
   await services.getByRole('button', { name: /^svc-00@docker/ }).click();
   await expect(services.getByRole('button', { name: /^svc-00@docker/ })).toHaveAttribute('aria-pressed', 'true');
 
@@ -72,7 +72,7 @@ test('a service picked in traffic highlights its log rows, and an agent switch c
   await expect(page.getByTestId('linked-selection')).toHaveCount(0);
   await expect(page.locator('[role="row"][data-linked="true"]')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Traffic' }).click();
-  await expect(page.getByRole('group', { name: 'Top Services' }).getByRole('button', { name: /^svc-00@docker/ })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('group', { name: 'Top services' }).getByRole('button', { name: /^svc-00@docker/ })).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('a country picked in the geography table is selected in the clients ranking, and Clear selection clears both', async ({ page }) => {

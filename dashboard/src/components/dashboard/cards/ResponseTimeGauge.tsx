@@ -71,12 +71,12 @@ function ResponseTimeGauge({ latency, thresholds = DEFAULT_LATENCY_THRESHOLDS }:
   ];
 
   return (
-    <Card className="hover:shadow-md transition-shadow" role="group" aria-label={TITLE}>
+    <Card role="group" aria-label={TITLE}>
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-2">
         <div>
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">{TITLE}</CardTitle>
+          <CardTitle>{TITLE}</CardTitle>
           {none && (
-            <p className="text-xs text-content-subtle mt-1 normal-case tracking-normal">
+            <p className="text-xs text-content-subtle mt-1">
               Duration is unavailable for this range (generic CLF lines may omit it).
             </p>
           )}

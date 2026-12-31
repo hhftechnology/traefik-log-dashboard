@@ -10,6 +10,7 @@
 // Nothing animates.
 import { memo, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Table, type TableColumn } from '@/yads/components/Table';
 import { ChartSwatch, categorical, placeholder, formatFullNumber } from '@/yads/components/Chart';
 import { Button } from '@/yads/components/Button';
@@ -93,7 +94,7 @@ function describeBars(
   if (named.length === 0) parts.push(`${label}: nothing listed.`);
   else if (ranked) {
     const top = named[0];
-    parts.push(`${label}: ${named.length} shown, largest first. Largest is ${top.name} with ${count(top.value)} ${unit} (${share(top.value, total)}).`);
+    parts.push(`${label.replace(/, largest first$/, '')}: ${named.length} shown, largest first. Largest is ${top.name} with ${count(top.value)} ${unit} (${share(top.value, total)}).`);
   } else {
     parts.push(`${label}: ${named.map((n) => `${n.name} ${count(n.value)} (${share(n.value, total)})`).join(', ')}.`);
   }
@@ -203,11 +204,11 @@ function BarChart({
                     {colored && <ChartSwatch color={fill} aria-hidden className="shrink-0" />}
                     <span className={`flex-1 min-w-0 truncate ${mono ? 'font-mono text-sm' : 'text-sm font-semibold'}`}>{name}</span>
                     <span className="text-sm font-semibold tabular-nums shrink-0">{count(row.value)}</span>
-                    {opens && <ChevronRight className="size-4 shrink-0 text-content-subtle" aria-hidden />}
+                    {opens && <Icon icon={ChevronRight} className="text-content-subtle" />}
                   </span>
                   <span className="mt-1 block h-1.5 w-full" aria-hidden>
                     {row.value !== null && row.value > 0 && (
-                      <span className="block h-full rounded-r-[4px]" data-bar-fill="" style={{ width: `${(row.value / max) * 100}%`, backgroundColor: fill }} />
+                      <span className="block h-full rounded-r-xs" data-bar-fill="" style={{ width: `${(row.value / max) * 100}%`, backgroundColor: fill }} />
                     )}
                   </span>
                 </button>
@@ -226,7 +227,7 @@ function BarChart({
               </span>
               <span className="mt-1 block h-1.5 w-full" aria-hidden>
                 {otherRow.value !== null && otherRow.value > 0 && (
-                  <span className="block h-full rounded-r-[4px]" style={{ width: `${(otherRow.value / max) * 100}%`, backgroundColor: placeholder }} />
+                  <span className="block h-full rounded-r-xs bg-content-subtle" style={{ width: `${(otherRow.value / max) * 100}%` }} />
                 )}
               </span>
             </li>

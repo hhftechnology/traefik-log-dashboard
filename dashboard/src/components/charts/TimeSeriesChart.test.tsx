@@ -51,6 +51,20 @@ async function plotted(container: HTMLElement) {
 }
 
 describe('TimeSeriesChart', () => {
+  it('draws a long range as at most 24 points, names the busiest and keeps every interval in the table', async () => {
+    const from = Date.parse('2026-01-02T00:00:00.000Z');
+    const minutes = Array.from({ length: 60 }, (_, m) => ({ start: from + m * 60_000, requests: m >= 30 && m < 35 ? 20 : 2, errors: 0, complete: true }));
+    const long = alignSeries(minutes, ['requests', 'errors'], { from, to: from + 3_600_000, stepMs: 60_000 });
+    let picked: [number | null, number] | null = null;
+    const screen = await render(chart({ rows: long, highlight: 'requests', onSelect: (start, stepMs) => { picked = [start, stepMs]; } }));
+    await plotted(screen.container);
+    await expect.element(screen.getByTestId('chart-peak')).toMatchTextContent(/60\s*requests in 3 minutes · busiest at/);
+    expect(screen.container.querySelectorAll('.chart-peak')).toHaveLength(1);
+    expect(picked).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: 'Table' }));
+    expect(screen.getByRole('row').elements()).toHaveLength(61);
+  });
+
   it('breaks the line at the 10-minute gap instead of drawing a drop to zero', async () => {
     const screen = await render(chart());
     const curves = await plotted(screen.container);

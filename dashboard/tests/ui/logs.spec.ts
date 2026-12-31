@@ -88,7 +88,7 @@ test('the Logs section starts with a heading, and its cards come one level below
   await open(page, { totals: { [A.id]: 20 } });
   const section = page.getByRole('region', { name: 'Logs', exact: true });
   await expect(section.getByRole('heading', { level: 2 })).toHaveText(['Logs']);
-  await expect(section.getByRole('heading', { name: 'Recent Errors', level: 3 })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Recent errors', level: 3 })).toBeVisible();
 });
 
 test('switching agents and back keeps each agent its own records and cursor', async ({ page }) => {

@@ -12,6 +12,7 @@
 // is never cut at its last colon (issue 232).
 import { memo, useMemo } from 'react';
 import { Globe, MapPin, Monitor, Users } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Table, type TableColumn } from '@/yads/components/Table';
 import { formatFullNumber } from '@/yads/components/Chart';
@@ -86,15 +87,15 @@ function LiveAddresses({ logs, limit }: { logs: ClientsSectionProps['liveLogs'];
   ];
 
   return (
-    <Card className="hover:shadow-md transition-shadow" role="group" aria-label="Client addresses">
+    <Card role="group" aria-label="Client addresses">
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
         <div>
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Client addresses</CardTitle>
+          <CardTitle>Client addresses</CardTitle>
           <p className="mt-1 text-sm text-content-subtle" data-testid="client-addresses-summary">
             Counted from the {formatFullNumber(live.records)} records loaded in this browser. The server&apos;s summaries keep no client addresses.
           </p>
         </div>
-        <Users className="h-5 w-5 text-action-primary-background" aria-hidden />
+        <Icon icon={Users} size="large" className="text-action-primary-background" />
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (
@@ -134,19 +135,19 @@ function ServerFigures({ data, hosts, topItemsLimit, onExplore }: ServerFiguresP
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-testid="clients-totals">
-        <div className="rounded-lg border bg-surface-background-primary p-4" role="group" aria-label="Requests in range">
+        <Card className="p-4" role="group" aria-label="Requests in range">
           <p className="text-sm text-content-subtle">Requests</p>
           <p className="text-2xl font-semibold tabular-nums">{total === null ? 'Not known' : formatFullNumber(total)}</p>
-        </div>
-        <div className="rounded-lg border bg-surface-background-primary p-4" role="group" aria-label="Distinct clients">
+        </Card>
+        <Card className="p-4" role="group" aria-label="Distinct clients">
           <p className="text-sm text-content-subtle">Distinct clients</p>
           <p className="text-2xl font-semibold tabular-nums">
             {data.totals.uniqueClients === null ? 'Not counted' : formatFullNumber(data.totals.uniqueClients)}
           </p>
-        </div>
+        </Card>
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Ranking title="User Agents" keyHeader="User agent" noun="user agents" icon={Monitor} list={data.top.userAgents} limit={topItemsLimit} rangeTotal={total} />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Ranking title="User agents" keyHeader="User agent" noun="user agents" icon={Monitor} list={data.top.userAgents} limit={topItemsLimit} rangeTotal={total} />
         <Ranking
           title="Countries"
           keyHeader="Country"
@@ -171,12 +172,12 @@ function ClientsSection({ clients, summary, range, onRangeChange, topItemsLimit,
   const { data, loading, error, reload } = clients;
   const hosts = summary.data?.traffic.top.hosts ?? null;
   return (
-    <section className="space-y-6" aria-labelledby="clients-heading">
+    <section className="space-y-4" aria-labelledby="clients-heading">
       <header className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <h2 id="clients-heading" className="text-base font-semibold">Clients</h2>
         <TimeRangeControl value={range} onChange={onRangeChange} interval={data?.interval ?? null} />
       </header>
-      {data ? <ServerFigures data={data} hosts={hosts} topItemsLimit={topItemsLimit} onExplore={onExplore} /> : <SummaryStatus loading={loading} error={error} onRetry={reload} />}
+      {data ? <ServerFigures data={data} hosts={hosts} topItemsLimit={topItemsLimit} onExplore={onExplore} /> : <SummaryStatus tab="clients" loading={loading} error={error} onRetry={reload} />}
       <LiveAddresses logs={liveLogs} limit={topItemsLimit} />
     </section>
   );

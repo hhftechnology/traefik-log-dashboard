@@ -42,6 +42,8 @@ export interface TimeSeriesPlotProps {
   selection?: number | null;
   /** A click, Enter on the focused chart or a table row button selects that bucket; again clears it. */
   onSelect?: (start: number | null) => void;
+  /** The point to mark as the busiest. */
+  peak?: { key: string; t: number; value: number } | null;
   /** A bucket start as an axis label and tooltip heading. */
   formatX: (start: number) => string;
   /** Upper bound of the value axis; hold it steady while streaming (useStableMax). */
@@ -51,7 +53,7 @@ export interface TimeSeriesPlotProps {
 
 const formatValue = (value: unknown) => (typeof value === 'number' ? formatFullNumber(value) : 'No data');
 
-const EDGE_WIDTH = 1.5;
+const EDGE_WIDTH = 2;
 
 /**
  * The hollow marker on a bucket that isn't fully summarized: one reference
@@ -73,17 +75,18 @@ function Plot({
   selection,
   yMax,
   reducedMotion,
+  peak,
   gradientId,
   onActivate,
-}: Pick<TimeSeriesPlotProps, 'data' | 'formatX' | 'selection' | 'yMax' | 'reducedMotion'> & {
+}: Pick<TimeSeriesPlotProps, 'data' | 'formatX' | 'selection' | 'yMax' | 'reducedMotion' | 'peak'> & {
   gradientId: string;
   onActivate?: (index: number) => void;
 }) {
   const chart = useChart();
   const series = useVisibleSeries();
   const wide = chart?.wide ?? true;
-  const y = yAxisProps({ lines: 5 });
-  const top = yMax !== undefined && yMax > 0 ? niceMax(yMax, 5) : undefined;
+  const y = yAxisProps({ lines: 4 });
+  const top = yMax !== undefined && yMax > 0 ? niceMax(yMax, 4) : undefined;
 
   return (
     <AreaChart
@@ -100,7 +103,7 @@ function Plot({
     >
       {onActivate ? <ChartActiveRow /> : null}
       <defs>
-        {series.map((s) => (
+        {series.slice(0, 1).map((s) => (
           <linearGradient key={s.key} id={`${gradientId}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={s.color} stopOpacity={0.35} />
             <stop offset="100%" stopColor={s.color} stopOpacity={0} />
@@ -109,7 +112,7 @@ function Plot({
       </defs>
       <CartesianGrid {...chartGridProps} />
       {/* Times are wide, so the axis drops labels until they fit side by side. */}
-      <XAxis dataKey="t" {...xAxisProps({ wide, count: data.length })} interval="equidistantPreserveStart" minTickGap={16} tickFormatter={(value: number) => formatX(value)} />
+      <XAxis dataKey="t" {...xAxisProps({ wide, count: data.length })} interval="equidistantPreserveStart" minTickGap={36} tickFormatter={(value: number) => formatX(value)} />
       <YAxis {...y} domain={top === undefined ? y.domain : [0, top]} />
       <Tooltip
         cursor={{ stroke: cursorHighlight, strokeWidth: 1 }}
@@ -120,7 +123,8 @@ function Plot({
       {selection !== null && selection !== undefined ? (
         <ReferenceLine x={selection} stroke={axisLine} strokeWidth={1} strokeDasharray="4 4" ifOverflow="hidden" />
       ) : null}
-      {series.map((s) => (
+      {/* The first series is a filled area; the rest are plain lines over it. */}
+      {series.map((s, index) => (
         <Area
           key={s.key}
           dataKey={s.key}
@@ -128,7 +132,7 @@ function Plot({
           type="monotone"
           stroke={s.color}
           strokeWidth={EDGE_WIDTH}
-          fill={`url(#${gradientId}-${s.key})`}
+          fill={index === 0 ? `url(#${gradientId}-${s.key})` : 'none'}
           fillOpacity={1}
           connectNulls={false}
           isAnimationActive={false}
@@ -150,6 +154,11 @@ function Plot({
             />
           )),
       )}
+      {series
+        .filter((s) => s.key === peak?.key)
+        .map((s) => (
+          <ReferenceDot key="peak" className="chart-peak" x={peak?.t} y={peak?.value} r={5} fill={s.color} stroke={surface} strokeWidth={2} ifOverflow="extendDomain" />
+        ))}
     </AreaChart>
   );
 }
@@ -164,6 +173,7 @@ export function TimeSeriesPlot({
   onSelect,
   formatX,
   yMax,
+  peak = null,
   height = 256,
 }: TimeSeriesPlotProps) {
   const gradientId = useId().replace(/:/g, '');
@@ -210,6 +220,7 @@ export function TimeSeriesPlot({
           formatX={formatX}
           selection={selection}
           yMax={yMax}
+          peak={peak}
           reducedMotion={reducedMotion}
           gradientId={gradientId}
           onActivate={activate}

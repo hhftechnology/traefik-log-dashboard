@@ -166,7 +166,7 @@ export default function FilterSettingsPage() {
   };
 
   return (
-    <DashboardShell title="Log Filters & Settings">
+    <DashboardShell title="Log filters and settings">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-content-subtle">Choose which log records the dashboard shows.</p>
@@ -198,7 +198,7 @@ export default function FilterSettingsPage() {
 
         <Section
           id="conditions"
-          title="Filter Conditions"
+          title="Filter conditions"
           description="Hide matching requests, or show only them: by address or range (IPv4 or IPv6), status code or class, response time, service, router, path, user agent, country, or requests with no router or service."
           action={
             <Button
@@ -281,7 +281,7 @@ export default function FilterSettingsPage() {
 
         <Section
           id="saved"
-          title="Saved Filters"
+          title="Saved filters"
           description="Named sets of filter conditions and hidden services. They are kept for your account in this browser; the default set applies when you sign in."
         >
           <SavedFilterMenu
@@ -295,20 +295,20 @@ export default function FilterSettingsPage() {
           <div className="flex flex-col gap-2">
             <Checkbox
               inContainer
-              label="Exclude Unknown IPs"
+              label="Exclude unknown IPs"
               checked={settings.excludeUnknownIPs}
               onCheckedChange={(excludeUnknownIPs) => save({ excludeUnknownIPs })}
             />
             <Checkbox
               inContainer
-              label="Exclude Private IPs"
+              label="Exclude private IPs"
               description="Private, loopback, link-local, carrier-grade NAT and IPv6 unique-local addresses, such as 10.0.0.0/8 and fd00::/8."
               checked={settings.excludePrivateIPs}
               onCheckedChange={(excludePrivateIPs) => save({ excludePrivateIPs })}
             />
             <Checkbox
               inContainer
-              label="Exclude Unknown Routers/Services"
+              label="Exclude unknown routers/services"
               checked={settings.excludeUnknownRoutersServices}
               onCheckedChange={(excludeUnknownRoutersServices) => save({ excludeUnknownRoutersServices })}
             />
@@ -325,7 +325,7 @@ export default function FilterSettingsPage() {
           />
           <ListEditor
             label="Internal IP Ranges"
-            description="Left out while “Hide Internal” is on in the dashboard’s header."
+            description="Left out while “Hide internal” is on in the dashboard’s header."
             placeholder="10.0.0.0/8 or fd00::/8"
             addLabel="Add internal range"
             removeLabel={(range) => `Remove internal range ${range}`}
@@ -344,14 +344,14 @@ export default function FilterSettingsPage() {
           <div className="flex flex-col gap-2">
             <Checkbox
               inContainer
-              label="Replace Client IP with Real IP"
+              label="Replace client IP with real IP"
               description="Show the detected address in place of the one Traefik logged."
               checked={proxy.replaceClientIP}
               onCheckedChange={(replaceClientIP) => saveProxy({ replaceClientIP })}
             />
             <Checkbox
               inContainer
-              label="Cloudflare Headers"
+              label="Cloudflare headers"
               description="CF-Connecting-IP"
               checked={proxy.enableCFHeaders}
               onCheckedChange={(enableCFHeaders) => saveProxy({ enableCFHeaders })}
@@ -372,7 +372,7 @@ export default function FilterSettingsPage() {
             />
           </div>
           <ListEditor
-            label="Custom Proxy Headers"
+            label="Custom proxy headers"
             placeholder="X-Custom-IP"
             addLabel="Add proxy header"
             removeLabel={(header) => `Remove header ${header}`}
@@ -383,16 +383,16 @@ export default function FilterSettingsPage() {
           />
         </Section>
 
-        <Section id="requests" title="Status Codes, Paths & Bots" description="Leave out requests by their answer, their path or who sent them.">
+        <Section id="requests" title="Status codes, paths & bots" description="Leave out requests by their answer, their path or who sent them.">
           <Checkbox
             inContainer
-            label="Exclude Bots & Crawlers"
+            label="Exclude bots & crawlers"
             description="By common bot user agents, such as GoogleBot and BingBot."
             checked={settings.excludeBots}
             onCheckedChange={(excludeBots) => save({ excludeBots })}
           />
           <ListEditor
-            label="Excluded Status Codes"
+            label="Excluded status codes"
             placeholder="404"
             numeric
             addLabel="Add status code to exclude"
@@ -403,7 +403,7 @@ export default function FilterSettingsPage() {
             onChange={(excludeStatusCodes) => save({ excludeStatusCodes })}
           />
           <ListEditor
-            label="Excluded Paths"
+            label="Excluded paths"
             placeholder="/health"
             addLabel="Add path to exclude"
             removeLabel={(path) => `Stop excluding ${path}`}
@@ -416,7 +416,7 @@ export default function FilterSettingsPage() {
 
         <Section
           id="hidden-services"
-          title="Hidden Services"
+          title="Hidden services"
           description="Requests to these services are left out of the Clients, Geography and Logs sections, such as a health checker you already know about."
         >
           <ListEditor
@@ -431,18 +431,18 @@ export default function FilterSettingsPage() {
           />
         </Section>
 
-        <Section id="how" title="How Filters Work">
+        <Section id="how" title="How filters work">
           <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-content-subtle">
             <li>
               Filters apply in this browser to the records it holds: Logs, the live feed and the client address list. All
               other figures count every request in the range.
             </li>
             <li>
-              Changes are saved as you make them and cleared at sign-out. Save a set under Saved Filters to keep it for your
+              Changes are saved as you make them and cleared at sign-out. Save a set under Saved filters to keep it for your
               next sign-in.
             </li>
             <li>
-              “Hide Internal” leaves out the dashboard’s and agent’s own requests (paths and services set by the server) and
+              “Hide internal” leaves out the dashboard’s and agent’s own requests (paths and services set by the server) and
               the internal ranges listed here.
             </li>
           </ul>

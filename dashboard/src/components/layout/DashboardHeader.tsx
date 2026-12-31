@@ -1,6 +1,7 @@
 'use client';
 
 import { Wifi, WifiOff, Pause, Play, RefreshCw, FilterX, RotateCcw } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { useTheme } from '@/utils/stores/theme-store';
 import { useTimeFormat } from '@/hooks/useTimeFormat';
 import { Button } from '@/yads/components/Button';
@@ -61,12 +62,12 @@ export function DashboardHeader({
             <div className="flex items-center gap-2">
               {connected ? (
                 <Badge color="green" className="gap-1.5">
-                  <Wifi className="h-3 w-3" aria-hidden />
+                  <Icon icon={Wifi} size="small" />
                   <span className="max-sm:sr-only">Connected</span>
                 </Badge>
               ) : (
                 <Badge color="red" className="gap-1.5">
-                  <WifiOff className="h-3 w-3" aria-hidden />
+                  <Icon icon={WifiOff} size="small" />
                   <span className="max-sm:sr-only">Disconnected</span>
                 </Badge>
               )}
@@ -95,7 +96,7 @@ export function DashboardHeader({
             {/* Last Update */}
             {lastUpdate && (
               <span className="text-xs text-content-subtle hidden 2xl:flex items-center gap-1">
-                <RefreshCw className="h-3 w-3" />
+                <Icon icon={RefreshCw} size="small" />
                 {formatTime(lastUpdate)}
               </span>
             )}
@@ -130,11 +131,11 @@ export function DashboardHeader({
                 startIcon={FilterX}
                 onClick={onToggleHideInternalTraffic}
                 aria-pressed={hideInternalTraffic}
-                aria-label={hideInternalTraffic ? 'Internal Hidden' : 'Hide Internal'}
+                aria-label={hideInternalTraffic ? 'Internal hidden' : 'Hide internal'}
                 title={hideInternalTraffic ? 'Showing only non-internal traffic' : 'Hide dashboard and agent internal traffic'}
               >
                 <span className="hidden 2xl:inline">
-                  {hideInternalTraffic ? 'Internal Hidden' : 'Hide Internal'}
+                  {hideInternalTraffic ? 'Internal hidden' : 'Hide internal'}
                 </span>
               </Button>
             )}
@@ -144,7 +145,7 @@ export function DashboardHeader({
         )}
 
         <div className="flex min-w-0 items-center justify-end gap-2 max-md:min-w-60 max-md:flex-1">
-          <AgentSelector className="w-[280px] min-w-0 shrink max-md:flex-1" />
+          <AgentSelector className="w-70 min-w-0 shrink max-md:flex-1" />
           <ThemeControl theme={resolvedTheme} onThemeChange={setTheme} />
           <AccountMenu />
         </div>

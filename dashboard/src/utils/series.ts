@@ -141,6 +141,55 @@ export function bucketize(times: readonly number[], options: BucketizeOptions): 
   return { rows, dropped };
 }
 
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+/** The widths a merged interval may have: ones a reader can say. */
+const ROUND_STEPS = [
+  ...[1, 2, 5, 10, 15, 30].map((n) => n * 1000),
+  ...[1, 2, 3, 5, 10, 15, 20, 30].map((n) => n * MINUTE),
+  ...[1, 2, 3, 4, 6, 8, 12].map((n) => n * HOUR),
+  ...[1, 2, 7, 14, 28].map((n) => n * DAY),
+];
+
+/**
+ * Merges neighbouring buckets until about `maxPoints` are left, for a line
+ * that reads as a shape rather than as noise. Values are added up, so the
+ * drawn rows hold exactly the requests of the rows they came from. A merged
+ * bucket is a gap only if all of it is; one that is partly unknown, or cut
+ * off by the edge of the range, is incomplete. Merged buckets start at round
+ * times, so they stay put while the range moves on.
+ */
+export function coarsen(rows: readonly SeriesRowBase[], keys: readonly string[], maxPoints: number): readonly SeriesRowBase[] {
+  if (rows.length <= maxPoints) return rows;
+  const width = rows[0].end - rows[0].t;
+  const span = rows[rows.length - 1].end - rows[0].t;
+  const step = ROUND_STEPS.find((s) => s % width === 0 && span / s <= maxPoints) ?? width * Math.ceil(rows.length / maxPoints);
+  const merged: SeriesRowBase[] = [];
+  let group: SeriesRowBase[] = [];
+  const flush = () => {
+    if (group.length === 0) return;
+    const row: SeriesRowBase & Record<string, unknown> = { t: group[0].t, end: group[group.length - 1].end, state: 'complete' };
+    for (const key of keys) {
+      const known = group.map((r) => rowValue(r, key)).filter((v) => v !== null);
+      row[key] = known.length > 0 ? known.reduce((sum, v) => sum + v, 0) : null;
+    }
+    if (group.every((r) => r.state === 'missing')) row.state = 'missing';
+    else if (row.end - row.t < step || group.some((r) => r.state !== 'complete')) row.state = 'incomplete';
+    merged.push(row);
+    group = [];
+  };
+  let current = Number.NaN;
+  for (const row of rows) {
+    const slot = Math.floor(row.t / step);
+    if (slot !== current) flush();
+    current = slot;
+    group.push(row);
+  }
+  flush();
+  return merged;
+}
+
 export interface SeriesFacts {
   /** Buckets in the range. */
   buckets: number;

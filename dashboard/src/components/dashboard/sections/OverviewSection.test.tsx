@@ -47,7 +47,7 @@ describe('OverviewSection', () => {
   it('marks an incomplete range and leaves unsummarized intervals as gaps', async () => {
     const screen = await renderOverview(state({ data: summaryData({ complete: false }) }));
     await expect.element(kpi(screen, 'Requests')).toMatchTextContent('Incomplete');
-    await expect.element(screen.getByText(/1 of 4 intervals aren’t fully summarized/)).toBeVisible();
+    await expect.element(screen.getByTestId('chart-summary').first()).toMatchTextContent(/incomplete|gap|no data/i);
   });
 
   it('shows missing figures as missing, never as zero', async () => {

@@ -45,9 +45,9 @@ function StatusCodeChart({ breakdown, errorRate, onExplore }: StatusCodeChartPro
   }));
 
   return (
-    <Card className="hover:shadow-md transition-shadow" role="group" aria-label={TITLE}>
+    <Card role="group" aria-label={TITLE}>
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-semibold uppercase tracking-wide">{TITLE}</CardTitle>
+        <CardTitle>{TITLE}</CardTitle>
         <p className="mt-1 text-sm text-content-subtle" data-testid="status-total">
           {formatNumber(breakdown.total)} requests{breakdown.estimate ? ' · the server didn’t itemize every status' : ''}
         </p>

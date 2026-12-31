@@ -39,7 +39,7 @@ function Field({ label, value }: { label: string; value: string | number | undef
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-content-subtle mb-2">{title}</h3>
+      <h3 className="text-sm font-semibold text-content-emphasized mb-2">{title}</h3>
       <div className="rounded-container-inner border border-surface-border bg-surface-background-subtle px-3 py-1">
         {children}
       </div>
@@ -104,22 +104,22 @@ function LogDetailSheet({ log, open, onOpenChange }: LogDetailSheetProps) {
             <Field label="Protocol" value={log.RequestProtocol} />
             <Field label="Scheme" value={log.RequestScheme} />
             <Field label="Port" value={log.RequestPort} />
-            <Field label="Content Size" value={log.RequestContentSize ? `${log.RequestContentSize} bytes` : undefined} />
+            <Field label="Content size" value={log.RequestContentSize ? `${log.RequestContentSize} bytes` : undefined} />
           </Section>
 
           <Section title="Response">
             <Field label="Status" value={log.DownstreamStatus} />
             <Field label="Duration" value={formatDuration(log.Duration)} />
-            <Field label="Content Size" value={log.DownstreamContentSize ? `${(log.DownstreamContentSize / 1024).toFixed(1)} KB` : undefined} />
-            <Field label="Content Type" value={log["downstream_Content-Type"]} />
+            <Field label="Content size" value={log.DownstreamContentSize ? `${(log.DownstreamContentSize / 1024).toFixed(1)} KB` : undefined} />
+            <Field label="Content type" value={log["downstream_Content-Type"]} />
           </Section>
 
           <Section title="Routing">
             <Field label="Router" value={log.RouterName} />
             <Field label="Service" value={log.ServiceName} />
-            <Field label="Service Address" value={log.ServiceAddr} />
+            <Field label="Service address" value={log.ServiceAddr} />
             <Field label="Service URL" value={log.ServiceURL} />
-            <Field label="Entry Point" value={log.entryPointName} />
+            <Field label="Entry point" value={log.entryPointName} />
           </Section>
 
           <Section title="Client">

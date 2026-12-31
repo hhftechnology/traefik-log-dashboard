@@ -2,6 +2,7 @@
 
 import React, { Component, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Button } from '@/yads/components/Button';
 
 interface Props {
@@ -61,9 +62,9 @@ export class ErrorBoundary extends Component<Props, State> {
 
       return (
         <div className="min-h-screen flex items-center justify-center bg-surface-canvas p-4">
-          <div className="max-w-md w-full bg-surface-background-primary rounded-lg shadow-lg p-6 border border-content-danger/30">
+          <div className="max-w-md w-full bg-surface-background-primary rounded-container-outer p-4 border border-content-danger/30">
             <div className="flex items-center gap-3 mb-4">
-              <AlertTriangle className="w-8 h-8 text-content-danger" />
+              <Icon icon={AlertTriangle} size="x-large" className="text-content-danger" />
               <h2 className="text-xl font-semibold text-content-primary">
                 Something went wrong
               </h2>
@@ -91,7 +92,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 appearance="primary"
                 className="flex items-center gap-2"
               >
-                <RefreshCw className="w-4 h-4" />
+                <Icon icon={RefreshCw} />
                 Try again
               </Button>
               <Button

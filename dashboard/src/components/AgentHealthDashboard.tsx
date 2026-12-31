@@ -4,6 +4,7 @@
 // differently. The auto-refresh choice (#209) is the store's; this screen
 // only shows and changes it.
 import { Activity, RefreshCw } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Badge } from '@/yads/components/Badge';
 import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
@@ -51,7 +52,7 @@ function Readiness({ readiness }: { readiness: ApiHealthReady | null }) {
     <Card padding={4}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2" aria-label="Dashboard readiness">
         <span className="flex items-center gap-2 font-semibold text-content-emphasized">
-          <Activity className="size-4" aria-hidden /> Dashboard
+          <Icon icon={Activity} /> Dashboard
         </span>
         <span>
           Readiness:{' '}
@@ -87,7 +88,7 @@ export default function AgentHealthDashboard({
       header: 'Agent',
       renderCell: (a) => (
         <span className="flex flex-col">
-          <span className="font-medium text-content-emphasized">{a.name}</span>
+          <span className="font-semibold text-content-emphasized">{a.name}</span>
           <span className="text-sm text-content-subtle">{agentHost(a.url)}</span>
         </span>
       ),

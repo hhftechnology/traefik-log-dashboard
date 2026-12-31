@@ -13,7 +13,7 @@ test.describe('sign-in', () => {
     expect(new URL(page.url()).searchParams.get('next')).toBe('/settings/filters');
 
     await signIn(page, viewerA.username);
-    await expect(page.getByRole('heading', { name: 'Log Filters & Settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Log filters and settings' })).toBeVisible();
     expect(page.url()).toBe(new URL('settings/filters', baseURL).toString());
 
     // Signed in, the sign-in page sends the user on instead of showing itself.

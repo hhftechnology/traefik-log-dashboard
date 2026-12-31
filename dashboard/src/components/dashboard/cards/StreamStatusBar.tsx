@@ -81,7 +81,7 @@ export default function StreamStatusBar({ stream, shown }: { stream: Stream | un
               const next = Number(value);
               if (Number.isInteger(next) && next > 0) stream.setLimit(next);
             }}
-            className="w-[150px]"
+            className="w-38"
           >
             {choices.map((n) => (
               <Select.Item key={n} value={String(n)}>

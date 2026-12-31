@@ -36,10 +36,10 @@ function HealthBar({ label, segments, shareLabel = 'healthy', emptyText = 'Nothi
     : null;
 
   return (
-    <Card className="hover:shadow-md transition-shadow" role="group" aria-label={label}>
+    <Card role="group" aria-label={label}>
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">{label}</CardTitle>
+          <CardTitle>{label}</CardTitle>
           {healthPercentage !== null && (
             <span
               className={`text-lg font-bold tabular-nums ${

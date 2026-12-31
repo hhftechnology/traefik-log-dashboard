@@ -20,13 +20,13 @@ export function Card({ className, children, ...props }: DivProps) {
 }
 
 export function CardHeader({ className, ...props }: DivProps) {
-  return <div className={cn('flex flex-col gap-1.5 p-6', className)} {...props} />;
+  return <div className={cn('flex flex-col gap-1 p-4', className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: ComponentPropsWithRef<'h3'>) {
   return (
     <h3
-      className={cn('text-2xl font-semibold leading-none tracking-tight text-content-primary', className)}
+      className={cn('text-base font-semibold text-content-emphasized', className)}
       {...props}
     />
   );
@@ -37,9 +37,9 @@ export function CardDescription({ className, ...props }: ComponentPropsWithRef<'
 }
 
 export function CardContent({ className, ...props }: DivProps) {
-  return <div className={cn('p-6 pt-0', className)} {...props} />;
+  return <div className={cn('p-4 pt-0', className)} {...props} />;
 }
 
 export function CardFooter({ className, ...props }: DivProps) {
-  return <div className={cn('flex items-center p-6 pt-0', className)} {...props} />;
+  return <div className={cn('flex items-center p-4 pt-0', className)} {...props} />;
 }

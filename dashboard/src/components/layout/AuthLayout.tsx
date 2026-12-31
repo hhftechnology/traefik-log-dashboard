@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Activity } from 'lucide-react';
+import { BrandMark } from '@/components/brand/BrandMark';
+import { PRODUCT_NAME } from '@/utils/project-links';
 import { Card } from '@/yads/components/Card';
 import { ThemeControl } from '@/yads/components/ThemeControl';
 import { useTheme } from '@/utils/stores/theme-store';
@@ -10,11 +11,9 @@ export function AuthLayout({ title, description, children }: { title: string; de
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-surface-canvas p-6">
       <div className="flex w-full max-w-sm items-center justify-between">
-        <span className="flex items-center gap-2 font-semibold text-content-primary">
-          <span className="flex size-8 items-center justify-center rounded-button bg-action-primary-background text-action-primary-foreground">
-            <Activity className="size-4" aria-hidden />
-          </span>
-          Traefik Log Dashboard
+        <span className="flex items-center gap-2 font-semibold text-brand-navy">
+          <BrandMark className="w-10" />
+          {PRODUCT_NAME}
         </span>
         <ThemeControl theme={resolvedTheme} onThemeChange={setTheme} />
       </div>

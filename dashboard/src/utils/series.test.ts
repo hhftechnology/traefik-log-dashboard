@@ -5,7 +5,7 @@
 // the fixtures.
 import { describe, expect, it } from 'vitest';
 import { dstBuckets, dstDays, hourWithGap, lateEvent } from '@/test/fixtures/series';
-import { alignSeries, bucketize, bucketStarts, MAX_BUCKETS, seriesFacts, seriesMax } from './series';
+import { alignSeries, bucketize, bucketStarts, coarsen, MAX_BUCKETS, seriesFacts, seriesMax } from './series';
 import { formatTick } from './time-format';
 
 const t = (iso: string) => Date.parse(iso);
@@ -134,5 +134,34 @@ describe('bucketStarts', () => {
 
   it('refuses a grid wider than the chart limit', () => {
     expect(() => bucketStarts({ from: 0, to: (MAX_BUCKETS + 1) * 1000, stepMs: 1000 })).toThrow(RangeError);
+  });
+});
+
+describe('coarsen', () => {
+  const minute = 60_000;
+  const from = t('2026-01-02T00:03:00.000Z');
+  const row = (i: number, n: number | null, state: 'complete' | 'incomplete' | 'missing' = 'complete') => ({ t: from + i * minute, end: from + (i + 1) * minute, state, n });
+
+  it('leaves a short series alone', () => {
+    const rows = [row(0, 1), row(1, 2)];
+    expect(coarsen(rows, ['n'], 24)).toBe(rows);
+  });
+
+  it('merges to round intervals and keeps every request', () => {
+    const rows = Array.from({ length: 60 }, (_, i) => row(i, i));
+    const merged = coarsen(rows, ['n'], 13) as ReturnType<typeof row>[];
+    expect(merged.reduce((sum, r) => sum + (r.n ?? 0), 0)).toBe(1770);
+    // Starts at 00:03, so the first interval is the two minutes to 00:05.
+    expect(merged.map((r) => new Date(r.t).getUTCMinutes()).slice(0, 4)).toEqual([3, 5, 10, 15]);
+    expect(merged[0].state).toBe('incomplete');
+    expect(merged[1].state).toBe('complete');
+    expect(merged.at(-1)?.end).toBe(rows[59].end);
+  });
+
+  it('is a gap only where every part is, and incomplete where some part is', () => {
+    const rows = Array.from({ length: 60 }, (_, i) => (i >= 2 && i < 7 ? row(i, null, 'missing') : i === 8 ? row(i, null, 'missing') : row(i, 0)));
+    const merged = coarsen(rows, ['n'], 13) as ReturnType<typeof row>[];
+    expect(merged[1]).toMatchObject({ n: null, state: 'missing' });
+    expect(merged[2]).toMatchObject({ n: 0, state: 'incomplete' });
   });
 });

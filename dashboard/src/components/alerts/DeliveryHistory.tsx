@@ -86,7 +86,7 @@ function Deliveries({ entry }: { entry: AlertHistoryEntry }) {
         return (
           <li key={d.id} className="flex flex-col gap-0.5">
             <span className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-content-emphasized">{name}</span>
+              <span className="font-semibold text-content-emphasized">{name}</span>
               {type && <span className="text-sm text-content-subtle">{type}</span>}
               <Badge color={status.tone}>{status.label}</Badge>
             </span>
@@ -142,7 +142,7 @@ export default function DeliveryHistory({ store, rules, agents, now = Date.now }
       header: 'Rule',
       renderCell: (e) => (
         <span className="flex flex-col gap-1">
-          <span className="font-medium text-content-emphasized">
+          <span className="font-semibold text-content-emphasized">
             {e.ruleName}
             {e.ruleId === null && <span className="ml-2 text-sm font-normal text-content-subtle">(deleted)</span>}
           </span>
@@ -207,24 +207,28 @@ export default function DeliveryHistory({ store, rules, agents, now = Date.now }
 
       <div className="flex flex-wrap items-end gap-3" role="group" aria-label="Filter alert history">
         <SelectField
+          className="w-52"
           label="Rule"
           value={filters.ruleId}
           options={[{ value: ALL, label: 'All rules' }, ...rules.map((r) => ({ value: r.id, label: r.name }))]}
           onChange={(ruleId) => change({ ruleId })}
         />
         <SelectField
+          className="w-52"
           label="Agent"
           value={filters.agentId}
           options={[{ value: ALL, label: 'All agents you can see' }, ...agents.map((a) => ({ value: a.id, label: a.name }))]}
           onChange={(agentId) => change({ agentId })}
         />
         <SelectField
+          className="w-52"
           label="Period"
           value={filters.period}
           options={PERIODS.map((p) => ({ value: p.value, label: p.label }))}
           onChange={(period) => change({ period: period as Period })}
         />
         <SelectField
+          className="w-52"
           label="Destination type"
           value={filters.destinationType}
           options={[
@@ -234,6 +238,7 @@ export default function DeliveryHistory({ store, rules, agents, now = Date.now }
           onChange={(destinationType) => change({ destinationType })}
         />
         <SelectField
+          className="w-52"
           label="Status"
           value={filters.status}
           options={[

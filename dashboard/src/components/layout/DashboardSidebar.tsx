@@ -1,33 +1,34 @@
-import type { ComponentType, SVGProps } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import {
-  LayoutDashboard,
-  Settings,
+  ArrowUpRight,
   Bell,
+  BookOpen,
   Filter,
-  Server,
-  Activity,
+  FolderGit2,
+  LayoutDashboard,
+  MessagesSquare,
   Play,
+  Server,
+  Settings,
   Tag,
   UserCog,
-  GitFork as Github,
   type LucideIcon,
 } from 'lucide-react';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { DiscordIcon, PlayStoreIcon } from '@/components/icons/BrandIcons';
+import { Icon } from '@/yads/components/Icon';
 import { NavItem, SideNav, MobileNav } from '@/yads/components/Nav';
-import { Tooltip } from '@/yads/components/Tooltip';
+import { Text } from '@/yads/components/Text';
 import { focusRing } from '@/yads/lib/focus';
 import { cn } from '@/yads/lib/cn';
 import { useConfig } from '@/utils/contexts/ConfigContext';
 import { useSession } from '@/hooks/useSession';
 import { useApiResource } from '@/hooks/useApiResource';
 import { getServerVersion } from '@/api/version';
+import { PRODUCT_NAME, PROJECT_URLS, releaseNotesUrl } from '@/utils/project-links';
 
-type SocialItem = {
-  label: string;
-  href: string;
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
-};
+type ExternalEntry = { label: string; href: string } & ({ icon: LucideIcon } | { mark: ReactNode });
 
 /** `permission`: the entry is hidden without it; the server still enforces. */
 type NavEntry = { title: string; url: string; icon: LucideIcon; permission?: string };
@@ -41,7 +42,7 @@ const baseNavItems: NavEntry[] = [
 ];
 
 const demoNavItem: NavEntry = {
-  title: 'Demo Mode',
+  title: 'Demo mode',
   url: '/dashboard/demo',
   icon: Play,
 };
@@ -76,22 +77,12 @@ const settingsNavItems: NavEntry[] = [
   },
 ];
 
-const socialItems: SocialItem[] = [
-  {
-    label: 'Play Store',
-    href: `https://play.google.com/store/apps/details?id=com.traefik.logdashboard`,
-    icon: PlayStoreIcon,
-  },
-  {
-    label: 'Discord',
-    href: 'https://discord.gg/HDCt9MjyMJ',
-    icon: DiscordIcon,
-  },
-  {
-    label: 'GitHub',
-    href: 'https://github.com/hhftechnology/traefik-log-dashboard',
-    icon: Github,
-  },
+const projectLinks: ExternalEntry[] = [
+  { label: 'Documentation', href: PROJECT_URLS.docs, icon: BookOpen },
+  { label: 'Source on GitHub', href: PROJECT_URLS.source, icon: FolderGit2 },
+  { label: 'Community forum', href: PROJECT_URLS.forum, icon: MessagesSquare },
+  { label: 'Discord', href: PROJECT_URLS.discord, mark: <DiscordIcon className="size-4" /> },
+  { label: 'Android app', href: PROJECT_URLS.androidApp, mark: <PlayStoreIcon className="size-4" /> },
 ];
 
 function NavSections({ main, settings, pathname }: { main: NavEntry[]; settings: NavEntry[]; pathname: string }) {
@@ -118,46 +109,55 @@ function NavSections({ main, settings, pathname }: { main: NavEntry[]; settings:
   );
 }
 
-function Logo() {
+/** The mark as the way home, in the 40px box the rail and the phone bar give a logo. */
+function HomeLogo() {
   return (
     <Link
       to="/dashboard"
-      aria-label="Traefik Logs dashboard"
-      className={cn('flex min-w-0 items-center gap-2 rounded-button', focusRing)}
+      aria-label={`${PRODUCT_NAME} home`}
+      className={cn('flex size-10 items-center justify-center rounded-lg', focusRing)}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-button bg-action-primary-background text-action-primary-foreground">
-        <Activity className="size-4" aria-hidden />
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5 leading-none">
-        <span className="truncate font-semibold text-content-primary">Traefik Logs</span>
-        <span className="truncate text-xs text-content-subtle">Dashboard</span>
-      </span>
+      <BrandMark className="w-10" />
     </Link>
   );
 }
 
-const socialLink = cn(
-  'inline-flex items-center justify-center rounded-button p-1.5 text-content-subtle transition-colors',
-  focusRing,
-);
-
-function SocialLinks() {
+/** The product's name under the mark while the rail is open. */
+function BrandName() {
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2 py-1">
-      {socialItems.map((item) => (
-        <Tooltip key={item.label} label={item.label} side="top">
-          <a
-            href={item.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={item.label}
-            className={cn(socialLink, 'hover:bg-surface-canvas-overlay hover:text-content-primary')}
-          >
-            <item.icon className="size-4" />
-          </a>
-        </Tooltip>
+    <Text weight="semibold" color="inherit" truncate className="px-2 text-brand-navy">
+      {PRODUCT_NAME}
+    </Text>
+  );
+}
+
+/**
+ * A row that leaves the app. It says so the way the design system's Link does:
+ * an arrow, and "(opens in new tab)" in its name.
+ */
+function ExternalItem({ entry }: { entry: ExternalEntry }) {
+  return (
+    <NavItem
+      size="small"
+      render={<a href={entry.href} target="_blank" rel="noopener noreferrer" />}
+      aria-label={`${entry.label} (opens in new tab)`}
+      {...('icon' in entry ? { startIcon: entry.icon } : { start: entry.mark })}
+      end={<Icon icon={ArrowUpRight} size="small" />}
+    >
+      {entry.label}
+    </NavItem>
+  );
+}
+
+/** The project's pages, and the release this server runs once it is known. */
+function ProjectSection({ version }: { version?: string }) {
+  return (
+    <SideNav.Section header="Project">
+      {projectLinks.map((entry) => (
+        <ExternalItem key={entry.href} entry={entry} />
       ))}
-    </div>
+      {version && <ExternalItem entry={{ label: `Version ${version}`, href: releaseNotesUrl(version), icon: Tag }} />}
+    </SideNav.Section>
   );
 }
 
@@ -189,41 +189,31 @@ export function DashboardNavigation({
   /** The release the server reports. The entry is left out until it is known. */
   version?: string;
 }) {
+  const [collapsed, setCollapsed] = useState(false);
   const mainNavItems = showDemoPage ? [...baseNavItems, demoNavItem] : baseNavItems;
   const settingsItems = settingsNavItems.filter((item) => !item.permission || can(item.permission));
 
   const current = [...mainNavItems, ...settingsItems].find((item) => item.url === pathname);
   const sections = <NavSections main={mainNavItems} settings={settingsItems} pathname={pathname} />;
-  const utilities = (
-    <>
-      <SocialLinks />
-      {version && (
-        <NavItem
-          render={<a href="https://github.com/hhftechnology/traefik-log-dashboard" target="_blank" rel="noopener noreferrer" />}
-          startIcon={Tag}
-        >
-          {version}
-        </NavItem>
-      )}
-    </>
-  );
+  const project = <ProjectSection version={version} />;
 
   // Both bars render; AppShell shows the rail from 768px up and the mobile bar
   // below it.
   return (
     <>
-      <SideNav aria-label="Main" logo={<Logo />} utilities={utilities}>
-        {sections}
-      </SideNav>
-      <MobileNav
+      <SideNav
         aria-label="Main"
-        logo={<Logo />}
-        section={current?.title ?? 'Menu'}
-        sectionIcon={current?.icon}
+        logo={<HomeLogo />}
+        collapsed={collapsed}
+        onCollapsedChange={setCollapsed}
+        top={collapsed ? undefined : <BrandName />}
+        bottom={project}
       >
         {sections}
-        {/* In the sheet, not the bar: beside the page name they left it one letter. */}
-        <div className="border-t border-surface-border pt-2">{utilities}</div>
+      </SideNav>
+      <MobileNav aria-label="Main" logo={<HomeLogo />} section={current?.title ?? 'Menu'} sectionIcon={current?.icon}>
+        {sections}
+        {project}
       </MobileNav>
     </>
   );

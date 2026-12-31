@@ -46,7 +46,7 @@ function Measure({ m }: { m: AlertMeasure }) {
   return (
     <li className="flex flex-col gap-0.5">
       <span className="flex flex-wrap items-center gap-2">
-        <span className="font-medium text-content-emphasized">{info.label}</span>
+        <span className="font-semibold text-content-emphasized">{info.label}</span>
         {m.met === true && <Badge color="red">Over the threshold</Badge>}
         {m.met === false && <Badge color="green">Within the threshold</Badge>}
       </span>

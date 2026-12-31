@@ -6,6 +6,7 @@
 // enforces the same (agent_env_managed), and a refusal is shown, not hidden.
 import { useState } from 'react';
 import { Lock, Pencil, Plus, Server, Trash2 } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { Badge } from '@/yads/components/Badge';
 import { Banner } from '@/yads/components/Banner';
 import { Button } from '@/yads/components/Button';
@@ -61,7 +62,7 @@ function EmptyAgents({ canAdd, envOnly, onAdd }: { canAdd: boolean; envOnly: boo
   return (
     <Card padding={4}>
       <div className="flex flex-col items-center gap-3 text-center">
-        <Server className="size-10 text-content-subtle" aria-hidden />
+        <Icon icon={Server} size="x-large" className="text-content-subtle" />
         <h2 className="text-lg font-semibold text-content-emphasized">Connect your first agent</h2>
         <p className="max-w-prose text-content-subtle">
           {envOnly
@@ -111,7 +112,7 @@ export default function SettingsAgentsPage() {
 
   if (!canRead || snapshot.state === 'denied') {
     return (
-      <DashboardShell title="Agent Management">
+      <DashboardShell title="Agent management">
         <div className="mx-auto w-full max-w-6xl">
           <Banner type="warning" title="You don’t have permission to see agents.">
             Ask an administrator for the agents:read permission.
@@ -128,7 +129,7 @@ export default function SettingsAgentsPage() {
       renderCell: (a) => (
         <span className="flex flex-col gap-1">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-content-emphasized">{a.name}</span>
+            <span className="font-semibold text-content-emphasized">{a.name}</span>
             {isEnvironmentAgent(a) && (
               <Badge color="neutral" startIcon={Lock}>
                 Environment
@@ -162,7 +163,7 @@ export default function SettingsAgentsPage() {
           <span className="flex flex-wrap items-center justify-end gap-2">
             {locked && (
               <span id={reasonId} className="flex items-center gap-1 text-sm text-content-subtle">
-                <Lock className="size-3.5" aria-hidden /> {ENV_REASON}
+                <Icon icon={Lock} size="small" /> {ENV_REASON}
               </span>
             )}
             <Button
@@ -203,7 +204,7 @@ export default function SettingsAgentsPage() {
   const loading = snapshot.state === 'idle' || snapshot.state === 'loading';
 
   return (
-    <DashboardShell title="Agent Management">
+    <DashboardShell title="Agent management">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
         <p className="text-content-subtle">Agents run next to Traefik and send its logs to this dashboard.</p>
         {envOnly && (

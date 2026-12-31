@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react'; // eslint-disable-line no-restricted-syntax
 import { AlertCircle, Clock } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { type ColumnDef } from '@tanstack/react-table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { Badge } from '@/yads/components/Badge';
@@ -140,7 +141,7 @@ const columnsFor = (formatTime: TimeText, placesVersion: number): ColumnDef<Trae
     header: 'Service',
     size: 120,
     cell: ({ getValue }) => (
-      <span className="text-xs truncate block max-w-[110px]" title={(getValue() as string) || ''}>
+      <span className="text-xs truncate block max-w-28" title={(getValue() as string) || ''}>
         {(getValue() as string) || '-'}
       </span>
     ),
@@ -151,7 +152,7 @@ const columnsFor = (formatTime: TimeText, placesVersion: number): ColumnDef<Trae
     size: 110,
     enableHiding: true,
     cell: ({ getValue }) => (
-      <span className="text-xs truncate block max-w-[100px]">{(getValue() as string) || '-'}</span>
+      <span className="text-xs truncate block max-w-25">{(getValue() as string) || '-'}</span>
     ),
   },
   {
@@ -176,7 +177,7 @@ const columnsFor = (formatTime: TimeText, placesVersion: number): ColumnDef<Trae
     size: 110,
     enableHiding: true,
     cell: ({ getValue }) => (
-      <span className="text-xs truncate block max-w-[100px]">{(getValue() as string) || '-'}</span>
+      <span className="text-xs truncate block max-w-25">{(getValue() as string) || '-'}</span>
     ),
   },
   {
@@ -264,29 +265,22 @@ function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
   };
 
   return (
-    <section className="space-y-6" aria-labelledby="logs-heading">
+    <section className="space-y-4" aria-labelledby="logs-heading">
       <h2 id="logs-heading" className="text-base font-semibold">Logs</h2>
       {/* Errors Card */}
-      <Card className="hover:shadow-md transition-shadow">
+      <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Recent Errors</CardTitle>
-          <AlertCircle className="h-5 w-5 text-content-danger" />
+          <CardTitle>Recent errors</CardTitle>
+          <Icon icon={AlertCircle} size="large" className="text-content-danger" />
         </CardHeader>
         <CardContent>
           {errors.length === 0 ? (
-            <div className="flex items-center justify-center py-6 text-sm text-content-subtle">
-              <div className="text-center">
-                <div className="w-10 h-10 rounded-full bg-success-muted flex items-center justify-center mx-auto mb-2">
-                  <AlertCircle className="h-5 w-5 text-success" />
-                </div>
-                <p>No errors recorded</p>
-              </div>
-            </div>
+            <p className="py-6 text-center text-sm text-content-subtle">No errors recorded</p>
           ) : (
             <div className="space-y-2">
               <div className={cn('max-h-48 space-y-2 overflow-y-auto', focusRing)} tabIndex={0} role="region" aria-label="Recent errors">
               {errors.slice(0, ERRORS_SHOWN).map((error, idx) => (
-                <div key={idx} className="flex items-start gap-3 p-2.5 rounded-lg bg-destructive-muted/50 border border-content-danger/20">
+                <div key={idx} className="flex items-start gap-3 rounded-container-inner border border-surface-border p-2">
                   <div className="w-1.5 h-1.5 rounded-full bg-content-danger mt-1.5 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
@@ -294,7 +288,7 @@ function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
                         {error.level}
                       </Badge>
                       <span className="text-sm text-content-subtle flex items-center gap-1">
-                        <Clock className="h-2.5 w-2.5" />
+                        <Icon icon={Clock} size="small" />
                         {errorTime(error.timestamp)}
                       </span>
                     </div>
@@ -314,10 +308,10 @@ function LogsSection({ logs, errors, onExplore }: LogsSectionProps) {
       </Card>
 
       {/* Logs DataTable */}
-      <Card className="hover:shadow-md transition-shadow">
+      <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <div className="flex items-center gap-3">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wide">Recent Logs</CardTitle>
+            <CardTitle>Recent logs</CardTitle>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">

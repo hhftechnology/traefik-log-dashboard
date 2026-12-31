@@ -6,6 +6,7 @@ import {
   ChevronRight,
   UserCog,
 } from 'lucide-react';
+import { Icon } from '@/yads/components/Icon';
 import { cn } from '@/yads/lib/cn';
 import { focusRing } from '@/yads/lib/focus';
 import { useSession } from '@/hooks/useSession';
@@ -15,13 +16,13 @@ import { ReleaseInfoCard } from '@/components/settings/ReleaseInfoCard';
 
 const settingsItems = [
   {
-    title: 'Agent Management',
+    title: 'Agent management',
     description: 'Configure and monitor your Traefik log agents',
     icon: Server,
     href: '/settings/agents',
   },
   {
-    title: 'Alert Configuration',
+    title: 'Alert configuration',
     description: 'Manage webhooks and alert rules for notifications',
     icon: Bell,
     href: '/settings/alerts',
@@ -63,18 +64,15 @@ export default function SettingsPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {visible.map((item) => {
-            const Icon = item.icon;
             return (
               <Link key={item.href} to={item.href} className={cn('rounded-container-inner', focusRing)}>
                 <Card className="h-full group cursor-pointer transition-colors hover:bg-surface-background-subtle">
-                  <CardContent className="p-6">
+                  <CardContent className="p-4">
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-3">
-                          <div className="rounded-container-inner bg-surface-background-subtle p-3">
-                            <Icon className="size-6 text-content-emphasized" />
-                          </div>
-                          <h2 className="text-lg font-semibold text-content-emphasized">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Icon icon={item.icon} size="large" className="text-content-subtle" />
+                          <h2 className="text-base font-semibold text-content-emphasized">
                             {item.title}
                           </h2>
                         </div>
@@ -82,7 +80,7 @@ export default function SettingsPage() {
                           {item.description}
                         </p>
                       </div>
-                      <ChevronRight className="mt-1 size-5 shrink-0 text-content-subtle group-hover:text-content-emphasized" />
+                      <Icon icon={ChevronRight} size="large" className="mt-1 text-content-subtle group-hover:text-content-emphasized" />
                     </div>
                   </CardContent>
                 </Card>

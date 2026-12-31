@@ -16,7 +16,7 @@ function ranking(limit: number, onSelect?: (key: string | null) => void) {
   const { rows, other, total } = topN(services.list, limit);
   return render(
     <BarChart
-      label="Top Services, largest first"
+      label="Top services, largest first"
       rows={rows.map((r) => ({ key: r.key, value: r.requests }))}
       other={{ label: `Other (${17 - rows.length} services)`, value: other }}
       total={total}
@@ -31,7 +31,7 @@ describe('BarChart', () => {
   for (const limit of [10, 5]) {
     it(`shows the top ${limit} and an Other row that close the 17 services' total`, async () => {
       const screen = await ranking(limit);
-      const list = screen.getByRole('list', { name: 'Top Services, largest first' });
+      const list = screen.getByRole('list', { name: 'Top services, largest first' });
       const items = list.getByRole('listitem').elements();
       expect(items).toHaveLength(limit + 1);
       const values = items.map((li) => num(li.textContent?.replace(/^.*@docker/, '').replace(/^Other \(\d+ services\)/, '')));

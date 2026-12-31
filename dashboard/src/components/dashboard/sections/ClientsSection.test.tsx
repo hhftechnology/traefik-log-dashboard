@@ -39,7 +39,7 @@ describe('ClientsSection', () => {
     const screen = await renderClients(clients({ data: clientMetrics() }));
     await expect.element(screen.getByRole('group', { name: 'Requests in range' })).toMatchTextContent('23');
     await expect.element(screen.getByRole('group', { name: 'Distinct clients' })).toMatchTextContent('Not counted');
-    const agents = screen.getByRole('group', { name: 'User Agents' });
+    const agents = screen.getByRole('group', { name: 'User agents' });
     await expect.element(agents.getByTestId('ranking-summary')).toMatchTextContent('23 requests · 3 user agents');
     const countries = screen.getByRole('group', { name: 'Countries' });
     await expect.element(countries.getByText('Germany (DE)', { exact: true })).toBeVisible();
@@ -87,7 +87,7 @@ describe('ClientsSection', () => {
   it('says when the user may not see the agent', async () => {
     const screen = await renderClients(clients({ error: new ApiError(403, { error: 'forbidden', message: 'x' }) }));
     await expect.element(screen.getByText('You don’t have permission to see these metrics.')).toBeVisible();
-    expect(screen.getByRole('group', { name: 'User Agents' }).elements()).toHaveLength(0);
+    expect(screen.getByRole('group', { name: 'User agents' }).elements()).toHaveLength(0);
   });
 
   it('shows unknown totals as unknown and no records as empty', async () => {
@@ -101,7 +101,7 @@ describe('ClientsSection', () => {
     });
     const screen = await renderClients(clients({ data: missing }), []);
     await expect.element(screen.getByRole('group', { name: 'Requests in range' })).toMatchTextContent('Not known');
-    await expect.element(screen.getByRole('group', { name: 'User Agents' }).getByText('Not known for this range yet')).toBeVisible();
+    await expect.element(screen.getByRole('group', { name: 'User agents' }).getByText('Not known for this range yet')).toBeVisible();
     await expect.element(screen.getByText('No records loaded yet')).toBeVisible();
   });
 

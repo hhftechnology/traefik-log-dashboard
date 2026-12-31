@@ -26,6 +26,12 @@ export function intervalName(stepMs: number): string {
   return `${stepMs}-millisecond`;
 }
 
+/** A length of time in words, such as "5 minutes" or "1 hour". */
+export function durationName(ms: number): string {
+  const [count, unit] = intervalName(ms).split('-');
+  return `${count} ${unit}${count === '1' ? '' : 's'}`;
+}
+
 function list(items: string[]): string {
   return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
@@ -38,7 +44,8 @@ export function describeSeries(
   if (rows.length === 0) return 'No intervals in this range.';
   const first = rows[0];
   const last = rows[rows.length - 1];
-  const step = first.end - first.t;
+  // The first row may be cut off by the edge of the range, so the widest counts.
+  const step = Math.max(...rows.map((row) => row.end - row.t));
   const names = list(series.map((s) => s.label));
   const parts = [`${names} per ${intervalName(step)} interval, ${formatTime(first.t)} to ${formatTime(last.end)}.`];
 

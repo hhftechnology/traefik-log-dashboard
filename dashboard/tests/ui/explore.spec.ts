@@ -91,10 +91,10 @@ test.describe('ways in', () => {
   }
 
   const traffic: { group: string; button: RegExp; filters: Record<string, string> }[] = [
-    { group: 'Top Services', button: /^Explore svc-01@docker, /, filters: { service: 'svc-01@docker' } },
-    { group: 'Top Routers', button: /^Explore router-1@docker, /, filters: { router: 'router-1@docker' } },
-    { group: 'Top Routes', button: /^Explore \/synthetic\/1, /, filters: { pathPrefix: '/synthetic/1' } },
-    { group: 'Top Hosts', button: /^Explore host-1\.example\.test, /, filters: { host: 'host-1.example.test' } },
+    { group: 'Top services', button: /^Explore svc-01@docker, /, filters: { service: 'svc-01@docker' } },
+    { group: 'Top routers', button: /^Explore router-1@docker, /, filters: { router: 'router-1@docker' } },
+    { group: 'Top routes', button: /^Explore \/synthetic\/1, /, filters: { pathPrefix: '/synthetic/1' } },
+    { group: 'Top hosts', button: /^Explore host-1\.example\.test, /, filters: { host: 'host-1.example.test' } },
     { group: 'Response mix', button: /3xx$/, filters: { status: '3xx' } },
   ];
   test('every traffic ranking opens the requests of its row', async ({ page }) => {
@@ -113,12 +113,12 @@ test.describe('ways in', () => {
     await open(page);
     await page.getByRole('button', { name: 'Show services' }).click();
     await expect(tab(page, 'Traffic')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('group', { name: 'Top Services' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Top services' })).toBeVisible();
   });
 
   test('a ranking lists every value on request', async ({ page }) => {
     await open(page, { at: 'dashboard?tab=traffic' });
-    const card = page.getByRole('group', { name: 'Top Services' });
+    const card = page.getByRole('group', { name: 'Top services' });
     await expect(card.getByRole('listitem')).toHaveCount(11);
     await card.getByRole('button', { name: 'Show all 17 services' }).click();
     await expect(card.getByRole('listitem')).toHaveCount(17);
@@ -150,7 +150,7 @@ test.describe('ways in', () => {
 
   test('picking a service still highlights it, and the pick leads to its requests from Logs', async ({ page }) => {
     const reads = await open(page, { at: 'dashboard?tab=traffic' });
-    const service = page.getByRole('group', { name: 'Top Services' }).getByRole('button', { name: /^svc-00@docker/ });
+    const service = page.getByRole('group', { name: 'Top services' }).getByRole('button', { name: /^svc-00@docker/ });
     await service.click();
     await expect(service).toHaveAttribute('aria-pressed', 'true');
     await expect(explorer(page)).toBeHidden();
@@ -164,7 +164,7 @@ test.describe('ways in', () => {
 test.describe('the trail', () => {
   test('each step narrows the query, and Back and Forward walk it', async ({ page }) => {
     const reads = await open(page, { at: 'dashboard?tab=traffic' });
-    await page.getByRole('group', { name: 'Top Services' }).getByRole('button', { name: /^Explore svc-00@docker/ }).click();
+    await page.getByRole('group', { name: 'Top services' }).getByRole('button', { name: /^Explore svc-00@docker/ }).click();
     await expect(rows(page)).toHaveCount(100);
 
     await explorer(page).getByRole('radio', { name: '5xx' }).click();
@@ -292,7 +292,7 @@ test.describe('the address', () => {
     const reads = await open(page);
     await tab(page, 'Traffic').click();
     await page.getByRole('radio', { name: '7 days' }).click();
-    await page.getByRole('group', { name: 'Top Hosts' }).getByRole('button', { name: /^Explore host-0/ }).click();
+    await page.getByRole('group', { name: 'Top hosts' }).getByRole('button', { name: /^Explore host-0/ }).click();
     const view = { tab: 'traffic', range: '7d', explore: 'true', host: 'host-0.example.test' };
     await expect.poll(() => params(page)).toEqual(view);
     await page.reload();
@@ -383,7 +383,7 @@ for (const width of [320, 390]) {
       await expect(tab(page, name).getByText(name).first()).toBeVisible();
       expect(await overflow(), name).toBeLessThanOrEqual(0);
     }
-    await page.getByRole('group', { name: 'Top Services' }).getByRole('button', { name: /^Explore svc-00@docker/ }).click();
+    await page.getByRole('group', { name: 'Top services' }).getByRole('button', { name: /^Explore svc-00@docker/ }).click();
     await expect(rows(page)).toHaveCount(100);
     await rows(page).first().click();
     const inside = await explorer(page).evaluate((dialog) => {

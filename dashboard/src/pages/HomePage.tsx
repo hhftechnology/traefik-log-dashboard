@@ -1,16 +1,43 @@
 import { Link } from '@tanstack/react-router';
-import { Activity, BarChart3, Terminal, Server, Gauge, Shield, GitFork as Github } from 'lucide-react';
+import { BarChart3, FolderGit2, Server, Terminal, type LucideIcon } from 'lucide-react';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { DiscordIcon } from '@/components/icons/BrandIcons';
-import { cn } from '@/yads/lib/cn';
-import { focusRing } from '@/yads/lib/focus';
-import { Card } from '@/yads/components/Card';
 import { Button } from '@/yads/components/Button';
+import { Card } from '@/yads/components/Card';
+import { Icon } from '@/yads/components/Icon';
+import { Heading, Text } from '@/yads/components/Text';
 import { useConfig } from '@/utils/contexts/ConfigContext';
+import { PRODUCT_NAME, PROJECT_URLS } from '@/utils/project-links';
 
-const headerLink = cn(
-  'flex items-center gap-2 rounded-button p-2 text-content-primary transition-colors hover:bg-surface-canvas-overlay sm:px-3',
-  focusRing,
-);
+interface Part {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  points: string[];
+}
+
+const PARTS: Part[] = [
+  {
+    icon: Server,
+    title: 'Analytics agent',
+    description: 'A small Go service that reads and parses Traefik’s access logs next to your proxy.',
+    points: ['Parses 100k+ lines/second', 'GeoIP lookups included', 'System resource monitoring', 'Bearer token authentication'],
+  },
+  {
+    icon: BarChart3,
+    title: 'Web dashboard',
+    description: 'Requests, errors, latency and places in the browser, updated as they happen.',
+    points: ['Real-time metrics updates', 'Interactive charts and graphs', 'A globe of where requests come from', 'P95 and P99 response times'],
+  },
+  {
+    icon: Terminal,
+    title: 'CLI dashboard',
+    description: 'The same logs in your terminal, for a server you are already signed in to.',
+    points: ['Bubble Tea interface', 'Direct log file reading', 'Agent connection support', 'Lightweight and fast'],
+  },
+];
+
+const external = (href: string) => <a href={href} target="_blank" rel="noopener noreferrer" />;
 
 export default function HomePage() {
   const { config } = useConfig();
@@ -19,192 +46,72 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-surface-canvas">
-      <header className="sticky top-0 z-50 border-b border-surface-border bg-surface-background-primary">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <div className="flex items-center gap-3">
-              <Activity className="size-8 text-content-emphasized" />
-              <h1 className="text-xl font-bold text-content-emphasized sm:text-2xl">Traefik Log Dashboard</h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              <a
-                href="https://github.com/hhftechnology/traefik-log-dashboard"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={headerLink}
-                aria-label="GitHub"
-              >
-                <Github className="w-5 h-5" />
-                <span className="text-sm font-medium hidden sm:inline">GitHub</span>
-              </a>
-
-              <a
-                href="https://discord.gg/HDCt9MjyMJ"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={headerLink}
-                aria-label="Discord"
-              >
-                <DiscordIcon className="size-5" />
-                <span className="text-sm font-medium hidden sm:inline">Discord</span>
-              </a>
-
-              {showDemoPage && (
-                <Button render={<Link to="/dashboard/demo" />} appearance="secondary">Demo</Button>
-              )}
-              <Button render={<Link to="/dashboard" />}>Launch Dashboard</Button>
-            </div>
+      <header className="border-b border-surface-border bg-surface-background-primary">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <BrandMark className="w-12" />
+            <Heading level={1} size="lg" color="inherit" className="text-brand-navy">
+              {PRODUCT_NAME}
+            </Heading>
           </div>
+          <nav aria-label="Project" className="flex items-center gap-1">
+            <Button render={external(PROJECT_URLS.source)} appearance="ghost" startIcon={FolderGit2} aria-label="GitHub (opens in new tab)">
+              <span className="max-sm:sr-only">GitHub</span>
+            </Button>
+            <Button render={external(PROJECT_URLS.discord)} appearance="ghost" aria-label="Discord (opens in new tab)">
+              <DiscordIcon className="size-4" />
+              <span className="max-sm:sr-only">Discord</span>
+            </Button>
+          </nav>
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20">
-        <main>
-        <div className="text-center mb-16">
-          <h2 className="mb-6 text-3xl font-extrabold text-content-emphasized sm:text-5xl">
-            Real-time Traefik Log Analytics
-          </h2>
-          <p className="text-lg text-content-subtle sm:text-xl max-w-3xl mx-auto mb-10">
-            Monitor and analyze your Traefik access logs with a powerful, modern dashboard featuring
-            real-time metrics, interactive charts, and comprehensive insights.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <Button render={<Link to="/dashboard" />} size="large" className="text-lg px-8">View Dashboard</Button>
+      <main className="mx-auto flex max-w-6xl flex-col gap-12 px-4 py-12 sm:py-20">
+        <div className="mx-auto flex max-w-2xl flex-col items-center gap-4 text-center">
+          <Heading level={2} size="4xl" className="text-balance">
+            See what Traefik is serving, as it happens
+          </Heading>
+          <Text render={<p />} size="lg" color="subtle" className="text-balance">
+            Requests, errors, response times and visitors from your Traefik access logs, in one place.
+          </Text>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
             {showDemoPage && (
-              <Button render={<Link to="/dashboard/demo" />} size="large" appearance="secondary" className="text-lg px-8">Try Demo</Button>
+              <Button render={<Link to="/dashboard/demo" />} size="large" appearance="secondary">
+                Try the demo
+              </Button>
             )}
+            <Button render={<Link to="/dashboard" />} size="large">
+              View dashboard
+            </Button>
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8 mb-20">
-          <Card padding={0} className="gap-0 p-6 sm:p-8">
-            <div className="size-12 rounded-container-inner bg-surface-background-subtle flex items-center justify-center mb-6">
-              <Server className="size-6 text-content-emphasized" />
-            </div>
-            <h3 className="text-xl font-semibold text-content-emphasized mb-3">Analytics Agent</h3>
-            <p className="text-content-subtle mb-6">
-              High-performance backend agent written in Go for parsing and analyzing Traefik logs with minimal resource usage.
-            </p>
-            <ul className="space-y-2 text-sm text-content-subtle">
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                Parses 100k+ lines/second
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                GeoIP lookups included
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                System resource monitoring
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                Bearer token authentication
-              </li>
-            </ul>
-          </Card>
-
-          <Card padding={0} className="gap-0 p-6 sm:p-8">
-            <div className="size-12 rounded-container-inner bg-surface-background-subtle flex items-center justify-center mb-6">
-              <BarChart3 className="size-6 text-content-emphasized" />
-            </div>
-            <h3 className="text-xl font-semibold text-content-emphasized mb-3">Web Dashboard</h3>
-            <p className="text-content-subtle mb-6">
-              Modern web-based dashboard with interactive charts and real-time updates.
-            </p>
-            <ul className="space-y-2 text-sm text-content-subtle">
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                Real-time metrics updates
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                Interactive charts & graphs
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                Geographic distribution maps
-              </li>
-              {showDemoPage && (
-                <li className="flex items-start">
-                  <span className="mr-2 text-content-emphasized">•</span>
-                  Demo mode available
-                </li>
-              )}
-            </ul>
-          </Card>
-
-          <Card padding={0} className="gap-0 p-6 sm:p-8">
-            <div className="size-12 rounded-container-inner bg-surface-background-subtle flex items-center justify-center mb-6">
-              <Terminal className="size-6 text-content-emphasized" />
-            </div>
-            <h3 className="text-xl font-semibold text-content-emphasized mb-3">CLI Dashboard</h3>
-            <p className="text-content-subtle mb-6">
-              Terminal-based dashboard with Bubble Tea UI for monitoring logs directly from your command line.
-            </p>
-            <ul className="space-y-2 text-sm text-content-subtle">
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                Beautiful terminal UI
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                Direct log file reading
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                Agent connection support
-              </li>
-              <li className="flex items-start">
-                <span className="mr-2 text-content-emphasized">•</span>
-                Lightweight & fast
-              </li>
-            </ul>
-          </Card>
-        </div>
-
-        <div className="rounded-container-outer bg-surface-background-subtle px-4 py-12 sm:px-6 sm:py-20 lg:px-8">
-          <h2 className="text-3xl font-bold text-center text-content-emphasized mb-12">
-            Comprehensive Metrics
-          </h2>
-          <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center size-16 rounded-full bg-surface-background-primary mb-4">
-                <Gauge className="size-8 text-content-emphasized" />
+        <div className="grid gap-4 md:grid-cols-3">
+          {PARTS.map((part) => (
+            <Card key={part.title} padding={4}>
+              <div className="flex items-center gap-2">
+                <Icon icon={part.icon} className="text-content-subtle" />
+                <Heading level={3} size="base">
+                  {part.title}
+                </Heading>
               </div>
-              <h3 className="text-lg font-semibold text-content-emphasized mb-2">Performance</h3>
-              <p className="text-content-subtle">
-                Track request rates, response times, and P95/P99 percentiles
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center size-16 rounded-full bg-surface-background-primary mb-4">
-                <Shield className="size-8 text-content-emphasized" />
-              </div>
-              <h3 className="text-lg font-semibold text-content-emphasized mb-2">Status Codes</h3>
-              <p className="text-content-subtle">
-                Monitor 2xx/3xx/4xx/5xx status codes and error rates
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center size-16 rounded-full bg-surface-background-primary mb-4">
-                <Activity className="size-8 text-content-emphasized" />
-              </div>
-              <h3 className="text-lg font-semibold text-content-emphasized mb-2">Services</h3>
-              <p className="text-content-subtle">
-                Analyze top routes, backends, routers, and geographic data
-              </p>
-            </div>
-          </div>
+              <Text render={<p />} color="subtle">
+                {part.description}
+              </Text>
+              <ul className="flex list-disc flex-col gap-1 pl-4 text-sm text-content-subtle">
+                {part.points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </Card>
+          ))}
         </div>
-        </main>
-      </div>
+      </main>
 
-      <footer className="border-t border-surface-border bg-surface-background-primary py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm text-content-subtle">
-          <p>Traefik Log Dashboard - Open Source Monitoring Solution</p>
-        </div>
+      <footer className="border-t border-surface-border py-6 text-center">
+        <Text size="sm" color="subtle">
+          {PRODUCT_NAME} · open source, by HHF Technology
+        </Text>
       </footer>
     </div>
   );

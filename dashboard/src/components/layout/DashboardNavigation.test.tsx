@@ -10,6 +10,7 @@ import {
 import { AppShell } from '@/yads/components/AppShell';
 import { setTheme } from '@/test/theme';
 import { textContrast } from '@/test/contrast';
+import { PROJECT_URLS, releaseNotesUrl } from '@/utils/project-links';
 import { DashboardNavigation } from './DashboardSidebar';
 
 async function renderAt(pathname: string, showDemoPage = false, can?: (permission: string) => boolean, version?: string) {
@@ -50,11 +51,11 @@ describe('DashboardNavigation on YADS SideNav and MobileNav', () => {
   it('lists the demo page only when it is turned on', async () => {
     await page.viewport(1440, 900);
     let screen = await renderAt('/dashboard');
-    expect(screen.getByRole('link', { name: 'Demo Mode' }).elements()).toHaveLength(0);
+    expect(screen.getByRole('link', { name: 'Demo mode' }).elements()).toHaveLength(0);
     await screen.unmount();
 
     screen = await renderAt('/dashboard', true);
-    await expect.element(screen.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Demo Mode' })).toBeVisible();
+    await expect.element(screen.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Demo mode' })).toBeVisible();
   });
 
   it('collapses the rail from the keyboard and keeps every link named', async () => {
@@ -76,18 +77,41 @@ describe('DashboardNavigation on YADS SideNav and MobileNav', () => {
     const screen = await renderAt('/dashboard');
     const nav = screen.getByRole('navigation', { name: 'Main' });
 
-    await expect.element(nav.getByRole('link', { name: 'Discord' })).toHaveAttribute('rel', 'noopener noreferrer');
+    for (const [name, href] of [
+      ['Documentation', PROJECT_URLS.docs],
+      ['Source on GitHub', PROJECT_URLS.source],
+      ['Community forum', PROJECT_URLS.forum],
+      ['Discord', PROJECT_URLS.discord],
+      ['Android app', PROJECT_URLS.androidApp],
+    ]) {
+      const link = nav.getByRole('link', { name: `${name} (opens in new tab)` });
+      await expect.element(link).toHaveAttribute('href', href);
+      await expect.element(link).toHaveAttribute('target', '_blank');
+      await expect.element(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
     expect(nav.getByText(/coming soon/i).elements()).toHaveLength(0);
   });
 
   it("shows the server's release, and no version until it is known", async () => {
     await page.viewport(1440, 900);
     let screen = await renderAt('/dashboard');
-    expect(screen.getByRole('link', { name: /^v?\d+\.\d+/ }).elements()).toHaveLength(0);
+    expect(screen.getByRole('link', { name: /^Version/ }).elements()).toHaveLength(0);
     await screen.unmount();
 
     screen = await renderAt('/dashboard', false, undefined, 'v4.0.0');
-    await expect.element(screen.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'v4.0.0' })).toBeVisible();
+    const link = screen.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Version v4.0.0 (opens in new tab)' });
+    await expect.element(link).toBeVisible();
+    await expect.element(link).toHaveAttribute('href', releaseNotesUrl('v4.0.0'));
+  });
+
+  it('shows the HHF mark, which leads home open and collapsed', async () => {
+    await page.viewport(1440, 900);
+    const screen = await renderAt('/dashboard');
+    const home = screen.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Traefik Log Dashboard home' });
+    await expect.element(home).toHaveAttribute('href', '/dashboard');
+    expect(home.element().querySelector('svg')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /collapse/i }));
+    await expect.element(home).toBeVisible();
   });
 
   it('hides the pages the session lacks permission for', async () => {
@@ -118,6 +142,6 @@ describe('DashboardNavigation on YADS SideNav and MobileNav', () => {
 
     expect(textContrast(nav.getByText('Settings', { exact: true }).element())).toBeGreaterThanOrEqual(4.5);
     expect(textContrast(nav.getByText('Alerts', { exact: true }).element())).toBeGreaterThanOrEqual(4.5);
-    expect(textContrast(nav.getByText('Traefik Logs').element())).toBeGreaterThanOrEqual(4.5);
+    expect(textContrast(nav.getByText('Traefik Log Dashboard', { exact: true }).element())).toBeGreaterThanOrEqual(4.5);
   });
 });

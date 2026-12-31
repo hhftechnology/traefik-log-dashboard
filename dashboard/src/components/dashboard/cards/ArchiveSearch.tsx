@@ -64,7 +64,7 @@ export default function ArchiveSearch({ agentId }: { agentId: string }) {
   return (
     <Card role="region" aria-label="Search archived requests">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-semibold uppercase tracking-wide">Archived requests</CardTitle>
+        <CardTitle>Archived requests</CardTitle>
         <p className="text-sm text-content-subtle" data-testid="archive-range">
           {off
             ? 'The raw archive is off, so past requests exist only as summaries on Overview and Traffic.'
