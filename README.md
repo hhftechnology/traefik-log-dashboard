@@ -265,6 +265,28 @@ The phone app shows the same traffic, with the globe, in light and dark. It sign
 | **Dashboard** | A Go server and web app: accounts, stored summaries, charts, map and alerts |
 | **CLI** | A terminal dashboard (optional) |
 
+## Keep the logs small
+
+The agent only reads the logs. It never deletes or rotates them, because tools such as CrowdSec may read the same files. Traefik doesn't rotate its access log either, so let [logrotate](https://github.com/logrotate/logrotate) on the host do it. Save this as `/etc/logrotate.d/traefik`, with your own log folder and the name of Traefik's container:
+
+```
+/path/to/data/logs/access.log {
+    daily
+    rotate 7
+    missingok
+    notifempty
+    compress
+    delaycompress
+    postrotate
+        docker kill --signal=USR1 traefik
+    endscript
+}
+```
+
+This keeps seven old files, one a day. The signal makes Traefik open a new `access.log`, and the agent reads the old file to its end before it moves on. Any other tool that reads the log must follow a renamed file too. Try it once with `sudo logrotate --force /etc/logrotate.d/traefik`. If it reports insecure permissions, run `sudo chmod 755` on the log folder.
+
+Leave `traefik.log` out: the signal doesn't affect it. Traefik rotates that file itself with [`log.maxSize`, `log.maxAge` and `log.maxBackups`](https://doc.traefik.io/traefik/reference/install-configuration/observability/logs-and-accesslogs/).
+
 ## Upgrading from v3
 
 - **Move the dashboard and every agent together.** A v4 dashboard refuses a v3 agent.
