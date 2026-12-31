@@ -19,6 +19,8 @@
     "@vitest/ui": { "minimum": "5.1.2" },
     "esbuild": { "minimum": "0.28.1" },
     "launch-editor": { "minimum": "2.14.2" },
+    "seroval": { "minimum": "1.6.8" },
+    "ws": { "minimum": "8.23.4" },
     "@playwright/test": { "minimum": "1.64.1" },
     "playwright": { "minimum": "1.64.1" },
     "@playwright/mcp": { "exact": "0.0.84" },
