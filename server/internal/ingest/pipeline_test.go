@@ -71,9 +71,11 @@ func TestGapRecordedOnCursorExpired(t *testing.T) {
 		s := loc.open(t)
 		t.Cleanup(func() { _ = s.Close() })
 		a, sa := agent(t, "agent-001", ingesttest.AgentOptions{Total: 500})
-		r := start(t, ingest.Options{AgentID: "agent-001", Source: ingest.HubSource{Hubs: hubs(t), Agent: sa}, Store: s.Ingest()})
+		hs, stopHubs := stoppableHubs(t)
+		r := start(t, ingest.Options{AgentID: "agent-001", Source: ingest.HubSource{Hubs: hs, Agent: sa}, Store: s.Ingest()})
 		committed(t, r.p, 500)
 		_ = r.stop()
+		stopHubs()
 		before, err := s.Ingest().State(context.Background(), "agent-001")
 		if err != nil {
 			t.Fatal(err)
@@ -108,23 +110,25 @@ func TestExpiredPlaceCountsNewRecords(t *testing.T) {
 		t.Cleanup(func() { _ = s.Close() })
 		a, sa := agent(t, "agent-001", ingesttest.AgentOptions{Total: 500})
 		a.SetGeneration(4)
-		run := func() running {
-			return start(t, ingest.Options{AgentID: "agent-001", Source: ingest.HubSource{Hubs: hubs(t), Agent: sa}, Store: s.Ingest()})
+		run := func() (running, func()) {
+			hs, stopHubs := stoppableHubs(t)
+			r := start(t, ingest.Options{AgentID: "agent-001", Source: ingest.HubSource{Hubs: hs, Agent: sa}, Store: s.Ingest()})
+			return r, func() { _ = r.stop(); stopHubs() }
 		}
-		r := run()
+		r, stop := run()
 		committed(t, r.p, 500)
-		_ = r.stop()
+		stop()
 		a.Expire()
 		opened := a.Opens()
-		r = run()
+		r, stop = run()
 		if !ingesttest.WaitFor(context.Background(), 60*time.Second, func() bool { return a.Opens() == opened+1 }) {
 			t.Fatal("the stream was not opened again")
 		}
 		a.Append(200)
 		committed(t, r.p, 200)
-		_ = r.stop()
+		stop()
 		a.Append(50)
-		r = run()
+		r, _ = run()
 		committed(t, r.p, 50)
 		exactly(t, s, "agent-001", 750)
 		gaps, err := s.Ingest().Gaps(context.Background(), "agent-001")

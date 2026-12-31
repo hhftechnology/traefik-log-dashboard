@@ -3,6 +3,7 @@ package ingest_test
 import (
 	"context"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -58,13 +59,23 @@ func each(t *testing.T, fn func(t *testing.T, loc location)) {
 // hubs returns hubs that stop when the test ends.
 func hubs(t *testing.T) *stream.Hubs {
 	t.Helper()
+	hs, _ := stoppableHubs(t)
+	return hs
+}
+
+// stoppableHubs returns hubs with a function that stops them earlier. A hub
+// outlives its last reader for a while and may reconnect to the agent, so a
+// test that counts connections stops the hubs of an earlier run first.
+func stoppableHubs(t *testing.T) (*stream.Hubs, func()) {
+	t.Helper()
 	done := make(chan struct{})
 	hs := stream.NewHubs(stream.HubOptions{Done: done, MinBackoff: 20 * time.Millisecond, MaxBackoff: 200 * time.Millisecond})
-	t.Cleanup(func() {
+	stop := sync.OnceFunc(func() {
 		close(done)
 		hs.Wait()
 	})
-	return hs
+	t.Cleanup(stop)
+	return hs, stop
 }
 
 // agent starts a synthetic agent and returns it with its hub view.
