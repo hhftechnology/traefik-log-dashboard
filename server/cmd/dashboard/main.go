@@ -171,7 +171,7 @@ func run() int {
 		} else {
 			sinks = append(sinks, archived)
 		}
-		a.StartIngest(s.Ingest(), sinks...)
+		a.StartIngest(s, sinks...)
 		a.UseSummaries(s)
 		// Summaries older than the retention are pruned in short batches.
 		a.StartPruning(s)

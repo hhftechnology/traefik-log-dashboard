@@ -136,6 +136,16 @@ func TestStrayIndexedFieldsWarn(t *testing.T) {
 	}
 }
 
+// Two agents with one URL are both read, so their requests count twice.
+func TestSharedURLWarns(t *testing.T) {
+	stream := config.AgentSettings{ID: "agent-1", URL: "http://a:5000/"}
+	e, err := ParseEnv([]string{"AGENT_1_URL=http://a:5000", "AGENT_2_URL=http://b:5000"}, stream)
+	if err != nil || len(e.Agents) != 3 || len(e.Warnings) != 1 ||
+		!strings.Contains(e.Warnings[0], "agent-env-1 and agent-1 have the same URL") {
+		t.Fatalf("env = %+v, %v", e, err)
+	}
+}
+
 func equal(a, b store.EnvAgent) bool {
 	return a.ID == b.ID && a.Name == b.Name && a.URL == b.URL && a.Token == b.Token && a.Location == b.Location &&
 		a.Description == b.Description && slices.Equal(a.Tags, b.Tags)

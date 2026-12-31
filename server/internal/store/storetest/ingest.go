@@ -81,6 +81,18 @@ func testIngestProgress(t *testing.T, s store.Store) {
 			t.Fatalf("commit %+v = %v, want invalid", bad, err)
 		}
 	}
+
+	// A restarted agent's sources are stored anew, even at lower offsets,
+	// and the others are forgotten; other agents are not touched.
+	ok(t, in.Commit(ctx, store.IngestBatch{AgentID: "agent-001", Cursor: "n1", Restart: true,
+		Progress: []store.IngestProgress{progressRow("src-b", 1, 10, 1)}}, nil))
+	st = must(in.State(ctx, "agent-001"))(t)
+	if st.Cursor != "n1" || len(st.Progress) != 1 || st.Progress[0].Source != "src-b" || st.Progress[0].Offset != 10 {
+		t.Fatalf("restarted state = %+v", st)
+	}
+	if st = must(in.State(ctx, "agent-002"))(t); st.Cursor != "x1" || len(st.Progress) != 1 {
+		t.Fatalf("agent-002 state = %+v", st)
+	}
 }
 
 // testIngestRollback: an apply that fails rolls back its own writes and

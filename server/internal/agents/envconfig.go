@@ -75,6 +75,7 @@ func ParseEnv(environ []string, stream config.AgentSettings) (Env, error) {
 		}
 	}
 	p.unique(e.Agents)
+	e.Warnings = append(e.Warnings, sharedURLs(e.Agents)...)
 	if err := p.err(); err != nil {
 		return Env{}, err
 	}
@@ -295,6 +296,22 @@ func (p *parser) unique(as []store.EnvAgent) {
 		}
 		seen[a.ID] = true
 	}
+}
+
+// sharedURLs warns of agents with one URL: each is ingested, so views of
+// both count every request twice.
+func sharedURLs(as []store.EnvAgent) []string {
+	var out []string
+	first := map[string]string{}
+	for _, a := range as {
+		u := strings.TrimRight(a.URL, "/")
+		if id, ok := first[u]; ok {
+			out = append(out, fmt.Sprintf("agents %s and %s have the same URL, so their requests are counted twice; remove one of them", id, a.ID))
+			continue
+		}
+		first[u] = a.ID
+	}
+	return out
 }
 
 func idVar(idName, urlName string, env map[string]string) string {
