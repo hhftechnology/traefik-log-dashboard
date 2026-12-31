@@ -68,7 +68,9 @@ func (c *clock) add(d time.Duration) {
 type siteOptions struct {
 	basePath string
 	limit    identity.Limit // zero means no practical limit
-	clock    *clock
+	// hasher replaces the password hasher, for tests that sign in often.
+	hasher identity.PasswordHasher
+	clock  *clock
 	// metrics, when set, serves the metrics operations from the site's
 	// store.
 	metrics func(t *testing.T, s store.Store) httpapi.MetricsSource
@@ -142,7 +144,7 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	t.Cleanup(func() { _ = s.Close() })
 	open := identity.Limit{Burst: 1 << 20, Every: time.Millisecond}
 	setup, err := identity.NewSetup(ctx, identity.SetupOptions{
-		StateDir: st.Dir, Store: s.Setup(), Logger: log, ClientLimit: open, GlobalLimit: open,
+		StateDir: st.Dir, Store: s.Setup(), Logger: log, ClientLimit: open, GlobalLimit: open, Hasher: o.hasher,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +167,7 @@ func newSite(t *testing.T, opts ...siteOptions) *site {
 	}
 	trusted := proxyheaders.MustParse(o.trusted)
 	svc, err := identity.NewService(identity.ServiceOptions{
-		Store: s, Session: so, Logger: log, ClientLimit: limit, AccountLimit: limit, Key: key,
+		Store: s, Session: so, Logger: log, ClientLimit: limit, AccountLimit: limit, Key: key, Hasher: o.hasher,
 		ForwardedUser: proxyheaders.ForwardedUser{Header: o.forwardedUser, Trusted: trusted},
 	})
 	if err != nil {

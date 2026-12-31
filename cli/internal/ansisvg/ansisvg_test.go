@@ -109,3 +109,52 @@ func TestBoxAndBlockCharactersAreShapes(t *testing.T) {
 		t.Errorf("box characters drawn as text:\n%s", got)
 	}
 }
+
+func TestSquareCornersAndShadesAreShapes(t *testing.T) {
+	got := Render("┌┐\n└┘\n▓▒", Options{})
+	for _, want := range []string{
+		`d="M24.4 25H20.2V34"`, `d="M24.4 25H28.6V34"`, `d="M20.2 34V43H24.4"`, `d="M28.6 34V43H24.4"`,
+		`opacity="0.75"`, `opacity="0.5"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %s\n%s", want, got)
+		}
+	}
+}
+
+func TestTextAttributes(t *testing.T) {
+	got := Render("\x1b[1;2;3;4mall\x1b[22;23;24mnone\x1b[7mback\x1b[27;39;49mfront", Options{})
+	for _, want := range []string{
+		` font-weight="bold" opacity="0.6" font-style="italic" text-decoration="underline">all<`,
+		`fill="#c0caf5">none<`, `fill="#1a1b26">back<`, `fill="#c0caf5">front<`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output lacks %s\n%s", want, got)
+		}
+	}
+}
+
+func TestBackgroundsAndBrokenColours(t *testing.T) {
+	for params, want := range map[string]string{
+		"41": "#f7768e", "101": "#ff899d", "48;5;196": "#ff0000", "41;": "#f7768e", "41;x": "#f7768e",
+		"48": "", "48;5": "", "48;5;300": "", "48;2;1": "", "48;9": "",
+	} {
+		var st style
+		applySGR(params, &st)
+		if st.bg != want {
+			t.Errorf("%s: bg = %q, want %q", params, st.bg, want)
+		}
+	}
+	st := style{bold: true, fg: "#010203"}
+	applySGR("", &st)
+	if st != (style{}) {
+		t.Errorf("an empty sequence left %+v", st)
+	}
+}
+
+func TestRowsControlAndCombiningCharacters(t *testing.T) {
+	got := Render("a\x07e\u0301>\nsecond", Options{Rows: 1})
+	if !strings.Contains(got, ">ae\u0301&gt;<") || strings.Contains(got, "second") {
+		t.Errorf("output:\n%s", got)
+	}
+}
