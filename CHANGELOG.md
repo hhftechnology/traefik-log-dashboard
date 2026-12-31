@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
-- **How to rotate the access log (#226), and the missing v3 release notes (#220)**: The README has a logrotate example for Traefik's access log, and says how Traefik rotates its own log. This changelog now has entries for v3.0.0, v3.1.0 and v3.1.1.
+- **How to rotate the access log (#226)**: The README has a logrotate example for Traefik's access log, and says how Traefik rotates its own log.
 - **Every form checks what is typed, and country names have flags**: Agents, webhooks, alert rules, API tokens, passwords, authenticator codes, sign-in, setup, filters, filter settings, archive search and custom time ranges now say under the field what is wrong and what to enter instead, before anything is sent. A message shows once the field is left, or on submit with the first problem focused; buttons stay usable and explain themselves. The rules match the server's limits. A country's flag now sits before its name in the geography table, the map's place buttons and popup, the client and country rankings, the logs and the request details, in light and dark mode; private and unknown places get a plain globe. The flags ship with the dashboard (`country-flag-icons`, MIT), so nothing is fetched from elsewhere. `DASHBOARD_COUNTRY_OUTLINES=true` still draws outlines in their place.
 - **A taller globe**: The map is up to 672 px high on a large screen and 420 px on a phone, so the globe is no longer cut to a strip.
 - **A globe, a calmer request timeline and the HHF Technology brand, matching the mobile app**: The Geography tab's map is now a globe with glowing circles, one per place. It turns slowly once, stops under the pointer or at the first touch, and stays still when the system asks for reduced motion. A World button and the five busiest countries fly to a place, and a selected country shows its requests in a popup. A map style set by the owner keeps its own colors. The request timeline draws at most 24 points over round intervals, marks the busiest one and names it above the chart; the table view still lists every interval. The HHF mark is in the sidebar, on the landing and sign-in pages and in the browser tab, and the sidebar (and the phone menu) has a Project section with links to the documentation, source, forum, Discord and Android app, and the running version, which opens its release notes.
@@ -330,59 +330,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
-Release v2.5.0 (2026-02-07) has no entry here; it is on the [releases page](https://github.com/hhftechnology/traefik-log-dashboard/releases). The three entries for v3 were written later, from the changes in each release.
-
-## v3.1.1 (2026-04-14)
-
-### Improvements
-
-- The side menu links to the Android app on Google Play
-- The README lists the size of each image
-
----
-
-## v3.1.0 (2026-04-01)
-
-### New Features
-
-- **Skip the landing page**: `DASHBOARD_SKIP_INTRO=true` opens the dashboard straight away (#170)
-- **Internal address ranges**: single addresses and CIDR ranges can be added in the filter settings, and are hidden together with internal traffic
-- **Mobile app API**: read-only addresses for the mobile app, turned on by setting `MOBILE_API_KEY`
-
-### Bug Fixes
-
-- `DASHBOARD_TRAFFIC_TOP_ITEMS_LIMIT` now also sets how many services are counted, which used to stop at 10 (#188)
-- `TRAEFIK_LOG_DASHBOARD_ERROR_PATH` in `docker-compose.yml` points to `traefik.log` instead of `access.log` (#214)
-- Response times read "N/A" when there is nothing to measure
-- The default agent's token and address are no longer sent to the browser
-
----
-
-## v3.0.0 (2026-03-16)
-
-### Architecture Changes
-
-- **Dashboard**: moved from Next.js to a Vite web app with an Express server
-- **GeoIP**: the bundled `geolite2-redist` database was replaced by a local MMDB file (`GEOIP_LOCAL_DB_PATH`) or outside location services (`GEOIP_PROVIDER_URLS`)
-
-### New Features
-
-- **Agents from the environment**: `AGENT_1_URL`, `AGENT_2_URL` and so on, or `DASHBOARD_AGENTS_JSON`; `DASHBOARD_AGENTS_ENV_ONLY=true` stops changes in the web page
-- **Hide internal traffic**: a switch in the header hides the dashboard's and agent's own requests
-- **Parser health**: the System section shows lines the agent could not read, and alert rules can watch them
-- **Kubernetes**: manifests in `k8s/` and a Helm chart in `charts/`
-- **CLI**: `--url`, `--demo` and `--file` options
-
-### Improvements
-
-- New charts, cards and log table with a detail panel
-- The agent's log parser was rewritten and compares its token in constant time
-
-### Breaking Changes
-
-- The dashboard's `/api/logs/status` address no longer answers without an agent id, so health checks that used it fail (#216)
-
----
+Releases v2.5.0 to v3.1.1 are listed on the [releases page](https://github.com/hhftechnology/traefik-log-dashboard/releases).
 
 ## v2.4.1 (2026-01)
 
