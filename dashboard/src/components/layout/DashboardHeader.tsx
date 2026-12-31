@@ -1,6 +1,6 @@
 'use client';
 
-import { Wifi, WifiOff, Pause, Play, RefreshCw, FilterX, RotateCcw } from 'lucide-react';
+import { ServerOff, Wifi, WifiOff, Pause, Play, RefreshCw, FilterX, RotateCcw } from 'lucide-react';
 import { Icon } from '@/yads/components/Icon';
 import { useTheme } from '@/utils/stores/theme-store';
 import { useTimeFormat } from '@/hooks/useTimeFormat';
@@ -14,6 +14,8 @@ import { AccountMenu } from './AccountMenu';
 interface DashboardHeaderProps {
   title?: string;
   connected?: boolean;
+  /** The dashboard answers, the agent behind it does not. */
+  agentUnreachable?: boolean;
   lastUpdate?: Date | null;
   isPaused?: boolean;
   onTogglePause?: () => void;
@@ -34,6 +36,7 @@ interface DashboardHeaderProps {
 export function DashboardHeader({
   title = 'Dashboard',
   connected = true,
+  agentUnreachable = false,
   lastUpdate,
   isPaused = false,
   onTogglePause,
@@ -60,7 +63,12 @@ export function DashboardHeader({
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {/* Connection Status */}
             <div className="flex items-center gap-2">
-              {connected ? (
+              {connected && agentUnreachable ? (
+                <Badge color="red" className="gap-1.5">
+                  <Icon icon={ServerOff} size="small" />
+                  <span className="max-sm:sr-only">Agent unreachable</span>
+                </Badge>
+              ) : connected ? (
                 <Badge color="green" className="gap-1.5">
                   <Icon icon={Wifi} size="small" />
                   <span className="max-sm:sr-only">Connected</span>

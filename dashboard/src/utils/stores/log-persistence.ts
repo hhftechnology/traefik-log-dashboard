@@ -9,7 +9,9 @@ import type { StreamLog } from '@/utils/utils/log-utils';
 
 // v4 keys carry the signed-in user, so one user's cached records can never be
 // read for another, and v3's 'tld:logs:<agent>' keys are never read at all.
-const IDB_KEY_PREFIX = 'tld:v4:logs:';
+// The number goes up when a record's own key changes (streamLogKey): records
+// cached under the old keys would show twice beside the new ones.
+const IDB_KEY_PREFIX = 'tld:v4:logs2:';
 const IDB_APP_PREFIX = 'tld:';
 const DEBOUNCE_MS = 2000;
 const STALENESS_MS = 5 * 60 * 1000; // 5 minutes

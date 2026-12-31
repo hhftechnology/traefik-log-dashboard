@@ -34,6 +34,26 @@ describe('log store', () => {
     expect(store.getState().received).toBe(4);
   });
 
+  // After a restart of the dashboard or the agent, recent records come again
+  // as history, and the agent counts the generation of their file from one.
+  it('drops a record it holds when it comes again with another generation', () => {
+    const store = createLogStore({ limit: 50, notifyDelayMs: 0 });
+    const from = (generation: number, n: number, seq: number, path?: string) => {
+      const event = streamLogEvent(A, n, seq, path ? { requestPath: path } : {});
+      event.data.source.generation = generation;
+      store.ingest(A, event);
+    };
+    store.select(A);
+    for (let n = 1; n <= 20; n += 1) from(4, n, n);
+    store.connectionOpened(A);
+    for (let n = 1; n <= 21; n += 1) from(1, n, n);
+    expect(store.getState().logs).toHaveLength(21);
+    expect(store.getState().received).toBe(21);
+    // A rotated file holds another record at the same offset: both stay.
+    from(5, 20, 22, '/another');
+    expect(store.getState().logs).toHaveLength(22);
+  });
+
   it('pause holds the view; resume adds what arrived, in order', () => {
     const store = createLogStore({ limit: 10, notifyDelayMs: 0 });
     store.select(A);

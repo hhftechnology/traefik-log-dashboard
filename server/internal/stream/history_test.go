@@ -3,6 +3,7 @@ package stream
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -63,6 +64,62 @@ func TestTailSendsRecentRecordsFirst(t *testing.T) {
 	c2.expectLog(10, 1)
 	if n := agent.requestCount(); n != before {
 		t.Errorf("a resumed stream made %d agent requests", n-before)
+	}
+}
+
+// TestTailAfterResumeSendsRecordsOnce: after a restart the hub resumes its
+// position and keeps the file's generation, while the agent numbers the
+// history from one. The same record over both is still sent once, and a
+// record of a rotated file at an offset the history also had is not lost.
+func TestTailAfterResumeSendsRecordsOnce(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	agent := newFakeAgent(t)
+	h := newHarness(t, agent.srv.URL)
+	c := h.openPath(streamPath+"?tail=3", nil)
+	c.expect("checkpoint")
+	up := agent.next(t)
+	recent := agent.next(t)
+	const first, fourth = `"generation":1`, `"generation":4`
+	live := strings.ReplaceAll(agentBatch(5, 8), first, fourth)
+	if !strings.Contains(live, fourth) {
+		t.Fatal("the batch has no generation to change")
+	}
+	up <- live
+	recent <- historyBatch(5, 7)
+	for i, n := range []int{5, 6, 7, 8} {
+		c.expectLog(n, int64(i+1))
+	}
+	c.expect("checkpoint")
+}
+
+func TestSentHistoryComparesTheRecord(t *testing.T) {
+	read := func(source string, generation, offset int, path string) *event {
+		t.Helper()
+		ev, err := logEvent(testAgent, fmt.Sprintf(
+			`{"source":{"id":%q,"path":"/logs/access.log","generation":%d},"offset":%d,"record":{"requestPath":%q}}`,
+			source, generation, offset, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &ev
+	}
+	sent := sentHistory{}
+	sent.add(read("a", 1, 100, "/one"))
+	for _, tt := range []struct {
+		name string
+		ev   *event
+		want bool
+	}{
+		{"same record", read("a", 1, 100, "/one"), true},
+		{"same record, later generation", read("a", 4, 100, "/one"), true},
+		{"another record at the offset", read("a", 2, 100, "/two"), false},
+		{"same record written again", read("a", 1, 200, "/one"), false},
+		{"older record the history left out", read("a", 1, 50, "/zero"), false},
+		{"another file", read("b", 1, 100, "/one"), false},
+	} {
+		if got := sent.has(tt.ev); got != tt.want {
+			t.Errorf("%s: has = %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }
 

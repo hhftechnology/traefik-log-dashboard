@@ -73,7 +73,7 @@ test('TestAccountSwitchClearsState', async ({ page }) => {
     localStorage.setItem('tld-alerts', '[{"id":"synthetic-a-alert"}]');
     localStorage.setItem('traefik-filter-settings', '{"marker":"synthetic-a-filter"}');
     localStorage.setItem('tld-theme', 'dark');
-  }, `tld:v4:logs:${viewerA.id}:agt_synthetic_1`);
+  }, `tld:v4:logs2:${viewerA.id}:agt_synthetic_1`);
 
   await signOut(page);
   const after = await appKeys(page);
