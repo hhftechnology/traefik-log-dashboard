@@ -606,9 +606,6 @@ func TestBadBodyIsTheCallersFault(t *testing.T) {
 				check("body "+raw, e.serve(bad), !everyRule)
 			}
 			for _, field := range slices.Sorted(maps.Keys(c.body)) {
-				if r.name == "POST /me/tokens" && field == "agentIds" {
-					continue // an ID the store refuses is answered 500, not 422, for now
-				}
 				for _, v := range values {
 					try := r.make(t)
 					try.body = maps.Clone(try.body)

@@ -133,8 +133,6 @@ func TestTokenExpiryEnforced(t *testing.T) {
 	}
 }
 
-// TestTokenNeverExceedsOwner: a token holds only scopes its owner holds,
-// and loses a scope on the next request after the owner does.
 // TestTokenRefusesValuesThatAreNoAgentID checks the answer for an agentIds
 // entry that breaks the contract's Id pattern: 422 naming the field.
 func TestTokenRefusesValuesThatAreNoAgentID(t *testing.T) {
@@ -149,6 +147,8 @@ func TestTokenRefusesValuesThatAreNoAgentID(t *testing.T) {
 	x.expect(t, http.MethodPost, "/api/v1/me/tokens", map[string]any{"name": "n", "scopes": []string{"users:read"}, "agentIds": []string{"a1", "a1", strings.Repeat("a", 64)}}, admin, http.StatusCreated)
 }
 
+// TestTokenNeverExceedsOwner: a token holds only scopes its owner holds,
+// and loses a scope on the next request after the owner does.
 func TestTokenNeverExceedsOwner(t *testing.T) {
 	x := newSite(t)
 	admin := x.signIn(t, adminName, adminPassword)
