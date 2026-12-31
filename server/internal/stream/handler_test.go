@@ -94,11 +94,13 @@ func (a *fakeAgent) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `{"error":%q,"message":"no","requestId":"agt-1"}`, code)
 		return
 	}
+	// Queued before the answer goes out: the server may open its next stream
+	// as soon as it has this one, and next hands them out in order.
+	ch := make(chan string, 64)
+	a.conns <- ch
 	w.Header().Set("Content-Type", "text/event-stream")
 	_, _ = io.WriteString(w, ": stream opened\n\n")
 	w.(http.Flusher).Flush()
-	ch := make(chan string, 64)
-	a.conns <- ch
 	for {
 		select {
 		case <-r.Context().Done():
