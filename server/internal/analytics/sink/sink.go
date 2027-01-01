@@ -37,6 +37,13 @@ type Sink struct {
 	// out once, at ingestion: a later database never rewrites stored
 	// summaries.
 	Locate analytics.Locator
+	// Geo, when set, also receives the geography breakdown (T27.4): the
+	// same records by place and service or router, in its own rows and
+	// coverage. Nil collects none.
+	Geo store.Summaries
+	// GeoCities says whether regions and cities are counted; nil counts
+	// countries only. Minute rows never keep them (decision G3).
+	GeoCities func() bool
 }
 
 // Name names the sink in ingest errors.
@@ -46,7 +53,13 @@ func (s *Sink) Name() string { return "summaries" }
 // that ingestion is running.
 func (s *Sink) Apply(ctx context.Context, tx store.Tx, b *ingest.Batch) error {
 	now := s.now()
-	minutes := SummarizeWith(b.Records, now, s.Locate)
+	var geoMinutes map[time.Time]*analytics.GeoSummary
+	var minutes map[time.Time]*analytics.Summary
+	if s.Geo != nil {
+		minutes, geoMinutes = SummarizeGeo(b.Records, now, s.Locate, s.GeoCities != nil && s.GeoCities())
+	} else {
+		minutes = SummarizeWith(b.Records, now, s.Locate)
+	}
 	for _, level := range store.Levels {
 		buckets := rollUp(minutes, level)
 		for _, start := range slices.SortedFunc(maps.Keys(buckets), time.Time.Compare) {
@@ -55,7 +68,90 @@ func (s *Sink) Apply(ctx context.Context, tx store.Tx, b *ingest.Batch) error {
 			}
 		}
 	}
-	return s.Store.CoverTx(ctx, tx, b.AgentID, now, CoverageJoin)
+	if err := s.Store.CoverTx(ctx, tx, b.AgentID, now, CoverageJoin); err != nil {
+		return err
+	}
+	if s.Geo == nil {
+		return nil
+	}
+	for _, level := range store.Levels {
+		buckets := rollUpGeo(geoMinutes, level)
+		for _, start := range slices.SortedFunc(maps.Keys(buckets), time.Time.Compare) {
+			g := buckets[start]
+			if level == store.LevelMinute {
+				g.DropCities()
+			}
+			if err := s.Geo.MergeTx(ctx, tx, level, b.AgentID, start, mergeGeoInto(g)); err != nil {
+				return fmt.Errorf("%s geography summary at %s: %w", level, start.Format(time.RFC3339), err)
+			}
+		}
+	}
+	return s.Geo.CoverTx(ctx, tx, b.AgentID, now, CoverageJoin)
+}
+
+// SummarizeGeo is SummarizeWith that also adds each readable record to
+// a geography summary per minute, from the same single read of it.
+func SummarizeGeo(records []ingest.Record, now time.Time, loc analytics.Locator, cities bool) (map[time.Time]*analytics.Summary, map[time.Time]*analytics.GeoSummary) {
+	out := map[time.Time]*analytics.Summary{}
+	geo := map[time.Time]*analytics.GeoSummary{}
+	at := func(t time.Time) (*analytics.Summary, *analytics.GeoSummary) {
+		m := analytics.Floor(t, time.Minute)
+		if out[m] == nil {
+			out[m] = analytics.NewSummary()
+			geo[m] = analytics.NewGeoSummary()
+		}
+		return out[m], geo[m]
+	}
+	for _, r := range records {
+		rec, err := analytics.ParseRecordWith(r.Record, loc)
+		if err != nil {
+			s, _ := at(now)
+			s.Unreadable++
+			continue
+		}
+		t := now
+		if rec.HasTime {
+			t = rec.Time
+		}
+		s, g := at(t)
+		s.Add(rec)
+		g.AddGeo(rec, cities)
+	}
+	for m, g := range geo {
+		if g.Requests == 0 {
+			delete(geo, m)
+		}
+	}
+	return out, geo
+}
+
+// rollUpGeo merges minute geography summaries into the buckets of level.
+func rollUpGeo(minutes map[time.Time]*analytics.GeoSummary, level store.SummaryLevel) map[time.Time]*analytics.GeoSummary {
+	out := map[time.Time]*analytics.GeoSummary{}
+	for _, m := range slices.SortedFunc(maps.Keys(minutes), time.Time.Compare) {
+		start := analytics.Floor(m, level.Width())
+		if out[start] == nil {
+			out[start] = analytics.NewGeoSummary()
+		}
+		out[start].Merge(minutes[m])
+	}
+	return out
+}
+
+// mergeGeoInto adds delta to a stored geography payload.
+func mergeGeoInto(delta *analytics.GeoSummary) store.MergeFunc {
+	return func(old []byte) ([]byte, int64, error) {
+		cur := analytics.NewGeoSummary()
+		if old != nil {
+			var err error
+			if cur, err = analytics.DecodeGeo(old); err != nil {
+				return nil, 0, err
+			}
+		}
+		cur.Merge(delta)
+		payload, err := cur.Encode()
+		return payload, cur.Requests, err
+	}
 }
 
 func (s *Sink) now() time.Time {

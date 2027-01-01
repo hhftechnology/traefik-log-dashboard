@@ -1,0 +1,301 @@
+package analytics
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"strings"
+
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/geo"
+)
+
+// GeoCap is the most entries the place-by-service and place-by-router
+// lists of regions and cities keep per row; the country lists and the
+// place lists keep DimensionCap.
+const GeoCap = 500
+
+// GeoSep joins a place key and a service or router name in the
+// breakdown's keys: "DE|web@docker", "DE|BY|web@docker",
+// "DE|BY|Munich|web@docker". A country key never holds it and a city name
+// has it replaced, so the name is whatever follows the place's parts.
+const GeoSep = geo.PlaceSep
+
+// GeoSummary is the geography breakdown of one agent's records over one
+// bucket (T27.4): where requests came from, by service and router. Every
+// list merges exactly and its entries plus Other equal Requests, so a
+// total never depends on how many entries are kept. It never holds a
+// client address.
+type GeoSummary struct {
+	// Requests is every request counted, private and unknown included.
+	Requests int64
+	// Unplaced counts the requests with city collection on and no known
+	// country; the region and city lists hold them in Other, so the rest
+	// of their Other is entries past a cap (Overflow).
+	Unplaced int64
+
+	// CountryService and CountryRouter key a country (an ISO code,
+	// geo.CountryPrivate or geo.CountryUnknown) with a service or router.
+	CountryService TopK
+	CountryRouter  TopK
+
+	// The lists below are kept only when city collection is on. Their
+	// requests are those from a known country; the rest go to Other, so
+	// they still add up to Requests.
+	Regions       TopK // region keys, "DE|BY"
+	Cities        TopK // city keys, "DE|BY|Munich"
+	RegionService TopK // region key | service
+	CityService   TopK // city key | service
+	CityRouter    TopK // city key | router
+
+	// RegionNames are regions' English names and Points cities' points
+	// (rounded to 0.01 degree), for the keys the lists hold.
+	RegionNames map[string]string
+	Points      map[string][2]float64
+}
+
+// NewGeoSummary returns an empty geography summary.
+func NewGeoSummary() *GeoSummary { return &GeoSummary{} }
+
+// AddGeo counts one record. cities says whether regions and cities are
+// collected.
+func (g *GeoSummary) AddGeo(r Record, cities bool) {
+	g.Requests++
+	country := r.Country
+	if country == "" {
+		country = geo.CountryUnknown
+	}
+	svc, rtr := keyOf(r.Service), keyOf(r.Router)
+	g.CountryService.Add(geoKey(country, svc), 1)
+	g.CountryRouter.Add(geoKey(country, rtr), 1)
+	if !cities {
+		return
+	}
+	p := r.Place
+	if !p.Known() {
+		g.Unplaced++
+		for _, t := range g.cityLists() {
+			t.Other++
+		}
+		return
+	}
+	rk, ck := p.RegionKey(), p.CityKey()
+	g.Regions.Add(rk, 1)
+	g.Cities.Add(ck, 1)
+	g.RegionService.Add(geoKey(rk, svc), 1)
+	g.CityService.Add(geoKey(ck, svc), 1)
+	g.CityRouter.Add(geoKey(ck, rtr), 1)
+	if p.Region != "" {
+		if g.RegionNames == nil {
+			g.RegionNames = map[string]string{}
+		}
+		g.RegionNames[rk] = cutName(p.Region)
+	}
+	if p.Latitude != nil && p.Longitude != nil {
+		if g.Points == nil {
+			g.Points = map[string][2]float64{}
+		}
+		g.Points[ck] = [2]float64{*p.Latitude, *p.Longitude}
+	}
+}
+
+// cityLists are the lists kept only with city collection on.
+func (g *GeoSummary) cityLists() []*TopK {
+	return []*TopK{&g.Regions, &g.Cities, &g.RegionService, &g.CityService, &g.CityRouter}
+}
+
+// lists are all lists with their caps.
+func (g *GeoSummary) lists() []struct {
+	t   *TopK
+	cap int
+} {
+	return []struct {
+		t   *TopK
+		cap int
+	}{
+		{&g.CountryService, DimensionCap}, {&g.CountryRouter, DimensionCap},
+		{&g.Regions, DimensionCap}, {&g.Cities, DimensionCap},
+		{&g.RegionService, GeoCap}, {&g.CityService, GeoCap}, {&g.CityRouter, GeoCap},
+	}
+}
+
+// Merge adds o into g, keeping each list to its cap.
+func (g *GeoSummary) Merge(o *GeoSummary) {
+	g.Requests += o.Requests
+	g.Unplaced += o.Unplaced
+	ol := o.lists()
+	for i, l := range g.lists() {
+		l.t.Merge(ol[i].t)
+		trimTo(l.t, l.cap)
+	}
+	for k, v := range o.RegionNames {
+		if g.RegionNames == nil {
+			g.RegionNames = map[string]string{}
+		}
+		g.RegionNames[k] = v
+	}
+	for k, v := range o.Points {
+		if g.Points == nil {
+			g.Points = map[string][2]float64{}
+		}
+		g.Points[k] = v
+	}
+	g.prune()
+}
+
+// DropCities removes the region and city lists, counting nothing: the
+// minute rows keep countries only (decision G3), so short ranges read
+// cities from hour rows.
+func (g *GeoSummary) DropCities() {
+	for _, t := range g.cityLists() {
+		*t = TopK{}
+	}
+	g.Unplaced = 0
+	g.RegionNames, g.Points = nil, nil
+}
+
+// HasCities reports whether any region or city was counted.
+func (g *GeoSummary) HasCities() bool {
+	return g.Regions.Total() > 0
+}
+
+// Overflow is how many of a region or city list's requests went to Other
+// because the list was full, not because the place was unknown.
+func (g *GeoSummary) Overflow(t *TopK) int64 {
+	return max(t.Other-g.Unplaced, 0)
+}
+
+// prune drops names and points whose key no list holds any more.
+func (g *GeoSummary) prune() {
+	maps.DeleteFunc(g.RegionNames, func(k string, _ string) bool { _, ok := g.Regions.Items[k]; return !ok })
+	maps.DeleteFunc(g.Points, func(k string, _ [2]float64) bool { _, ok := g.Cities.Items[k]; return !ok })
+}
+
+// trimTo moves the smallest entries of t past n to Other.
+func trimTo(t *TopK, n int) {
+	if len(t.Items) <= n {
+		return
+	}
+	for _, e := range t.Sorted()[n:] {
+		t.Other += e.Requests
+		delete(t.Items, e.Key)
+	}
+}
+
+// Check reports whether every list adds up to Requests.
+func (g *GeoSummary) Check() error {
+	if g.Requests < 0 || g.Unplaced < 0 || g.Unplaced > g.Requests {
+		return errors.New("negative or impossible counts")
+	}
+	// The country lists count every request. The region and city lists
+	// count the requests of the minutes city collection was on, so they
+	// may count fewer, never more.
+	for i, l := range g.lists() {
+		tot := l.t.Total()
+		if (i < 2 && tot != g.Requests) || tot > g.Requests {
+			return fmt.Errorf("list %d counts %d of %d requests", i, tot, g.Requests)
+		}
+	}
+	return nil
+}
+
+// geoKey joins a place key and a name.
+func geoKey(place, name string) string {
+	return place + GeoSep + name
+}
+
+// SplitGeoKey splits a breakdown key into its place key and the service
+// or router name; parts is how many parts the place key has (1 for a
+// country, 2 for a region, 3 for a city).
+func SplitGeoKey(key string, parts int) (place, name string, ok bool) {
+	p := strings.SplitN(key, GeoSep, parts+1)
+	if len(p) != parts+1 {
+		return "", "", false
+	}
+	return strings.Join(p[:parts], GeoSep), p[parts], true
+}
+
+// cutName keeps a region name to MaxKeyLength bytes.
+func cutName(s string) string {
+	return keyOf(s)
+}
+
+// geoSummaryVersion is the stored form's version; a newer one is refused.
+const geoSummaryVersion = 1
+
+type geoSummaryJSON struct {
+	Version     int                   `json:"v"`
+	Requests    int64                 `json:"r"`
+	Unplaced    int64                 `json:"up,omitempty"`
+	Lists       map[string]TopK       `json:"d"`
+	RegionNames map[string]string     `json:"rn,omitempty"`
+	Points      map[string][2]float64 `json:"pt,omitempty"`
+}
+
+var geoListNames = []string{"cs", "cr", "re", "ci", "rs", "cis", "cir"}
+
+// Encode returns the stored form: JSON, gzip-compressed, since the keys
+// repeat a lot.
+func (g *GeoSummary) Encode() ([]byte, error) {
+	g.prune()
+	out := geoSummaryJSON{Version: geoSummaryVersion, Requests: g.Requests, Unplaced: g.Unplaced, Lists: map[string]TopK{},
+		RegionNames: g.RegionNames, Points: g.Points}
+	for i, l := range g.lists() {
+		if len(l.t.Items) > 0 || l.t.Other > 0 {
+			out.Lists[geoListNames[i]] = *l.t
+		}
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&buf, gzip.BestSpeed)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := zw.Write(raw); err != nil {
+		return nil, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// maxGeoPayload caps a decompressed stored form, so a damaged row cannot
+// take the server's memory.
+const maxGeoPayload = 64 << 20
+
+// DecodeGeo reads a stored geography summary and checks that it adds up.
+func DecodeGeo(b []byte) (*GeoSummary, error) {
+	zr, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return nil, fmt.Errorf("geo summary: %w", err)
+	}
+	raw, err := io.ReadAll(io.LimitReader(zr, maxGeoPayload+1))
+	if err != nil {
+		return nil, fmt.Errorf("geo summary: %w", err)
+	}
+	if len(raw) > maxGeoPayload {
+		return nil, errors.New("geo summary: stored form is too large")
+	}
+	var in geoSummaryJSON
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return nil, fmt.Errorf("geo summary: %w", err)
+	}
+	if in.Version != geoSummaryVersion {
+		return nil, fmt.Errorf("geo summary: version %d is not known", in.Version)
+	}
+	g := &GeoSummary{Requests: in.Requests, Unplaced: in.Unplaced, RegionNames: in.RegionNames, Points: in.Points}
+	for i, l := range g.lists() {
+		*l.t = in.Lists[geoListNames[i]]
+	}
+	if err := g.Check(); err != nil {
+		return nil, fmt.Errorf("geo summary: %w", err)
+	}
+	return g, nil
+}

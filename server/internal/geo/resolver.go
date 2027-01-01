@@ -74,6 +74,9 @@ type Status struct {
 	// Cities is true when the loaded file can name regions and cities:
 	// a City database, not a Country or IPinfo Lite one.
 	Cities bool
+	// BreakdownOn and CitiesOn are the geography breakdown's settings
+	// (DASHBOARD_GEO_BREAKDOWN and DASHBOARD_GEO_CITIES).
+	BreakdownOn, CitiesOn bool
 	// Error is why the file could not be loaded or reloaded; "" when the
 	// last attempt worked.
 	Error string
@@ -127,6 +130,9 @@ type Options struct {
 	CacheTTL        time.Duration
 	UnknownCacheTTL time.Duration
 	CacheMaxEntries int
+	// Breakdown and Cities are the geography breakdown's settings; the
+	// resolver only reports them in Status.
+	Breakdown, Cities bool
 }
 
 // Resolver locates addresses. It is safe for concurrent use.
@@ -172,6 +178,8 @@ func New(o Options) *Resolver {
 		r.log = slog.New(slog.DiscardHandler)
 	}
 	r.status.Configured = r.path != ""
+	r.status.BreakdownOn = o.Breakdown && r.path != ""
+	r.status.CitiesOn = r.status.BreakdownOn && o.Cities
 	r.Reload()
 	return r
 }

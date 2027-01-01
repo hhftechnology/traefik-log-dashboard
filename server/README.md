@@ -160,6 +160,8 @@ allows and the server logs a warning at start. Booleans take `1/true/yes/on` and
 | `DASHBOARD_UPDATE_CHECKS` | none | `on` | `on` or `off` (or another boolean); `off` makes no update check request at all; see "Update checks" |
 | `DASHBOARD_GEOIP_LOCAL_DB_PATH` | `GEOIP_LOCAL_DB_PATH` | none | path of a local MMDB file, read only; see "GeoIP" |
 | `DASHBOARD_GEOIP_RELOAD_INTERVAL` | none | `1m` | `10s` to `24h`; how often the file is checked for a replacement |
+| `DASHBOARD_GEO_BREAKDOWN` | none | `true` | boolean; counts each country's requests by service and router for the Geography drill-down; needs a local MMDB file |
+| `DASHBOARD_GEO_CITIES` | none | `false` | boolean; also counts regions and cities, kept at hour and day level; needs `DASHBOARD_GEO_BREAKDOWN` and a City database such as GeoLite2-City |
 | `DASHBOARD_GEOIP_PROVIDERS` | `GEOIP_PROVIDER_URLS`, `GEOIP_PROVIDER_BASE_URL` | none | remote providers asked in order, such as `ipwhois,internetdata`, each optionally `kind=https://host`, or `none`; see "GeoIP" |
 | `DASHBOARD_GEOIP_IP2LOCATION_KEY_FILE` | none | none (keyless) | absolute path of a file holding the IP2Location.io API key |
 | `DASHBOARD_GEOIP_LOOKUP_TIMEOUT` | `GEOIP_LOOKUP_TIMEOUT_MS` (milliseconds) | `3.5s` | `250ms` to `15s`; one provider request |

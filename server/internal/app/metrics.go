@@ -56,7 +56,16 @@ func (m *metricsSource) Agents(ctx context.Context) ([]store.Agent, error) {
 // each request's country from the local GeoIP file (never an address).
 // Pass it to StartIngest.
 func (a *App) SummarySink(s store.Store) ingest.Sink {
-	return &summarysink.Sink{Store: s.Summaries(), Locate: a.geo}
+	sk := &summarysink.Sink{Store: s.Summaries(), Locate: a.geo}
+	if ui := a.cfg.UI(); ui.GeoBreakdown {
+		// The geography breakdown (T27.4): places by service and router,
+		// with regions and cities while the setting is on and the loaded
+		// file can name them.
+		sk.Geo = s.GeoSummaries()
+		cities := ui.GeoCities
+		sk.GeoCities = func() bool { return cities && a.geo.CitiesAvailable() }
+	}
+	return sk
 }
 
 // UseSummaries serves the overview and the traffic and client metrics
@@ -84,4 +93,8 @@ func (a *App) UseSummaries(s store.Store) {
 	})
 	hb := summarysink.Heartbeat{Store: s.Summaries(), Pipelines: running, Logger: a.log}
 	a.Go(hb.Run)
+	if a.cfg.UI().GeoBreakdown {
+		geoHB := summarysink.Heartbeat{Store: s.GeoSummaries(), Pipelines: running, Logger: a.log}
+		a.Go(geoHB.Run)
+	}
 }
