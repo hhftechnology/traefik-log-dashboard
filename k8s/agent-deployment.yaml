@@ -38,7 +38,7 @@ spec:
       containers:
         - name: agent
           # The release to run (kustomization.yaml sets the tag). Never latest.
-          image: hhftechnology/traefik-log-dashboard-agent:v4.1.0
+          image: hhftechnology/traefik-log-dashboard-agent:v4.2.0
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsNonRoot: true
