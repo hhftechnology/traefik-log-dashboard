@@ -94,7 +94,8 @@ func (a *App) UseSummaries(s store.Store) {
 	a.metrics.src.Store(&metricsSource{
 		svc: &analytics.Service{Summaries: s.Summaries(), Gaps: s.Ingest().Gaps,
 			Retention: a.retentionSettings(s).Get},
-		geo:     &analytics.GeoService{Summaries: s.GeoSummaries(), Retention: a.retentionSettings(s).Get},
+		geo: &analytics.GeoService{Summaries: s.GeoSummaries(), Gaps: s.Ingest().Gaps,
+			Retention: a.retentionSettings(s).Get},
 		agents:  s.Agents(),
 		ingests: ingests,
 	})

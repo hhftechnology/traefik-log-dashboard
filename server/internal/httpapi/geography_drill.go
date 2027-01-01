@@ -51,21 +51,48 @@ func (e geoError) Error() string { return string(e) }
 
 const errGeoNotReady = geoError("the geography breakdown is not ready")
 
-// geoInterval is the interval a breakdown covers: complete once it was
-// collected from its start and has settled.
-func (h metricsHandlers) geoInterval(res analytics.GeoResult) gen.Interval {
-	complete := !res.CollectedSince.IsZero() && !res.CollectedSince.After(res.From) &&
-		!res.To.Add(analytics.Settle).After(h.clock())
+// geoInterval is the interval a breakdown covers: complete when every
+// selected agent's breakdown covered all of it without a gap and it has
+// settled, and, for an answer about regions or cities, when city
+// collection was on for all of it too.
+func (h metricsHandlers) geoInterval(res analytics.GeoResult, cities bool) gen.Interval {
+	complete := res.Complete && !res.To.Add(analytics.Settle).After(h.clock())
+	if cities {
+		complete = complete && !res.CitiesSince.IsZero() && !res.CitiesSince.After(res.From)
+	}
 	g := gen.IntervalGranularity(res.Level)
 	return gen.Interval{From: apitime.New(res.From), To: apitime.New(res.To), Complete: complete, Granularity: &g}
 }
 
-func geoCollection(res analytics.GeoResult, approximate bool) gen.GeoCollection {
-	c := gen.GeoCollection{Approximate: approximate, CollectedSince: nullNull[gen.Timestamp]()}
-	if !res.CollectedSince.IsZero() {
-		c.CollectedSince = nullable.NewNullableWithValue(apitime.New(res.CollectedSince))
+// geoCollection says since when the answer's lists were collected: for
+// regions and cities, since city collection covered the rest of the
+// interval, which can be later than the country breakdown.
+func geoCollection(res analytics.GeoResult, cities bool) gen.GeoCollection {
+	c := gen.GeoCollection{CollectedSince: nullNull[gen.Timestamp]()}
+	since := res.CollectedSince
+	if cities {
+		since = res.CitiesSince
+	}
+	if !since.IsZero() {
+		if since.Before(res.From) {
+			since = res.From
+		}
+		c.CollectedSince = nullable.NewNullableWithValue(apitime.New(since))
 	}
 	return c
+}
+
+// countryTotal is a country's requests in a country list, summed over its
+// services or routers: the parent count of the country's regions, which
+// also holds requests counted while city collection was off.
+func countryTotal(t *analytics.TopK, country string) int64 {
+	var n int64
+	for k, v := range t.Items {
+		if pl, _, ok := analytics.SplitGeoKey(k, 1); ok && pl == country {
+			n += v
+		}
+	}
+	return n
 }
 
 // placeEntry is one place of a list, with its requests.
@@ -163,7 +190,7 @@ func (h metricsHandlers) GetGeographyPlaces(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	country := *p.Country
-	out.Interval, out.CountryCode = h.geoInterval(res), nullable.NewNullableWithValue(country)
+	out.Interval, out.CountryCode = h.geoInterval(res, true), nullable.NewNullableWithValue(country)
 	out.Level = gen.GeographyPlacesLevelRegion
 	list, parts, prefix := (*analytics.TopK)(nil), 2, country+geo.PlaceSep
 	if res.Total != nil {
@@ -177,7 +204,7 @@ func (h metricsHandlers) GetGeographyPlaces(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	g := res.Total
-	out.Collection = geoCollection(res, false)
+	out.Collection = geoCollection(res, true)
 	if g == nil || !g.HasCities() {
 		// No region or city was counted in the interval: nothing to say.
 		out.Collection.CollectedSince = nullNull[gen.Timestamp]()
@@ -205,12 +232,27 @@ func (h metricsHandlers) GetGeographyPlaces(w http.ResponseWriter, r *http.Reque
 	for _, e := range kept {
 		out.Items = append(out.Items, placeCount(g, e))
 	}
+	// The parent's count comes from its own list, not from the children
+	// kept: requests counted while city collection was off, and children a
+	// list dropped, have no row, and count as not known.
+	approximate := g.Overflow(list) > 0
+	parent := total
+	if p.Region == nil {
+		parent = countryTotal(&g.CountryService, country)
+		approximate = approximate || g.CountryService.Other > 0
+	} else if n, ok := g.Regions.Items[country+geo.PlaceSep+*p.Region]; ok {
+		parent = n
+	}
+	if parent > total {
+		notKnown += parent - total
+		total = parent
+	}
 	zero := nullable.NewNullableWithValue(int64(0))
 	out.Totals.Requests = nullable.NewNullableWithValue(total)
 	out.PrivateRequests, out.UnknownRequests = zero, zero
 	out.NotKnownRequests = nullable.NewNullableWithValue(notKnown)
 	out.OtherRequests = nullable.NewNullableWithValue(rest)
-	out.Collection.Approximate = g.Overflow(list) > 0
+	out.Collection.Approximate = approximate
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -255,11 +297,11 @@ func (h metricsHandlers) GetGeographyBreakdown(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
-	out := gen.GeographyBreakdown{Interval: h.geoInterval(res), By: gen.GeographyBreakdownBy(p.By),
+	out := gen.GeographyBreakdown{Interval: h.geoInterval(res, needCities), By: gen.GeographyBreakdownBy(p.By),
 		Items: []struct {
 			Name     string `json:"name"`
 			Requests int64  `json:"requests"`
-		}{}, OtherRequests: nullNull[int64](), Collection: geoCollection(res, false)}
+		}{}, OtherRequests: nullNull[int64](), Collection: geoCollection(res, needCities)}
 	out.Place.CountryCode, out.Place.RegionCode, out.Place.City = p.Country, nullNull[gen.RegionCode](), nullNull[string]()
 	if p.Region != nil {
 		out.Place.RegionCode = nullable.NewNullableWithValue(*p.Region)
@@ -367,9 +409,9 @@ func (h metricsHandlers) GetGeographySpread(w http.ResponseWriter, r *http.Reque
 	} else {
 		name = *p.Service
 	}
-	out := gen.GeographySpread{Interval: h.geoInterval(res), Level: level, Items: []gen.GeoPlaceCount{},
+	out := gen.GeographySpread{Interval: h.geoInterval(res, needCities), Level: level, Items: []gen.GeoPlaceCount{},
 		CountryCode: nullNull[gen.CountryCode](), PrivateRequests: nullNull[int64](), UnknownRequests: nullNull[int64](),
-		NotKnownRequests: nullNull[int64](), OtherRequests: nullNull[int64](), Collection: geoCollection(res, false)}
+		NotKnownRequests: nullNull[int64](), OtherRequests: nullNull[int64](), Collection: geoCollection(res, needCities)}
 	out.Subject.By, out.Subject.Name = gen.GeographySpreadSubjectBy(by), cutTo(name, 256)
 	out.Totals.Requests = nullNull[int64]()
 	if p.Country != nil {
@@ -381,7 +423,8 @@ func (h metricsHandlers) GetGeographySpread(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
-	name = cutTo(name, analytics.MaxKeyLength)
+	// The name as ingestion stored it: cut to MaxKeyLength bytes.
+	name = analytics.KeyOf(name)
 	// The subject's requests by country, private and unknown included.
 	countries := &g.CountryService
 	if by == "router" {
@@ -405,8 +448,8 @@ func (h metricsHandlers) GetGeographySpread(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	var es []placeEntry
-	var notKnown int64
-	overflow := countries.Other
+	var notKnown, placed int64
+	approximate := countries.Other > 0
 	switch level {
 	case gen.GeographySpreadLevelCountry:
 		for c, n := range byCountry {
@@ -420,7 +463,7 @@ func (h metricsHandlers) GetGeographySpread(w http.ResponseWriter, r *http.Reque
 				list = &g.CityRouter
 			}
 		}
-		overflow = g.Overflow(list)
+		approximate = approximate || g.Overflow(list) > 0
 		sums := map[placeEntry]int64{}
 		for k, n := range list.Items {
 			pl, nm, ok := analytics.SplitGeoKey(k, parts)
@@ -431,6 +474,7 @@ func (h metricsHandlers) GetGeographySpread(w http.ResponseWriter, r *http.Reque
 			if !ok || (p.Country != nil && c != *p.Country) {
 				continue
 			}
+			placed += n
 			if level == gen.GeographySpreadLevelRegion {
 				ci = ""
 			}
@@ -444,6 +488,14 @@ func (h metricsHandlers) GetGeographySpread(w http.ResponseWriter, r *http.Reque
 			e.requests = n
 			es = append(es, e)
 		}
+	}
+	// The country and the place lists are capped apart, so the country
+	// list may have dropped the subject, or part of it, while a place list
+	// kept it. The rows then set the total, which never falls below them,
+	// and the answer is approximate.
+	if level != gen.GeographySpreadLevelCountry && placed > total-private-unknown {
+		total = private + unknown + placed
+		approximate = true
 	}
 	kept, _ := topEntries(es, top)
 	var shown int64
@@ -459,6 +511,6 @@ func (h metricsHandlers) GetGeographySpread(w http.ResponseWriter, r *http.Reque
 	// row, and no not-known row, holds: places past top, a list's cap, or
 	// minutes without city collection.
 	out.OtherRequests = nullable.NewNullableWithValue(max(total-private-unknown-notKnown-shown, 0))
-	out.Collection.Approximate = overflow > 0
+	out.Collection.Approximate = approximate
 	writeJSON(w, http.StatusOK, out)
 }

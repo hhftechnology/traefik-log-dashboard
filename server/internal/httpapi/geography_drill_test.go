@@ -75,7 +75,7 @@ func seedDrill(t *testing.T, s store.Store) httpapi.MetricsSource {
 		t.Fatal(err)
 	}
 	return drillSource{metricsSource{Service: &analytics.Service{Summaries: s.Summaries(), Gaps: s.Ingest().Gaps}, agents: s.Agents()},
-		&analytics.GeoService{Summaries: s.GeoSummaries()}}
+		&analytics.GeoService{Summaries: s.GeoSummaries(), Gaps: s.Ingest().Gaps}}
 }
 
 func drillPath(op string, agent string, q url.Values) string {

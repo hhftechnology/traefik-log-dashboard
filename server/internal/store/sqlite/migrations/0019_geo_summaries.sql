@@ -1,7 +1,9 @@
 -- Geography breakdown summaries (geo.Place by service and router, regions
 -- and cities). Same layout as the request summaries of 0007 and 0009, in
--- tables of their own so other queries never read them. Nothing existing
--- changes, so an older release simply leaves these tables unread.
+-- tables of their own so other queries never read them. The layout of the
+-- existing tables does not change. Like every migration, this one moves
+-- the schema version past what an older release knows, so that release
+-- refuses the database: back up before upgrading to be able to go back.
 
 CREATE TABLE geo_summary_minute (
   agent_id TEXT NOT NULL,

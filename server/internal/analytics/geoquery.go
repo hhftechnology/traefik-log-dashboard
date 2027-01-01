@@ -28,11 +28,29 @@ type GeoResult struct {
 	// CollectedSince is the start of the first stretch in the interval for
 	// which the breakdown was collected; zero when none was.
 	CollectedSince time.Time
+	// Complete says every selected agent's breakdown covered the whole
+	// interval without an ingest gap, and the interval has settled. It is
+	// worked out from each agent's coverage, never from CollectedSince,
+	// which may come from one agent alone.
+	Complete bool
+	// CitiesSince is when region and city collection covered the rest of
+	// the interval: the end of the last row in which some requests were
+	// counted without their region and city, because city collection was
+	// off then. Zero when no row counted a region or city.
+	CitiesSince time.Time
 }
+
+// geoMergeSlack is how far past its cap a list may grow while rows are
+// added before it is trimmed: a long or many-agent read then keeps a
+// bounded number of keys, at the price of counting the smallest entries
+// as other (which marks the answer approximate) a little sooner.
+const geoMergeSlack = 4
 
 // GeoService answers geography breakdown queries from their own rows.
 type GeoService struct {
 	Summaries store.Summaries
+	// Gaps reads an agent's recorded ingest gaps; nil means none.
+	Gaps      Gaps
 	Now       func() time.Time
 	Retention func(ctx context.Context) (Retention, error)
 }
@@ -77,6 +95,7 @@ func (s *GeoService) Run(ctx context.Context, q GeoQuery) (GeoResult, error) {
 		return GeoResult{}, err
 	}
 	res := GeoResult{From: from, To: to, Level: level}
+	var citiesFrom, partialEnd time.Time
 	for _, r := range rows {
 		g, err := DecodeGeo(r.Payload)
 		if err != nil {
@@ -86,13 +105,35 @@ func (s *GeoService) Run(ctx context.Context, q GeoQuery) (GeoResult, error) {
 			res.Total = NewGeoSummary()
 		}
 		res.Total.Add(g)
+		res.Total.TrimOver(geoMergeSlack)
 		if res.CollectedSince.IsZero() || r.Start.Before(res.CollectedSince) {
 			res.CollectedSince = r.Start
+		}
+		if g.HasCities() && (citiesFrom.IsZero() || r.Start.Before(citiesFrom)) {
+			citiesFrom = r.Start
+		}
+		// A row whose region list counts fewer requests than the row holds
+		// had city collection off for part of it.
+		if g.Requests > 0 && g.Regions.Total() < g.Requests {
+			if end := r.Start.Add(r.Level.Width()); end.After(partialEnd) {
+				partialEnd = end
+			}
 		}
 	}
 	if res.Total != nil {
 		res.Total.Trim()
 	}
+	if !citiesFrom.IsZero() {
+		res.CitiesSince = citiesFrom
+		if partialEnd.After(citiesFrom) {
+			res.CitiesSince = partialEnd
+		}
+	}
+	complete, err := s.complete(ctx, q.AgentIDs, spans, from, to, now)
+	if err != nil {
+		return GeoResult{}, err
+	}
+	res.Complete = complete
 	for _, sp := range spans {
 		at := sp.From
 		if at.Before(from) {
@@ -139,4 +180,34 @@ func (s *GeoService) rows(ctx context.Context, level store.SummaryLevel, agents 
 		rows = append(rows, hours...)
 	}
 	return rows, nil
+}
+
+// complete reports whether every agent's coverage spans [from, to] plus
+// the settle time without a hole, no recorded ingest gap overlaps it, and
+// it has settled. An agent with no coverage at all makes it incomplete,
+// as does an empty agent list.
+func (s *GeoService) complete(ctx context.Context, agents []string, spans []store.CoverageSpan, from, to, now time.Time) (bool, error) {
+	if len(agents) == 0 || to.Add(Settle).After(now) {
+		return false, nil
+	}
+	byAgent := map[string][]store.CoverageSpan{}
+	for _, sp := range spans {
+		byAgent[sp.AgentID] = append(byAgent[sp.AgentID], sp)
+	}
+	for _, id := range agents {
+		if !covers(byAgent[id], from, to.Add(Settle)) {
+			return false, nil
+		}
+		if s.Gaps == nil {
+			continue
+		}
+		gaps, err := s.Gaps(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if hasGap(gaps, from, to) {
+			return false, nil
+		}
+	}
+	return true, nil
 }

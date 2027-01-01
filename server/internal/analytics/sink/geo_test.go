@@ -3,6 +3,7 @@ package sink_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -92,8 +93,13 @@ func TestGeoBreakdownRows(t *testing.T) {
 		}
 		// Replaying the same batch counts nothing twice.
 		h.off["a1"], h.seq["a1"] = 0, 0
-		_ = h.commit(t, "a1", recs)
-		rows, _ := s.GeoSummaries().Range(context.Background(), store.LevelDay, []string{"a1"}, t0.Add(-48*time.Hour), t0.Add(48*time.Hour))
+		if err := h.commit(t, "a1", recs); !errors.Is(err, store.ErrConflict) {
+			t.Fatalf("replay: %v, want a conflict", err)
+		}
+		rows, err := s.GeoSummaries().Range(context.Background(), store.LevelDay, []string{"a1"}, t0.Add(-48*time.Hour), t0.Add(48*time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
 		var n int64
 		for _, r := range rows {
 			n += r.Requests
