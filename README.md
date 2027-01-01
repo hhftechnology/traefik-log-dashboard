@@ -129,7 +129,9 @@ Where requests come from, on a globe and in a table. Turn the globe, or choose a
 <tr><td align="center"><sub>Choose a country to zoom in</sub></td><td align="center"><sub>The same figures as a table</sub></td></tr>
 </table>
 
-This needs a location database file; see [GeoIP](#geoip).
+Pick a country to drill down to its regions and cities, and to see which services and routers its requests reached, over the whole range you chose. Going the other way, pick a service or router on the Traffic tab and choose **Where … is reached from** to list the countries, regions or cities it gets requests from.
+
+This needs a location database file; see [GeoIP](#geoip). Regions and cities need a City database and `DASHBOARD_GEO_CITIES=true`.
 
 ### Traffic and requests
 
@@ -325,6 +327,8 @@ Leave `traefik.log` out: the signal doesn't affect it. Traefik rotates that file
 | `DASHBOARD_SKIP_INTRO` | Open the dashboard instead of the landing page | `false` |
 | `DASHBOARD_GEOIP_LOCAL_DB_PATH` | Location database file (MMDB) | none |
 | `DASHBOARD_GEOIP_PROVIDERS` | Outside location services to ask, in order | none |
+| `DASHBOARD_GEO_BREAKDOWN` | Count each country's requests by service and router | `true` |
+| `DASHBOARD_GEO_CITIES` | Also count regions and cities | `false` |
 
 ### GeoIP
 
@@ -340,6 +344,8 @@ services:
 ```
 
 Then run `docker compose up -d`. The dashboard can also ask an outside service about single addresses the file doesn't know. That sends your visitors' addresses to the service, so it is off unless you name one of `ipwhois`, `internetdata` or `ip2location` in `DASHBOARD_GEOIP_PROVIDERS`. These answers are not used for the counts by country.
+
+With the file set, the dashboard also counts each country's requests by service and router as they arrive (`DASHBOARD_GEO_BREAKDOWN`, on by default). To drill into regions and cities too, use a City database such as GeoLite2-City and set `DASHBOARD_GEO_CITIES=true`. Cities are kept by the hour and by the day, for the same 90 and 365 days as the other summaries. Counting starts when a setting is turned on; requests from before are not broken down. City locations are approximate: VPN, mobile and cloud addresses often show the provider's city.
 
 ## Roadmap
 

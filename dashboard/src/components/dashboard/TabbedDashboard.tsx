@@ -22,6 +22,7 @@ import { fetchDemoAccessLogs } from '@/utils/demo-access-logs';
 import type { DashboardTab } from '@/utils/explore';
 import { fetchDemoSummaries } from '@/utils/demo-summaries';
 import { fetchDemoClients, fetchDemoGeography, loadDemoGeoStatus } from '@/utils/demo-geography';
+import { demoDrillFetchers, demoSpreadFetcher } from '@/utils/demo-geo-drill';
 import {
   LayoutDashboard,
   Route,
@@ -109,9 +110,11 @@ function GeographyPanel({ featureEnabled, view, ...p }: GeographyPanelProps) {
     agentId: p.agentId,
     range: p.range,
     refreshMs: p.refreshMs,
-    breakdown: config.geoBreakdown,
-    cities: config.geoCities,
-    enabled: allowed && !p.demoMode,
+    // The demo page shows the drill-down with made-up places (T27.8).
+    breakdown: p.demoMode || config.geoBreakdown,
+    cities: p.demoMode || config.geoCities,
+    enabled: allowed,
+    fetchers: p.demoMode ? demoDrillFetchers : undefined,
     urlKey: view.geo,
     setUrlKey: view.setGeo,
   });
@@ -120,14 +123,15 @@ function GeographyPanel({ featureEnabled, view, ...p }: GeographyPanelProps) {
   const closeWhereFrom = useCallback(() => setReach(null), [setReach]);
   const openRequests = useCallback((by: GeoBy, name: string) => explore({ [by]: name }), [explore]);
   const whereFrom =
-    allowed && !p.demoMode && view.reach && config.geoBreakdown ? (
+    allowed && view.reach && drill.breakdown ? (
       <Suspense fallback={null}>
         <GeoWhereFrom
           reach={view.reach}
           agentId={p.agentId}
           range={p.range}
           refreshMs={p.refreshMs}
-          cities={config.geoCities}
+          cities={drill.cities}
+          fetcher={p.demoMode ? demoSpreadFetcher : undefined}
           onClose={closeWhereFrom}
           onOpenRequests={openRequests}
         />
@@ -141,8 +145,8 @@ function GeographyPanel({ featureEnabled, view, ...p }: GeographyPanelProps) {
       onRangeChange={p.onRangeChange}
       diagnostic={diagnostic}
       denied={!allowed}
-      drill={p.demoMode ? null : drill}
-      onWhereFrom={p.demoMode ? undefined : onWhereFrom}
+      drill={drill}
+      onWhereFrom={onWhereFrom}
       whereFrom={whereFrom}
     />
   );
@@ -162,7 +166,7 @@ export default function TabbedDashboard({
   const view = useDashboardView();
   const { tab, range, exploring, filters, setTab, setRange, explore, setReach } = view;
   // Where-from on the Traffic rankings needs the geography breakdown (T27.7).
-  const whereFrom = !demoMode && config.geography && config.geoBreakdown ? setReach : undefined;
+  const whereFrom = demoMode || (config.geography && config.geoBreakdown) ? setReach : undefined;
   // Kept mounted once opened, so it can slide away before it goes.
   const [explored, setExplored] = useState(exploring);
   if (exploring && !explored) setExplored(true);
