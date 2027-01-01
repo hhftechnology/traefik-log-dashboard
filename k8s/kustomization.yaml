@@ -26,8 +26,8 @@ resources:
   - ingressroute.yaml
 images:
   - name: hhftechnology/traefik-log-dashboard-agent
-    newTag: "4.0.0"
+    newTag: "v4.0.0"
   - name: hhftechnology/traefik-log-dashboard
-    newTag: "4.0.0"
+    newTag: "v4.0.0"
 # components:
 #   - components/postgres

@@ -2,9 +2,10 @@ apiVersion: v2
 name: traefik-log-dashboard
 description: Traefik Log Dashboard v4, the agent that reads Traefik's access logs and the dashboard that shows them
 # The chart's version follows the release it installs; image tags default to
-# appVersion. Both images are published as X.Y.Z (no "v").
+# appVersion. Images are published as vX.Y.Z, so appVersion has the
+# "v" and version, which Helm wants as plain SemVer, does not.
 version: 4.0.0
-appVersion: "4.0.0"
+appVersion: "v4.0.0"
 type: application
 keywords:
   - traefik
