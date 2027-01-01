@@ -4,6 +4,12 @@ All notable changes to Traefik Log Dashboard are recorded in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Work merged into `dev-dashboard` is listed under **Unreleased** until it ships in a tagged release.
 
+## [Unreleased]
+
+### Added
+
+- **Region, city and point read together for each request (geography drill-down, step 1)**: With a City database such as GeoLite2-City or DB-IP City, the location reader now reads an address's region (its ISO 3166-2 subdivision, such as Bavaria) beside its country and city, in the same single lookup, and rounds the city's point to 0.01 degree (about 1 km). The GeoIP status knows whether the loaded file can name cities at all: a GeoLite2-Country or IPinfo Lite file cannot, and keeps giving countries only. Nothing new is stored or shown yet; the next steps keep these places in summaries and show them in the Geography tab.
+
 ## [4.1.0] - 2027-01-01
 
 ### Fixed

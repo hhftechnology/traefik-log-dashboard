@@ -50,26 +50,7 @@ func ClientAddress(host, addr string) (netip.Addr, bool) {
 // ingestion never waits on the network and one file gives one answer. The
 // address itself is never kept.
 func (r *Resolver) CountryKey(host, addr string) string {
-	ip, ok := ClientAddress(host, addr)
-	if !ok {
-		return CountryUnknown
-	}
-	switch r.Classify(ip) {
-	case ClassPublic:
-	case ClassInvalid:
-		return CountryUnknown
-	default:
-		return CountryPrivate
-	}
-	db := r.db.Load()
-	if db == nil {
-		return CountryUnknown
-	}
-	loc, found, _ := db.lookup(ip)
-	if !found || !IsCountryCode(loc.CountryCode) {
-		return CountryUnknown
-	}
-	return loc.CountryCode
+	return r.PlaceOf(host, addr).Country
 }
 
 // CountryCount is one country's requests.

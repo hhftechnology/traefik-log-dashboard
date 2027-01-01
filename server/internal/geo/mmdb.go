@@ -116,6 +116,13 @@ type geoIP2Record struct {
 			EN string `maxminddb:"en"`
 		} `maxminddb:"names"`
 	} `maxminddb:"city"`
+	// Subdivisions are largest first; the first is the region.
+	Subdivisions []struct {
+		ISOCode string `maxminddb:"iso_code"`
+		Names   struct {
+			EN string `maxminddb:"en"`
+		} `maxminddb:"names"`
+	} `maxminddb:"subdivisions"`
 	Location struct {
 		Latitude  *float64 `maxminddb:"latitude"`
 		Longitude *float64 `maxminddb:"longitude"`
@@ -155,6 +162,10 @@ func (db *database) lookup(ip netip.Addr) (Location, bool, error) {
 		}
 		loc.CountryCode = countryCode(rec.Country.ISOCode)
 		loc.City = strings.TrimSpace(rec.City.Names.EN)
+		if len(rec.Subdivisions) > 0 {
+			loc.RegionCode = regionCode(rec.Subdivisions[0].ISOCode)
+			loc.Region = strings.TrimSpace(rec.Subdivisions[0].Names.EN)
+		}
 		loc.Latitude, loc.Longitude = coordinates(rec.Location.Latitude, rec.Location.Longitude)
 	}
 	if loc.CountryCode == "" {
@@ -170,6 +181,29 @@ func countryCode(s string) string {
 		return ""
 	}
 	return s
+}
+
+// regionCode upper-cases an ISO 3166-2 subdivision code (the part after
+// the country, such as BY) and drops anything else: 1 to 3 letters or
+// digits.
+func regionCode(s string) string {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	if len(s) < 1 || len(s) > 3 {
+		return ""
+	}
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
+			return ""
+		}
+	}
+	return s
+}
+
+// hasCities reports whether a file of this type can name cities and
+// regions: a GeoIP2-layout file whose type says City (GeoLite2-City,
+// GeoIP2-City, DB-IP City). Country files and IPinfo Lite cannot.
+func hasCities(s schema, databaseType string) bool {
+	return s == schemaGeoIP2 && strings.Contains(strings.ToLower(databaseType), "city")
 }
 
 // coordinates keeps a pair only when both are present, finite, in range
