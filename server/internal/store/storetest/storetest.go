@@ -57,6 +57,8 @@ func Run(t *testing.T, f Factory) {
 		{"IngestRollback", testIngestRollback},
 		{"Summaries", testSummaries},
 		{"Prune", testPrune},
+		{"GeoSummaries", testGeoSummaries},
+		{"GeoPrune", testGeoPrune},
 		{"AuditLog", testAuditLog},
 		{"AuditInWriteTransaction", testAuditInWrite},
 	} {

@@ -10,10 +10,17 @@ import (
 	"github.com/hhftechnology/traefik-log-dashboard/server/internal/store"
 )
 
-type summaries struct{ s *Store }
+type summaries struct {
+	s *Store
+	f store.SummaryFamily
+}
 
 // Summaries returns the summary store.
-func (s *Store) Summaries() store.Summaries { return summaries{s} }
+func (s *Store) Summaries() store.Summaries { return summaries{s, store.FamilySummary} }
+
+// GeoSummaries returns the geography breakdown's summary store, which
+// has the same layout in its own tables.
+func (s *Store) GeoSummaries() store.Summaries { return summaries{s, store.FamilyGeo} }
 
 // ownTx returns tx when it is one of this engine's transactions.
 func ownTx(tx store.Tx) (store.Tx, error) {
@@ -31,7 +38,7 @@ func (x summaries) MergeTx(ctx context.Context, tx store.Tx, level store.Summary
 	if err != nil {
 		return err
 	}
-	table := store.SummaryTable(level)
+	table := x.f.Table(level)
 	ms := start.UnixMilli()
 	var old []byte
 	err = tx.QueryRow(ctx, `SELECT payload FROM `+table+` WHERE agent_id = ? AND start_ms = ?`, agentID, ms).Scan(&old)
@@ -56,13 +63,13 @@ func (x summaries) CoverTx(ctx context.Context, tx store.Tx, agentID string, at 
 	if err != nil {
 		return err
 	}
-	return cover(ctx, tx, agentID, at.UnixMilli(), join.Milliseconds())
+	return cover(ctx, tx, x.f, agentID, at.UnixMilli(), join.Milliseconds())
 }
 
 // cover grows the agent's latest span to atMs, or starts a new one.
-func cover(ctx context.Context, tx store.Tx, agentID string, atMs, joinMs int64) error {
+func cover(ctx context.Context, tx store.Tx, f store.SummaryFamily, agentID string, atMs, joinMs int64) error {
 	var from, to int64
-	err := tx.QueryRow(ctx, `SELECT from_ms, to_ms FROM summary_coverage WHERE agent_id = ?
+	err := tx.QueryRow(ctx, `SELECT from_ms, to_ms FROM `+f.CoverageTable()+` WHERE agent_id = ?
 		ORDER BY from_ms DESC LIMIT 1`, agentID).Scan(&from, &to)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
@@ -71,10 +78,10 @@ func cover(ctx context.Context, tx store.Tx, agentID string, atMs, joinMs int64)
 	case atMs >= from && atMs <= to:
 		return nil
 	case atMs > to && atMs-to <= joinMs:
-		_, err = tx.Exec(ctx, `UPDATE summary_coverage SET to_ms = ? WHERE agent_id = ? AND from_ms = ?`, atMs, agentID, from)
+		_, err = tx.Exec(ctx, `UPDATE `+f.CoverageTable()+` SET to_ms = ? WHERE agent_id = ? AND from_ms = ?`, atMs, agentID, from)
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO summary_coverage (agent_id, from_ms, to_ms) VALUES (?, ?, ?)
+	_, err = tx.Exec(ctx, `INSERT INTO `+f.CoverageTable()+` (agent_id, from_ms, to_ms) VALUES (?, ?, ?)
 		ON CONFLICT (agent_id, from_ms) DO NOTHING`, agentID, atMs, atMs)
 	return err
 }
@@ -84,7 +91,7 @@ func (x summaries) Cover(ctx context.Context, agentID string, at time.Time, join
 		return fmt.Errorf("%w: agent ID is required", store.ErrInvalid)
 	}
 	return x.s.write(ctx, func(tx *sql.Tx) error {
-		return cover(ctx, sqlTx{tx}, agentID, at.UnixMilli(), join.Milliseconds())
+		return cover(ctx, sqlTx{tx}, x.f, agentID, at.UnixMilli(), join.Milliseconds())
 	})
 }
 
@@ -92,7 +99,7 @@ func (x summaries) Range(ctx context.Context, level store.SummaryLevel, agentIDs
 	if !level.Valid() {
 		return nil, fmt.Errorf("%w: summary level %q is not known", store.ErrInvalid, level)
 	}
-	table := store.SummaryTable(level)
+	table := x.f.Table(level)
 	var out []store.SummaryRow
 	for _, id := range agentIDs {
 		rows, err := x.s.r.QueryContext(ctx, `SELECT start_ms, requests, payload FROM `+table+`
@@ -122,7 +129,7 @@ func (x summaries) Range(ctx context.Context, level store.SummaryLevel, agentIDs
 func (x summaries) Coverage(ctx context.Context, agentIDs []string, from, to time.Time) ([]store.CoverageSpan, error) {
 	var out []store.CoverageSpan
 	for _, id := range agentIDs {
-		rows, err := x.s.r.QueryContext(ctx, `SELECT from_ms, to_ms FROM summary_coverage
+		rows, err := x.s.r.QueryContext(ctx, `SELECT from_ms, to_ms FROM `+x.f.CoverageTable()+`
 			WHERE agent_id = ? AND to_ms >= ? AND from_ms < ? ORDER BY from_ms`, id, from.UnixMilli(), to.UnixMilli())
 		if err != nil {
 			return nil, mapErr(err)
