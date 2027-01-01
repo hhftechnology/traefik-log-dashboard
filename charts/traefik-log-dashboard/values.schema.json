@@ -73,7 +73,7 @@
               "not": {
                 "const": "latest"
               },
-              "description": "A release tag such as 4.0.0. Empty means the chart's appVersion. latest is refused."
+              "description": "A release tag such as v4.0.0. Empty means the chart's appVersion. latest is refused."
             },
             "digest": {
               "type": "string",
@@ -282,7 +282,7 @@
               "not": {
                 "const": "latest"
               },
-              "description": "A release tag such as 4.0.0. Empty means the chart's appVersion. latest is refused."
+              "description": "A release tag such as v4.0.0. Empty means the chart's appVersion. latest is refused."
             },
             "digest": {
               "type": "string",

@@ -292,6 +292,13 @@ test('archive search shows only with the permission, and pages with the serverâ€
   await expect(region.getByText('/orders/1')).toBeVisible();
   await expect(region.getByTestId('archive-range')).toContainText('The archive holds requests from');
 
+  // On a phone the results scroll inside their card, not the page with them.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(() => region.getByRole('region', { name: 'Archived requests' }).evaluate((element) => element.scrollWidth - element.clientWidth)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => { const main = document.querySelector('main')!; return main.scrollWidth - main.clientWidth; })).toBeLessThanOrEqual(0);
+  await page.setViewportSize(size);
+
   await region.getByRole('button', { name: 'Load more' }).click();
   await expect(region.getByText('/orders/2')).toBeVisible();
   await expect(region.getByRole('button', { name: 'Load more' })).toHaveCount(0);
