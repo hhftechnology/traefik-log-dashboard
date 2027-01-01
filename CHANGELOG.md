@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Added
 
+- **Geography breakdown tables (geography drill-down, step 2)**: The database gains its own tables for the coming geography breakdown (places by service and router, regions and cities), with the same minute, hour and day rows, coverage and retention as the request summaries, pruned by the same settings. They are separate so overviews, traffic and alerts never read them, and nothing existing changes: an older release leaves them unread. They stay empty until the breakdown is collected.
 - **Region, city and point read together for each request (geography drill-down, step 1)**: With a City database such as GeoLite2-City or DB-IP City, the location reader now reads an address's region (its ISO 3166-2 subdivision, such as Bavaria) beside its country and city, in the same single lookup, and rounds the city's point to 0.01 degree (about 1 km). The GeoIP status knows whether the loaded file can name cities at all: a GeoLite2-Country or IPinfo Lite file cannot, and keeps giving countries only. Nothing new is stored or shown yet; the next steps keep these places in summaries and show them in the Geography tab.
 
 ## [4.1.0] - 2027-01-01
