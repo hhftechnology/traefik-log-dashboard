@@ -60,7 +60,8 @@ describe('GeoDrillDown', () => {
     await expect.element(screen.getByRole('table', { name: 'Regions' })).toBeVisible();
     await expect.element(screen.getByText('Region not known')).toBeVisible();
     await expect.element(screen.getByRole('table', { name: 'Services of this place' })).toBeVisible();
-    await expect.element(screen.getByTestId('geo-collection-note')).toHaveTextContent(/Collected since/);
+    await expect.element(screen.getByTestId('geo-collection-note')).toBeVisible();
+    expect(screen.getByTestId('geo-collection-note').element().textContent).toContain('Collected since');
     await screen.getByRole('button', { name: 'Bavaria (BY)' }).click();
     expect(state.setPath).toHaveBeenCalledWith({ country: 'DE', region: 'BY' });
     await screen.getByRole('button', { name: 'Where web@docker is reached from' }).click();
