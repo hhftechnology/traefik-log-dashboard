@@ -1,0 +1,25 @@
+{
+  "description": "Requests by place: no session or API token.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/places",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "country": "DE",
+      "region": "BY"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": "unauthorized",
+      "message": "Sign in first.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

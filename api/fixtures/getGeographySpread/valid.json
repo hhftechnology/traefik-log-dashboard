@@ -1,0 +1,67 @@
+{
+  "description": "Where a service or router is reached from: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/spread",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "service": "web@docker",
+      "level": "country"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T00:00:00.000Z",
+        "to": "2026-01-02T01:00:00.000Z",
+        "complete": true
+      },
+      "subject": {
+        "by": "service",
+        "name": "web@docker"
+      },
+      "level": "country",
+      "countryCode": null,
+      "totals": {
+        "requests": 120
+      },
+      "items": [
+        {
+          "countryCode": "DE",
+          "regionCode": null,
+          "region": null,
+          "city": null,
+          "latitude": null,
+          "longitude": null,
+          "requests": 70
+        },
+        {
+          "countryCode": "FR",
+          "regionCode": null,
+          "region": null,
+          "city": null,
+          "latitude": null,
+          "longitude": null,
+          "requests": 30
+        }
+      ],
+      "privateRequests": 10,
+      "unknownRequests": 5,
+      "notKnownRequests": 0,
+      "otherRequests": 5,
+      "collection": {
+        "approximate": false,
+        "collectedSince": "2026-01-01T00:00:00.000Z"
+      }
+    }
+  }
+}

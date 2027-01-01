@@ -1,0 +1,27 @@
+{
+  "description": "Requests by place: parameters that do not go together are refused.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/places",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "region": "BY"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "bad_request",
+      "message": "region needs country.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

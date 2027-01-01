@@ -1,0 +1,56 @@
+{
+  "description": "Services or routers of a place: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/breakdown",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "by": "service",
+      "country": "DE",
+      "region": "BY",
+      "city": "Munich"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T00:00:00.000Z",
+        "to": "2026-01-02T01:00:00.000Z",
+        "complete": true
+      },
+      "by": "service",
+      "place": {
+        "countryCode": "DE",
+        "regionCode": "BY",
+        "city": "Munich"
+      },
+      "totals": {
+        "requests": 60
+      },
+      "items": [
+        {
+          "name": "web@docker",
+          "requests": 50
+        },
+        {
+          "name": "api@docker",
+          "requests": 8
+        }
+      ],
+      "otherRequests": 2,
+      "collection": {
+        "approximate": true,
+        "collectedSince": "2026-01-01T00:00:00.000Z"
+      }
+    }
+  }
+}

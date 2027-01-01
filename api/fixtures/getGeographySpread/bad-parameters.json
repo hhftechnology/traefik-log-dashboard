@@ -1,0 +1,28 @@
+{
+  "description": "Where a service or router is reached from: parameters that do not go together are refused.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/spread",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "service": "web@docker",
+      "router": "web@docker"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": "bad_request",
+      "message": "Send service or router, not both.",
+      "requestId": "req-fixture-0001"
+    }
+  }
+}

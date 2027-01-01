@@ -46,7 +46,9 @@
           "geography": true,
           "systemMonitoring": true,
           "alerts": true,
-          "countryOutlines": false
+          "countryOutlines": false,
+          "geoBreakdown": true,
+          "geoCities": false
         },
         "map": {
           "enabled": true,

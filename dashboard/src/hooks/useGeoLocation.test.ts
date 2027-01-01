@@ -11,6 +11,8 @@ const loaded: GeographyStatus = {
   database: 'Synthetic GeoLite',
   builtAt: '2026-01-02T03:04:05.678Z',
   maxLookupAddresses: 100,
+  breakdown: 'off',
+  cities: 'off',
   cache: { entries: 0, maxEntries: 10_000, hits: 0, misses: 0 },
 };
 

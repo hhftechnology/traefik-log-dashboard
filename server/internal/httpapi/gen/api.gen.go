@@ -1218,6 +1218,129 @@ func (e GeoLookupResultItemsKind) Valid() bool {
 	}
 }
 
+// Defines values for GeographyBreakdownBy.
+const (
+	GeographyBreakdownByRouter  GeographyBreakdownBy = "router"
+	GeographyBreakdownByService GeographyBreakdownBy = "service"
+)
+
+// Valid indicates whether the value is a known member of the GeographyBreakdownBy enum.
+func (e GeographyBreakdownBy) Valid() bool {
+	switch e {
+	case GeographyBreakdownByRouter:
+		return true
+	case GeographyBreakdownByService:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GeographyPlacesLevel.
+const (
+	GeographyPlacesLevelCity    GeographyPlacesLevel = "city"
+	GeographyPlacesLevelCountry GeographyPlacesLevel = "country"
+	GeographyPlacesLevelRegion  GeographyPlacesLevel = "region"
+)
+
+// Valid indicates whether the value is a known member of the GeographyPlacesLevel enum.
+func (e GeographyPlacesLevel) Valid() bool {
+	switch e {
+	case GeographyPlacesLevelCity:
+		return true
+	case GeographyPlacesLevelCountry:
+		return true
+	case GeographyPlacesLevelRegion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GeographySpreadLevel.
+const (
+	GeographySpreadLevelCity    GeographySpreadLevel = "city"
+	GeographySpreadLevelCountry GeographySpreadLevel = "country"
+	GeographySpreadLevelRegion  GeographySpreadLevel = "region"
+)
+
+// Valid indicates whether the value is a known member of the GeographySpreadLevel enum.
+func (e GeographySpreadLevel) Valid() bool {
+	switch e {
+	case GeographySpreadLevelCity:
+		return true
+	case GeographySpreadLevelCountry:
+		return true
+	case GeographySpreadLevelRegion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GeographySpreadSubjectBy.
+const (
+	GeographySpreadSubjectByRouter  GeographySpreadSubjectBy = "router"
+	GeographySpreadSubjectByService GeographySpreadSubjectBy = "service"
+)
+
+// Valid indicates whether the value is a known member of the GeographySpreadSubjectBy enum.
+func (e GeographySpreadSubjectBy) Valid() bool {
+	switch e {
+	case GeographySpreadSubjectByRouter:
+		return true
+	case GeographySpreadSubjectByService:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GeographyStatusBreakdown.
+const (
+	GeographyStatusBreakdownNoDatabase GeographyStatusBreakdown = "no_database"
+	GeographyStatusBreakdownOff        GeographyStatusBreakdown = "off"
+	GeographyStatusBreakdownOn         GeographyStatusBreakdown = "on"
+)
+
+// Valid indicates whether the value is a known member of the GeographyStatusBreakdown enum.
+func (e GeographyStatusBreakdown) Valid() bool {
+	switch e {
+	case GeographyStatusBreakdownNoDatabase:
+		return true
+	case GeographyStatusBreakdownOff:
+		return true
+	case GeographyStatusBreakdownOn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GeographyStatusCities.
+const (
+	GeographyStatusCitiesNoCityData GeographyStatusCities = "no_city_data"
+	GeographyStatusCitiesNoDatabase GeographyStatusCities = "no_database"
+	GeographyStatusCitiesOff        GeographyStatusCities = "off"
+	GeographyStatusCitiesOn         GeographyStatusCities = "on"
+)
+
+// Valid indicates whether the value is a known member of the GeographyStatusCities enum.
+func (e GeographyStatusCities) Valid() bool {
+	switch e {
+	case GeographyStatusCitiesNoCityData:
+		return true
+	case GeographyStatusCitiesNoDatabase:
+		return true
+	case GeographyStatusCitiesOff:
+		return true
+	case GeographyStatusCitiesOn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GeographyStatusMaxLookupAddresses.
 const (
 	N100 GeographyStatusMaxLookupAddresses = 100
@@ -1554,6 +1677,45 @@ func (e ExportFormatQuery) Valid() bool {
 	case ExportFormatQueryCsv:
 		return true
 	case ExportFormatQueryNdjson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GeoByQuery.
+const (
+	GeoByQueryRouter  GeoByQuery = "router"
+	GeoByQueryService GeoByQuery = "service"
+)
+
+// Valid indicates whether the value is a known member of the GeoByQuery enum.
+func (e GeoByQuery) Valid() bool {
+	switch e {
+	case GeoByQueryRouter:
+		return true
+	case GeoByQueryService:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GeoLevelQuery.
+const (
+	GeoLevelQueryCity    GeoLevelQuery = "city"
+	GeoLevelQueryCountry GeoLevelQuery = "country"
+	GeoLevelQueryRegion  GeoLevelQuery = "region"
+)
+
+// Valid indicates whether the value is a known member of the GeoLevelQuery enum.
+func (e GeoLevelQuery) Valid() bool {
+	switch e {
+	case GeoLevelQueryCity:
+		return true
+	case GeoLevelQueryCountry:
+		return true
+	case GeoLevelQueryRegion:
 		return true
 	default:
 		return false
@@ -1932,6 +2094,45 @@ func (e StartOidcSignInParamsIntent) Valid() bool {
 	case Link:
 		return true
 	case SignIn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetGeographyBreakdownParamsBy.
+const (
+	GetGeographyBreakdownParamsByRouter  GetGeographyBreakdownParamsBy = "router"
+	GetGeographyBreakdownParamsByService GetGeographyBreakdownParamsBy = "service"
+)
+
+// Valid indicates whether the value is a known member of the GetGeographyBreakdownParamsBy enum.
+func (e GetGeographyBreakdownParamsBy) Valid() bool {
+	switch e {
+	case GetGeographyBreakdownParamsByRouter:
+		return true
+	case GetGeographyBreakdownParamsByService:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetGeographySpreadParamsLevel.
+const (
+	GetGeographySpreadParamsLevelCity    GetGeographySpreadParamsLevel = "city"
+	GetGeographySpreadParamsLevelCountry GetGeographySpreadParamsLevel = "country"
+	GetGeographySpreadParamsLevelRegion  GetGeographySpreadParamsLevel = "region"
+)
+
+// Valid indicates whether the value is a known member of the GetGeographySpreadParamsLevel enum.
+func (e GetGeographySpreadParamsLevel) Valid() bool {
+	switch e {
+	case GetGeographySpreadParamsLevelCity:
+		return true
+	case GetGeographySpreadParamsLevelCountry:
+		return true
+	case GetGeographySpreadParamsLevelRegion:
 		return true
 	default:
 		return false
@@ -3300,6 +3501,12 @@ type ClientSettings struct {
 		// CountryOutlines Country tables and client addresses show a small country outline before the text. A prototype, off unless configured.
 		CountryOutlines bool `json:"countryOutlines"`
 
+		// GeoBreakdown Places are counted by service and router, so the geography drill-down and where-from views have data.
+		GeoBreakdown bool `json:"geoBreakdown"`
+
+		// GeoCities Regions and cities are counted, so the drill-down goes below countries.
+		GeoCities bool `json:"geoCities"`
+
 		// Geography IP locations are available.
 		Geography bool `json:"geography"`
 
@@ -3546,6 +3753,12 @@ type ErrorLogRecord struct {
 // ErrorLogRecordLevel defines model for ErrorLogRecord.Level.
 type ErrorLogRecordLevel string
 
+// GeoCollection How complete a geography breakdown answer is. approximate is true when merging buckets moved entries of a long list into otherRequests, so a small place's or service's count may be lower than its true count. collectedSince is the start of the first stretch in the interval for which the breakdown was collected; null when none was, and then every count but totals.requests is null.
+type GeoCollection struct {
+	Approximate    bool                         `json:"approximate"`
+	CollectedSince nullable.Nullable[Timestamp] `json:"collectedSince"`
+}
+
 // GeoLookupRequest defines model for GeoLookupRequest.
 type GeoLookupRequest struct {
 	Addresses []IpAddress `json:"addresses"`
@@ -3578,6 +3791,61 @@ type GeoLookupResult struct {
 
 // GeoLookupResultItemsKind private covers loopback, private and link-local ranges, which have no location.
 type GeoLookupResultItemsKind string
+
+// GeoPlaceCount One place's requests. A part the database does not know is null.
+type GeoPlaceCount struct {
+	// City City; null when unknown or not a city row.
+	City nullable.Nullable[string] `json:"city"`
+
+	// CountryCode ISO 3166-1 alpha-2 country code.
+	//
+	// Examples: DE
+	CountryCode CountryCode `json:"countryCode"`
+
+	// Latitude The city's point, rounded to 0.01 degree; null for countries, regions and unknown points.
+	Latitude  nullable.Nullable[float32] `json:"latitude"`
+	Longitude nullable.Nullable[float32] `json:"longitude"`
+
+	// Region The region's English name; null when unknown or not a region row.
+	Region     nullable.Nullable[string]     `json:"region"`
+	RegionCode nullable.Nullable[RegionCode] `json:"regionCode"`
+	Requests   int64                         `json:"requests"`
+}
+
+// GeographyBreakdown defines model for GeographyBreakdown.
+type GeographyBreakdown struct {
+	By GeographyBreakdownBy `json:"by"`
+
+	// Collection How complete a geography breakdown answer is. approximate is true when merging buckets moved entries of a long list into otherRequests, so a small place's or service's count may be lower than its true count. collectedSince is the start of the first stretch in the interval for which the breakdown was collected; null when none was, and then every count but totals.requests is null.
+	Collection GeoCollection `json:"collection"`
+
+	// Interval The interval a summary covers; from is inclusive and to exclusive.
+	Interval Interval `json:"interval"`
+	Items    []struct {
+		// Name The service or router; not_available when the record carried none.
+		Name     string `json:"name"`
+		Requests int64  `json:"requests"`
+	} `json:"items"`
+
+	// OtherRequests Requests of services or routers not in items.
+	OtherRequests nullable.Nullable[int64] `json:"otherRequests"`
+	Place         struct {
+		City nullable.Nullable[string] `json:"city"`
+
+		// CountryCode ISO 3166-1 alpha-2 country code.
+		//
+		// Examples: DE
+		CountryCode CountryCode                   `json:"countryCode"`
+		RegionCode  nullable.Nullable[RegionCode] `json:"regionCode"`
+	} `json:"place"`
+	Totals struct {
+		// Requests The place's requests in the interval, as the breakdown counted them.
+		Requests nullable.Nullable[int64] `json:"requests"`
+	} `json:"totals"`
+}
+
+// GeographyBreakdownBy defines model for GeographyBreakdown.By.
+type GeographyBreakdownBy string
 
 // GeographyCountries defines model for GeographyCountries.
 type GeographyCountries struct {
@@ -3623,10 +3891,91 @@ type GeographyCountries struct {
 	} `json:"totals"`
 }
 
+// GeographyPlaces defines model for GeographyPlaces.
+type GeographyPlaces struct {
+	// Collection How complete a geography breakdown answer is. approximate is true when merging buckets moved entries of a long list into otherRequests, so a small place's or service's count may be lower than its true count. collectedSince is the start of the first stretch in the interval for which the breakdown was collected; null when none was, and then every count but totals.requests is null.
+	Collection GeoCollection `json:"collection"`
+
+	// CountryCode The country looked inside; null at the country level.
+	CountryCode nullable.Nullable[CountryCode] `json:"countryCode"`
+
+	// Interval The interval a summary covers; from is inclusive and to exclusive.
+	Interval Interval        `json:"interval"`
+	Items    []GeoPlaceCount `json:"items"`
+
+	// Level What the items are.
+	Level GeographyPlacesLevel `json:"level"`
+
+	// NotKnownRequests Requests of the parent whose region (or city) the database does not know.
+	NotKnownRequests nullable.Nullable[int64] `json:"notKnownRequests"`
+
+	// OtherRequests Requests of known places not in items.
+	OtherRequests nullable.Nullable[int64] `json:"otherRequests"`
+
+	// PrivateRequests Requests from private addresses; only at the country level, 0 below it.
+	PrivateRequests nullable.Nullable[int64] `json:"privateRequests"`
+
+	// RegionCode The region looked inside; null unless the level is city.
+	RegionCode nullable.Nullable[RegionCode] `json:"regionCode"`
+	Totals     struct {
+		// Requests Every request of the parent place in the interval (the world at the country level).
+		Requests nullable.Nullable[int64] `json:"requests"`
+	} `json:"totals"`
+
+	// UnknownRequests Requests from public addresses with no known country; only at the country level, 0 below it.
+	UnknownRequests nullable.Nullable[int64] `json:"unknownRequests"`
+}
+
+// GeographyPlacesLevel What the items are.
+type GeographyPlacesLevel string
+
+// GeographySpread defines model for GeographySpread.
+type GeographySpread struct {
+	// Collection How complete a geography breakdown answer is. approximate is true when merging buckets moved entries of a long list into otherRequests, so a small place's or service's count may be lower than its true count. collectedSince is the start of the first stretch in the interval for which the breakdown was collected; null when none was, and then every count but totals.requests is null.
+	Collection GeoCollection `json:"collection"`
+
+	// CountryCode The country the regions or cities are narrowed to; null when not narrowed.
+	CountryCode nullable.Nullable[CountryCode] `json:"countryCode"`
+
+	// Interval The interval a summary covers; from is inclusive and to exclusive.
+	Interval Interval             `json:"interval"`
+	Items    []GeoPlaceCount      `json:"items"`
+	Level    GeographySpreadLevel `json:"level"`
+
+	// NotKnownRequests Requests from a known country whose region or city the database does not know; 0 at the country level.
+	NotKnownRequests nullable.Nullable[int64] `json:"notKnownRequests"`
+
+	// OtherRequests Requests of known places not in items.
+	OtherRequests nullable.Nullable[int64] `json:"otherRequests"`
+
+	// PrivateRequests Requests from private addresses; 0 when narrowed to a country.
+	PrivateRequests nullable.Nullable[int64] `json:"privateRequests"`
+	Subject         struct {
+		By   GeographySpreadSubjectBy `json:"by"`
+		Name string                   `json:"name"`
+	} `json:"subject"`
+	Totals struct {
+		// Requests The subject's requests in the interval, as the breakdown counted them (within the country when narrowed).
+		Requests nullable.Nullable[int64] `json:"requests"`
+	} `json:"totals"`
+
+	// UnknownRequests Requests from public addresses with no known country; 0 when narrowed to a country.
+	UnknownRequests nullable.Nullable[int64] `json:"unknownRequests"`
+}
+
+// GeographySpreadLevel defines model for GeographySpread.Level.
+type GeographySpreadLevel string
+
+// GeographySpreadSubjectBy defines model for GeographySpread.Subject.By.
+type GeographySpreadSubjectBy string
+
 // GeographyStatus defines model for GeographyStatus.
 type GeographyStatus struct {
 	// Available Whether a location database is loaded.
 	Available bool `json:"available"`
+
+	// Breakdown Whether places are counted by service and router (DASHBOARD_GEO_BREAKDOWN): no_database when it is on but no local location database is loaded.
+	Breakdown GeographyStatusBreakdown `json:"breakdown"`
 
 	// BuiltAt Build date of the database; null when unknown.
 	BuiltAt nullable.Nullable[Timestamp] `json:"builtAt"`
@@ -3646,12 +3995,21 @@ type GeographyStatus struct {
 		Misses int64 `json:"misses"`
 	} `json:"cache"`
 
+	// Cities Whether regions and cities are counted (DASHBOARD_GEO_CITIES): no_city_data when it is on but the loaded database names no cities, such as GeoLite2-Country or IPinfo Lite.
+	Cities GeographyStatusCities `json:"cities"`
+
 	// Database Database name; null when none is loaded.
 	Database nullable.Nullable[string] `json:"database"`
 
 	// MaxLookupAddresses Most addresses one lookup takes.
 	MaxLookupAddresses GeographyStatusMaxLookupAddresses `json:"maxLookupAddresses"`
 }
+
+// GeographyStatusBreakdown Whether places are counted by service and router (DASHBOARD_GEO_BREAKDOWN): no_database when it is on but no local location database is loaded.
+type GeographyStatusBreakdown string
+
+// GeographyStatusCities Whether regions and cities are counted (DASHBOARD_GEO_CITIES): no_city_data when it is on but the loaded database names no cities, such as GeoLite2-Country or IPinfo Lite.
+type GeographyStatusCities string
 
 // GeographyStatusMaxLookupAddresses Most addresses one lookup takes.
 type GeographyStatusMaxLookupAddresses int
@@ -3937,6 +4295,11 @@ type RecoveryCodeInput = string
 type RecoveryCodes struct {
 	Codes []string `json:"codes"`
 }
+
+// RegionCode ISO 3166-2 subdivision code without the country part.
+//
+// Examples: BY
+type RegionCode = string
 
 // ReleaseCheckFailure Why a check failed: unavailable (a source could not be reached or answered badly), rate_limited (GitHub's rate limit; see retryAt), invalid_metadata (an answer was not valid release metadata), redirect_refused (a download redirected to a host or scheme it may not), too_large (an answer was over 2 MiB).
 type ReleaseCheckFailure string
@@ -4548,6 +4911,25 @@ type FileNamePath = string
 //
 // Examples: 2026-01-02T03:04:05.678Z
 type FromQuery = Timestamp
+
+// GeoByQuery defines model for GeoByQuery.
+type GeoByQuery string
+
+// GeoCityQuery defines model for GeoCityQuery.
+type GeoCityQuery = string
+
+// GeoCountryQuery ISO 3166-1 alpha-2 country code.
+//
+// Examples: DE
+type GeoCountryQuery = CountryCode
+
+// GeoLevelQuery defines model for GeoLevelQuery.
+type GeoLevelQuery string
+
+// GeoRegionQuery ISO 3166-2 subdivision code without the country part.
+//
+// Examples: BY
+type GeoRegionQuery = RegionCode
 
 // HostQuery defines model for HostQuery.
 type HostQuery = string
@@ -5175,6 +5557,39 @@ type StartOidcSignInParamsClient string
 // StartOidcSignInParamsIntent defines parameters for StartOidcSignIn.
 type StartOidcSignInParamsIntent string
 
+// GetGeographyBreakdownParams defines parameters for GetGeographyBreakdown.
+type GetGeographyBreakdownParams struct {
+	// AgentId Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read.
+	AgentId *AgentIdsQuery `form:"agentId,omitempty" json:"agentId,omitempty"`
+
+	// From Start of the interval, inclusive. Defaults to one hour before to.
+	From *FromQuery `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End of the interval, exclusive. Defaults to now.
+	To *ToQuery `form:"to,omitempty" json:"to,omitempty"`
+
+	// Top Entries per top list.
+	Top *TopQuery `form:"top,omitempty" json:"top,omitempty"`
+
+	// By List services or routers.
+	By GetGeographyBreakdownParamsBy `form:"by" json:"by"`
+
+	// Country The place's country.
+	Country CountryCode `form:"country" json:"country"`
+
+	// Region A region of the country, by its ISO 3166-2 subdivision code without the country (BY for Bavaria); needs country.
+	Region *GeoRegionQuery `form:"region,omitempty" json:"region,omitempty"`
+
+	// City A city of the region, by its English name; needs country and region.
+	City *GeoCityQuery `form:"city,omitempty" json:"city,omitempty"`
+
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// GetGeographyBreakdownParamsBy defines parameters for GetGeographyBreakdown.
+type GetGeographyBreakdownParamsBy string
+
 // GetGeographyCountriesParams defines parameters for GetGeographyCountries.
 type GetGeographyCountriesParams struct {
 	// AgentId Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read.
@@ -5198,6 +5613,63 @@ type LookupGeographyParams struct {
 	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
 	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
 }
+
+// GetGeographyPlacesParams defines parameters for GetGeographyPlaces.
+type GetGeographyPlacesParams struct {
+	// AgentId Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read.
+	AgentId *AgentIdsQuery `form:"agentId,omitempty" json:"agentId,omitempty"`
+
+	// From Start of the interval, inclusive. Defaults to one hour before to.
+	From *FromQuery `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End of the interval, exclusive. Defaults to now.
+	To *ToQuery `form:"to,omitempty" json:"to,omitempty"`
+
+	// Top Entries per top list.
+	Top *TopQuery `form:"top,omitempty" json:"top,omitempty"`
+
+	// Country A country to look inside.
+	Country *GeoCountryQuery `form:"country,omitempty" json:"country,omitempty"`
+
+	// Region A region of the country, by its ISO 3166-2 subdivision code without the country (BY for Bavaria); needs country.
+	Region *GeoRegionQuery `form:"region,omitempty" json:"region,omitempty"`
+
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// GetGeographySpreadParams defines parameters for GetGeographySpread.
+type GetGeographySpreadParams struct {
+	// AgentId Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read.
+	AgentId *AgentIdsQuery `form:"agentId,omitempty" json:"agentId,omitempty"`
+
+	// From Start of the interval, inclusive. Defaults to one hour before to.
+	From *FromQuery `form:"from,omitempty" json:"from,omitempty"`
+
+	// To End of the interval, exclusive. Defaults to now.
+	To *ToQuery `form:"to,omitempty" json:"to,omitempty"`
+
+	// Top Entries per top list.
+	Top *TopQuery `form:"top,omitempty" json:"top,omitempty"`
+
+	// Service The service, as Traefik names it. Exactly one of service and router.
+	Service *string `form:"service,omitempty" json:"service,omitempty"`
+
+	// Router The router, as Traefik names it. Exactly one of service and router.
+	Router *string `form:"router,omitempty" json:"router,omitempty"`
+
+	// Level Group by country, region or city.
+	Level *GetGeographySpreadParamsLevel `form:"level,omitempty" json:"level,omitempty"`
+
+	// Country A country to look inside.
+	Country *GeoCountryQuery `form:"country,omitempty" json:"country,omitempty"`
+
+	// XRequestId Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response.
+	XRequestId *RequestIdHeader `json:"X-Request-Id,omitempty"`
+}
+
+// GetGeographySpreadParamsLevel defines parameters for GetGeographySpread.
+type GetGeographySpreadParamsLevel string
 
 // GetGeographyStatusParams defines parameters for GetGeographyStatus.
 type GetGeographyStatusParams struct {
@@ -5771,12 +6243,21 @@ type ServerInterface interface {
 	// StartOidcSignIn Start OpenID Connect sign-in
 	// (GET /auth/oidc/start)
 	StartOidcSignIn(w http.ResponseWriter, r *http.Request, params StartOidcSignInParams)
+	// GetGeographyBreakdown Services or routers of a place
+	// (GET /geography/breakdown)
+	GetGeographyBreakdown(w http.ResponseWriter, r *http.Request, params GetGeographyBreakdownParams)
 	// GetGeographyCountries Requests by country
 	// (GET /geography/countries)
 	GetGeographyCountries(w http.ResponseWriter, r *http.Request, params GetGeographyCountriesParams)
 	// LookupGeography Look up IP locations
 	// (POST /geography/lookup)
 	LookupGeography(w http.ResponseWriter, r *http.Request, params LookupGeographyParams)
+	// GetGeographyPlaces Requests by place
+	// (GET /geography/places)
+	GetGeographyPlaces(w http.ResponseWriter, r *http.Request, params GetGeographyPlacesParams)
+	// GetGeographySpread Where a service or router is reached from
+	// (GET /geography/spread)
+	GetGeographySpread(w http.ResponseWriter, r *http.Request, params GetGeographySpreadParams)
 	// GetGeographyStatus Location database status
 	// (GET /geography/status)
 	GetGeographyStatus(w http.ResponseWriter, r *http.Request, params GetGeographyStatusParams)
@@ -8722,6 +9203,151 @@ func (siw *ServerInterfaceWrapper) StartOidcSignIn(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetGeographyBreakdown operation middleware
+func (siw *ServerInterfaceWrapper) GetGeographyBreakdown(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGeographyBreakdownParams
+
+	// ------------- Optional query parameter "agentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "agentId", r.URL.Query(), &params.AgentId, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "top" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "top", r.URL.Query(), &params.Top, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "top"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "top", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "by", r.URL.Query(), &params.By, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "country" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "country", r.URL.Query(), &params.Country, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "country"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "country", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "region" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "region", r.URL.Query(), &params.Region, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "region"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "region", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "city" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "city", r.URL.Query(), &params.City, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "city"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "city", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGeographyBreakdown(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetGeographyCountries operation middleware
 func (siw *ServerInterfaceWrapper) GetGeographyCountries(w http.ResponseWriter, r *http.Request) {
 
@@ -8847,6 +9473,270 @@ func (siw *ServerInterfaceWrapper) LookupGeography(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LookupGeography(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGeographyPlaces operation middleware
+func (siw *ServerInterfaceWrapper) GetGeographyPlaces(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGeographyPlacesParams
+
+	// ------------- Optional query parameter "agentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "agentId", r.URL.Query(), &params.AgentId, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "top" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "top", r.URL.Query(), &params.Top, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "top"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "top", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "country" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "country", r.URL.Query(), &params.Country, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "country"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "country", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "region" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "region", r.URL.Query(), &params.Region, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "region"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "region", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGeographyPlaces(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGeographySpread operation middleware
+func (siw *ServerInterfaceWrapper) GetGeographySpread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGeographySpreadParams
+
+	// ------------- Optional query parameter "agentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "agentId", r.URL.Query(), &params.AgentId, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "top" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "top", r.URL.Query(), &params.Top, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "top"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "top", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "service" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "service", r.URL.Query(), &params.Service, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "service"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "router" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "router", r.URL.Query(), &params.Router, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "router"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "router", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "level" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "level", r.URL.Query(), &params.Level, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "level"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "level", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "country" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "country", r.URL.Query(), &params.Country, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "country"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "country", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Request-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Request-Id")]; found {
+		var XRequestId RequestIdHeader
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Request-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Request-Id", valueList[0], &XRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Request-Id", Err: err})
+			return
+		}
+
+		params.XRequestId = &XRequestId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGeographySpread(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11595,6 +12485,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/geography/status", wrapper.GetGeographyStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/geography/lookup", wrapper.LookupGeography)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/geography/countries", wrapper.GetGeographyCountries)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/geography/places", wrapper.GetGeographyPlaces)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/geography/breakdown", wrapper.GetGeographyBreakdown)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/geography/spread", wrapper.GetGeographySpread)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/alerts/rules", wrapper.ListAlertRules)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/alerts/rules", wrapper.CreateAlertRule)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/alerts/rules/{ruleId}", wrapper.DeleteAlertRule)
@@ -18192,6 +19085,154 @@ func (response StartOidcSignIn503JSONResponse) VisitStartOidcSignInResponse(w ht
 	return err
 }
 
+type GetGeographyBreakdownRequestObject struct {
+	Params GetGeographyBreakdownParams
+}
+
+type GetGeographyBreakdownResponseObject interface {
+	VisitGetGeographyBreakdownResponse(w http.ResponseWriter) error
+}
+
+type GetGeographyBreakdown200ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type GetGeographyBreakdown200JSONResponse struct {
+	Body    GeographyBreakdown
+	Headers GetGeographyBreakdown200ResponseHeaders
+}
+
+func (response GetGeographyBreakdown200JSONResponse) VisitGetGeographyBreakdownResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyBreakdown400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetGeographyBreakdown400JSONResponse) VisitGetGeographyBreakdownResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyBreakdown401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetGeographyBreakdown401JSONResponse) VisitGetGeographyBreakdownResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyBreakdown403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetGeographyBreakdown403JSONResponse) VisitGetGeographyBreakdownResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyBreakdown429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetGeographyBreakdown429JSONResponse) VisitGetGeographyBreakdownResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyBreakdown500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetGeographyBreakdown500JSONResponse) VisitGetGeographyBreakdownResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetGeographyCountriesRequestObject struct {
 	Params GetGeographyCountriesParams
 }
@@ -18494,6 +19535,302 @@ func (response LookupGeography429JSONResponse) VisitLookupGeographyResponse(w ht
 type LookupGeography500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response LookupGeography500JSONResponse) VisitLookupGeographyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyPlacesRequestObject struct {
+	Params GetGeographyPlacesParams
+}
+
+type GetGeographyPlacesResponseObject interface {
+	VisitGetGeographyPlacesResponse(w http.ResponseWriter) error
+}
+
+type GetGeographyPlaces200ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type GetGeographyPlaces200JSONResponse struct {
+	Body    GeographyPlaces
+	Headers GetGeographyPlaces200ResponseHeaders
+}
+
+func (response GetGeographyPlaces200JSONResponse) VisitGetGeographyPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyPlaces400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetGeographyPlaces400JSONResponse) VisitGetGeographyPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyPlaces401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetGeographyPlaces401JSONResponse) VisitGetGeographyPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyPlaces403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetGeographyPlaces403JSONResponse) VisitGetGeographyPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyPlaces429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetGeographyPlaces429JSONResponse) VisitGetGeographyPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographyPlaces500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetGeographyPlaces500JSONResponse) VisitGetGeographyPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographySpreadRequestObject struct {
+	Params GetGeographySpreadParams
+}
+
+type GetGeographySpreadResponseObject interface {
+	VisitGetGeographySpreadResponse(w http.ResponseWriter) error
+}
+
+type GetGeographySpread200ResponseHeaders struct {
+	XRequestId RequestId
+}
+
+type GetGeographySpread200JSONResponse struct {
+	Body    GeographySpread
+	Headers GetGeographySpread200ResponseHeaders
+}
+
+func (response GetGeographySpread200JSONResponse) VisitGetGeographySpreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographySpread400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetGeographySpread400JSONResponse) VisitGetGeographySpreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographySpread401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetGeographySpread401JSONResponse) VisitGetGeographySpreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographySpread403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response GetGeographySpread403JSONResponse) VisitGetGeographySpreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographySpread429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetGeographySpread429JSONResponse) VisitGetGeographySpreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Retry-After: %w", err)
+		}
+		w.Header().Set("Retry-After", v)
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+		}
+		w.Header().Set("X-Request-Id", v)
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGeographySpread500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetGeographySpread500JSONResponse) VisitGetGeographySpreadResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -26940,12 +28277,21 @@ type StrictServerInterface interface {
 	// StartOidcSignIn Start OpenID Connect sign-in
 	// (GET /auth/oidc/start)
 	StartOidcSignIn(ctx context.Context, request StartOidcSignInRequestObject) (StartOidcSignInResponseObject, error)
+	// GetGeographyBreakdown Services or routers of a place
+	// (GET /geography/breakdown)
+	GetGeographyBreakdown(ctx context.Context, request GetGeographyBreakdownRequestObject) (GetGeographyBreakdownResponseObject, error)
 	// GetGeographyCountries Requests by country
 	// (GET /geography/countries)
 	GetGeographyCountries(ctx context.Context, request GetGeographyCountriesRequestObject) (GetGeographyCountriesResponseObject, error)
 	// LookupGeography Look up IP locations
 	// (POST /geography/lookup)
 	LookupGeography(ctx context.Context, request LookupGeographyRequestObject) (LookupGeographyResponseObject, error)
+	// GetGeographyPlaces Requests by place
+	// (GET /geography/places)
+	GetGeographyPlaces(ctx context.Context, request GetGeographyPlacesRequestObject) (GetGeographyPlacesResponseObject, error)
+	// GetGeographySpread Where a service or router is reached from
+	// (GET /geography/spread)
+	GetGeographySpread(ctx context.Context, request GetGeographySpreadRequestObject) (GetGeographySpreadResponseObject, error)
 	// GetGeographyStatus Location database status
 	// (GET /geography/status)
 	GetGeographyStatus(ctx context.Context, request GetGeographyStatusRequestObject) (GetGeographyStatusResponseObject, error)
@@ -28169,6 +29515,32 @@ func (sh *strictHandler) StartOidcSignIn(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// GetGeographyBreakdown operation middleware
+func (sh *strictHandler) GetGeographyBreakdown(w http.ResponseWriter, r *http.Request, params GetGeographyBreakdownParams) {
+	var request GetGeographyBreakdownRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGeographyBreakdown(ctx, request.(GetGeographyBreakdownRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGeographyBreakdown")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGeographyBreakdownResponseObject); ok {
+		if err := validResponse.VisitGetGeographyBreakdownResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetGeographyCountries operation middleware
 func (sh *strictHandler) GetGeographyCountries(w http.ResponseWriter, r *http.Request, params GetGeographyCountriesParams) {
 	var request GetGeographyCountriesRequestObject
@@ -28221,6 +29593,58 @@ func (sh *strictHandler) LookupGeography(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LookupGeographyResponseObject); ok {
 		if err := validResponse.VisitLookupGeographyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGeographyPlaces operation middleware
+func (sh *strictHandler) GetGeographyPlaces(w http.ResponseWriter, r *http.Request, params GetGeographyPlacesParams) {
+	var request GetGeographyPlacesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGeographyPlaces(ctx, request.(GetGeographyPlacesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGeographyPlaces")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGeographyPlacesResponseObject); ok {
+		if err := validResponse.VisitGetGeographyPlacesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGeographySpread operation middleware
+func (sh *strictHandler) GetGeographySpread(w http.ResponseWriter, r *http.Request, params GetGeographySpreadParams) {
+	var request GetGeographySpreadRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGeographySpread(ctx, request.(GetGeographySpreadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGeographySpread")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGeographySpreadResponseObject); ok {
+		if err := validResponse.VisitGetGeographySpreadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
