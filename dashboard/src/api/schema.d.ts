@@ -1165,6 +1165,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/geography/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Requests by place
+         * @description Requests one level down a place for an interval over the selected agents: countries of the world, regions of a country, or cities of a region. Regions and cities need city collection on and a City database; countries come from the request summaries. The rows and privateRequests, unknownRequests, notKnownRequests and otherRequests add up to totals.requests. Client addresses are never listed.
+         */
+        get: operations["getGeographyPlaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/geography/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Services or routers of a place
+         * @description The services or routers that received the requests of one country, region or city in an interval over the selected agents (the geography breakdown). A country needs breakdown collection on; a region or city needs city collection on too. The rows and otherRequests add up to totals.requests.
+         */
+        get: operations["getGeographyBreakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/geography/spread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where a service or router is reached from
+         * @description Where the requests of one service or router came from in an interval over the selected agents: by country, or by region or city, the latter two needing city collection on. country narrows regions and cities to one country. Exactly one of service and router is required. The rows and privateRequests, unknownRequests, notKnownRequests and otherRequests add up to totals.requests.
+         */
+        get: operations["getGeographySpread"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/alerts/rules": {
         parameters: {
             query?: never;
@@ -2632,6 +2692,16 @@ export interface components {
         GeographyStatus: {
             /** @description Whether a location database is loaded. */
             available: boolean;
+            /**
+             * @description Whether places are counted by service and router (DASHBOARD_GEO_BREAKDOWN): no_database when it is on but no local location database is loaded.
+             * @enum {string}
+             */
+            breakdown: "on" | "off" | "no_database";
+            /**
+             * @description Whether regions and cities are counted (DASHBOARD_GEO_CITIES): no_city_data when it is on but the loaded database names no cities, such as GeoLite2-Country or IPinfo Lite.
+             * @enum {string}
+             */
+            cities: "on" | "off" | "no_database" | "no_city_data";
             /** @description Database name; null when none is loaded. */
             database: string | null;
             /** @description Build date of the database; null when unknown. */
@@ -2664,6 +2734,141 @@ export interface components {
                  */
                 misses: number;
             };
+        };
+        /**
+         * @description ISO 3166-2 subdivision code without the country part.
+         * @example BY
+         */
+        RegionCode: string;
+        /** @description One place's requests. A part the database does not know is null. */
+        GeoPlaceCount: {
+            countryCode: components["schemas"]["CountryCode"];
+            regionCode: components["schemas"]["RegionCode"] | null;
+            /** @description The region's English name; null when unknown or not a region row. */
+            region: string | null;
+            /** @description City; null when unknown or not a city row. */
+            city: string | null;
+            /** @description The city's point, rounded to 0.01 degree; null for countries, regions and unknown points. */
+            latitude: number | null;
+            longitude: number | null;
+            /** Format: int64 */
+            requests: number;
+        };
+        /** @description How complete a geography breakdown answer is. approximate is true when merging buckets moved entries of a long list into otherRequests, so a small place's or service's count may be lower than its true count. collectedSince is the start of the first stretch in the interval for which the breakdown was collected; null when none was, and then every count but totals.requests is null. */
+        GeoCollection: {
+            approximate: boolean;
+            collectedSince: components["schemas"]["Timestamp"] | null;
+        };
+        GeographyPlaces: {
+            interval: components["schemas"]["Interval"];
+            /**
+             * @description What the items are.
+             * @enum {string}
+             */
+            level: "country" | "region" | "city";
+            /** @description The country looked inside; null at the country level. */
+            countryCode: components["schemas"]["CountryCode"] | null;
+            /** @description The region looked inside; null unless the level is city. */
+            regionCode: components["schemas"]["RegionCode"] | null;
+            totals: {
+                /**
+                 * Format: int64
+                 * @description Every request of the parent place in the interval (the world at the country level).
+                 */
+                requests: number | null;
+            };
+            items: components["schemas"]["GeoPlaceCount"][];
+            /**
+             * Format: int64
+             * @description Requests from private addresses; only at the country level, 0 below it.
+             */
+            privateRequests: number | null;
+            /**
+             * Format: int64
+             * @description Requests from public addresses with no known country; only at the country level, 0 below it.
+             */
+            unknownRequests: number | null;
+            /**
+             * Format: int64
+             * @description Requests of the parent whose region (or city) the database does not know.
+             */
+            notKnownRequests: number | null;
+            /**
+             * Format: int64
+             * @description Requests of known places not in items.
+             */
+            otherRequests: number | null;
+            collection: components["schemas"]["GeoCollection"];
+        };
+        GeographyBreakdown: {
+            interval: components["schemas"]["Interval"];
+            /** @enum {string} */
+            by: "service" | "router";
+            place: {
+                countryCode: components["schemas"]["CountryCode"];
+                regionCode: components["schemas"]["RegionCode"] | null;
+                city: string | null;
+            };
+            totals: {
+                /**
+                 * Format: int64
+                 * @description The place's requests in the interval, as the breakdown counted them.
+                 */
+                requests: number | null;
+            };
+            items: {
+                /** @description The service or router; not_available when the record carried none. */
+                name: string;
+                /** Format: int64 */
+                requests: number;
+            }[];
+            /**
+             * Format: int64
+             * @description Requests of services or routers not in items.
+             */
+            otherRequests: number | null;
+            collection: components["schemas"]["GeoCollection"];
+        };
+        GeographySpread: {
+            interval: components["schemas"]["Interval"];
+            subject: {
+                /** @enum {string} */
+                by: "service" | "router";
+                name: string;
+            };
+            /** @enum {string} */
+            level: "country" | "region" | "city";
+            /** @description The country the regions or cities are narrowed to; null when not narrowed. */
+            countryCode: components["schemas"]["CountryCode"] | null;
+            totals: {
+                /**
+                 * Format: int64
+                 * @description The subject's requests in the interval, as the breakdown counted them (within the country when narrowed).
+                 */
+                requests: number | null;
+            };
+            items: components["schemas"]["GeoPlaceCount"][];
+            /**
+             * Format: int64
+             * @description Requests from private addresses; 0 when narrowed to a country.
+             */
+            privateRequests: number | null;
+            /**
+             * Format: int64
+             * @description Requests from public addresses with no known country; 0 when narrowed to a country.
+             */
+            unknownRequests: number | null;
+            /**
+             * Format: int64
+             * @description Requests from a known country whose region or city the database does not know; 0 at the country level.
+             */
+            notKnownRequests: number | null;
+            /**
+             * Format: int64
+             * @description Requests of known places not in items.
+             */
+            otherRequests: number | null;
+            collection: components["schemas"]["GeoCollection"];
         };
         GeoLookupRequest: {
             addresses: components["schemas"]["IpAddress"][];
@@ -3173,6 +3378,10 @@ export interface components {
                 };
             };
             features: {
+                /** @description Places are counted by service and router, so the geography drill-down and where-from views have data. */
+                geoBreakdown: boolean;
+                /** @description Regions and cities are counted, so the drill-down goes below countries. */
+                geoCities: boolean;
                 /** @description IP locations are available. */
                 geography: boolean;
                 /** @description Host resources are shown. */
@@ -3761,6 +3970,16 @@ export interface components {
         FromQuery: components["schemas"]["Timestamp"];
         /** @description End of the interval, exclusive. Defaults to now. */
         ToQuery: components["schemas"]["Timestamp"];
+        /** @description A country to look inside. */
+        GeoCountryQuery: components["schemas"]["CountryCode"];
+        /** @description A region of the country, by its ISO 3166-2 subdivision code without the country (BY for Bavaria); needs country. */
+        GeoRegionQuery: components["schemas"]["RegionCode"];
+        /** @description A city of the region, by its English name; needs country and region. */
+        GeoCityQuery: string;
+        /** @description List services or routers. */
+        GeoByQuery: "service" | "router";
+        /** @description Group by country, region or city. */
+        GeoLevelQuery: "country" | "region" | "city";
         /** @description Entries per top list. */
         TopQuery: number;
         /** @description Width of each series bucket. Defaults to the smallest width that gives at most 500 buckets. */
@@ -6116,6 +6335,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GeographyCountries"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getGeographyPlaces: {
+        parameters: {
+            query?: {
+                /** @description Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read. */
+                agentId?: components["parameters"]["AgentIdsQuery"];
+                /** @description Start of the interval, inclusive. Defaults to one hour before to. */
+                from?: components["parameters"]["FromQuery"];
+                /** @description End of the interval, exclusive. Defaults to now. */
+                to?: components["parameters"]["ToQuery"];
+                /** @description Entries per top list. */
+                top?: components["parameters"]["TopQuery"];
+                /** @description A country to look inside. */
+                country?: components["parameters"]["GeoCountryQuery"];
+                /** @description A region of the country, by its ISO 3166-2 subdivision code without the country (BY for Bavaria); needs country. */
+                region?: components["parameters"]["GeoRegionQuery"];
+            };
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requests by place. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeographyPlaces"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getGeographyBreakdown: {
+        parameters: {
+            query: {
+                /** @description Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read. */
+                agentId?: components["parameters"]["AgentIdsQuery"];
+                /** @description Start of the interval, inclusive. Defaults to one hour before to. */
+                from?: components["parameters"]["FromQuery"];
+                /** @description End of the interval, exclusive. Defaults to now. */
+                to?: components["parameters"]["ToQuery"];
+                /** @description Entries per top list. */
+                top?: components["parameters"]["TopQuery"];
+                /** @description List services or routers. */
+                by: components["parameters"]["GeoByQuery"];
+                /** @description The place's country. */
+                country: components["schemas"]["CountryCode"];
+                /** @description A region of the country, by its ISO 3166-2 subdivision code without the country (BY for Bavaria); needs country. */
+                region?: components["parameters"]["GeoRegionQuery"];
+                /** @description A city of the region, by its English name; needs country and region. */
+                city?: components["parameters"]["GeoCityQuery"];
+            };
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Services or routers of a place. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeographyBreakdown"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getGeographySpread: {
+        parameters: {
+            query?: {
+                /** @description Agents to include; repeat it for several. Omitted means every agent the caller may see. Each one named is authorized before anything is read. */
+                agentId?: components["parameters"]["AgentIdsQuery"];
+                /** @description Start of the interval, inclusive. Defaults to one hour before to. */
+                from?: components["parameters"]["FromQuery"];
+                /** @description End of the interval, exclusive. Defaults to now. */
+                to?: components["parameters"]["ToQuery"];
+                /** @description Entries per top list. */
+                top?: components["parameters"]["TopQuery"];
+                /** @description The service, as Traefik names it. Exactly one of service and router. */
+                service?: string;
+                /** @description The router, as Traefik names it. Exactly one of service and router. */
+                router?: string;
+                /** @description Group by country, region or city. */
+                level?: components["parameters"]["GeoLevelQuery"];
+                /** @description A country to look inside. */
+                country?: components["parameters"]["GeoCountryQuery"];
+            };
+            header?: {
+                /** @description Caller's request ID. Used when it matches `RequestId`; otherwise the server generates one. Either way it is echoed in the response. */
+                "X-Request-Id"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where a service or router is reached from. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["XRequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeographySpread"];
                 };
             };
             400: components["responses"]["BadRequest"];

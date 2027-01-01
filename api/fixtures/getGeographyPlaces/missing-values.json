@@ -1,0 +1,45 @@
+{
+  "description": "Requests by place: nothing collected for the interval, so counts are null, never 0.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/places",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "country": "DE",
+      "region": "BY"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T00:00:00.000Z",
+        "to": "2026-01-02T01:00:00.000Z",
+        "complete": true
+      },
+      "level": "city",
+      "countryCode": "DE",
+      "regionCode": "BY",
+      "totals": {
+        "requests": null
+      },
+      "items": [],
+      "privateRequests": null,
+      "unknownRequests": null,
+      "notKnownRequests": null,
+      "otherRequests": null,
+      "collection": {
+        "approximate": false,
+        "collectedSince": null
+      }
+    }
+  }
+}

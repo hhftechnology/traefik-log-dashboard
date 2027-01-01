@@ -1,0 +1,48 @@
+{
+  "description": "Where a service or router is reached from: nothing collected for the interval, so counts are null, never 0.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/spread",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "service": "web@docker",
+      "level": "country"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T00:00:00.000Z",
+        "to": "2026-01-02T01:00:00.000Z",
+        "complete": true
+      },
+      "subject": {
+        "by": "service",
+        "name": "web@docker"
+      },
+      "level": "country",
+      "countryCode": null,
+      "totals": {
+        "requests": null
+      },
+      "items": [],
+      "privateRequests": null,
+      "unknownRequests": null,
+      "notKnownRequests": null,
+      "otherRequests": null,
+      "collection": {
+        "approximate": false,
+        "collectedSince": null
+      }
+    }
+  }
+}

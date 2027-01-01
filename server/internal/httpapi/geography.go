@@ -61,6 +61,9 @@ func (h geographyHandlers) GetGeographyStatus(w http.ResponseWriter, _ *http.Req
 		Database:           nullable.NewNullNullable[string](),
 		BuiltAt:            nullable.NewNullNullable[gen.Timestamp](),
 		MaxLookupAddresses: gen.N100,
+		// Nothing collects the geography breakdown yet (T27.4 wires it).
+		Breakdown: gen.GeographyStatusBreakdownOff,
+		Cities:    gen.GeographyStatusCitiesOff,
 	}
 	body.Cache.Entries = int64(st.Cache.Entries)
 	body.Cache.MaxEntries = int64(st.Cache.MaxEntries)

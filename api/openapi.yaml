@@ -2684,6 +2684,150 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /geography/places:
+    get:
+      operationId: getGeographyPlaces
+      tags: [geography]
+      summary: Requests by place
+      description: >-
+        Requests one level down a place for an interval over the selected
+        agents: countries of the world, regions of a country, or cities of a
+        region. Regions and cities need city collection on and a City
+        database; countries come from the request summaries. The rows and
+        privateRequests, unknownRequests, notKnownRequests and otherRequests
+        add up to totals.requests. Client addresses are never listed.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: geography:read
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdsQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/TopQuery'
+        - $ref: '#/components/parameters/GeoCountryQuery'
+        - $ref: '#/components/parameters/GeoRegionQuery'
+      responses:
+        '200':
+          description: Requests by place.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/GeographyPlaces'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+
+  /geography/breakdown:
+    get:
+      operationId: getGeographyBreakdown
+      tags: [geography]
+      summary: Services or routers of a place
+      description: >-
+        The services or routers that received the requests of one country,
+        region or city in an interval over the selected agents (the
+        geography breakdown). A country needs breakdown collection on; a
+        region or city needs city collection on too. The rows and
+        otherRequests add up to totals.requests.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: geography:read
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdsQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/TopQuery'
+        - $ref: '#/components/parameters/GeoByQuery'
+        - name: country
+          in: query
+          required: true
+          description: The place's country.
+          schema: {$ref: '#/components/schemas/CountryCode'}
+        - $ref: '#/components/parameters/GeoRegionQuery'
+        - $ref: '#/components/parameters/GeoCityQuery'
+      responses:
+        '200':
+          description: Services or routers of a place.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/GeographyBreakdown'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+
+  /geography/spread:
+    get:
+      operationId: getGeographySpread
+      tags: [geography]
+      summary: Where a service or router is reached from
+      description: >-
+        Where the requests of one service or router came from in an interval
+        over the selected agents: by country, or by region or city, the
+        latter two needing city collection on. country narrows regions and
+        cities to one country. Exactly one of service and router is
+        required. The rows and privateRequests, unknownRequests,
+        notKnownRequests and otherRequests add up to totals.requests.
+      security:
+        - session: []
+        - apiToken: []
+      x-permission: geography:read
+      x-timeout-class: read
+      x-agent-authorization: each
+      parameters:
+        - $ref: '#/components/parameters/RequestIdHeader'
+        - $ref: '#/components/parameters/AgentIdsQuery'
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/TopQuery'
+        - name: service
+          in: query
+          required: false
+          description: The service, as Traefik names it. Exactly one of service and router.
+          schema: {type: string, minLength: 1, maxLength: 256}
+        - name: router
+          in: query
+          required: false
+          description: The router, as Traefik names it. Exactly one of service and router.
+          schema: {type: string, minLength: 1, maxLength: 256}
+        - $ref: '#/components/parameters/GeoLevelQuery'
+        - $ref: '#/components/parameters/GeoCountryQuery'
+      responses:
+        '200':
+          description: Where a service or router is reached from.
+          headers: {X-Request-Id: {$ref: '#/components/headers/XRequestId'}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/GeographySpread'}}}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+
   /alerts/rules:
     get:
       operationId: listAlertRules
@@ -3790,6 +3934,46 @@ components:
       required: false
       description: End of the interval, exclusive. Defaults to now.
       schema: *id002
+    GeoCountryQuery:
+      name: country
+      in: query
+      required: false
+      description: A country to look inside.
+      schema:
+        $ref: '#/components/schemas/CountryCode'
+    GeoRegionQuery:
+      name: region
+      in: query
+      required: false
+      description: A region of the country, by its ISO 3166-2 subdivision code without the country (BY for Bavaria); needs country.
+      schema:
+        $ref: '#/components/schemas/RegionCode'
+    GeoCityQuery:
+      name: city
+      in: query
+      required: false
+      description: A city of the region, by its English name; needs country and region.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    GeoByQuery:
+      name: by
+      in: query
+      required: true
+      description: List services or routers.
+      schema:
+        type: string
+        enum: [service, router]
+    GeoLevelQuery:
+      name: level
+      in: query
+      required: false
+      description: Group by country, region or city.
+      schema:
+        type: string
+        enum: [country, region, city]
+        default: country
     TopQuery:
       name: top
       in: query
@@ -6455,10 +6639,26 @@ components:
       - builtAt
       - maxLookupAddresses
       - cache
+      - breakdown
+      - cities
       properties:
         available:
           type: boolean
           description: Whether a location database is loaded.
+        breakdown:
+          type: string
+          enum: ['on', 'off', no_database]
+          description: >-
+            Whether places are counted by service and router
+            (DASHBOARD_GEO_BREAKDOWN): no_database when it is on but no local
+            location database is loaded.
+        cities:
+          type: string
+          enum: ['on', 'off', no_database, no_city_data]
+          description: >-
+            Whether regions and cities are counted (DASHBOARD_GEO_CITIES):
+            no_city_data when it is on but the loaded database names no cities,
+            such as GeoLite2-Country or IPinfo Lite.
         database:
           type:
           - string
@@ -6504,6 +6704,312 @@ components:
               minimum: 0
               description: Lookups the cache could not answer since the server started.
           additionalProperties: false
+    RegionCode:
+      type: string
+      pattern: ^[A-Z0-9]{1,3}$
+      description: ISO 3166-2 subdivision code without the country part.
+      examples:
+      - BY
+    GeoPlaceCount:
+      type: object
+      description: One place's requests. A part the database does not know is null.
+      required:
+      - countryCode
+      - regionCode
+      - region
+      - city
+      - latitude
+      - longitude
+      - requests
+      properties:
+        countryCode:
+          $ref: '#/components/schemas/CountryCode'
+        regionCode:
+          oneOf:
+          - $ref: '#/components/schemas/RegionCode'
+          - type: 'null'
+        region:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: The region's English name; null when unknown or not a region row.
+        city:
+          type:
+          - string
+          - 'null'
+          maxLength: 256
+          description: City; null when unknown or not a city row.
+        latitude:
+          type:
+          - number
+          - 'null'
+          minimum: -90
+          maximum: 90
+          description: The city's point, rounded to 0.01 degree; null for countries, regions and unknown points.
+        longitude:
+          type:
+          - number
+          - 'null'
+          minimum: -180
+          maximum: 180
+        requests:
+          type: integer
+          format: int64
+          minimum: 0
+    GeoCollection:
+      type: object
+      description: >-
+        How complete a geography breakdown answer is. approximate is true when
+        merging buckets moved entries of a long list into otherRequests, so a
+        small place's or service's count may be lower than its true count.
+        collectedSince is the start of the first stretch in the interval for
+        which the breakdown was collected; null when none was, and then every
+        count but totals.requests is null.
+      required:
+      - approximate
+      - collectedSince
+      properties:
+        approximate:
+          type: boolean
+        collectedSince:
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+    GeographyPlaces:
+      type: object
+      required:
+      - interval
+      - level
+      - countryCode
+      - regionCode
+      - totals
+      - items
+      - privateRequests
+      - unknownRequests
+      - notKnownRequests
+      - otherRequests
+      - collection
+      properties:
+        interval:
+          $ref: '#/components/schemas/Interval'
+        level:
+          type: string
+          enum: [country, region, city]
+          description: What the items are.
+        countryCode:
+          description: The country looked inside; null at the country level.
+          oneOf:
+          - $ref: '#/components/schemas/CountryCode'
+          - type: 'null'
+        regionCode:
+          description: The region looked inside; null unless the level is city.
+          oneOf:
+          - $ref: '#/components/schemas/RegionCode'
+          - type: 'null'
+        totals:
+          type: object
+          required:
+          - requests
+          properties:
+            requests:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: Every request of the parent place in the interval (the world at the country level).
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/GeoPlaceCount'
+        privateRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests from private addresses; only at the country level, 0 below it.
+        unknownRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests from public addresses with no known country; only at the country level, 0 below it.
+        notKnownRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests of the parent whose region (or city) the database does not know.
+        otherRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests of known places not in items.
+        collection:
+          $ref: '#/components/schemas/GeoCollection'
+    GeographyBreakdown:
+      type: object
+      required:
+      - interval
+      - by
+      - place
+      - totals
+      - items
+      - otherRequests
+      - collection
+      properties:
+        interval:
+          $ref: '#/components/schemas/Interval'
+        by:
+          type: string
+          enum: [service, router]
+        place:
+          type: object
+          required:
+          - countryCode
+          - regionCode
+          - city
+          properties:
+            countryCode:
+              $ref: '#/components/schemas/CountryCode'
+            regionCode:
+              oneOf:
+              - $ref: '#/components/schemas/RegionCode'
+              - type: 'null'
+            city:
+              type:
+              - string
+              - 'null'
+              maxLength: 256
+        totals:
+          type: object
+          required:
+          - requests
+          properties:
+            requests:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: The place's requests in the interval, as the breakdown counted them.
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required:
+            - name
+            - requests
+            properties:
+              name:
+                type: string
+                maxLength: 256
+                description: The service or router; not_available when the record carried none.
+              requests:
+                type: integer
+                format: int64
+                minimum: 0
+        otherRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests of services or routers not in items.
+        collection:
+          $ref: '#/components/schemas/GeoCollection'
+    GeographySpread:
+      type: object
+      required:
+      - interval
+      - subject
+      - level
+      - countryCode
+      - totals
+      - items
+      - privateRequests
+      - unknownRequests
+      - notKnownRequests
+      - otherRequests
+      - collection
+      properties:
+        interval:
+          $ref: '#/components/schemas/Interval'
+        subject:
+          type: object
+          required:
+          - by
+          - name
+          properties:
+            by:
+              type: string
+              enum: [service, router]
+            name:
+              type: string
+              maxLength: 256
+        level:
+          type: string
+          enum: [country, region, city]
+        countryCode:
+          description: The country the regions or cities are narrowed to; null when not narrowed.
+          oneOf:
+          - $ref: '#/components/schemas/CountryCode'
+          - type: 'null'
+        totals:
+          type: object
+          required:
+          - requests
+          properties:
+            requests:
+              type:
+              - integer
+              - 'null'
+              format: int64
+              minimum: 0
+              description: The subject's requests in the interval, as the breakdown counted them (within the country when narrowed).
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/GeoPlaceCount'
+        privateRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests from private addresses; 0 when narrowed to a country.
+        unknownRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests from public addresses with no known country; 0 when narrowed to a country.
+        notKnownRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests from a known country whose region or city the database does not know; 0 at the country level.
+        otherRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+          description: Requests of known places not in items.
+        collection:
+          $ref: '#/components/schemas/GeoCollection'
     GeoLookupRequest:
       type: object
       required:
@@ -7638,7 +8144,15 @@ components:
           - systemMonitoring
           - alerts
           - countryOutlines
+          - geoBreakdown
+          - geoCities
           properties:
+            geoBreakdown:
+              type: boolean
+              description: Places are counted by service and router, so the geography drill-down and where-from views have data.
+            geoCities:
+              type: boolean
+              description: Regions and cities are counted, so the drill-down goes below countries.
             geography:
               type: boolean
               description: IP locations are available.

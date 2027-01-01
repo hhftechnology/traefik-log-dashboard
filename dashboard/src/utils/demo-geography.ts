@@ -84,6 +84,8 @@ export const loadDemoGeoStatus: GeoStatusLoader = async () => {
     database: 'Demo location database',
     builtAt: null,
     maxLookupAddresses: 100,
+    breakdown: 'off',
+    cities: 'off',
     cache: { entries: 0, maxEntries: 10_000, hits: 0, misses: 0 },
   };
   return status;
