@@ -88,3 +88,28 @@ describe('figures for loaded records', () => {
     expect(recordStats([record({ durationMs: null, status: null })])).toEqual({ errorShare: null, medianMs: null, p95Ms: null });
   });
 });
+
+describe('the geography place and where-from in the address (T27.7)', () => {
+  it('keeps a valid place key and cuts an invalid one back to what is valid', () => {
+    expect(parseDashboardSearch({ geo: 'DE/BY/Munich' }).geo).toBe('DE/BY/Munich');
+    expect(parseDashboardSearch({ geo: 'DE/BY' }).geo).toBe('DE/BY');
+    expect(parseDashboardSearch({ geo: 'DE/bad region/Munich' }).geo).toBe('DE');
+    expect(parseDashboardSearch({ geo: 'de' }).geo).toBeUndefined();
+    expect(parseDashboardSearch({ geo: 'DE/BY/Munich/extra' }).geo).toBeUndefined();
+  });
+
+  it('keeps a service or router to show where it is reached from', () => {
+    expect(parseDashboardSearch({ reach: 'service:web@docker' }).reach).toBe('service:web@docker');
+    expect(parseDashboardSearch({ reach: 'router:api' }).reach).toBe('router:api');
+    expect(parseDashboardSearch({ reach: 'host:example.com' }).reach).toBeUndefined();
+    expect(parseDashboardSearch({ reach: 'service:' }).reach).toBeUndefined();
+  });
+
+  it('keeps both when the request explorer opens and closes', () => {
+    const start = parseDashboardSearch({ tab: 'geography', geo: 'DE/BY', reach: 'service:web' });
+    const opened = withExplore(start, { service: 'web' });
+    expect(opened.geo).toBe('DE/BY');
+    expect(opened.reach).toBe('service:web');
+    expect(withExplore(opened, null).reach).toBe('service:web');
+  });
+});

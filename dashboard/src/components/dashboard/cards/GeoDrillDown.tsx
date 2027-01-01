@@ -25,12 +25,12 @@ export interface GeoDrillDownProps {
   onWhereFrom?: (by: GeoBy, name: string) => void;
 }
 
-const NONE = '—';
-const count = (v: number | null | undefined) => (v == null ? NONE : formatFullNumber(v));
-const share = (v: number | null, total: number | null | undefined) =>
+export const NONE = '—';
+export const count = (v: number | null | undefined) => (v == null ? NONE : formatFullNumber(v));
+export const share = (v: number | null, total: number | null | undefined) =>
   v === null || total == null || total <= 0 ? NONE : `${((v / total) * 100).toFixed(1)}%`;
 
-function collectionNote(c: { approximate: boolean; collectedSince: string | null } | undefined, from: string | undefined): string | null {
+export function collectionNote(c: { approximate: boolean; collectedSince: string | null } | undefined, from: string | undefined): string | null {
   if (!c) return null;
   if (c.collectedSince === null) return 'Not collected for this range: the breakdown starts when it is turned on.';
   const parts: string[] = [];
@@ -48,7 +48,7 @@ function placeTitle(path: GeoPath): string {
   return countryName(path.country);
 }
 
-function DrillTable({ rows, total, onOpen, label }: { rows: DrillRow[]; total: number | null; onOpen: (p: GeoPath) => void; label: string }) {
+export function DrillTable({ rows, total, onOpen, label }: { rows: DrillRow[]; total: number | null; onOpen: (p: GeoPath) => void; label: string }) {
   const columns: TableColumn<DrillRow>[] = [
     {
       key: 'name',

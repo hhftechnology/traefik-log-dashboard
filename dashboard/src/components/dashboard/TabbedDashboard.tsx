@@ -7,6 +7,7 @@ import { SectionSkeleton } from './SectionSkeleton';
 import { TraefikLog } from '@/utils/types';
 import { deriveGeoDiagnostic, loadGeoStatus, useGeoStatus } from '@/hooks/useGeoLocation';
 import { useGeoDrill } from '@/hooks/useGeoDrill';
+import type { GeoBy } from '@/utils/geo-drill';
 import { useGeography } from '@/hooks/useGeography';
 import { useClientMetrics } from '@/hooks/useClientMetrics';
 import { useSession } from '@/hooks/useSession';
@@ -38,6 +39,7 @@ const GeographySection = lazyPart(() => import('./sections/GeographySection'));
 const SystemSection = lazyPart(() => import('./sections/SystemSection'));
 const LogsSection = lazyPart(() => import('./sections/LogsSection'));
 const ExplorePanel = lazyPart(() => import('./explore/ExplorePanel'));
+const GeoWhereFrom = lazyPart(() => import('./cards/GeoWhereFrom'));
 
 interface TabbedDashboardProps {
   logs: TraefikLog[];
@@ -86,7 +88,12 @@ function ClientsPanel({ summary, topItemsLimit, logs, onExplore, ...p }: RangedP
   );
 }
 
-function GeographyPanel({ featureEnabled, ...p }: RangedPanelProps & { featureEnabled: boolean }) {
+interface GeographyPanelProps extends RangedPanelProps {
+  featureEnabled: boolean;
+  view: Pick<DashboardView, 'geo' | 'setGeo' | 'reach' | 'setReach' | 'explore'>;
+}
+
+function GeographyPanel({ featureEnabled, view, ...p }: GeographyPanelProps) {
   const user = useSession().user;
   const allowed = p.demoMode || hasPermission(user, 'geography:read');
   const geography = useGeography({
@@ -105,7 +112,27 @@ function GeographyPanel({ featureEnabled, ...p }: RangedPanelProps & { featureEn
     breakdown: config.geoBreakdown,
     cities: config.geoCities,
     enabled: allowed && !p.demoMode,
+    urlKey: view.geo,
+    setUrlKey: view.setGeo,
   });
+  const { setReach, explore } = view;
+  const onWhereFrom = useCallback((by: GeoBy, name: string) => setReach({ by, name }), [setReach]);
+  const closeWhereFrom = useCallback(() => setReach(null), [setReach]);
+  const openRequests = useCallback((by: GeoBy, name: string) => explore({ [by]: name }), [explore]);
+  const whereFrom =
+    allowed && !p.demoMode && view.reach && config.geoBreakdown ? (
+      <Suspense fallback={null}>
+        <GeoWhereFrom
+          reach={view.reach}
+          agentId={p.agentId}
+          range={p.range}
+          refreshMs={p.refreshMs}
+          cities={config.geoCities}
+          onClose={closeWhereFrom}
+          onOpenRequests={openRequests}
+        />
+      </Suspense>
+    ) : null;
   const diagnostic = deriveGeoDiagnostic({ featureEnabled, status: status.data ?? null, summary: geography.data });
   return (
     <GeographySection
@@ -115,6 +142,8 @@ function GeographyPanel({ featureEnabled, ...p }: RangedPanelProps & { featureEn
       diagnostic={diagnostic}
       denied={!allowed}
       drill={p.demoMode ? null : drill}
+      onWhereFrom={p.demoMode ? undefined : onWhereFrom}
+      whereFrom={whereFrom}
     />
   );
 }
@@ -130,7 +159,10 @@ export default function TabbedDashboard({
   // Overview and traffic read the server's summaries for a time range, so
   // their totals don't depend on how many records the browser holds. The
   // demo page has no session and reads made-up summaries instead.
-  const { tab, range, exploring, filters, setTab, setRange, explore } = useDashboardView();
+  const view = useDashboardView();
+  const { tab, range, exploring, filters, setTab, setRange, explore, setReach } = view;
+  // Where-from on the Traffic rankings needs the geography breakdown (T27.7).
+  const whereFrom = !demoMode && config.geography && config.geoBreakdown ? setReach : undefined;
   // Kept mounted once opened, so it can slide away before it goes.
   const [explored, setExplored] = useState(exploring);
   if (exploring && !explored) setExplored(true);
@@ -203,7 +235,7 @@ export default function TabbedDashboard({
 
         <Tabs.Panel value="traffic" className="mt-4">
           <Suspense fallback={<SectionSkeleton tab="traffic" />}>
-            <TrafficSection summary={summary} range={range} onRangeChange={setRange} topItemsLimit={topItemsLimit} onExplore={explore} />
+            <TrafficSection summary={summary} range={range} onRangeChange={setRange} topItemsLimit={topItemsLimit} onExplore={explore} onWhereFrom={whereFrom} />
           </Suspense>
         </Tabs.Panel>
 
@@ -232,6 +264,7 @@ export default function TabbedDashboard({
               demoMode={demoMode}
               refreshMs={refreshMs}
               featureEnabled={demoMode || config.geography}
+              view={view}
             />
           </Suspense>
         </Tabs.Panel>
