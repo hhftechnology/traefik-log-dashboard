@@ -93,7 +93,7 @@ function shape(tab: DashboardTab) {
         </>
       );
     case 'system':
-      return <div className="grid grid-cols-1 gap-4 md:grid-cols-3">{times(3, (i) => <Figure key={i} />)}</div>;
+      return <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">{times(3, (i) => <Figure key={i} />)}</div>;
     case 'logs':
       return (
         <>

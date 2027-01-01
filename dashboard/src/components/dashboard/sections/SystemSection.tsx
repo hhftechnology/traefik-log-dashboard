@@ -98,7 +98,7 @@ function ResourceGauge({ label, percentage, icon, details, stale }: {
             {status}
           </Badge>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <div className="w-32 shrink-0">
             <Meter
               label={`${label} used`}
@@ -111,7 +111,7 @@ function ResourceGauge({ label, percentage, icon, details, stale }: {
               statusShown={false}
             />
           </div>
-          <div className="flex-1 space-y-1.5">
+          <div className="min-w-24 flex-1 space-y-1.5">
             {details.map((detail) => (
               <div key={detail.label} className="flex justify-between text-xs">
                 <span className="text-content-subtle">{detail.label}</span>
@@ -172,7 +172,7 @@ function Resources({ system, error }: { system: AgentSystem; error: ApiError | n
           {`Read ${formatDateTime(system.collectedAt)}`}
         </p>
       )}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {gauge('CPU', cpu, Cpu, [{ label: 'Cores', value: system.cpu.cores === null ? 'Unknown' : String(system.cpu.cores) }])}
         {gauge('Memory', memory, MemoryStick, [
           { label: 'Used', value: formatBytes(system.memory.usedBytes) },
