@@ -72,6 +72,8 @@ export interface GeoMapProps {
   onSelectCountry: (code: string | null) => void;
   onFailure: (reason: MapFailure) => void;
   label: string;
+  /** A place's name; countryName by default. City points (T27.6) have a path key as code, not a country code. */
+  nameOf?: (code: string) => string;
 }
 
 /** How long the style and first tiles may take before the map gives up. */
@@ -89,10 +91,10 @@ function busiest(placed: readonly PlacedCountry[]): PlacedCountry[] {
 }
 
 /** What the popup over a chosen country says, with its flag. */
-function popupContent(point: PlacedCountry): HTMLElement {
+function popupContent(point: PlacedCountry, nameOf: (code: string) => string): HTMLElement {
   const line = document.createElement('span');
   line.className = 'flex items-center gap-2';
-  const url = flagUrl(point.code);
+  const url = flagUrl(point.code.slice(0, 2));
   if (url) {
     const flag = document.createElement('img');
     flag.src = url;
@@ -100,11 +102,11 @@ function popupContent(point: PlacedCountry): HTMLElement {
     flag.className = 'h-3.5 w-5 rounded-xs ring-1 ring-content-primary/20';
     line.append(flag);
   }
-  line.append(`${countryName(point.code)}: ${point.requests.toLocaleString('en')} requests`);
+  line.append(`${nameOf(point.code)}: ${point.requests.toLocaleString('en')} requests`);
   return line;
 }
 
-export default function GeoMap({ placed, provider, selected, onSelectCountry, onFailure, label }: GeoMapProps) {
+export default function GeoMap({ placed, provider, selected, onSelectCountry, onFailure, label, nameOf = countryName }: GeoMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const data = useRef<FeatureCollection<Point, CountryProperties>>(toFeatureCollection(placed));
@@ -386,7 +388,7 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
         spin.current?.stop();
         popup.current = new Popup({ closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 20, locationOccludedOpacity: 0 })
           .setLngLat([point.lng, point.lat])
-          .setDOMContent(popupContent(point))
+          .setDOMContent(popupContent(point, nameOf))
           .addTo(map);
         if (!pickedOnMap.current) {
           map.flyTo({
@@ -398,7 +400,7 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
       }
       pickedOnMap.current = false;
     }
-  }, [placed, selected]);
+  }, [placed, selected, nameOf]);
 
   const zoomBy = (step: number) => {
     turnOnLanding.current = false;
@@ -437,8 +439,8 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
             onClick={() => onSelectCountry(place.code === selected ? null : place.code)}
           >
             <span className="flex items-center gap-2">
-              <CountryFlag code={place.code} small />
-              {`${countryName(place.code)} · ${place.requests.toLocaleString('en')}`}
+              <CountryFlag code={place.code.slice(0, 2)} small />
+              {`${nameOf(place.code)} · ${place.requests.toLocaleString('en')}`}
             </span>
           </Button>
         ))}
@@ -446,7 +448,7 @@ export default function GeoMap({ placed, provider, selected, onSelectCountry, on
       <ul className="sr-only" aria-label="Places on the map" data-testid="map-places">
         {places.map((p) => (
           <li key={p.key} data-codes={p.codes.join(',')} data-requests={p.requests} data-x={p.x} data-y={p.y}>
-            {p.codes.map(countryName).join(', ')}: {p.requests.toLocaleString('en')} requests
+            {p.codes.map(nameOf).join(', ')}: {p.requests.toLocaleString('en')} requests
           </li>
         ))}
       </ul>

@@ -6,6 +6,7 @@ import { Tabs } from '@/yads/components/Tabs';
 import { SectionSkeleton } from './SectionSkeleton';
 import { TraefikLog } from '@/utils/types';
 import { deriveGeoDiagnostic, loadGeoStatus, useGeoStatus } from '@/hooks/useGeoLocation';
+import { useGeoDrill } from '@/hooks/useGeoDrill';
 import { useGeography } from '@/hooks/useGeography';
 import { useClientMetrics } from '@/hooks/useClientMetrics';
 import { useSession } from '@/hooks/useSession';
@@ -96,6 +97,15 @@ function GeographyPanel({ featureEnabled, ...p }: RangedPanelProps & { featureEn
     enabled: allowed,
   });
   const status = useGeoStatus(p.demoMode ? loadDemoGeoStatus : loadGeoStatus, allowed);
+  const { config } = useConfig();
+  const drill = useGeoDrill({
+    agentId: p.agentId,
+    range: p.range,
+    refreshMs: p.refreshMs,
+    breakdown: config.geoBreakdown,
+    cities: config.geoCities,
+    enabled: allowed && !p.demoMode,
+  });
   const diagnostic = deriveGeoDiagnostic({ featureEnabled, status: status.data ?? null, summary: geography.data });
   return (
     <GeographySection
@@ -104,6 +114,7 @@ function GeographyPanel({ featureEnabled, ...p }: RangedPanelProps & { featureEn
       onRangeChange={p.onRangeChange}
       diagnostic={diagnostic}
       denied={!allowed}
+      drill={p.demoMode ? null : drill}
     />
   );
 }
