@@ -31,12 +31,18 @@ func (m *metricsSlot) source() httpapi.MetricsSource {
 // cover: the registered ones and the one ingested from the environment.
 type metricsSource struct {
 	svc     *analytics.Service
+	geo     *analytics.GeoService
 	agents  store.Agents
 	ingests func() []string
 }
 
 func (m *metricsSource) Run(ctx context.Context, q analytics.Query) (analytics.Result, error) {
 	return m.svc.Run(ctx, q)
+}
+
+// RunGeo reads the geography breakdown (T27.5).
+func (m *metricsSource) RunGeo(ctx context.Context, q analytics.GeoQuery) (analytics.GeoResult, error) {
+	return m.geo.Run(ctx, q)
 }
 
 func (m *metricsSource) Agents(ctx context.Context) ([]store.Agent, error) {
@@ -88,6 +94,7 @@ func (a *App) UseSummaries(s store.Store) {
 	a.metrics.src.Store(&metricsSource{
 		svc: &analytics.Service{Summaries: s.Summaries(), Gaps: s.Ingest().Gaps,
 			Retention: a.retentionSettings(s).Get},
+		geo:     &analytics.GeoService{Summaries: s.GeoSummaries(), Retention: a.retentionSettings(s).Get},
 		agents:  s.Agents(),
 		ingests: ingests,
 	})
