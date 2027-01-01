@@ -36,10 +36,10 @@ var drillRecords = []drillRecord{
 	{"192.0.2.1", "web"}, {"192.0.2.2", "web"}, {"192.0.2.3", "api"}, // Munich
 	{"192.0.2.65", "web"},                          // Nuremberg
 	{"192.0.2.129", "api"}, {"192.0.2.130", "api"}, // Berlin
-	{"192.0.2.200", "web"},                         // Germany, no region
-	{"198.51.100.9", "web"},                        // Paris
-	{"10.0.0.1", "web"},                            // private
-	{"203.0.113.5", "api"},                         // unknown
+	{"192.0.2.200", "web"},  // Germany, no region
+	{"198.51.100.9", "web"}, // Paris
+	{"10.0.0.1", "web"},     // private
+	{"203.0.113.5", "api"},  // unknown
 }
 
 type drillSource struct {
