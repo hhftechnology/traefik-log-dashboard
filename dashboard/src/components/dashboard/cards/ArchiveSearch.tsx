@@ -10,6 +10,8 @@ import { Button } from '@/yads/components/Button';
 import { Field } from '@/yads/components/Field';
 import { Input } from '@/yads/components/Input';
 import { Table } from '@/yads/components/Table';
+import { cn } from '@/yads/lib/cn';
+import { focusRing } from '@/yads/lib/focus';
 import { errorText } from '@/api/client';
 import { useArchiveSearch, type ArchiveFilters } from '@/hooks/useArchiveSearch';
 import { useFormCheck } from '@/hooks/useFormCheck';
@@ -127,45 +129,47 @@ export default function ArchiveSearch({ agentId }: { agentId: string }) {
         )}
         {!off && archive.phase !== 'idle' && (
           <>
-            <table className="w-full border-separate border-spacing-0 font-sans text-sm" aria-label="Archived requests">
-              <Table.Header>
-                <Table.Row>
-                  <Table.Head>Time</Table.Head>
-                  <Table.Head>Method</Table.Head>
-                  <Table.Head>Path</Table.Head>
-                  <Table.Head>Status</Table.Head>
-                  <Table.Head align="right">Duration</Table.Head>
-                  <Table.Head>Service</Table.Head>
-                  <Table.Head>Client</Table.Head>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {archive.items.length === 0 ? (
+            <div tabIndex={0} role="region" aria-label="Archived requests" className={cn('isolate overflow-x-auto', focusRing)}>
+              <table className="w-full border-separate border-spacing-0 font-sans text-sm" aria-label="Archived requests">
+                <Table.Header>
                   <Table.Row>
-                    <Table.Cell colSpan={7} className="h-16 text-center text-content-subtle">
-                      {archive.phase === 'loading' ? 'Searching…' : 'No archived requests match.'}
-                    </Table.Cell>
+                    <Table.Head>Time</Table.Head>
+                    <Table.Head>Method</Table.Head>
+                    <Table.Head>Path</Table.Head>
+                    <Table.Head>Status</Table.Head>
+                    <Table.Head align="right">Duration</Table.Head>
+                    <Table.Head>Service</Table.Head>
+                    <Table.Head>Client</Table.Head>
                   </Table.Row>
-                ) : (
-                  archive.items.map((item) => (
-                    <Table.Row key={item.id}>
-                      <Table.Cell className="tabular-nums">{formatTime(item.time)}</Table.Cell>
-                      <Table.Cell>{item.method ?? '—'}</Table.Cell>
-                      <Table.Cell className="font-mono text-xs break-all">
-                        {item.path ?? '—'}
-                        {item.queryString ? `?${item.queryString}` : ''}
+                </Table.Header>
+                <Table.Body>
+                  {archive.items.length === 0 ? (
+                    <Table.Row>
+                      <Table.Cell colSpan={7} className="h-16 text-center text-content-subtle">
+                        {archive.phase === 'loading' ? 'Searching…' : 'No archived requests match.'}
                       </Table.Cell>
-                      <Table.Cell>{item.status ?? '—'}</Table.Cell>
-                      <Table.Cell align="right" className="tabular-nums">
-                        {item.durationMs === null ? '—' : `${item.durationMs} ms`}
-                      </Table.Cell>
-                      <Table.Cell>{item.service ?? '—'}</Table.Cell>
-                      <Table.Cell className="font-mono text-xs">{item.clientIp ?? '—'}</Table.Cell>
                     </Table.Row>
-                  ))
-                )}
-              </Table.Body>
-            </table>
+                  ) : (
+                    archive.items.map((item) => (
+                      <Table.Row key={item.id}>
+                        <Table.Cell className="tabular-nums">{formatTime(item.time)}</Table.Cell>
+                        <Table.Cell>{item.method ?? '—'}</Table.Cell>
+                        <Table.Cell className="font-mono text-xs break-all">
+                          {item.path ?? '—'}
+                          {item.queryString ? `?${item.queryString}` : ''}
+                        </Table.Cell>
+                        <Table.Cell>{item.status ?? '—'}</Table.Cell>
+                        <Table.Cell align="right" className="tabular-nums">
+                          {item.durationMs === null ? '—' : `${item.durationMs} ms`}
+                        </Table.Cell>
+                        <Table.Cell>{item.service ?? '—'}</Table.Cell>
+                        <Table.Cell className="font-mono text-xs">{item.clientIp ?? '—'}</Table.Cell>
+                      </Table.Row>
+                    ))
+                  )}
+                </Table.Body>
+              </table>
+            </div>
             <div className="flex items-center gap-3 text-xs text-content-subtle">
               <span>{`${formatNumber(archive.items.length)} shown`}</span>
               {archive.nextCursor && (

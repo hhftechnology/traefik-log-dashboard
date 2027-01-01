@@ -8,6 +8,8 @@ import { Badge } from '@/yads/components/Badge';
 import { httpMethodHue, httpStatusHue } from '@/utils/status-badge';
 import { Table } from '@/yads/components/Table';
 import type { TraefikLog } from '@/utils/types';
+import { cn } from '@/yads/lib/cn';
+import { focusRing } from '@/yads/lib/focus';
 import { useTimeFormat } from '@/hooks/useTimeFormat';
 import { logRowKey, logTimeText } from '@/utils/utils/log-utils';
 
@@ -45,46 +47,48 @@ function LiveEventFeed({ logs, maxItems = 10 }: LiveEventFeedProps) {
             Waiting for events…
           </div>
         ) : (
-          <table className="w-full border-separate border-spacing-0 font-sans text-sm">
-            <Table.Header>
-              <Table.Row>
-                <Table.Head className="w-24">Time</Table.Head>
-                <Table.Head className="w-16">Method</Table.Head>
-                <Table.Head>Path</Table.Head>
-                <Table.Head className="w-16">Status</Table.Head>
-                <Table.Head align="right" className="w-20">Duration</Table.Head>
-                <Table.Head className="w-28">Service</Table.Head>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {recentLogs.map((log, idx) => (
-                <Table.Row key={logRowKey(log, idx)} className="text-xs">
-                  <Table.Cell className="text-content-subtle tabular-nums py-2">
-                    {logTimeText(formatTime, log)}
-                  </Table.Cell>
-                  <Table.Cell className="py-2">
-                    <Badge color={httpMethodHue(log.RequestMethod)}>
-                      {log.RequestMethod}
-                    </Badge>
-                  </Table.Cell>
-                  <Table.Cell className="font-mono truncate max-w-75 py-2" title={log.RequestPath}>
-                    {log.RequestPath}
-                  </Table.Cell>
-                  <Table.Cell className="py-2">
-                    <Badge color={httpStatusHue(log.DownstreamStatus)}>
-                      {log.DownstreamStatus}
-                    </Badge>
-                  </Table.Cell>
-                  <Table.Cell align="right" className="text-content-subtle tabular-nums py-2">
-                    {formatDuration(log.Duration)}
-                  </Table.Cell>
-                  <Table.Cell className="truncate max-w-30 text-content-subtle py-2" title={log.ServiceName}>
-                    {log.ServiceName || '-'}
-                  </Table.Cell>
+          <div tabIndex={0} role="region" aria-label="Event feed" className={cn('isolate overflow-x-auto rounded-b-container-inner', focusRing)}>
+            <table className="w-full border-separate border-spacing-0 font-sans text-sm">
+              <Table.Header>
+                <Table.Row>
+                  <Table.Head className="w-24">Time</Table.Head>
+                  <Table.Head className="w-16">Method</Table.Head>
+                  <Table.Head>Path</Table.Head>
+                  <Table.Head className="w-16">Status</Table.Head>
+                  <Table.Head align="right" className="w-20">Duration</Table.Head>
+                  <Table.Head className="w-28">Service</Table.Head>
                 </Table.Row>
-              ))}
-            </Table.Body>
-          </table>
+              </Table.Header>
+              <Table.Body>
+                {recentLogs.map((log, idx) => (
+                  <Table.Row key={logRowKey(log, idx)} className="text-xs">
+                    <Table.Cell className="text-content-subtle tabular-nums py-2">
+                      {logTimeText(formatTime, log)}
+                    </Table.Cell>
+                    <Table.Cell className="py-2">
+                      <Badge color={httpMethodHue(log.RequestMethod)}>
+                        {log.RequestMethod}
+                      </Badge>
+                    </Table.Cell>
+                    <Table.Cell className="font-mono truncate max-w-75 py-2" title={log.RequestPath}>
+                      {log.RequestPath}
+                    </Table.Cell>
+                    <Table.Cell className="py-2">
+                      <Badge color={httpStatusHue(log.DownstreamStatus)}>
+                        {log.DownstreamStatus}
+                      </Badge>
+                    </Table.Cell>
+                    <Table.Cell align="right" className="text-content-subtle tabular-nums py-2">
+                      {formatDuration(log.Duration)}
+                    </Table.Cell>
+                    <Table.Cell className="truncate max-w-30 text-content-subtle py-2" title={log.ServiceName}>
+                      {log.ServiceName || '-'}
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </table>
+          </div>
         )}
       </CardContent>
     </Card>

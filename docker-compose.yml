@@ -46,7 +46,7 @@ x-hardening: &hardening
 services:
   traefik-agent:
     <<: *hardening
-    image: ${TLD_AGENT_IMAGE:-hhftechnology/traefik-log-dashboard-agent}:${TLD_IMAGE_TAG:?set TLD_IMAGE_TAG to a release, such as 4.0.0 (see compose.env.example)}
+    image: ${TLD_AGENT_IMAGE:-hhftechnology/traefik-log-dashboard-agent}:${TLD_IMAGE_TAG:?set TLD_IMAGE_TAG to a release, such as v4.0.0 (see compose.env.example)}
     cpus: ${TLD_AGENT_CPUS:-0.5}
     mem_limit: ${TLD_AGENT_MEMORY:-256m}
     # Published on this machine only by default: the dashboard reaches the
@@ -76,7 +76,7 @@ services:
 
   traefik-dashboard:
     <<: *hardening
-    image: ${TLD_DASHBOARD_IMAGE:-hhftechnology/traefik-log-dashboard}:${TLD_IMAGE_TAG:?set TLD_IMAGE_TAG to a release, such as 4.0.0 (see compose.env.example)}
+    image: ${TLD_DASHBOARD_IMAGE:-hhftechnology/traefik-log-dashboard}:${TLD_IMAGE_TAG:?set TLD_IMAGE_TAG to a release, such as v4.0.0 (see compose.env.example)}
     cpus: ${TLD_DASHBOARD_CPUS:-1}
     mem_limit: ${TLD_DASHBOARD_MEMORY:-512m}
     ports:

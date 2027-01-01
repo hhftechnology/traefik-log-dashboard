@@ -4,6 +4,13 @@ All notable changes to Traefik Log Dashboard are recorded in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/). Work merged into `dev-dashboard` is listed under **Unreleased** until it ships in a tagged release.
 
+## [4.1.0] - 2027-01-01
+
+### Fixed
+
+- **New installs find the v4 images**: The README, the Kubernetes manifests and the Helm chart asked for the image tag `4.0.0`, which was never published, so a new install stopped with "manifest unknown". They now use `v4.1.0`, as it is published. If you followed the old steps, set `TLD_IMAGE_TAG=v4.1.0` in `.env`. A release now stops when these files don't name its images.
+- **The Overview tab no longer slides sideways on phones and tablets (#368)**: Only the event feed's table scrolls sideways, by touch or with the arrow keys. The same is fixed for the archive search results and, on tablets, for the System tab's resource cards.
+
 ## [4.0.0] - 2026-12-31
 
 ### Added
@@ -331,6 +338,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The publishing workflow (`build-and-publish.yml`) is unchanged: it still publishes on pushes to `dev-dashboard`, so merges into `dev-dashboard` still need `[skip ci]` in the merge commit to avoid publishing, and its job that commits README image sizes to `main` still runs. Both are left to the next release pipeline changes, as is the forum sync workflow, which passes repository secrets to shared workflows pinned to a branch on events anyone can start.
 - The Node 24 base image is about 37 MB larger than the Node 20 one, so the amd64 dashboard image grows from about 227 MB to about 275 MB. The dashboard's own layers stay about the same size.
 
+[4.1.0]: https://github.com/hhftechnology/traefik-log-dashboard/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/hhftechnology/traefik-log-dashboard/compare/v3.1.1...v4.0.0
 
 <!-- carried-over-history: everything below was moved from the old documentation changelog and keeps its original layout; the changelog check does not apply to it. New releases go above this line. -->

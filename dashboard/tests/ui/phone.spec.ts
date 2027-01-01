@@ -91,6 +91,37 @@ test('the landing page does not scroll sideways', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
+// The demo has rows in every table, which the mocked pages above do not.
+for (const width of [360, 412, 768, 820]) {
+  test(`no demo tab scrolls the page sideways at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockApi(page);
+    await page.goto('dashboard/demo?tab=overview');
+    const feed = page.getByRole('region', { name: 'Event feed' });
+    await expect(feed.getByRole('row').nth(1)).toBeVisible();
+
+    for (const tab of await page.getByRole('tab').all()) {
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tabpanel')).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => { const main = document.querySelector('main')!; return main.scrollWidth - main.clientWidth; }), { message: (await tab.textContent()) ?? '' })
+        .toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+test('the event feed scrolls on its own, and with the keyboard', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('dashboard/demo?tab=overview');
+  const feed = page.getByRole('region', { name: 'Event feed' });
+  await expect(feed.getByRole('row').nth(1)).toBeVisible();
+  await feed.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => feed.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.querySelector('main')!.scrollLeft)).toBe(0);
+});
+
 test('the log table’s column menu stays on screen', async ({ page }) => {
   await mockApi(page);
   await page.goto('dashboard/demo');
