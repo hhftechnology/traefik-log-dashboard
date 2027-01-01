@@ -38,7 +38,7 @@ You need Docker with Compose, and Traefik. These steps are for v4. If you run v3
 mkdir -p traefik-log-dashboard/data/logs traefik-log-dashboard/data/positions
 cd traefik-log-dashboard
 curl -fsSLO https://raw.githubusercontent.com/hhftechnology/traefik-log-dashboard/main/docker-compose.yml
-printf 'TLD_IMAGE_TAG=v4.0.0\nTLD_AGENT_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
+printf 'TLD_IMAGE_TAG=v4.1.0\nTLD_AGENT_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
 ```
 
 **2. Have Traefik write an access log.** Mount the `data/logs` folder at `/logs` in Traefik's container, and add this to Traefik's static configuration:
@@ -343,7 +343,7 @@ Then run `docker compose up -d`. The dashboard can also ask an outside service a
 
 ## Roadmap
 
-Planned for v4.1.0: web pages for three things that v4.0.0 has only in its [API](server/README.md). They will be optional, and off until you turn them on in the env file.
+Planned for v4.2.0: web pages for three things that v4.0.0 has only in its [API](server/README.md). They will be optional, and off until you turn them on in the env file.
 
 - **Users**: add people as a viewer or an admin
 - **Audit log**: see who changed what, and when
