@@ -61,22 +61,6 @@ export function useGeoDrill({ agentId, range, refreshMs, breakdown, cities, enab
   const kept = setUrlKey ? (urlKey ?? null) : localKey;
   const keep = setUrlKey ?? setLocalKey;
   const fromKey = parsePath(kept);
-  // The address and the shared country selection follow each other
-  // (geoSync); the last values seen tell which of the two changed.
-  const seen = useRef<GeoSeen | null>(null);
-  // eslint-disable-next-line no-restricted-syntax -- keeps the address and the shared selection in step after each change of either
-  useEffect(() => {
-    if (!setUrlKey) return;
-    const change = geoSync(seen.current, kept, country);
-    seen.current = { key: kept, country };
-    if (change === null) return;
-    if ('select' in change) {
-      selectionStore.select({ country: change.select });
-      seen.current = { key: kept, country: change.select };
-    } else {
-      keep(change.keep);
-    }
-  }, [kept, country, setUrlKey, keep]);
   // The region and city belong to the country they were opened under.
   const path: GeoPath = useMemo(() => {
     if (!country) return {};
@@ -101,4 +85,29 @@ export function useGeoDrill({ agentId, range, refreshMs, breakdown, cities, enab
   const places = useRangedRead({ agentId, range, top: DRILL_TOP, fetcher: placeFetch, refreshMs, enabled: on && cities, extraKey: placesKey });
   const services = useRangedRead({ agentId, range, top: DRILL_TOP, fetcher: serviceFetch, refreshMs, enabled: on, extraKey: `${key}|${by}` });
   return { path, setPath, by, setBy, breakdown, cities, places, services };
+}
+
+/**
+ * Keeps the drill-down's place in the address and the shared country
+ * selection in step (geoSync): when the address changes (a reload, a
+ * shared link, Back, Forward), the selection takes its country; when the
+ * selection changes anywhere else, the address takes the new country.
+ * Call it where it stays mounted while the tabs change, so a country picked
+ * on another tab is never undone by the address a hidden tab left.
+ */
+export function useGeoAddressSync(urlKey: string | null, setUrlKey: (key: string | null) => void): void {
+  const country = useSelected('country');
+  const seen = useRef<GeoSeen | null>(null);
+  // eslint-disable-next-line no-restricted-syntax -- keeps the address and the shared selection in step after each change of either
+  useEffect(() => {
+    const change = geoSync(seen.current, urlKey, country);
+    seen.current = { key: urlKey, country };
+    if (change === null) return;
+    if ('select' in change) {
+      selectionStore.select({ country: change.select });
+      seen.current = { key: urlKey, country: change.select };
+    } else {
+      setUrlKey(change.keep);
+    }
+  }, [urlKey, country, setUrlKey]);
 }

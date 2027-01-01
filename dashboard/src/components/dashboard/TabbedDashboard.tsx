@@ -6,7 +6,7 @@ import { Tabs } from '@/yads/components/Tabs';
 import { SectionSkeleton } from './SectionSkeleton';
 import { TraefikLog } from '@/utils/types';
 import { deriveGeoDiagnostic, loadGeoStatus, useGeoStatus } from '@/hooks/useGeoLocation';
-import { useGeoDrill } from '@/hooks/useGeoDrill';
+import { useGeoAddressSync, useGeoDrill } from '@/hooks/useGeoDrill';
 import type { GeoBy } from '@/utils/geo-drill';
 import { useGeography } from '@/hooks/useGeography';
 import { useClientMetrics } from '@/hooks/useClientMetrics';
@@ -168,6 +168,9 @@ export default function TabbedDashboard({
   // demo page has no session and reads made-up summaries instead.
   const view = useDashboardView();
   const { tab, range, exploring, filters, setTab, setRange, explore, setReach } = view;
+  // The Geography place in the address follows the shared country
+  // selection, and the other way round, whichever tab is open.
+  useGeoAddressSync(view.geo, view.setGeo);
   // Where-from on the Traffic rankings needs the geography breakdown and
   // the permission to read it, or the link would lead to a locked tab.
   const sessionUser = useSession().user;
