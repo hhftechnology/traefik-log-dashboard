@@ -6,7 +6,7 @@ import { Tabs } from '@/yads/components/Tabs';
 import { SectionSkeleton } from './SectionSkeleton';
 import { TraefikLog } from '@/utils/types';
 import { deriveGeoDiagnostic, loadGeoStatus, useGeoStatus } from '@/hooks/useGeoLocation';
-import { useGeoDrill } from '@/hooks/useGeoDrill';
+import { useGeoAddressSync, useGeoDrill } from '@/hooks/useGeoDrill';
 import type { GeoBy } from '@/utils/geo-drill';
 import { useGeography } from '@/hooks/useGeography';
 import { useClientMetrics } from '@/hooks/useClientMetrics';
@@ -122,6 +122,8 @@ function GeographyPanel({ featureEnabled, view, ...p }: GeographyPanelProps) {
   const onWhereFrom = useCallback((by: GeoBy, name: string) => setReach({ by, name }), [setReach]);
   const closeWhereFrom = useCallback(() => setReach(null), [setReach]);
   const openRequests = useCallback((by: GeoBy, name: string) => explore({ [by]: name }), [explore]);
+  const { setPath } = drill;
+  const pickCountry = useCallback((code: string | null) => setPath(code ? { country: code } : {}), [setPath]);
   const whereFrom =
     allowed && view.reach && drill.breakdown ? (
       <Suspense fallback={null}>
@@ -133,6 +135,7 @@ function GeographyPanel({ featureEnabled, view, ...p }: GeographyPanelProps) {
           cities={drill.cities}
           fetcher={p.demoMode ? demoSpreadFetcher : undefined}
           onClose={closeWhereFrom}
+          onSelectCountry={pickCountry}
           onOpenRequests={openRequests}
         />
       </Suspense>
@@ -165,8 +168,14 @@ export default function TabbedDashboard({
   // demo page has no session and reads made-up summaries instead.
   const view = useDashboardView();
   const { tab, range, exploring, filters, setTab, setRange, explore, setReach } = view;
-  // Where-from on the Traffic rankings needs the geography breakdown (T27.7).
-  const whereFrom = demoMode || (config.geography && config.geoBreakdown) ? setReach : undefined;
+  // The Geography place in the address follows the shared country
+  // selection, and the other way round, whichever tab is open.
+  useGeoAddressSync(view.geo, view.setGeo);
+  // Where-from on the Traffic rankings needs the geography breakdown and
+  // the permission to read it, or the link would lead to a locked tab.
+  const sessionUser = useSession().user;
+  const canReadGeography = demoMode || hasPermission(sessionUser, 'geography:read');
+  const whereFrom = canReadGeography && (demoMode || (config.geography && config.geoBreakdown)) ? setReach : undefined;
   // Kept mounted once opened, so it can slide away before it goes.
   const [explored, setExplored] = useState(exploring);
   if (exploring && !explored) setExplored(true);

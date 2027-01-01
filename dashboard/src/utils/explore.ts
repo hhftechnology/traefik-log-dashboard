@@ -65,7 +65,14 @@ function geoKey(raw: string): string | null {
   if (rest.length > 0 || !/^[A-Z]{2}$/.test(country ?? '')) return null;
   if (region === undefined) return country;
   if (!/^[A-Z0-9]{1,3}$/.test(region)) return country;
-  if (city === undefined || city.length === 0 || city.length > 256) return `${country}/${region}`;
+  // The city part is encoded (pathKey), so a "/" in its name stays inside it.
+  let name: string | null = null;
+  try {
+    name = city ? decodeURIComponent(city) : null;
+  } catch {
+    name = null;
+  }
+  if (!name || name.length > 256) return `${country}/${region}`;
   return `${country}/${region}/${city}`;
 }
 
@@ -85,7 +92,10 @@ export function parseDashboardSearch(raw: Record<string, unknown>): DashboardSea
     const key = geoKey(raw.geo);
     if (key) search.geo = key;
   }
-  if (typeof raw.reach === 'string' && REACH.test(raw.reach) && raw.reach.length <= 263) search.reach = raw.reach;
+  // The name is held to the API's 256 characters, apart from its prefix.
+  if (typeof raw.reach === 'string' && REACH.test(raw.reach) && raw.reach.slice(raw.reach.indexOf(':') + 1).length <= 256) {
+    search.reach = raw.reach;
+  }
   if (raw.explore === true || raw.explore === 'true') {
     search.explore = true;
     for (const facet of FACETS) {

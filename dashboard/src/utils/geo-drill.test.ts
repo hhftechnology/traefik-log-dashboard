@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { childLevel, cityPoints, drillRows, parsePath, pathKey, type GeographyPlaces } from './geo-drill';
+import { childLevel, cityPoints, drillRows, geoSync, parsePath, pathKey, type GeographyPlaces } from './geo-drill';
 
 const interval = { from: '2026-01-02T00:00:00.000Z', to: '2026-01-02T01:00:00.000Z', complete: true };
 const collection = { approximate: false, collectedSince: '2026-01-01T00:00:00.000Z' };
@@ -65,5 +65,40 @@ describe('geo-drill', () => {
     expect(childLevel({ country: 'DE' })).toBe('region');
     expect(childLevel({ country: 'DE', region: 'BY' })).toBe('city');
     expect(childLevel({ country: 'DE', region: 'BY', city: 'Munich' })).toBeNull();
+  });
+});
+
+describe('the place in the address', () => {
+  it('keeps a city name with a slash whole', () => {
+    const path = { country: 'DE', region: 'BY', city: 'A/B' };
+    const key = pathKey(path);
+    expect(key).toBe('DE/BY/A%2FB');
+    expect(parsePath(key)).toEqual(path);
+    expect(parsePath(pathKey({ country: 'DE', region: 'BY', city: 'München' }))).toEqual({ country: 'DE', region: 'BY', city: 'München' });
+    expect(parsePath('DE/BY/A/B')).toEqual({});
+    expect(parsePath('DE/BY/%E0%A4%A')).toEqual({ country: 'DE', region: 'BY' });
+  });
+
+  it('follows the selection: Germany, Bavaria, then France leaves no Bavaria behind', () => {
+    // Bavaria is open; France is then picked in the table.
+    const seen = { key: 'DE/BY', country: 'DE' };
+    expect(geoSync(seen, 'DE/BY', 'FR')).toEqual({ keep: 'FR' });
+    // The address now says FR: nothing more to do.
+    expect(geoSync({ key: 'DE/BY', country: 'FR' }, 'FR', 'FR')).toBeNull();
+    // Clearing the selection clears the address.
+    expect(geoSync({ key: 'FR', country: 'FR' }, 'FR', null)).toEqual({ keep: null });
+  });
+
+  it('lets the address lead when it changes: reloads, shared links, Back and Forward', () => {
+    // A reload with a place in the address selects its country.
+    expect(geoSync(null, 'DE/BY/Munich', null)).toEqual({ select: 'DE' });
+    expect(geoSync(null, 'DE/BY/Munich', 'FR')).toEqual({ select: 'DE' });
+    // Back from France to Bavaria.
+    expect(geoSync({ key: 'FR', country: 'FR' }, 'DE/BY', 'FR')).toEqual({ select: 'DE' });
+    // Back to the world.
+    expect(geoSync({ key: 'DE', country: 'DE' }, null, 'DE')).toEqual({ select: null });
+    // First render with a selection and an empty address: the address takes it.
+    expect(geoSync(null, null, 'DE')).toEqual({ keep: 'DE' });
+    expect(geoSync(null, null, null)).toBeNull();
   });
 });

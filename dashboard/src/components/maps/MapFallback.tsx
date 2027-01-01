@@ -58,7 +58,7 @@ function MapFallback({ placed, reason, selected, action, nameOf = countryName }:
         viewBox="0 0 360 180"
         className="h-auto w-full rounded-lg border bg-surface-background-subtle"
         role="img"
-        aria-label="World outline with a dot for each country that sent requests"
+        aria-label="World outline with a dot for each place that sent requests"
         data-testid="static-map"
       >
         <path d={WORLD_LAND_PATH} className="fill-surface-background-emphasized" stroke="none" />

@@ -133,6 +133,44 @@ function placeRequests(path: GeoPath, d: Awaited<ReturnType<typeof demoPlaces>>)
   return within(d.countries, path)[0]?.requests ?? 0;
 }
 
+/**
+ * One place that is split among services or routers: a city, or what a
+ * region or country holds beyond its children (its not-known requests).
+ * Splitting only these and adding them up makes every parent the sum of
+ * its children, at every level, for every service and router.
+ */
+interface DemoLeaf {
+  country: string;
+  region: string | null;
+  city: string | null;
+  requests: number;
+}
+
+function demoLeaves(d: Awaited<ReturnType<typeof demoPlaces>>): DemoLeaf[] {
+  const leaves: DemoLeaf[] = [];
+  for (const c of d.countries) {
+    const regions = within(d.regions, { country: c.countryCode });
+    leaves.push({ country: c.countryCode, region: null, city: null, requests: c.requests - sum(regions) });
+    for (const r of regions) {
+      const cities = within(d.cities, { country: c.countryCode, region: r.regionCode ?? undefined });
+      leaves.push({ country: c.countryCode, region: r.regionCode, city: null, requests: r.requests - sum(cities) });
+      for (const ci of cities) leaves.push({ country: c.countryCode, region: r.regionCode, city: ci.city, requests: ci.requests });
+    }
+  }
+  return leaves.filter((l) => l.requests > 0);
+}
+
+/** Each leaf's requests by service or router, from one split per leaf. */
+function allocate(leaves: DemoLeaf[], names: { name: string; weight: number }[]): (DemoLeaf & { byName: Map<string, number> })[] {
+  return leaves.map((l) => ({
+    ...l,
+    byName: new Map(splitBy(l.requests, names, `${l.country}/${l.region ?? '-'}/${l.city ?? '-'}`).map((r) => [r.name, r.requests])),
+  }));
+}
+
+const inPath = (l: DemoLeaf, path: GeoPath) =>
+  (!path.country || l.country === path.country) && (!path.region || l.region === path.region) && (!path.city || l.city === path.city);
+
 export const demoDrillFetchers: GeoDrillFetchers = {
   places: (path: GeoPath): RangedFetcher<GeographyPlaces> => async (q, signal) => {
     const d = await demoPlaces(q, signal);
@@ -144,14 +182,17 @@ export const demoDrillFetchers: GeoDrillFetchers = {
     return placesAnswer(interval, 'country', {}, d.countries, d.geo.totals.requests ?? 0, q.top);
   },
   services: (path: GeoPath, by: GeoBy): RangedFetcher<GeographyBreakdown> => async (q, signal) => {
-    const d = await demoPlaces(q, signal);
-    const total = placeRequests(path, d);
-    const all = splitBy(total, await demoNames(q, by, signal), `${path.country}/${path.region}/${path.city}`);
+    const [d, names] = await Promise.all([demoPlaces(q, signal), demoNames(q, by, signal)]);
+    const sums = new Map<string, number>();
+    for (const l of allocate(demoLeaves(d).filter((l) => inPath(l, path)), names)) {
+      for (const [name, n] of l.byName) sums.set(name, (sums.get(name) ?? 0) + n);
+    }
+    const all = [...sums].map(([name, requests]) => ({ name, requests })).sort((a, b) => b.requests - a.requests || a.name.localeCompare(b.name));
     return {
       interval: d.geo.interval,
       by,
       place: { countryCode: path.country ?? '', regionCode: path.region ?? null, city: path.city ?? null },
-      totals: { requests: total },
+      totals: { requests: sum(all) },
       items: all.slice(0, q.top),
       otherRequests: sum(all.slice(q.top)),
       collection: COLLECTION,
@@ -162,27 +203,43 @@ export const demoDrillFetchers: GeoDrillFetchers = {
 /** Where a made-up service or router is reached from, at a level. */
 export function demoSpreadFetcher(by: GeoBy, name: string, level: GeoLevel, country?: string): RangedFetcher<GeographySpread> {
   return async (q, signal) => {
-    const d = await demoPlaces(q, signal);
-    const names = await demoNames(q, by, signal);
-    const mine = (p: DemoPlace) => splitBy(p.requests, names, `${p.countryCode}/${p.regionCode ?? 'undefined'}/${p.city ?? 'undefined'}`).find((r) => r.name === name)?.requests ?? 0;
-    const narrow = level !== 'country' && country ? { country } : {};
-    const parents = within(d.countries, narrow);
-    const total = sum(parents.map((p) => ({ requests: mine(p) })));
-    const list = (level === 'country' ? d.countries : level === 'region' ? d.regions : d.cities).filter((p) => !narrow.country || p.countryCode === narrow.country);
-    const counted = list.map((p) => ({ ...p, requests: mine(p) })).filter((p) => p.requests > 0).sort((a, b) => b.requests - a.requests);
-    const shown = counted.slice(0, q.top);
+    const [d, names] = await Promise.all([demoPlaces(q, signal), demoNames(q, by, signal)]);
+    const narrow = level !== 'country' && country ? country : undefined;
+    const leaves = allocate(demoLeaves(d).filter((l) => !narrow || l.country === narrow), names)
+      .map((l) => ({ ...l, requests: l.byName.get(name) ?? 0 }))
+      .filter((l) => l.requests > 0);
+    const placed = sum(leaves);
+    // A row per country, region or city; leaves without that level are not known.
+    const rows = new Map<string, DemoPlace>();
+    let notKnown = 0;
+    for (const l of leaves) {
+      const region = level === 'country' ? null : l.region;
+      const city = level === 'city' ? l.city : null;
+      if ((level !== 'country' && !region) || (level === 'city' && !city)) {
+        notKnown += l.requests;
+        continue;
+      }
+      const key = [l.country, region, city].join('/');
+      const place = (level === 'country' ? d.countries : level === 'region' ? d.regions : d.cities).find(
+        (p) => p.countryCode === l.country && (level === 'country' || p.regionCode === region) && (level !== 'city' || p.city === city),
+      );
+      const row = rows.get(key) ?? { ...(place as DemoPlace), requests: 0 };
+      row.requests += l.requests;
+      rows.set(key, row);
+    }
+    const counted = [...rows.values()].sort((a, b) => b.requests - a.requests);
     const share = (d.geo.totals.privateRequests ?? 0) / Math.max(1, d.geo.totals.requests ?? 1);
-    const privateRequests = narrow.country ? 0 : Math.floor(total * share);
+    const privateRequests = narrow ? 0 : Math.floor(placed * share);
     return {
       interval: d.geo.interval,
       subject: { by, name },
       level,
-      countryCode: narrow.country ?? null,
-      totals: { requests: total + privateRequests },
-      items: shown.map(strip),
+      countryCode: narrow ?? null,
+      totals: { requests: placed + privateRequests },
+      items: counted.slice(0, q.top).map(strip),
       privateRequests,
       unknownRequests: 0,
-      notKnownRequests: level === 'country' ? 0 : Math.max(0, total - sum(counted)),
+      notKnownRequests: notKnown,
       otherRequests: sum(counted.slice(q.top)),
       collection: COLLECTION,
     };
