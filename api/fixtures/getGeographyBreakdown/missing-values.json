@@ -25,13 +25,13 @@
       "interval": {
         "from": "2026-01-02T00:00:00.000Z",
         "to": "2026-01-02T01:00:00.000Z",
-        "complete": true
+        "complete": false
       },
       "by": "service",
       "place": {
         "countryCode": "DE",
-        "regionCode": null,
-        "city": null
+        "regionCode": "BY",
+        "city": "Munich"
       },
       "totals": {
         "requests": null

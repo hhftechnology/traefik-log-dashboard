@@ -165,6 +165,10 @@ func PathOnly(p string) string {
 	return p
 }
 
+// KeyOf is the top-list key a stored summary keeps for a value, so a
+// reader can look a name up the way ingestion stored it.
+func KeyOf(v string) string { return keyOf(v) }
+
 // keyOf is the top-list key of a value: NotAvailable when it is missing,
 // cut to MaxKeyLength bytes on a rune boundary otherwise.
 func keyOf(v string) string {

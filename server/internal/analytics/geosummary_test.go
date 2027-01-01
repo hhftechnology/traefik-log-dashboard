@@ -118,3 +118,53 @@ func TestSplitGeoKey(t *testing.T) {
 		}
 	}
 }
+
+// TestGeoTrimOverBoundsKeys: adding many rows keeps each list within
+// factor times its cap, counting the trimmed requests as other.
+func TestGeoTrimOverBoundsKeys(t *testing.T) {
+	total := NewGeoSummary()
+	for row := range 20 {
+		g := NewGeoSummary()
+		for i := range 600 {
+			g.AddGeo(geoRec("DE", "BY", fmt.Sprintf("City %d-%d", row, i), fmt.Sprintf("svc-%d-%d", row, i), "r"), true)
+		}
+		g.Trim()
+		total.Add(g)
+		total.TrimOver(4)
+		for _, l := range total.lists() {
+			if len(l.t.Items) > 4*l.cap {
+				t.Fatalf("row %d: a list holds %d keys, cap %d", row, len(l.t.Items), l.cap)
+			}
+		}
+	}
+	total.Trim()
+	if err := total.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if total.Requests != 20*600 || total.CountryService.Total() != total.Requests || total.Cities.Other == 0 {
+		t.Fatalf("requests %d, country list %d, cities other %d", total.Requests, total.CountryService.Total(), total.Cities.Other)
+	}
+}
+
+// TestGeoPruneKeepsPlacesOtherListsName: a city trimmed from Cities keeps
+// its point and its region's name while a service or router list still
+// counts it.
+func TestGeoPruneKeepsPlacesOtherListsName(t *testing.T) {
+	g := NewGeoSummary()
+	g.AddGeo(geoRec("DE", "BY", "Munich", "web", "r-web"), true)
+	delete(g.Cities.Items, "DE|BY|Munich")
+	delete(g.Regions.Items, "DE|BY")
+	g.Cities.Other++
+	g.Regions.Other++
+	g.prune()
+	if _, ok := g.Points["DE|BY|Munich"]; !ok || g.RegionNames["DE|BY"] == "" {
+		t.Fatalf("points %v, names %v", g.Points, g.RegionNames)
+	}
+	for _, t2 := range []*TopK{&g.RegionService, &g.CityService, &g.CityRouter} {
+		t2.Items = nil
+	}
+	g.prune()
+	if len(g.Points) != 0 || len(g.RegionNames) != 0 {
+		t.Fatalf("unreferenced kept: points %v, names %v", g.Points, g.RegionNames)
+	}
+}

@@ -152,6 +152,21 @@ func (g *GeoSummary) Add(o *GeoSummary) {
 	}
 }
 
+// TrimOver trims the lists that have grown past factor times their cap,
+// so adding many rows keeps a bounded number of keys.
+func (g *GeoSummary) TrimOver(factor int) {
+	trimmed := false
+	for _, l := range g.lists() {
+		if len(l.t.Items) > factor*l.cap {
+			trimTo(l.t, l.cap)
+			trimmed = true
+		}
+	}
+	if trimmed {
+		g.prune()
+	}
+}
+
 // Trim keeps each list to its cap, moving the smallest entries to Other.
 func (g *GeoSummary) Trim() {
 	for _, l := range g.lists() {
@@ -183,9 +198,37 @@ func (g *GeoSummary) Overflow(t *TopK) int64 {
 }
 
 // prune drops names and points whose key no list holds any more.
+// A region or city another list still names keeps its name or point:
+// lists are trimmed apart, so a city can leave Cities while a service or
+// router list still counts it, and its answer still needs the point.
 func (g *GeoSummary) prune() {
-	maps.DeleteFunc(g.RegionNames, func(k string, _ string) bool { _, ok := g.Regions.Items[k]; return !ok })
-	maps.DeleteFunc(g.Points, func(k string, _ [2]float64) bool { _, ok := g.Cities.Items[k]; return !ok })
+	if len(g.RegionNames) == 0 && len(g.Points) == 0 {
+		return
+	}
+	regions, cities := map[string]bool{}, map[string]bool{}
+	for k := range g.Regions.Items {
+		regions[k] = true
+	}
+	for k := range g.Cities.Items {
+		cities[k] = true
+	}
+	for k := range g.RegionService.Items {
+		if pl, _, ok := SplitGeoKey(k, 2); ok {
+			regions[pl] = true
+		}
+	}
+	for _, t := range []*TopK{&g.CityService, &g.CityRouter} {
+		for k := range t.Items {
+			if pl, _, ok := SplitGeoKey(k, 3); ok {
+				cities[pl] = true
+				if rk, _, ok := SplitGeoKey(pl, 2); ok {
+					regions[rk] = true
+				}
+			}
+		}
+	}
+	maps.DeleteFunc(g.RegionNames, func(k string, _ string) bool { return !regions[k] })
+	maps.DeleteFunc(g.Points, func(k string, _ [2]float64) bool { return !cities[k] })
 }
 
 // addItems adds o into t keeping every entry; TopK.Merge would trim to

@@ -64,7 +64,7 @@ func geoHour(recs []Record, cities bool) *GeoSummary {
 	for _, rec := range recs {
 		g.AddGeo(rec, cities)
 	}
-	g.prune()
+	g.Trim() // the caps the sink's merge applies to every stored row
 	return g
 }
 

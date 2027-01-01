@@ -20,8 +20,8 @@
         "hits": 0,
         "misses": 0
       },
-      "breakdown": "no_database",
-      "cities": "no_database"
+      "breakdown": "off",
+      "cities": "off"
     }
   }
 }

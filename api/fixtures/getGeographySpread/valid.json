@@ -11,7 +11,8 @@
       "from": "2026-01-02T00:00:00.000Z",
       "to": "2026-01-02T01:00:00.000Z",
       "service": "web@docker",
-      "level": "country"
+      "level": "country",
+      "top": 2
     },
     "headers": {
       "Cookie": "tld_session=synthetic-session-0001"
@@ -60,7 +61,7 @@
       "otherRequests": 5,
       "collection": {
         "approximate": false,
-        "collectedSince": "2026-01-01T00:00:00.000Z"
+        "collectedSince": "2026-01-02T00:00:00.000Z"
       }
     }
   }
