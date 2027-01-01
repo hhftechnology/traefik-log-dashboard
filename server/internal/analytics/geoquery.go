@@ -68,7 +68,7 @@ func (s *GeoService) Run(ctx context.Context, q GeoQuery) (GeoResult, error) {
 	if !to.After(from) {
 		to = from.Add(lw)
 	}
-	rows, err := s.Summaries.Range(ctx, level, q.AgentIDs, from, to)
+	rows, err := s.rows(ctx, level, q.AgentIDs, from, to)
 	if err != nil {
 		return GeoResult{}, err
 	}
@@ -85,10 +85,13 @@ func (s *GeoService) Run(ctx context.Context, q GeoQuery) (GeoResult, error) {
 		if res.Total == nil {
 			res.Total = NewGeoSummary()
 		}
-		res.Total.Merge(g)
+		res.Total.Add(g)
 		if res.CollectedSince.IsZero() || r.Start.Before(res.CollectedSince) {
 			res.CollectedSince = r.Start
 		}
+	}
+	if res.Total != nil {
+		res.Total.Trim()
 	}
 	for _, sp := range spans {
 		at := sp.From
@@ -103,4 +106,37 @@ func (s *GeoService) Run(ctx context.Context, q GeoQuery) (GeoResult, error) {
 		res.Total = NewGeoSummary() // collecting, and no request came
 	}
 	return res, nil
+}
+
+// mixFrom is the shortest hour-level interval read as day rows in the
+// middle and hour rows at the edges.
+const mixFrom = 48 * time.Hour
+
+// rows reads the rows of [from, to). A long interval at the hour level
+// reads the whole days inside it from the day rows and only its edges from
+// hour rows: the sink writes every level from the same records in one
+// transaction, so a day row always holds its hours, and a month is then
+// about 30 day rows and 48 hour rows instead of 720 hour rows (T27.9).
+func (s *GeoService) rows(ctx context.Context, level store.SummaryLevel, agents []string, from, to time.Time) ([]store.SummaryRow, error) {
+	day := store.LevelDay.Width()
+	dFrom, dTo := Floor(from.Add(day-time.Nanosecond), day), Floor(to, day)
+	if level != store.LevelHour || to.Sub(from) < mixFrom || !dTo.After(dFrom) {
+		return s.Summaries.Range(ctx, level, agents, from, to)
+	}
+	days, err := s.Summaries.Range(ctx, store.LevelDay, agents, dFrom, dTo)
+	if err != nil {
+		return nil, err
+	}
+	rows := days
+	for _, edge := range [][2]time.Time{{from, dFrom}, {dTo, to}} {
+		if !edge[1].After(edge[0]) {
+			continue
+		}
+		hours, err := s.Summaries.Range(ctx, store.LevelHour, agents, edge[0], edge[1])
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, hours...)
+	}
+	return rows, nil
 }

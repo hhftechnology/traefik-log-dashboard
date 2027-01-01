@@ -124,12 +124,19 @@ func (g *GeoSummary) lists() []struct {
 
 // Merge adds o into g, keeping each list to its cap.
 func (g *GeoSummary) Merge(o *GeoSummary) {
+	g.Add(o)
+	g.Trim()
+}
+
+// Add adds o into g without keeping the lists to their caps, so many rows
+// can be added with one Trim at the end: trimming after every row sorts
+// every list each time, and a reader of a long range adds hundreds of rows.
+func (g *GeoSummary) Add(o *GeoSummary) {
 	g.Requests += o.Requests
 	g.Unplaced += o.Unplaced
 	ol := o.lists()
 	for i, l := range g.lists() {
-		l.t.Merge(ol[i].t)
-		trimTo(l.t, l.cap)
+		addItems(l.t, ol[i].t)
 	}
 	for k, v := range o.RegionNames {
 		if g.RegionNames == nil {
@@ -142,6 +149,13 @@ func (g *GeoSummary) Merge(o *GeoSummary) {
 			g.Points = map[string][2]float64{}
 		}
 		g.Points[k] = v
+	}
+}
+
+// Trim keeps each list to its cap, moving the smallest entries to Other.
+func (g *GeoSummary) Trim() {
+	for _, l := range g.lists() {
+		trimTo(l.t, l.cap)
 	}
 	g.prune()
 }
@@ -172,6 +186,21 @@ func (g *GeoSummary) Overflow(t *TopK) int64 {
 func (g *GeoSummary) prune() {
 	maps.DeleteFunc(g.RegionNames, func(k string, _ string) bool { _, ok := g.Regions.Items[k]; return !ok })
 	maps.DeleteFunc(g.Points, func(k string, _ [2]float64) bool { _, ok := g.Cities.Items[k]; return !ok })
+}
+
+// addItems adds o into t keeping every entry; TopK.Merge would trim to
+// DimensionCap, sorting the list, each time.
+func addItems(t, o *TopK) {
+	t.Other += o.Other
+	if len(o.Items) == 0 {
+		return
+	}
+	if t.Items == nil {
+		t.Items = make(map[string]int64, len(o.Items))
+	}
+	for k, n := range o.Items {
+		t.Items[k] += n
+	}
 }
 
 // trimTo moves the smallest entries of t past n to Other.
