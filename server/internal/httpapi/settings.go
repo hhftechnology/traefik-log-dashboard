@@ -47,6 +47,8 @@ func ClientSettings(ui config.UISettings) gen.ClientSettings {
 	s.Features.SystemMonitoring = true
 	s.Features.Alerts = true
 	s.Features.CountryOutlines = ui.CountryOutlines
+	s.Features.GeoBreakdown = ui.GeoBreakdown
+	s.Features.GeoCities = ui.GeoCities
 	s.Map = gen.MapSettings{
 		Enabled:       ui.Map.Enabled,
 		LightStyleUrl: ui.Map.LightStyleURL,

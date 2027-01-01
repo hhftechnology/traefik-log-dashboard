@@ -2,6 +2,7 @@ package analytics
 
 import (
 	"encoding/json"
+	"github.com/hhftechnology/traefik-log-dashboard/server/internal/geo"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -38,6 +39,9 @@ type Record struct {
 	// Locator worked it out when the record was read; "" counts as
 	// Unknown. The address it came from is not kept.
 	Country string
+	// Place is where the client address is, when the Locator can name it
+	// (geo.Resolver.PlaceOf); only the geography breakdown reads it.
+	Place geo.Place
 
 	// Historical marks a record the agent read from before the stream
 	// started; it is counted, not left out. The stream does not carry the
@@ -72,6 +76,13 @@ type logRecord struct {
 // Private or Unknown (geo.Resolver.CountryKey).
 type Locator interface {
 	CountryKey(clientHost, clientAddr string) string
+}
+
+// PlaceLocator is a Locator that also names the region and city of an
+// address, in the same lookup.
+type PlaceLocator interface {
+	Locator
+	PlaceOf(clientHost, clientAddr string) geo.Place
 }
 
 // ParseRecord reads the fields a summary needs from one agent record,
@@ -117,7 +128,10 @@ func ParseRecordWith(raw json.RawMessage, loc Locator) (Record, error) {
 	if ua, ok := userAgentHeader(in.Headers.Request); ok {
 		r.UserAgent = UserAgentFamily(ua)
 	}
-	if loc != nil {
+	if pl, ok := loc.(PlaceLocator); ok && pl != nil {
+		r.Place = pl.PlaceOf(str(in.ClientHost), str(in.ClientAddr))
+		r.Country = r.Place.Country
+	} else if loc != nil {
 		r.Country = loc.CountryKey(str(in.ClientHost), str(in.ClientAddr))
 	}
 	return r, nil
