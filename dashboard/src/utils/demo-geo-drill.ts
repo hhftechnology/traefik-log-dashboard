@@ -77,7 +77,15 @@ async function demoPlaces(q: RangedQuery, signal: AbortSignal) {
   return { geo, countries, regions, cities };
 }
 
-const strip = ({ key: _key, ...p }: DemoPlace): GeoPlaceCount => p;
+const strip = (p: DemoPlace): GeoPlaceCount => ({
+  countryCode: p.countryCode,
+  regionCode: p.regionCode,
+  region: p.region,
+  city: p.city,
+  latitude: p.latitude,
+  longitude: p.longitude,
+  requests: p.requests,
+});
 const sum = (list: { requests: number }[]) => list.reduce((a, p) => a + p.requests, 0);
 
 function within(list: DemoPlace[], path: GeoPath): DemoPlace[] {
