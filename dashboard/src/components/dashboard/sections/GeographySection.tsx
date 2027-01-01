@@ -73,7 +73,14 @@ const selectCountry = (code: string | null) => selectionStore.select({ country: 
 
 function Figures({ data, drill = null, onWhereFrom }: { data: GeographySummary; drill?: GeoDrillState | null; onWhereFrom?: GeographySectionProps['onWhereFrom'] }) {
   const selected = useSelected('country');
-  const setSelected = selectCountry;
+  // With the drill-down, a country is picked through it, so the address
+  // changes with the selection and no region or city of another country
+  // stays in it.
+  const setPath = drill?.setPath;
+  const setSelected = useMemo(
+    () => (setPath ? (code: string | null) => setPath(code ? { country: code } : {}) : selectCountry),
+    [setPath],
+  );
   const rows = useMemo(() => locationRows(data), [data]);
   const locations = useMemo(() => mapLocations(data), [data]);
   const chosen = selected ? data.countries.find((c) => c.code === selected) ?? null : null;

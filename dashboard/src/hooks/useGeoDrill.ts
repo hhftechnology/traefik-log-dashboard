@@ -9,6 +9,8 @@ import { useRangedRead, type RangedFetcher, type RangedState } from '@/hooks/use
 import { selectionStore, useSelected } from '@/utils/stores/selection-store';
 import {
   breakdownFetcher,
+  geoSync,
+  type GeoSeen,
   DRILL_TOP,
   parsePath,
   pathKey,
@@ -59,15 +61,22 @@ export function useGeoDrill({ agentId, range, refreshMs, breakdown, cities, enab
   const kept = setUrlKey ? (urlKey ?? null) : localKey;
   const keep = setUrlKey ?? setLocalKey;
   const fromKey = parsePath(kept);
-  // A place opened from the address (a reload or a shared link) selects its
-  // country once, so the table and the map show it too.
-  const adopted = useRef(false);
-  // eslint-disable-next-line no-restricted-syntax -- selects the address's country in the shared store once, after the first render
+  // The address and the shared country selection follow each other
+  // (geoSync); the last values seen tell which of the two changed.
+  const seen = useRef<GeoSeen | null>(null);
+  // eslint-disable-next-line no-restricted-syntax -- keeps the address and the shared selection in step after each change of either
   useEffect(() => {
-    if (adopted.current || !fromKey.country) return;
-    adopted.current = true;
-    if (!selectionStore.getState().country) selectionStore.select({ country: fromKey.country });
-  }, [fromKey.country]);
+    if (!setUrlKey) return;
+    const change = geoSync(seen.current, kept, country);
+    seen.current = { key: kept, country };
+    if (change === null) return;
+    if ('select' in change) {
+      selectionStore.select({ country: change.select });
+      seen.current = { key: kept, country: change.select };
+    } else {
+      keep(change.keep);
+    }
+  }, [kept, country, setUrlKey, keep]);
   // The region and city belong to the country they were opened under.
   const path: GeoPath = useMemo(() => {
     if (!country) return {};

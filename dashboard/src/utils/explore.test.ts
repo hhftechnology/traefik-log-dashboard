@@ -103,6 +103,14 @@ describe('the geography place and where-from in the address (T27.7)', () => {
     expect(parseDashboardSearch({ reach: 'router:api' }).reach).toBe('router:api');
     expect(parseDashboardSearch({ reach: 'host:example.com' }).reach).toBeUndefined();
     expect(parseDashboardSearch({ reach: 'service:' }).reach).toBeUndefined();
+    // The name is held to 256 characters, apart from its prefix.
+    expect(parseDashboardSearch({ reach: `service:${'a'.repeat(256)}` }).reach).toBe(`service:${'a'.repeat(256)}`);
+    expect(parseDashboardSearch({ reach: `service:${'a'.repeat(257)}` }).reach).toBeUndefined();
+  });
+
+  it('keeps an encoded city name with a slash whole', () => {
+    expect(parseDashboardSearch({ geo: 'DE/BY/A%2FB' }).geo).toBe('DE/BY/A%2FB');
+    expect(parseDashboardSearch({ geo: 'DE/BY/%E0%A4%A' }).geo).toBe('DE/BY');
   });
 
   it('keeps both when the request explorer opens and closes', () => {

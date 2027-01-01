@@ -65,9 +65,24 @@ export function spreadFetcher(by: GeoBy, name: string, level: GeoLevel, country?
   };
 }
 
-/** A path's stable key, for reads and the address. */
+/**
+ * A path's stable key, for reads and the address: its parts joined by "/",
+ * each encoded, so a city whose name holds a "/" keeps all of it.
+ */
 export function pathKey(path: GeoPath): string {
-  return [path.country, path.region, path.city].filter(Boolean).join('/');
+  return [path.country, path.region, path.city]
+    .filter((part): part is string => !!part)
+    .map((part) => encodeURIComponent(part))
+    .join('/');
+}
+
+/** Decodes one part of a path key; null when it is not valid encoding. */
+function decodePart(part: string): string | null {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return null;
+  }
 }
 
 /** The level the places under a path are: what a click on a row opens. */
@@ -139,12 +154,39 @@ export function cityPoints(answer: GeographyPlaces | GeographySpread | null): { 
 /** Reads a path back from pathKey's form; anything else is the world. */
 export function parsePath(key: string | null | undefined): GeoPath {
   if (!key) return {};
-  const [country, region, city] = key.split('/');
+  const parts = key.split('/');
+  if (parts.length > 3) return {};
+  const [country, region, rawCity] = parts;
   if (!country || !/^[A-Z]{2}$/.test(country)) return {};
   const out: GeoPath = { country };
   if (region && /^[A-Z0-9]{1,3}$/.test(region)) {
     out.region = region;
+    const city = rawCity ? decodePart(rawCity) : null;
     if (city && city.length <= 256) out.city = city;
   }
   return out;
+}
+
+/** What the address and the shared country selection last were. */
+export interface GeoSeen {
+  key: string | null;
+  country: string | null;
+}
+
+/** The one change that brings the address and the selection back in step. */
+export type GeoSync = { select: string | null } | { keep: string | null } | null;
+
+/**
+ * Keeps the address and the shared country selection in step. When the
+ * address changed (a reload, a shared link, Back or Forward), the
+ * selection takes its country; when the selection changed anywhere else,
+ * the address takes the new country, with no region or city. On the first
+ * render an address place wins over a selection, and a selection fills an
+ * empty address. last is null on the first render.
+ */
+export function geoSync(last: GeoSeen | null, key: string | null, country: string | null): GeoSync {
+  const keyCountry = parsePath(key).country ?? null;
+  if (keyCountry === country) return null;
+  if (last === null ? key !== null : last.key !== key) return { select: keyCountry };
+  return { keep: country ? pathKey({ country }) : null };
 }

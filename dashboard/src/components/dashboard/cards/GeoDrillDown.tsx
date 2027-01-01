@@ -8,15 +8,17 @@
 import { memo, useMemo } from 'react';
 import { MapPin } from 'lucide-react';
 import { Banner } from '@/yads/components/Banner';
+import { Button } from '@/yads/components/Button';
 import { Breadcrumbs } from '@/yads/components/Breadcrumbs';
 import { Icon } from '@/yads/components/Icon';
 import { SegmentedControl } from '@/yads/components/SegmentedControl';
 import { Table, pixel, proportional, type TableColumn } from '@/yads/components/Table';
-import { formatFullNumber } from '@/yads/components/Chart';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
 import { CountryLabel } from '@/components/geo/CountryFlag';
 import type { GeoDrillState } from '@/hooks/useGeoDrill';
+import type { RangedState } from '@/hooks/useRangedRead';
 import { countryName } from '@/utils/geography';
+import { collectionNote, count, share } from './geo-drill-format';
 import { childLevel, drillRows, pathKey, type DrillRow, type GeoBy, type GeographyBreakdown, type GeoPath } from '@/utils/geo-drill';
 
 export interface GeoDrillDownProps {
@@ -25,27 +27,48 @@ export interface GeoDrillDownProps {
   onWhereFrom?: (by: GeoBy, name: string) => void;
 }
 
-export const NONE = '—';
-export const count = (v: number | null | undefined) => (v == null ? NONE : formatFullNumber(v));
-export const share = (v: number | null, total: number | null | undefined) =>
-  v === null || total == null || total <= 0 ? NONE : `${((v / total) * 100).toFixed(1)}%`;
-
-export function collectionNote(c: { approximate: boolean; collectedSince: string | null } | undefined, from: string | undefined): string | null {
-  if (!c) return null;
-  if (c.collectedSince === null) return 'Not collected for this range: the breakdown starts when it is turned on.';
-  const parts: string[] = [];
-  if (from && Date.parse(c.collectedSince) > Date.parse(from)) {
-    parts.push(`Collected since ${new Date(c.collectedSince).toLocaleString()}; earlier requests are not broken down.`);
-  }
-  if (c.approximate) parts.push('Small entries may count low over this range: long lists keep their largest entries.');
-  return parts.length ? parts.join(' ') : null;
-}
-
 function placeTitle(path: GeoPath): string {
   if (!path.country) return 'the world';
   if (path.city) return path.city;
   if (path.region) return `${path.region}, ${countryName(path.country)}`;
   return countryName(path.country);
+}
+
+/**
+ * What a read's answer is worth: whether its range is incomplete, whether
+ * the last refresh failed (the answer shown is the one before), or, with no
+ * answer yet, that it is loading or failed. A failed read can be retried.
+ */
+export function ReadNotice({ read, what }: { read: RangedState<{ interval: { complete: boolean } }>; what: string }) {
+  const retry = (
+    <Button size="small" appearance="secondary" onClick={read.reload}>
+      Retry
+    </Button>
+  );
+  if (!read.data) {
+    if (!read.error) return <p className="text-sm text-content-subtle">Loading…</p>;
+    return (
+      <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-content-subtle">
+        <span>{`Could not read ${what}.`}</span>
+        {retry}
+      </div>
+    );
+  }
+  return (
+    <>
+      {read.error != null && (
+        <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-content-subtle" data-testid="geo-stale">
+          <span>Could not refresh. This is the last answer and may be out of date.</span>
+          {retry}
+        </div>
+      )}
+      {!read.data.interval.complete && (
+        <p className="text-xs text-content-subtle" data-testid="geo-incomplete">
+          Not complete for this range: an agent did not collect all of it, or it has not settled yet.
+        </p>
+      )}
+    </>
+  );
 }
 
 export function DrillTable({ rows, total, onOpen, label }: { rows: DrillRow[]; total: number | null; onOpen: (p: GeoPath) => void; label: string }) {
@@ -152,9 +175,9 @@ function GeoDrillDown({ drill, onWhereFrom }: GeoDrillDownProps) {
   return (
     <Card role="group" aria-label="Drill-down by place" data-testid="geo-drill-down">
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <CardTitle>{`Where requests to services come from: ${placeTitle(path)}`}</CardTitle>
-          <Breadcrumbs aria-label="Place" separator="chevron">
+          <Breadcrumbs aria-label="Place" separator="chevron" className="min-w-0 [&_li]:min-w-0 [&_ol]:flex-wrap [&_ol]:gap-y-1">
             {crumbs.map((c, i) => (
               <Breadcrumbs.Item
                 key={pathKey(c.to) || 'world'}
@@ -164,7 +187,9 @@ function GeoDrillDown({ drill, onWhereFrom }: GeoDrillDownProps) {
                   onPathChange(c.to);
                 }}
               >
-                {c.label}
+                <span className="block max-w-[12rem] truncate" title={c.label}>
+                  {c.label}
+                </span>
               </Breadcrumbs.Item>
             ))}
           </Breadcrumbs>
@@ -183,10 +208,9 @@ function GeoDrillDown({ drill, onWhereFrom }: GeoDrillDownProps) {
               {showPlaces ? (
                 <div className="space-y-2">
                   <h3 className="text-sm font-semibold">{level === 'region' ? 'Regions' : 'Cities'}</h3>
-                  {placesRead.data ? (
+                  <ReadNotice read={placesRead} what="places" />
+                  {placesRead.data && (
                     <DrillTable rows={rows} total={placesRead.data.totals.requests ?? null} onOpen={onPathChange} label={level === 'region' ? 'Regions' : 'Cities'} />
-                  ) : (
-                    <p className="text-sm text-content-subtle">{placesRead.error ? 'Could not read places.' : 'Loading…'}</p>
                   )}
                   {level === 'city' && (
                     <p className="text-xs text-content-subtle">
@@ -206,11 +230,8 @@ function GeoDrillDown({ drill, onWhereFrom }: GeoDrillDownProps) {
                   <SegmentedControl.Item value="service">Services</SegmentedControl.Item>
                   <SegmentedControl.Item value="router">Routers</SegmentedControl.Item>
                 </SegmentedControl>
-                {servicesRead.data ? (
-                  <ServiceTable answer={servicesRead.data} by={by} onWhereFrom={onWhereFrom} />
-                ) : (
-                  <p className="text-sm text-content-subtle">{servicesRead.error ? 'Could not read the breakdown.' : 'Loading…'}</p>
-                )}
+                <ReadNotice read={servicesRead} what="the breakdown" />
+                {servicesRead.data && <ServiceTable answer={servicesRead.data} by={by} onWhereFrom={onWhereFrom} />}
               </div>
             </div>
           </>

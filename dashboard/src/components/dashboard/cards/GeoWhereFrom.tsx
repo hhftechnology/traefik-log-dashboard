@@ -16,7 +16,8 @@ import type { SummaryRange } from '@/hooks/useSummaries';
 import { countryName } from '@/utils/geography';
 import { selectionStore, useSelected } from '@/utils/stores/selection-store';
 import { DRILL_TOP, drillRows, spreadFetcher, type GeoBy, type GeoLevel, type GeographySpread, type GeoPath } from '@/utils/geo-drill';
-import { collectionNote, DrillTable } from './GeoDrillDown';
+import { DrillTable, ReadNotice } from './GeoDrillDown';
+import { collectionNote } from './geo-drill-format';
 
 export type SpreadFetcherFactory = (by: GeoBy, name: string, level: GeoLevel, country?: string) => RangedFetcher<GeographySpread>;
 
@@ -31,9 +32,11 @@ export interface GeoWhereFromProps {
   /** Shows the service's or router's requests in the request explorer. */
   onOpenRequests?: (by: GeoBy, name: string) => void;
   fetcher?: SpreadFetcherFactory;
+  /** Picks a country; without it the shared selection is set directly. */
+  onSelectCountry?: (country: string | null) => void;
 }
 
-function GeoWhereFrom({ reach, agentId, range, refreshMs, cities, onClose, onOpenRequests, fetcher = spreadFetcher }: GeoWhereFromProps) {
+function GeoWhereFrom({ reach, agentId, range, refreshMs, cities, onClose, onOpenRequests, fetcher = spreadFetcher, onSelectCountry }: GeoWhereFromProps) {
   const country = useSelected('country');
   const [picked, setLevel] = useState<GeoLevel>('country');
   const level: GeoLevel = cities ? picked : 'country';
@@ -50,7 +53,7 @@ function GeoWhereFrom({ reach, agentId, range, refreshMs, cities, onClose, onOpe
   const rows = useMemo(() => (read.data ? drillRows(read.data) : []), [read.data]);
   const note = collectionNote(read.data?.collection, read.data?.interval.from);
   const kind = reach.by === 'service' ? 'service' : 'router';
-  const open = (p: GeoPath) => selectionStore.select({ country: p.country ?? null });
+  const open = (p: GeoPath) => (onSelectCountry ? onSelectCountry(p.country ?? null) : selectionStore.select({ country: p.country ?? null }));
   const scope = narrowTo ? ` in ${countryName(narrowTo)}` : '';
 
   return (
@@ -88,11 +91,8 @@ function GeoWhereFrom({ reach, agentId, range, refreshMs, cities, onClose, onOpe
           <p className="text-xs text-content-subtle">Pick a country in the table or on the map to narrow the {level === 'region' ? 'regions' : 'cities'} to it.</p>
         )}
         {note && <p className="text-xs text-content-subtle">{note}</p>}
-        {read.data ? (
-          <DrillTable rows={rows} total={read.data.totals.requests ?? null} onOpen={open} label={`Places ${reach.name} is reached from`} />
-        ) : (
-          <p className="text-sm text-content-subtle">{read.error ? 'Could not read where it is reached from.' : 'Loading…'}</p>
-        )}
+        <ReadNotice read={read} what="where it is reached from" />
+        {read.data && <DrillTable rows={rows} total={read.data.totals.requests ?? null} onOpen={open} label={`Places ${reach.name} is reached from`} />}
       </CardContent>
     </Card>
   );
