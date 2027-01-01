@@ -11,7 +11,7 @@
 // Every row adds up to the server's total: countries, the countries past
 // the list, private addresses and addresses with no known country. Private
 // and unknown requests never get a country or a place on the map.
-import { memo, Suspense, useMemo } from 'react';
+import { memo, Suspense, useMemo, type ReactNode } from 'react';
 import { Globe, Lock } from 'lucide-react';
 import { Banner } from '@/yads/components/Banner';
 import { Icon } from '@/yads/components/Icon';
@@ -44,6 +44,8 @@ export interface GeographySectionProps {
   /** The drill-down by region, city, service and router (T27.6). */
   drill?: GeoDrillState | null;
   onWhereFrom?: (by: GeoBy, name: string) => void;
+  /** Where a service or router is reached from (T27.7), shown above the figures. */
+  whereFrom?: ReactNode;
 }
 
 function Diagnostic({ diagnostic }: { diagnostic: GeoDiagnostic }) {
@@ -133,7 +135,7 @@ function Figures({ data, drill = null, onWhereFrom }: { data: GeographySummary; 
   );
 }
 
-function GeographySection({ geography, range, onRangeChange, diagnostic = null, denied = false, drill = null, onWhereFrom }: GeographySectionProps) {
+function GeographySection({ geography, range, onRangeChange, diagnostic = null, denied = false, drill = null, onWhereFrom, whereFrom = null }: GeographySectionProps) {
   const { data, loading, error, reload } = geography;
   return (
     <section className="space-y-4" aria-labelledby="geography-heading">
@@ -150,6 +152,7 @@ function GeographySection({ geography, range, onRangeChange, diagnostic = null, 
       ) : (
         <>
           {diagnostic && <Diagnostic diagnostic={diagnostic} />}
+          {whereFrom}
           {data ? <Figures data={data} drill={drill} onWhereFrom={onWhereFrom} /> : <SummaryStatus tab="geography" loading={loading} error={error} onRetry={reload} />}
         </>
       )}

@@ -24,6 +24,12 @@ export interface DashboardView {
   setRange: (range: SummaryRange) => void;
   /** Opens the explorer on these filters, and on another range if given, or closes it for null. */
   explore: (filters: ExploreFilters | null, range?: SummaryRange) => void;
+  /** The geography drill-down's place key (DE/BY/Munich) and where-from subject (T27.7). */
+  geo: string | null;
+  setGeo: (key: string | null) => void;
+  reach: { by: 'service' | 'router'; name: string } | null;
+  /** Shows where a service or router is reached from, on the Geography tab; null closes it. */
+  setReach: (reach: { by: 'service' | 'router'; name: string } | null) => void;
 }
 
 export function useDashboardView(): DashboardView {
@@ -46,5 +52,19 @@ export function useDashboardView(): DashboardView {
     setTab: useCallback((tab) => update((current) => parseDashboardSearch({ ...current, tab })), [update]),
     setRange: useCallback((range) => update((current) => withRange(current, range)), [update]),
     explore: useCallback((filters, range) => update((current) => withExplore(range ? withRange(current, range) : current, filters)), [update]),
+    geo: search.geo ?? null,
+    setGeo: useCallback((key) => update((current) => parseDashboardSearch({ ...current, geo: key ?? undefined })), [update]),
+    reach: useMemo(() => {
+      if (!search.reach) return null;
+      const at = search.reach.indexOf(':');
+      return { by: search.reach.slice(0, at) as 'service' | 'router', name: search.reach.slice(at + 1) };
+    }, [search.reach]),
+    setReach: useCallback(
+      (reach) =>
+        update((current) =>
+          parseDashboardSearch({ ...current, tab: reach ? 'geography' : current.tab, reach: reach ? `${reach.by}:${reach.name}` : undefined }),
+        ),
+      [update],
+    ),
   };
 }
