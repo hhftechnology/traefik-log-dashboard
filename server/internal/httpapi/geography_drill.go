@@ -240,10 +240,36 @@ func (h metricsHandlers) GetGeographyPlaces(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
+	shown, c := childCounts(g, list, prefix, parts, country, p.Region, top)
+	for _, e := range shown {
+		out.Items = append(out.Items, placeCount(g, e))
+	}
+	out.Totals.Requests = nullable.NewNullableWithValue(c.parent)
+	zero := nullable.NewNullableWithValue(int64(0))
+	out.PrivateRequests, out.UnknownRequests = zero, zero
+	out.NotKnownRequests = nullable.NewNullableWithValue(c.notKnown)
+	out.NotCollectedRequests = nullable.NewNullableWithValue(c.notCollected)
+	out.OtherRequests = nullable.NewNullableWithValue(c.other)
+	out.Collection.Approximate = c.approximate
+	writeJSON(w, http.StatusOK, out)
+}
+
+// placeCounts are the categories of a places answer below the country
+// level; the shown children, notKnown, notCollected and other add up to
+// parent.
+type placeCounts struct {
+	parent, notKnown, notCollected, other int64
+	approximate                           bool
+}
+
+// childCounts reads a country's regions (or, with region set, a region's
+// cities) from list, whose keys under prefix have parts parts, and
+// returns the top children and the answer's categories.
+func childCounts(g *analytics.GeoSummary, list *analytics.TopK, prefix string, parts int, country string, region *string, top int) ([]placeEntry, placeCounts) {
 	// The children the list kept: places, and the requests whose region
 	// (or city) the database does not know.
 	var es []placeEntry
-	var kept, notKnown int64
+	var named, keptNotKnown int64
 	for k, n := range list.Items {
 		if !strings.HasPrefix(k, prefix) {
 			continue
@@ -252,30 +278,28 @@ func (h metricsHandlers) GetGeographyPlaces(w http.ResponseWriter, r *http.Reque
 		if !ok || strings.Count(k, geo.PlaceSep) != parts-1 {
 			continue
 		}
-		kept += n
 		if (parts == 2 && re == "") || (parts == 3 && ci == "") {
-			notKnown += n
+			keptNotKnown += n
 			continue
 		}
+		named += n
 		es = append(es, placeEntry{country: c, region: re, city: ci, requests: n})
 	}
 	shown, rest := topEntries(es, top)
-	for _, e := range shown {
-		out.Items = append(out.Items, placeCount(g, e))
-	}
 	// The parent's count is read from a list of its own, never summed
 	// from the children kept. Of what the children miss, the requests
-	// counted while city collection was off are not collected; the rest
-	// are known places a capped list dropped, so they count as other.
-	parent, collected, approximate := parentCounts(g, list, country, p.Region, kept)
-	out.Totals.Requests = nullable.NewNullableWithValue(parent)
-	zero := nullable.NewNullableWithValue(int64(0))
-	out.PrivateRequests, out.UnknownRequests = zero, zero
-	out.NotKnownRequests = nullable.NewNullableWithValue(notKnown)
-	out.NotCollectedRequests = nullable.NewNullableWithValue(parent - collected)
-	out.OtherRequests = nullable.NewNullableWithValue(rest + collected - kept)
-	out.Collection.Approximate = approximate
-	writeJSON(w, http.StatusOK, out)
+	// counted while city collection was off are not collected. The
+	// requests whose region or city the database does not know come from
+	// a list of their own too, so a capped child list cannot move them
+	// into other; what is left are known places the cap dropped.
+	parent, collected, approximate := parentCounts(g, list, country, region, named+keptNotKnown)
+	unlocatedKey := country
+	if region != nil {
+		unlocatedKey = country + geo.PlaceSep + *region
+	}
+	notKnown := min(max(keptNotKnown, g.Unlocated.Items[unlocatedKey]), collected-named)
+	return shown, placeCounts{parent: parent, notKnown: notKnown, notCollected: parent - collected,
+		other: rest + collected - named - notKnown, approximate: approximate}
 }
 
 // breakdownList picks the list a breakdown reads and how many parts its

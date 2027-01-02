@@ -59,6 +59,13 @@ type GeoSummary struct {
 	// without it are Countries less CityCountries. Rows stored before it
 	// existed lack it: it then counts fewer than Regions.
 	CityCountries TopK
+	// Unlocated counts, with city collection on, the requests from a known
+	// country whose region the database does not know, keyed by the
+	// country ("DE"), and those whose city it does not know in a known
+	// region, keyed by the region ("DE|BY"). The region and city lists
+	// count them too, but a full list can push them into Other with the
+	// known places it dropped; this list keeps them apart.
+	Unlocated TopK
 
 	// RegionNames are regions' English names and Points cities' points
 	// (rounded to 0.01 degree), for the keys the lists hold.
@@ -94,6 +101,12 @@ func (g *GeoSummary) AddGeo(r Record, cities bool) {
 	}
 	rk, ck := p.RegionKey(), p.CityKey()
 	g.CityCountries.Add(p.Country, 1)
+	switch {
+	case strings.TrimSpace(p.RegionCode) == "" || strings.TrimSpace(p.RegionCode) == geo.NoValue:
+		g.Unlocated.Add(p.Country, 1)
+	case strings.TrimSpace(p.City) == "" || strings.TrimSpace(p.City) == geo.NoValue:
+		g.Unlocated.Add(rk, 1)
+	}
 	g.Regions.Add(rk, 1)
 	g.Cities.Add(ck, 1)
 	g.RegionService.Add(geoKey(rk, svc), 1)
@@ -130,7 +143,7 @@ func (g *GeoSummary) lists() []struct {
 		{&g.CountryService, DimensionCap}, {&g.CountryRouter, DimensionCap},
 		{&g.Regions, DimensionCap}, {&g.Cities, DimensionCap},
 		{&g.RegionService, GeoCap}, {&g.CityService, GeoCap}, {&g.CityRouter, GeoCap},
-		{&g.Countries, DimensionCap}, {&g.CityCountries, DimensionCap},
+		{&g.Countries, DimensionCap}, {&g.CityCountries, DimensionCap}, {&g.Unlocated, DimensionCap},
 	}
 }
 
@@ -194,6 +207,7 @@ func (g *GeoSummary) DropCities() {
 	for _, t := range g.cityLists() {
 		*t = TopK{}
 	}
+	g.Unlocated = TopK{}
 	g.Unplaced = 0
 	g.RegionNames, g.Points = nil, nil
 }
@@ -333,7 +347,7 @@ type geoSummaryJSON struct {
 	Points      map[string][2]float64 `json:"pt,omitempty"`
 }
 
-var geoListNames = []string{"cs", "cr", "re", "ci", "rs", "cis", "cir", "co", "cco"}
+var geoListNames = []string{"cs", "cr", "re", "ci", "rs", "cis", "cir", "co", "cco", "ul"}
 
 // Encode returns the stored form: JSON, gzip-compressed, since the keys
 // repeat a lot.
