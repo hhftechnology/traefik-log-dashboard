@@ -1174,7 +1174,7 @@ export interface paths {
         };
         /**
          * Requests by place
-         * @description Requests one level down a place for an interval over the selected agents: countries of the world, regions of a country, or cities of a region. Regions and cities need city collection on and a City database; countries come from the request summaries. The rows and privateRequests, unknownRequests, notKnownRequests and otherRequests add up to totals.requests. Client addresses are never listed.
+         * @description Requests one level down a place for an interval over the selected agents: countries of the world, regions of a country, or cities of a region. Regions and cities need city collection on and a City database; countries come from the request summaries. The rows and privateRequests, unknownRequests, notKnownRequests, notCollectedRequests and otherRequests add up to totals.requests. Client addresses are never listed.
          */
         get: operations["getGeographyPlaces"];
         put?: never;
@@ -2795,7 +2795,12 @@ export interface components {
             notKnownRequests: number | null;
             /**
              * Format: int64
-             * @description Requests of known places not in items.
+             * @description Requests of the parent counted while city collection was off, so they have no region or city; 0 at the country level and inside a region.
+             */
+            notCollectedRequests: number | null;
+            /**
+             * Format: int64
+             * @description Requests of known places not in items: places past top, and places a capped list dropped.
              */
             otherRequests: number | null;
             collection: components["schemas"]["GeoCollection"];

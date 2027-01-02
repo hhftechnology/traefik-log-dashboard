@@ -172,6 +172,9 @@ function GeoDrillDown({ drill, onWhereFrom }: GeoDrillDownProps) {
   if (path.city) crumbs.push({ label: path.city, to: path });
 
   const note = collectionNote(servicesRead.data?.collection, servicesRead.data?.interval.from);
+  // The place table has its own collection: regions and cities can start
+  // later than the services, or be capped apart from them.
+  const placesNote = collectionNote(placesRead.data?.collection, placesRead.data?.interval.from);
   return (
     <Card role="group" aria-label="Drill-down by place" data-testid="geo-drill-down">
       <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
@@ -209,6 +212,11 @@ function GeoDrillDown({ drill, onWhereFrom }: GeoDrillDownProps) {
                 <div className="space-y-2">
                   <h3 className="text-sm font-semibold">{level === 'region' ? 'Regions' : 'Cities'}</h3>
                   <ReadNotice read={placesRead} what="places" />
+                  {placesNote && (
+                    <p className="text-xs text-content-subtle" data-testid="geo-places-collection-note">
+                      {placesNote}
+                    </p>
+                  )}
                   {placesRead.data && (
                     <DrillTable rows={rows} total={placesRead.data.totals.requests ?? null} onOpen={onPathChange} label={level === 'region' ? 'Regions' : 'Cities'} />
                   )}

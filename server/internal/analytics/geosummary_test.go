@@ -168,3 +168,24 @@ func TestGeoPruneKeepsPlacesOtherListsName(t *testing.T) {
 		t.Fatalf("unreferenced kept: points %v, names %v", g.Points, g.RegionNames)
 	}
 }
+
+// TestGeoPruneKeepsRegionOfKeptCity: a city the city list kept keeps its
+// region's name, even when the region list and every breakdown list
+// dropped the region.
+func TestGeoPruneKeepsRegionOfKeptCity(t *testing.T) {
+	g := NewGeoSummary()
+	g.AddGeo(geoRec("DE", "BY", "Munich", "web", "r-web"), true)
+	delete(g.Regions.Items, "DE|BY")
+	g.Regions.Other++
+	for _, l := range []*TopK{&g.RegionService, &g.CityService, &g.CityRouter} {
+		l.Other += l.Total()
+		l.Items = nil
+	}
+	g.prune()
+	if g.RegionNames["DE|BY"] != "Region BY" {
+		t.Fatalf("region name of a kept city dropped: %v", g.RegionNames)
+	}
+	if _, ok := g.Points["DE|BY|Munich"]; !ok {
+		t.Fatalf("point of a kept city dropped: %v", g.Points)
+	}
+}

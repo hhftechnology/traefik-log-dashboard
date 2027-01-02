@@ -105,6 +105,7 @@ function placesAnswer(interval: GeographyPlaces['interval'], level: GeoLevel, pa
     privateRequests: 0,
     unknownRequests: 0,
     notKnownRequests: parentTotal - sum(all),
+    notCollectedRequests: 0,
     otherRequests: sum(sorted.slice(top)),
     collection: COLLECTION,
   };

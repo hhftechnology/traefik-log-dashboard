@@ -130,13 +130,15 @@ func seedMixedCities(t *testing.T, s store.Store) httpapi.MetricsSource {
 
 // TestGeographyPlacesParentTotal: a country's regions keep the country's
 // own count as their total; a request counted while city collection was
-// off is not known, never dropped, and city collection says it started
-// after the interval did.
+// off is not collected, never dropped and never not known, the rows add
+// up to the total, and city collection says it started after the
+// interval did.
 func TestGeographyPlacesParentTotal(t *testing.T) {
 	x := newSite(t, siteOptions{metrics: seedMixedCities})
 	admin := x.signIn(t, adminName, adminPassword)
 	de := getJSON[gen.GeographyPlaces](t, x, admin, "GeographyPlaces", drillPath("places", "a1", url.Values{"country": {"DE"}}), 200)
-	if n64(t, &de.Totals.Requests) != 2 || len(de.Items) != 1 || de.Items[0].Requests != 1 || n64(t, &de.NotKnownRequests) != 1 {
+	if n64(t, &de.Totals.Requests) != 2 || len(de.Items) != 1 || de.Items[0].Requests != 1 ||
+		n64(t, &de.NotKnownRequests) != 0 || n64(t, &de.NotCollectedRequests) != 1 || n64(t, &de.OtherRequests) != 0 {
 		t.Fatalf("Germany = %+v", de)
 	}
 	since, err := de.Collection.CollectedSince.Get()

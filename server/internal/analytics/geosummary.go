@@ -41,6 +41,10 @@ type GeoSummary struct {
 	// geo.CountryPrivate or geo.CountryUnknown) with a service or router.
 	CountryService TopK
 	CountryRouter  TopK
+	// Countries keys a country alone, so a country's count never depends
+	// on which of its services or routers a capped list kept. Rows stored
+	// before it existed lack it: Countries then counts fewer than Requests.
+	Countries TopK
 
 	// The lists below are kept only when city collection is on. Their
 	// requests are those from a known country; the rest go to Other, so
@@ -50,6 +54,11 @@ type GeoSummary struct {
 	RegionService TopK // region key | service
 	CityService   TopK // city key | service
 	CityRouter    TopK // city key | router
+	// CityCountries keys a country alone, counting the requests of the
+	// minutes city collection was on, so a country's requests counted
+	// without it are Countries less CityCountries. Rows stored before it
+	// existed lack it: it then counts fewer than Regions.
+	CityCountries TopK
 
 	// RegionNames are regions' English names and Points cities' points
 	// (rounded to 0.01 degree), for the keys the lists hold.
@@ -71,6 +80,7 @@ func (g *GeoSummary) AddGeo(r Record, cities bool) {
 	svc, rtr := keyOf(r.Service), keyOf(r.Router)
 	g.CountryService.Add(geoKey(country, svc), 1)
 	g.CountryRouter.Add(geoKey(country, rtr), 1)
+	g.Countries.Add(country, 1)
 	if !cities {
 		return
 	}
@@ -83,6 +93,7 @@ func (g *GeoSummary) AddGeo(r Record, cities bool) {
 		return
 	}
 	rk, ck := p.RegionKey(), p.CityKey()
+	g.CityCountries.Add(p.Country, 1)
 	g.Regions.Add(rk, 1)
 	g.Cities.Add(ck, 1)
 	g.RegionService.Add(geoKey(rk, svc), 1)
@@ -104,7 +115,7 @@ func (g *GeoSummary) AddGeo(r Record, cities bool) {
 
 // cityLists are the lists kept only with city collection on.
 func (g *GeoSummary) cityLists() []*TopK {
-	return []*TopK{&g.Regions, &g.Cities, &g.RegionService, &g.CityService, &g.CityRouter}
+	return []*TopK{&g.Regions, &g.Cities, &g.RegionService, &g.CityService, &g.CityRouter, &g.CityCountries}
 }
 
 // lists are all lists with their caps.
@@ -119,6 +130,7 @@ func (g *GeoSummary) lists() []struct {
 		{&g.CountryService, DimensionCap}, {&g.CountryRouter, DimensionCap},
 		{&g.Regions, DimensionCap}, {&g.Cities, DimensionCap},
 		{&g.RegionService, GeoCap}, {&g.CityService, GeoCap}, {&g.CityRouter, GeoCap},
+		{&g.Countries, DimensionCap}, {&g.CityCountries, DimensionCap},
 	}
 }
 
@@ -186,6 +198,17 @@ func (g *GeoSummary) DropCities() {
 	g.RegionNames, g.Points = nil, nil
 }
 
+// CountriesComplete reports whether Countries counts every request, so
+// none of the rows read was stored before it existed.
+func (g *GeoSummary) CountriesComplete() bool { return g.Countries.Total() == g.Requests }
+
+// CityCountriesComplete reports whether CityCountries counts every
+// request the region list counts, so none of the rows read was stored
+// before it existed.
+func (g *GeoSummary) CityCountriesComplete() bool {
+	return g.CityCountries.Total() == g.Regions.Total()
+}
+
 // HasCities reports whether any region or city was counted.
 func (g *GeoSummary) HasCities() bool {
 	return g.Regions.Total() > 0
@@ -211,6 +234,9 @@ func (g *GeoSummary) prune() {
 	}
 	for k := range g.Cities.Items {
 		cities[k] = true
+		if rk, _, ok := SplitGeoKey(k, 2); ok {
+			regions[rk] = true
+		}
 	}
 	for k := range g.RegionService.Items {
 		if pl, _, ok := SplitGeoKey(k, 2); ok {
@@ -307,7 +333,7 @@ type geoSummaryJSON struct {
 	Points      map[string][2]float64 `json:"pt,omitempty"`
 }
 
-var geoListNames = []string{"cs", "cr", "re", "ci", "rs", "cis", "cir"}
+var geoListNames = []string{"cs", "cr", "re", "ci", "rs", "cis", "cir", "co", "cco"}
 
 // Encode returns the stored form: JSON, gzip-compressed, since the keys
 // repeat a lot.

@@ -35,6 +35,7 @@
       "privateRequests": null,
       "unknownRequests": null,
       "notKnownRequests": null,
+      "notCollectedRequests": null,
       "otherRequests": null,
       "collection": {
         "approximate": false,
