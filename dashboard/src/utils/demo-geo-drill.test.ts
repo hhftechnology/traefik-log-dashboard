@@ -10,7 +10,9 @@ const rows = (a: {
   otherRequests?: number | null;
   privateRequests?: number | null;
   unknownRequests?: number | null;
-}) => itemSum(a) + (a.notKnownRequests ?? 0) + (a.otherRequests ?? 0) + (a.privateRequests ?? 0) + (a.unknownRequests ?? 0);
+  notCollectedRequests?: number | null;
+}) =>
+  itemSum(a) + (a.notKnownRequests ?? 0) + (a.notCollectedRequests ?? 0) + (a.otherRequests ?? 0) + (a.privateRequests ?? 0) + (a.unknownRequests ?? 0);
 
 describe('demo drill-down answers (T27.8)', () => {
   it('add up at each level, down to the cities of a region', async () => {
@@ -33,8 +35,14 @@ describe('demo drill-down answers (T27.8)', () => {
       expect(region.totals.requests).toBe(bavaria.totals.requests);
       const country = await demoDrillFetchers.services({ country: 'DE' }, by)(q, signal);
       expect(country.totals.requests).toBe(germany.totals.requests);
-      // A city's services are part of its region's.
+      // A city's services are part of its region's, and add up to the
+      // city's own count in the place table.
       const munich = await demoDrillFetchers.services({ country: 'DE', region: 'BY', city: 'Munich' }, by)(q, signal);
+      const munichPlace = bavaria.items.find((c) => c.city === 'Munich');
+      expect(munichPlace).toBeDefined();
+      expect(munich.items.length).toBeGreaterThan(0);
+      expect(munich.totals.requests).toBe(munichPlace?.requests);
+      expect(itemSum(munich) + (munich.otherRequests ?? 0)).toBe(munich.totals.requests);
       for (const it of munich.items) {
         expect(it.requests).toBeLessThanOrEqual(region.items.find((r) => r.name === it.name)?.requests ?? 0);
       }

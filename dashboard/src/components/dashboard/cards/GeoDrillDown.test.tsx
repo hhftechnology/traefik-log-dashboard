@@ -21,6 +21,7 @@ const regions: GeographyPlaces = {
   privateRequests: 0,
   unknownRequests: 0,
   notKnownRequests: 1,
+  notCollectedRequests: 0,
   otherRequests: 0,
   collection: { approximate: false, collectedSince: '2026-01-01T00:00:00.000Z' },
 };
@@ -68,6 +69,17 @@ describe('GeoDrillDown', () => {
     expect(whereFrom).toHaveBeenCalledWith('service', 'web@docker');
     await screen.getByRole('link', { name: 'World' }).click();
     expect(state.setPath).toHaveBeenCalledWith({});
+  });
+
+  it('says beside the place table when its own collection starts late or is approximate, apart from the services note', async () => {
+    const late = { ...regions, notKnownRequests: 0, notCollectedRequests: 1, collection: { approximate: true, collectedSince: '2026-01-02T00:30:00.000Z' } };
+    const screen = await render(<GeoDrillDown drill={drill({ places: { data: late, loading: false, error: null, reload: vi.fn() } })} />);
+    await expect.element(screen.getByTestId('geo-places-collection-note')).toBeVisible();
+    const text = screen.getByTestId('geo-places-collection-note').element().textContent ?? '';
+    expect(text).toContain('Collected since');
+    expect(text).toContain('Small entries may count low');
+    await expect.element(screen.getByText('Not collected (cities off)')).toBeVisible();
+    await expect.element(screen.getByTestId('geo-collection-note')).toBeVisible();
   });
 
   it('says when regions and cities are off, and when the breakdown is off', async () => {

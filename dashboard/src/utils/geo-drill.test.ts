@@ -20,6 +20,7 @@ describe('geo-drill', () => {
       privateRequests: 0,
       unknownRequests: 0,
       notKnownRequests: 1,
+      notCollectedRequests: 0,
       otherRequests: 0,
       collection,
     };
@@ -45,14 +46,58 @@ describe('geo-drill', () => {
       privateRequests: 0,
       unknownRequests: 0,
       notKnownRequests: null,
+      notCollectedRequests: null,
       otherRequests: null,
       collection,
     };
     const rows = drillRows(answer);
     expect(rows.map((r) => [r.kind, r.requests])).toEqual([
       ['notKnown', null],
+      ['notCollected', null],
       ['other', null],
     ]);
+  });
+
+  it('keeps requests counted with cities off apart from places a capped list dropped, the rows adding up', () => {
+    const answer: GeographyPlaces = {
+      interval,
+      level: 'region',
+      countryCode: 'DE',
+      regionCode: null,
+      totals: { requests: 20 },
+      items: [place({ regionCode: 'BY', region: 'Bavaria', requests: 12 })],
+      privateRequests: 0,
+      unknownRequests: 0,
+      notKnownRequests: 1,
+      notCollectedRequests: 4,
+      otherRequests: 3,
+      collection,
+    };
+    const rows = drillRows(answer, { country: 'DE' });
+    expect(rows.map((r) => [r.kind, r.requests])).toEqual([
+      ['place', 12],
+      ['notKnown', 1],
+      ['notCollected', 4],
+      ['other', 3],
+    ]);
+    expect(rows.reduce((s, r) => s + (r.requests ?? 0), 0)).toBe(20);
+  });
+
+  it('adds no not-collected row to a spread answer, which has no such count', () => {
+    const spread = {
+      interval,
+      level: 'region' as const,
+      countryCode: 'DE',
+      regionCode: null,
+      totals: { requests: 2 },
+      items: [place({ regionCode: 'BY', requests: 2 })],
+      privateRequests: 0,
+      unknownRequests: 0,
+      notKnownRequests: 0,
+      otherRequests: 0,
+      collection,
+    };
+    expect(drillRows(spread).some((r) => r.kind === 'notCollected')).toBe(false);
   });
 
   it('reads paths back and knows the next level', () => {

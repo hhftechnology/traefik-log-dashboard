@@ -3906,10 +3906,13 @@ type GeographyPlaces struct {
 	// Level What the items are.
 	Level GeographyPlacesLevel `json:"level"`
 
+	// NotCollectedRequests Requests of the parent counted while city collection was off, so they have no region or city; 0 at the country level and inside a region.
+	NotCollectedRequests nullable.Nullable[int64] `json:"notCollectedRequests"`
+
 	// NotKnownRequests Requests of the parent whose region (or city) the database does not know.
 	NotKnownRequests nullable.Nullable[int64] `json:"notKnownRequests"`
 
-	// OtherRequests Requests of known places not in items.
+	// OtherRequests Requests of known places not in items: places past top, and places a capped list dropped.
 	OtherRequests nullable.Nullable[int64] `json:"otherRequests"`
 
 	// PrivateRequests Requests from private addresses; only at the country level, 0 below it.

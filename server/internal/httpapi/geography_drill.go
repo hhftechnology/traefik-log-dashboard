@@ -95,6 +95,34 @@ func countryTotal(t *analytics.TopK, country string) int64 {
 	return n
 }
 
+// parentCounts returns a place's requests (a country's, or with region
+// set a region's), how many of them were counted with city collection on,
+// and whether either is only a lower bound. kept is what the child list
+// kept of the place; neither count is ever below it.
+func parentCounts(g *analytics.GeoSummary, list *analytics.TopK, country string, region *string, kept int64) (parent, collected int64, approximate bool) {
+	approximate = g.Overflow(list) > 0
+	if region != nil {
+		// A region's requests are all counted with city collection on.
+		n, ok := g.Regions.Items[country+geo.PlaceSep+*region]
+		if !ok {
+			// The region list dropped the region itself: its cities are
+			// all there is, and they may miss some.
+			n, approximate = kept, true
+		}
+		n = max(n, kept)
+		return n, n, approximate
+	}
+	if g.CountriesComplete() && g.CityCountriesComplete() {
+		parent, collected = g.Countries.Items[country], g.CityCountries.Items[country]
+		return max(parent, kept), max(collected, kept), approximate
+	}
+	// Rows stored before the country lists existed: the country's count is
+	// what its service list kept, and which of it was collected is not
+	// known, so the gap counts as not collected.
+	parent = max(countryTotal(&g.CountryService, country), kept)
+	return parent, kept, true
+}
+
 // placeEntry is one place of a list, with its requests.
 type placeEntry struct {
 	country, region, city string
@@ -158,7 +186,7 @@ func (h metricsHandlers) GetGeographyPlaces(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	out := gen.GeographyPlaces{Items: []gen.GeoPlaceCount{}, CountryCode: nullNull[gen.CountryCode](), RegionCode: nullNull[gen.RegionCode](),
-		PrivateRequests: nullNull[int64](), UnknownRequests: nullNull[int64](), NotKnownRequests: nullNull[int64](), OtherRequests: nullNull[int64]()}
+		PrivateRequests: nullNull[int64](), UnknownRequests: nullNull[int64](), NotKnownRequests: nullNull[int64](), NotCollectedRequests: nullNull[int64](), OtherRequests: nullNull[int64]()}
 	out.Totals.Requests = nullNull[int64]()
 	if p.Country == nil {
 		// The world: countries from the request summaries, which every
@@ -175,6 +203,7 @@ func (h metricsHandlers) GetGeographyPlaces(w http.ResponseWriter, r *http.Reque
 			out.PrivateRequests = nullable.NewNullableWithValue(c.Private)
 			out.UnknownRequests = nullable.NewNullableWithValue(c.Unknown)
 			out.NotKnownRequests = nullable.NewNullableWithValue(int64(0))
+			out.NotCollectedRequests = nullable.NewNullableWithValue(int64(0))
 			out.OtherRequests = nullable.NewNullableWithValue(c.Other)
 			out.Collection.Approximate = t.Countries.Approximate()
 			out.Collection.CollectedSince = nullable.NewNullableWithValue(apitime.New(res.From))
@@ -211,8 +240,10 @@ func (h metricsHandlers) GetGeographyPlaces(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
+	// The children the list kept: places, and the requests whose region
+	// (or city) the database does not know.
 	var es []placeEntry
-	var total, notKnown int64
+	var kept, notKnown int64
 	for k, n := range list.Items {
 		if !strings.HasPrefix(k, prefix) {
 			continue
@@ -221,37 +252,28 @@ func (h metricsHandlers) GetGeographyPlaces(w http.ResponseWriter, r *http.Reque
 		if !ok || strings.Count(k, geo.PlaceSep) != parts-1 {
 			continue
 		}
-		total += n
+		kept += n
 		if (parts == 2 && re == "") || (parts == 3 && ci == "") {
 			notKnown += n
 			continue
 		}
 		es = append(es, placeEntry{country: c, region: re, city: ci, requests: n})
 	}
-	kept, rest := topEntries(es, top)
-	for _, e := range kept {
+	shown, rest := topEntries(es, top)
+	for _, e := range shown {
 		out.Items = append(out.Items, placeCount(g, e))
 	}
-	// The parent's count comes from its own list, not from the children
-	// kept: requests counted while city collection was off, and children a
-	// list dropped, have no row, and count as not known.
-	approximate := g.Overflow(list) > 0
-	parent := total
-	if p.Region == nil {
-		parent = countryTotal(&g.CountryService, country)
-		approximate = approximate || g.CountryService.Other > 0
-	} else if n, ok := g.Regions.Items[country+geo.PlaceSep+*p.Region]; ok {
-		parent = n
-	}
-	if parent > total {
-		notKnown += parent - total
-		total = parent
-	}
+	// The parent's count is read from a list of its own, never summed
+	// from the children kept. Of what the children miss, the requests
+	// counted while city collection was off are not collected; the rest
+	// are known places a capped list dropped, so they count as other.
+	parent, collected, approximate := parentCounts(g, list, country, p.Region, kept)
+	out.Totals.Requests = nullable.NewNullableWithValue(parent)
 	zero := nullable.NewNullableWithValue(int64(0))
-	out.Totals.Requests = nullable.NewNullableWithValue(total)
 	out.PrivateRequests, out.UnknownRequests = zero, zero
 	out.NotKnownRequests = nullable.NewNullableWithValue(notKnown)
-	out.OtherRequests = nullable.NewNullableWithValue(rest)
+	out.NotCollectedRequests = nullable.NewNullableWithValue(parent - collected)
+	out.OtherRequests = nullable.NewNullableWithValue(rest + collected - kept)
 	out.Collection.Approximate = approximate
 	writeJSON(w, http.StatusOK, out)
 }

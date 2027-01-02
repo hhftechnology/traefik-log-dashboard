@@ -96,7 +96,7 @@ export function childLevel(path: GeoPath): GeoLevel | null {
 /** One row of a drill-down table. */
 export interface DrillRow {
   key: string;
-  kind: 'place' | 'notKnown' | 'other' | 'private' | 'unknown';
+  kind: 'place' | 'notKnown' | 'notCollected' | 'other' | 'private' | 'unknown';
   name: string;
   /** The place the row opens; null for rows that are not a place. */
   path: GeoPath | null;
@@ -113,7 +113,8 @@ export function placeLabel(p: GeoPlaceCount): string {
 
 /** The rows of a places or spread answer, adding up to its total. */
 export function drillRows(
-  answer: Pick<GeographyPlaces, 'items' | 'privateRequests' | 'unknownRequests' | 'notKnownRequests' | 'otherRequests' | 'totals' | 'level'>,
+  answer: Pick<GeographyPlaces, 'items' | 'privateRequests' | 'unknownRequests' | 'notKnownRequests' | 'otherRequests' | 'totals' | 'level'> &
+    Partial<Pick<GeographyPlaces, 'notCollectedRequests'>>,
   parent: GeoPath = {},
 ): DrillRow[] {
   const rows: DrillRow[] = answer.items.map((p) => {
@@ -128,6 +129,10 @@ export function drillRows(
   const notKnownName = answer.level === 'city' ? 'City not known' : answer.level === 'region' ? 'Region not known' : 'Not known';
   const extra: DrillRow[] = [
     { key: 'not-known', kind: 'notKnown', name: notKnownName, path: null, requests: answer.notKnownRequests ?? null, country: null },
+    // Only a places answer says how many requests had city collection off.
+    ...(answer.notCollectedRequests === undefined
+      ? []
+      : [{ key: 'not-collected', kind: 'notCollected', name: 'Not collected (cities off)', path: null, requests: answer.notCollectedRequests, country: null } as DrillRow]),
     { key: 'other', kind: 'other', name: 'Other places', path: null, requests: answer.otherRequests ?? null, country: null },
     { key: 'private', kind: 'private', name: 'Private network', path: null, requests: answer.privateRequests ?? null, country: null },
     { key: 'unknown', kind: 'unknown', name: 'Unknown location', path: null, requests: answer.unknownRequests ?? null, country: null },
