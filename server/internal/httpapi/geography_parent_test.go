@@ -84,3 +84,39 @@ func TestGeographyParentCountsLegacyRows(t *testing.T) {
 		t.Fatalf("legacy = %d/%d approximate %v", parent, collected, approx)
 	}
 }
+
+// TestGeographyUnknownCityPastCap: with a region's city list full, a
+// request whose city the database does not know stays not known, and
+// only the known city the cap dropped counts as other.
+func TestGeographyUnknownCityPastCap(t *testing.T) {
+	g := analytics.NewGeoSummary()
+	for i := range analytics.DimensionCap + 1 {
+		// The first city gets two requests, so the cap drops a known one.
+		for range 1 + min(1, max(0, 1-i)) {
+			g.AddGeo(analytics.Record{Service: "web", Country: "DE",
+				Place: geo.Place{Country: "DE", RegionCode: "BY", Region: "Bavaria", City: fmt.Sprintf("Town %04d", i)}}, true)
+		}
+	}
+	g.AddGeo(analytics.Record{Service: "web", Country: "DE", Place: geo.Place{Country: "DE", RegionCode: "BY", Region: "Bavaria"}}, true)
+	g.Trim()
+	region := "BY"
+	shown, c := childCounts(g, &g.Cities, "DE|BY|", 3, "DE", &region, 100)
+	var sum int64
+	for _, e := range shown {
+		sum += e.requests
+	}
+	if c.notKnown != 1 {
+		t.Fatalf("not known = %d, want the one request with no city", c.notKnown)
+	}
+	if c.parent != int64(analytics.DimensionCap)+3 || c.notCollected != 0 {
+		t.Fatalf("parent = %d, not collected = %d", c.parent, c.notCollected)
+	}
+	if sum+c.notKnown+c.notCollected+c.other != c.parent {
+		t.Fatalf("rows %d + not known %d + not collected %d + other %d != %d", sum, c.notKnown, c.notCollected, c.other, c.parent)
+	}
+	// The same at the country level, for a request with no region.
+	g.AddGeo(analytics.Record{Service: "web", Country: "DE", Place: geo.Place{Country: "DE"}}, true)
+	if _, c = childCounts(g, &g.Regions, "DE|", 2, "DE", nil, 100); c.notKnown != 1 {
+		t.Fatalf("country not known = %d, want 1: only the request with no region", c.notKnown)
+	}
+}
