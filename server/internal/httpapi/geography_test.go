@@ -86,7 +86,8 @@ func TestGeographyStatus(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &raw); err != nil {
 		t.Fatal(err)
 	}
-	if len(raw) != 5 || raw["available"] != false || raw["database"] != nil || raw["builtAt"] != nil {
+	if len(raw) != 7 || raw["available"] != false || raw["database"] != nil || raw["builtAt"] != nil ||
+		raw["breakdown"] != "off" || raw["cities"] != "off" {
 		t.Fatalf("failed status = %s", w.Body)
 	}
 }

@@ -184,7 +184,8 @@ func newGeo(s config.GeoIPSettings, log *slog.Logger, readiness *httpapi.Readine
 	}
 	o := geo.Options{Path: s.LocalDBPath, ReloadInterval: s.ReloadInterval, Logger: log,
 		MaxRemoteLookups: s.MaxRemoteLookups, Workers: s.LookupConcurrency, Internal: s.InternalRanges,
-		CacheTTL: s.CacheTTL, UnknownCacheTTL: s.UnknownCacheTTL, CacheMaxEntries: s.CacheMaxEntries}
+		CacheTTL: s.CacheTTL, UnknownCacheTTL: s.UnknownCacheTTL, CacheMaxEntries: s.CacheMaxEntries,
+		Breakdown: s.Breakdown, Cities: s.Cities}
 	if ps := geoProviders(s.Providers, log); len(ps) > 0 {
 		o.Remote = geo.NewChain(geo.ChainOptions{Providers: ps, Timeout: s.LookupTimeout,
 			Concurrency: s.LookupConcurrency, Logger: log})

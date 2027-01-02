@@ -6,7 +6,7 @@
 // only the ones listed (#188, #21). The number of rows comes from the
 // runtime config (trafficTopItemsLimit).
 import { memo, useState, type ReactNode } from 'react';
-import { Globe, Network, Route, Server } from 'lucide-react';
+import { Compass, Globe, Network, Route, Server } from 'lucide-react';
 import { Icon } from '@/yads/components/Icon';
 import type { LucideIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/layout/SectionCard';
@@ -42,9 +42,11 @@ interface RankingProps {
   onExplore?: (filters: ExploreFilters) => void;
   /** Drawn before a value, such as a country's flag. */
   mark?: (key: string) => ReactNode;
+  /** Shown under the ranking, such as a link for the selected row. */
+  footer?: ReactNode;
 }
 
-export function Ranking({ title, noun, keyHeader, icon, list, limit, rangeTotal, mono = false, selection, onSelect, facet, onExplore, mark }: RankingProps) {
+export function Ranking({ title, noun, keyHeader, icon, list, limit, rangeTotal, mono = false, selection, onSelect, facet, onExplore, mark, footer }: RankingProps) {
   const [expanded, setExpanded] = useState(false);
   const { rows, other, total, distinct } = topN(list, expanded ? Infinity : limit);
   const listTotal = total ?? rangeTotal;
@@ -92,6 +94,7 @@ export function Ranking({ title, noun, keyHeader, icon, list, limit, rangeTotal,
           )}
           </>
         )}
+        {footer}
       </CardContent>
     </Card>
   );
@@ -100,10 +103,32 @@ export function Ranking({ title, noun, keyHeader, icon, list, limit, rangeTotal,
 const selectService = (key: string | null) => selectionStore.select({ service: key });
 
 type OnExplore = (filters: ExploreFilters) => void;
+/** Shows where a service or router is reached from, on the Geography tab (T27.7). */
+type OnWhereFrom = (reach: { by: 'service' | 'router'; name: string }) => void;
 
-function TrafficFigures({ data, topItemsLimit, onExplore }: { data: SummaryData; topItemsLimit: number; onExplore?: OnExplore }) {
+function WhereFromLink({ by, name, onWhereFrom }: { by: 'service' | 'router'; name: string; onWhereFrom: OnWhereFrom }) {
+  return (
+    <Button size="small" appearance="ghost" className="mt-2" startIcon={Compass} onClick={() => onWhereFrom({ by, name })}>
+      <span className="truncate">
+        Where <span className="font-mono">{name}</span> is reached from
+      </span>
+    </Button>
+  );
+}
+
+interface TrafficFiguresProps {
+  data: SummaryData;
+  topItemsLimit: number;
+  onExplore?: OnExplore;
+  onWhereFrom?: OnWhereFrom;
+}
+
+function TrafficFigures({ data, topItemsLimit, onExplore, onWhereFrom }: TrafficFiguresProps) {
   // A service picked here is highlighted in the log table (D#184).
   const service = useSelected('service');
+  // A router picked here only offers where it is reached from.
+  const [router, setRouter] = useState<string | null>(null);
+  const reachable = (key: string | null): key is string => !!key && key !== NOT_AVAILABLE;
   const traffic: TrafficMetrics = data.traffic;
   const groups = statusGroups(data);
   const rangeTotal = traffic.totals.requests;
@@ -135,8 +160,22 @@ function TrafficFigures({ data, topItemsLimit, onExplore }: { data: SummaryData;
           onSelect={selectService}
           facet="service"
           onExplore={onExplore}
+          footer={onWhereFrom && reachable(service) ? <WhereFromLink by="service" name={service} onWhereFrom={onWhereFrom} /> : null}
         />
-        <Ranking title="Top routers" keyHeader="Router" noun="routers" icon={Network} list={traffic.top.routers} limit={topItemsLimit} rangeTotal={rangeTotal} facet="router" onExplore={onExplore} />
+        <Ranking
+          title="Top routers"
+          keyHeader="Router"
+          noun="routers"
+          icon={Network}
+          list={traffic.top.routers}
+          limit={topItemsLimit}
+          rangeTotal={rangeTotal}
+          facet="router"
+          onExplore={onExplore}
+          selection={onWhereFrom ? router : undefined}
+          onSelect={onWhereFrom ? setRouter : undefined}
+          footer={onWhereFrom && reachable(router) ? <WhereFromLink by="router" name={router} onWhereFrom={onWhereFrom} /> : null}
+        />
         <Ranking title="Top routes" keyHeader="Path" noun="paths" icon={Route} list={traffic.top.paths} limit={topItemsLimit} rangeTotal={rangeTotal} facet="path" onExplore={onExplore} mono />
         <Ranking title="Top hosts" keyHeader="Host" noun="hosts" icon={Globe} list={traffic.top.hosts} limit={topItemsLimit} rangeTotal={rangeTotal} facet="host" onExplore={onExplore} />
       </div>
@@ -144,7 +183,14 @@ function TrafficFigures({ data, topItemsLimit, onExplore }: { data: SummaryData;
   );
 }
 
-function TrafficSection({ summary, range, onRangeChange, topItemsLimit, onExplore }: SummarySectionProps & { onExplore?: OnExplore }) {
+function TrafficSection({
+  summary,
+  range,
+  onRangeChange,
+  topItemsLimit,
+  onExplore,
+  onWhereFrom,
+}: SummarySectionProps & { onExplore?: OnExplore; onWhereFrom?: OnWhereFrom }) {
   const { data, loading, error, reload } = summary;
   return (
     <section className="space-y-4" aria-labelledby="traffic-heading">
@@ -157,7 +203,7 @@ function TrafficSection({ summary, range, onRangeChange, topItemsLimit, onExplor
           sizeBytes={data ? data.traffic.totals.sizeBytes : undefined}
         />
       </header>
-      {data ? <TrafficFigures data={data} topItemsLimit={topItemsLimit} onExplore={onExplore} /> : <SummaryStatus tab="traffic" loading={loading} error={error} onRetry={reload} />}
+      {data ? <TrafficFigures data={data} topItemsLimit={topItemsLimit} onExplore={onExplore} onWhereFrom={onWhereFrom} /> : <SummaryStatus tab="traffic" loading={loading} error={error} onRetry={reload} />}
     </section>
   );
 }

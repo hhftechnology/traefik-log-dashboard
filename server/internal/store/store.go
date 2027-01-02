@@ -88,6 +88,9 @@ type Store interface {
 	OIDC() OIDC
 	Ingest() Ingest
 	Summaries() Summaries
+	// GeoSummaries holds the geography breakdown (T27.3): the same layout
+	// as Summaries, in tables of its own.
+	GeoSummaries() Summaries
 	// Archive is the opt-in raw archive (T12.4).
 	Archive() Archive
 	// Audit is the append-only audit log.

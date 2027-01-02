@@ -61,6 +61,8 @@ func (h geographyHandlers) GetGeographyStatus(w http.ResponseWriter, _ *http.Req
 		Database:           nullable.NewNullNullable[string](),
 		BuiltAt:            nullable.NewNullNullable[gen.Timestamp](),
 		MaxLookupAddresses: gen.N100,
+		Breakdown:          breakdownState(st),
+		Cities:             citiesState(st),
 	}
 	body.Cache.Entries = int64(st.Cache.Entries)
 	body.Cache.MaxEntries = int64(st.Cache.MaxEntries)
@@ -140,6 +142,30 @@ func (h geographyHandlers) LookupGeography(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// breakdownState says whether places are counted by service and router.
+func breakdownState(st geo.Status) gen.GeographyStatusBreakdown {
+	switch {
+	case !st.BreakdownOn:
+		return gen.GeographyStatusBreakdownOff
+	case !st.Loaded:
+		return gen.GeographyStatusBreakdownNoDatabase
+	}
+	return gen.GeographyStatusBreakdownOn
+}
+
+// citiesState says whether regions and cities are counted.
+func citiesState(st geo.Status) gen.GeographyStatusCities {
+	switch {
+	case !st.CitiesOn:
+		return gen.GeographyStatusCitiesOff
+	case !st.Loaded:
+		return gen.GeographyStatusCitiesNoDatabase
+	case !st.Cities:
+		return gen.GeographyStatusCitiesNoCityData
+	}
+	return gen.GeographyStatusCitiesOn
 }
 
 // parseAddress accepts what the contract's IpAddress allows: 2 to 45

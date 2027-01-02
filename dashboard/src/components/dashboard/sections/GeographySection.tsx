@@ -11,7 +11,7 @@
 // Every row adds up to the server's total: countries, the countries past
 // the list, private addresses and addresses with no known country. Private
 // and unknown requests never get a country or a place on the map.
-import { memo, Suspense, useMemo } from 'react';
+import { memo, Suspense, useMemo, type ReactNode } from 'react';
 import { Globe, Lock } from 'lucide-react';
 import { Banner } from '@/yads/components/Banner';
 import { Icon } from '@/yads/components/Icon';
@@ -27,9 +27,12 @@ import type { GeographyState } from '@/hooks/useGeography';
 import type { SummaryRange } from '@/hooks/useSummaries';
 import { countryName, locationRows, mapLocations, type GeographySummary } from '@/utils/geography';
 import { selectionStore, useSelected } from '@/utils/stores/selection-store';
+import type { GeoDrillState } from '@/hooks/useGeoDrill';
+import { cityPoints, parsePath, pathKey, type GeoBy } from '@/utils/geo-drill';
 import { lazyPart } from '@/utils/lazy-part';
 
 const InteractiveGeoMap = lazyPart(() => import('../cards/InteractiveGeoMap'));
+const GeoDrillDown = lazyPart(() => import('../cards/GeoDrillDown'));
 
 export interface GeographySectionProps {
   geography: GeographyState;
@@ -38,6 +41,11 @@ export interface GeographySectionProps {
   diagnostic?: GeoDiagnostic | null;
   /** The user lacks geography:read: nothing is read and the section says so. */
   denied?: boolean;
+  /** The drill-down by region, city, service and router (T27.6). */
+  drill?: GeoDrillState | null;
+  onWhereFrom?: (by: GeoBy, name: string) => void;
+  /** Where a service or router is reached from (T27.7), shown above the figures. */
+  whereFrom?: ReactNode;
 }
 
 function Diagnostic({ diagnostic }: { diagnostic: GeoDiagnostic }) {
@@ -63,12 +71,28 @@ function GeoMapCardSkeleton() {
 
 const selectCountry = (code: string | null) => selectionStore.select({ country: code });
 
-function Figures({ data }: { data: GeographySummary }) {
+function Figures({ data, drill = null, onWhereFrom }: { data: GeographySummary; drill?: GeoDrillState | null; onWhereFrom?: GeographySectionProps['onWhereFrom'] }) {
   const selected = useSelected('country');
-  const setSelected = selectCountry;
+  // With the drill-down, a country is picked through it, so the address
+  // changes with the selection and no region or city of another country
+  // stays in it.
+  const setPath = drill?.setPath;
+  const setSelected = useMemo(
+    () => (setPath ? (code: string | null) => setPath(code ? { country: code } : {}) : selectCountry),
+    [setPath],
+  );
   const rows = useMemo(() => locationRows(data), [data]);
   const locations = useMemo(() => mapLocations(data), [data]);
   const chosen = selected ? data.countries.find((c) => c.code === selected) ?? null : null;
+  // Inside a region, the map draws its cities (T27.6).
+  const cities = useMemo(() => (drill?.path.region ? cityPoints(drill.places.data) : null), [drill?.path.region, drill?.places.data]);
+  const selectedCity = drill?.path.city ? pathKey(drill.path) : null;
+  const openCity = (code: string | null) => {
+    if (!drill) return;
+    const { country, region } = drill.path;
+    const city = code ? parsePath(code).city : undefined;
+    drill.setPath({ country, region, city });
+  };
 
   return (
     <>
@@ -77,7 +101,8 @@ function Figures({ data }: { data: GeographySummary }) {
           <div>
             <CardTitle>Requests by location</CardTitle>
             <p className="text-xs text-content-subtle mt-1">
-              Countries are worked out on the server when each request arrives. Cities are not recorded.
+              Countries are worked out on the server when each request arrives.
+              {drill?.cities ? ' Pick a country to see its regions, cities, services and routers.' : ' Cities are not recorded.'}
             </p>
           </div>
           <Icon icon={Globe} size="large" className="text-action-primary-background" />
@@ -96,16 +121,28 @@ function Figures({ data }: { data: GeographySummary }) {
         </CardContent>
       </Card>
 
+      {drill && drill.path.country && (
+        <Suspense fallback={null}>
+          <GeoDrillDown drill={drill} onWhereFrom={onWhereFrom} />
+        </Suspense>
+      )}
+
       {locations.length > 0 && (
         <Suspense fallback={<GeoMapCardSkeleton />}>
-          <InteractiveGeoMap locations={locations} selected={selected} onSelectCountry={setSelected} />
+          <InteractiveGeoMap
+            locations={locations}
+            selected={cities && cities.length > 0 ? selectedCity : selected}
+            onSelectCountry={setSelected}
+            cities={cities}
+            onSelectCity={openCity}
+          />
         </Suspense>
       )}
     </>
   );
 }
 
-function GeographySection({ geography, range, onRangeChange, diagnostic = null, denied = false }: GeographySectionProps) {
+function GeographySection({ geography, range, onRangeChange, diagnostic = null, denied = false, drill = null, onWhereFrom, whereFrom = null }: GeographySectionProps) {
   const { data, loading, error, reload } = geography;
   return (
     <section className="space-y-4" aria-labelledby="geography-heading">
@@ -122,7 +159,8 @@ function GeographySection({ geography, range, onRangeChange, diagnostic = null, 
       ) : (
         <>
           {diagnostic && <Diagnostic diagnostic={diagnostic} />}
-          {data ? <Figures data={data} /> : <SummaryStatus tab="geography" loading={loading} error={error} onRetry={reload} />}
+          {whereFrom}
+          {data ? <Figures data={data} drill={drill} onWhereFrom={onWhereFrom} /> : <SummaryStatus tab="geography" loading={loading} error={error} onRetry={reload} />}
         </>
       )}
     </section>

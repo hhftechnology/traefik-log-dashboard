@@ -6,6 +6,8 @@ import { Tabs } from '@/yads/components/Tabs';
 import { SectionSkeleton } from './SectionSkeleton';
 import { TraefikLog } from '@/utils/types';
 import { deriveGeoDiagnostic, loadGeoStatus, useGeoStatus } from '@/hooks/useGeoLocation';
+import { useGeoAddressSync, useGeoDrill } from '@/hooks/useGeoDrill';
+import type { GeoBy } from '@/utils/geo-drill';
 import { useGeography } from '@/hooks/useGeography';
 import { useClientMetrics } from '@/hooks/useClientMetrics';
 import { useSession } from '@/hooks/useSession';
@@ -20,6 +22,7 @@ import { fetchDemoAccessLogs } from '@/utils/demo-access-logs';
 import type { DashboardTab } from '@/utils/explore';
 import { fetchDemoSummaries } from '@/utils/demo-summaries';
 import { fetchDemoClients, fetchDemoGeography, loadDemoGeoStatus } from '@/utils/demo-geography';
+import { demoDrillFetchers, demoSpreadFetcher } from '@/utils/demo-geo-drill';
 import {
   LayoutDashboard,
   Route,
@@ -37,6 +40,7 @@ const GeographySection = lazyPart(() => import('./sections/GeographySection'));
 const SystemSection = lazyPart(() => import('./sections/SystemSection'));
 const LogsSection = lazyPart(() => import('./sections/LogsSection'));
 const ExplorePanel = lazyPart(() => import('./explore/ExplorePanel'));
+const GeoWhereFrom = lazyPart(() => import('./cards/GeoWhereFrom'));
 
 interface TabbedDashboardProps {
   logs: TraefikLog[];
@@ -85,7 +89,12 @@ function ClientsPanel({ summary, topItemsLimit, logs, onExplore, ...p }: RangedP
   );
 }
 
-function GeographyPanel({ featureEnabled, ...p }: RangedPanelProps & { featureEnabled: boolean }) {
+interface GeographyPanelProps extends RangedPanelProps {
+  featureEnabled: boolean;
+  view: Pick<DashboardView, 'geo' | 'setGeo' | 'reach' | 'setReach' | 'explore'>;
+}
+
+function GeographyPanel({ featureEnabled, view, ...p }: GeographyPanelProps) {
   const user = useSession().user;
   const allowed = p.demoMode || hasPermission(user, 'geography:read');
   const geography = useGeography({
@@ -96,6 +105,41 @@ function GeographyPanel({ featureEnabled, ...p }: RangedPanelProps & { featureEn
     enabled: allowed,
   });
   const status = useGeoStatus(p.demoMode ? loadDemoGeoStatus : loadGeoStatus, allowed);
+  const { config } = useConfig();
+  const drill = useGeoDrill({
+    agentId: p.agentId,
+    range: p.range,
+    refreshMs: p.refreshMs,
+    // The demo page shows the drill-down with made-up places (T27.8).
+    breakdown: p.demoMode || config.geoBreakdown,
+    cities: p.demoMode || config.geoCities,
+    enabled: allowed,
+    fetchers: p.demoMode ? demoDrillFetchers : undefined,
+    urlKey: view.geo,
+    setUrlKey: view.setGeo,
+  });
+  const { setReach, explore } = view;
+  const onWhereFrom = useCallback((by: GeoBy, name: string) => setReach({ by, name }), [setReach]);
+  const closeWhereFrom = useCallback(() => setReach(null), [setReach]);
+  const openRequests = useCallback((by: GeoBy, name: string) => explore({ [by]: name }), [explore]);
+  const { setPath } = drill;
+  const pickCountry = useCallback((code: string | null) => setPath(code ? { country: code } : {}), [setPath]);
+  const whereFrom =
+    allowed && view.reach && drill.breakdown ? (
+      <Suspense fallback={null}>
+        <GeoWhereFrom
+          reach={view.reach}
+          agentId={p.agentId}
+          range={p.range}
+          refreshMs={p.refreshMs}
+          cities={drill.cities}
+          fetcher={p.demoMode ? demoSpreadFetcher : undefined}
+          onClose={closeWhereFrom}
+          onSelectCountry={pickCountry}
+          onOpenRequests={openRequests}
+        />
+      </Suspense>
+    ) : null;
   const diagnostic = deriveGeoDiagnostic({ featureEnabled, status: status.data ?? null, summary: geography.data });
   return (
     <GeographySection
@@ -104,6 +148,9 @@ function GeographyPanel({ featureEnabled, ...p }: RangedPanelProps & { featureEn
       onRangeChange={p.onRangeChange}
       diagnostic={diagnostic}
       denied={!allowed}
+      drill={drill}
+      onWhereFrom={onWhereFrom}
+      whereFrom={whereFrom}
     />
   );
 }
@@ -119,7 +166,16 @@ export default function TabbedDashboard({
   // Overview and traffic read the server's summaries for a time range, so
   // their totals don't depend on how many records the browser holds. The
   // demo page has no session and reads made-up summaries instead.
-  const { tab, range, exploring, filters, setTab, setRange, explore } = useDashboardView();
+  const view = useDashboardView();
+  const { tab, range, exploring, filters, setTab, setRange, explore, setReach } = view;
+  // The Geography place in the address follows the shared country
+  // selection, and the other way round, whichever tab is open.
+  useGeoAddressSync(view.geo, view.setGeo);
+  // Where-from on the Traffic rankings needs the geography breakdown and
+  // the permission to read it, or the link would lead to a locked tab.
+  const sessionUser = useSession().user;
+  const canReadGeography = demoMode || hasPermission(sessionUser, 'geography:read');
+  const whereFrom = canReadGeography && (demoMode || (config.geography && config.geoBreakdown)) ? setReach : undefined;
   // Kept mounted once opened, so it can slide away before it goes.
   const [explored, setExplored] = useState(exploring);
   if (exploring && !explored) setExplored(true);
@@ -192,7 +248,7 @@ export default function TabbedDashboard({
 
         <Tabs.Panel value="traffic" className="mt-4">
           <Suspense fallback={<SectionSkeleton tab="traffic" />}>
-            <TrafficSection summary={summary} range={range} onRangeChange={setRange} topItemsLimit={topItemsLimit} onExplore={explore} />
+            <TrafficSection summary={summary} range={range} onRangeChange={setRange} topItemsLimit={topItemsLimit} onExplore={explore} onWhereFrom={whereFrom} />
           </Suspense>
         </Tabs.Panel>
 
@@ -221,6 +277,7 @@ export default function TabbedDashboard({
               demoMode={demoMode}
               refreshMs={refreshMs}
               featureEnabled={demoMode || config.geography}
+              view={view}
             />
           </Suspense>
         </Tabs.Panel>

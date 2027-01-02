@@ -50,6 +50,30 @@ export interface DashboardSearch extends Partial<Record<Exclude<Facet, 'status'>
   explore?: true;
   /** A code is kept as a number, so the URL reads status=404 without quotes. */
   status?: string | number;
+  /** The geography drill-down's place, as DE/BY/Munich (T27.7). */
+  geo?: string;
+  /** Where a service or router is reached from: service:web@docker or router:web (T27.7). */
+  reach?: string;
+}
+
+/** service:<name> or router:<name>, as the reach parameter holds it. */
+const REACH = /^(service|router):[^\s].*$/;
+
+/** A drill-down place key, or null when it is not one: DE, DE/BY or DE/BY/City. */
+function geoKey(raw: string): string | null {
+  const [country, region, city, ...rest] = raw.split('/');
+  if (rest.length > 0 || !/^[A-Z]{2}$/.test(country ?? '')) return null;
+  if (region === undefined) return country;
+  if (!/^[A-Z0-9]{1,3}$/.test(region)) return country;
+  // The city part is encoded (pathKey), so a "/" in its name stays inside it.
+  let name: string | null = null;
+  try {
+    name = city ? decodeURIComponent(city) : null;
+  } catch {
+    name = null;
+  }
+  if (!name || name.length > 256) return `${country}/${region}`;
+  return `${country}/${region}/${city}`;
 }
 
 const isTime = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value));
@@ -63,6 +87,14 @@ export function parseDashboardSearch(raw: Record<string, unknown>): DashboardSea
     search.to = raw.to;
   } else if (RANGE_PRESETS.includes(raw.range as RangePreset)) {
     search.range = raw.range as RangePreset;
+  }
+  if (typeof raw.geo === 'string') {
+    const key = geoKey(raw.geo);
+    if (key) search.geo = key;
+  }
+  // The name is held to the API's 256 characters, apart from its prefix.
+  if (typeof raw.reach === 'string' && REACH.test(raw.reach) && raw.reach.slice(raw.reach.indexOf(':') + 1).length <= 256) {
+    search.reach = raw.reach;
   }
   if (raw.explore === true || raw.explore === 'true') {
     search.explore = true;
@@ -96,8 +128,8 @@ export function withRange(search: DashboardSearch, range: SummaryRange): Dashboa
 
 /** The search with the explorer open on these filters, or closed for null. */
 export function withExplore(search: DashboardSearch, filters: ExploreFilters | null): DashboardSearch {
-  const { tab, range, from, to } = search;
-  return parseDashboardSearch({ tab, range, from, to, ...(filters ? { explore: true, ...filters } : null) });
+  const { tab, range, from, to, geo, reach } = search;
+  return parseDashboardSearch({ tab, range, from, to, geo, reach, ...(filters ? { explore: true, ...filters } : null) });
 }
 
 export function filtersKey(filters: ExploreFilters): string {

@@ -11,9 +11,28 @@ import (
 
 // testSummaries: rows merge inside an ingest transaction and roll back
 // with it; keys must be aligned; coverage spans join or start anew.
-func testSummaries(t *testing.T, s store.Store) {
+func testSummaries(t *testing.T, s store.Store) { testSummariesOf(t, s, s.Summaries()) }
+
+// testGeoSummaries runs the same checks on the geography breakdown's
+// tables (T27.3) and checks that the two families never see each
+// other's rows.
+func testGeoSummaries(t *testing.T, s store.Store) {
+	testSummariesOf(t, s, s.GeoSummaries())
 	ctx := context.Background()
-	sm := s.Summaries()
+	rows, err := s.Summaries().Range(ctx, store.LevelMinute, []string{"a1"}, time.Unix(0, 0), time.Now().Add(time.Hour))
+	ok(t, err)
+	if len(rows) != 0 {
+		t.Fatalf("request summaries see %d geography rows", len(rows))
+	}
+	spans, err := s.Summaries().Coverage(ctx, []string{"a1"}, time.Unix(0, 0), time.Now().Add(time.Hour))
+	ok(t, err)
+	if len(spans) != 0 {
+		t.Fatalf("request coverage sees %d geography spans", len(spans))
+	}
+}
+
+func testSummariesOf(t *testing.T, s store.Store, sm store.Summaries) {
+	ctx := context.Background()
 	minute := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
 	add := func(n int64) store.MergeFunc {
 		return func(old []byte) ([]byte, int64, error) {
@@ -76,9 +95,13 @@ func testSummaries(t *testing.T, s store.Store) {
 // testPrune: the prune state starts empty, batches refuse bad arguments,
 // a batch counts what it deleted with its agent, and finishing clears the
 // agent and records the time.
-func testPrune(t *testing.T, s store.Store) {
+func testPrune(t *testing.T, s store.Store) { testPruneOf(t, s, s.Summaries()) }
+
+// testGeoPrune prunes the geography breakdown's tables alone (T27.3).
+func testGeoPrune(t *testing.T, s store.Store) { testPruneOf(t, s, s.GeoSummaries()) }
+
+func testPruneOf(t *testing.T, s store.Store, sm store.Summaries) {
 	ctx := context.Background()
-	sm := s.Summaries()
 	target := store.PruneTarget(store.LevelDay)
 	if st := must(sm.PruneState(ctx, target))(t); st != (store.PruneState{}) {
 		t.Fatalf("new state = %+v", st)

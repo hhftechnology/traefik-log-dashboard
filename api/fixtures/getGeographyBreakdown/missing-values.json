@@ -1,0 +1,47 @@
+{
+  "description": "Services or routers of a place: nothing collected for the interval, so counts are null, never 0.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/breakdown",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "by": "service",
+      "country": "DE",
+      "region": "BY",
+      "city": "Munich"
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T00:00:00.000Z",
+        "to": "2026-01-02T01:00:00.000Z",
+        "complete": false
+      },
+      "by": "service",
+      "place": {
+        "countryCode": "DE",
+        "regionCode": "BY",
+        "city": "Munich"
+      },
+      "totals": {
+        "requests": null
+      },
+      "items": [],
+      "otherRequests": null,
+      "collection": {
+        "approximate": false,
+        "collectedSince": null
+      }
+    }
+  }
+}

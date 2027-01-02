@@ -53,4 +53,8 @@ func (a *App) StartPruning(s store.Store) {
 		now: func() time.Time { return time.Now().UTC() }})
 	p := &analytics.Pruner{Store: s.Summaries(), History: s.AlertHistory(), Retention: rs.Get, Logger: a.log}
 	a.Go(p.Run)
+	// The geography breakdown follows the same retention in its own
+	// tables; it has no alert history.
+	geo := &analytics.Pruner{Store: s.GeoSummaries(), Retention: rs.Get, Logger: a.log}
+	a.Go(geo.Run)
 }

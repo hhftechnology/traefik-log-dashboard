@@ -26,6 +26,10 @@ export interface DashboardConfig {
   map: ClientSettings['map'];
   /** Country outlines before country names and client addresses (features.countryOutlines, T18.4). */
   countryOutlines: boolean;
+  /** Places are counted by service and router (features.geoBreakdown, T27.4). */
+  geoBreakdown: boolean;
+  /** Regions and cities are counted too (features.geoCities). */
+  geoCities: boolean;
 }
 
 export function toDashboardConfig(s: ClientSettings): DashboardConfig {
@@ -44,6 +48,8 @@ export function toDashboardConfig(s: ClientSettings): DashboardConfig {
     geography: s.features.geography,
     map: s.map,
     countryOutlines: s.features.countryOutlines,
+    geoBreakdown: s.features.geoBreakdown,
+    geoCities: s.features.geoCities,
   };
 }
 

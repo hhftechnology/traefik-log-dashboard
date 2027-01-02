@@ -130,7 +130,9 @@ type Pipeline struct {
 // New returns a pipeline for o.AgentID.
 func New(o Options) *Pipeline {
 	o.defaults()
-	return &Pipeline{o: o, stats: Stats{AgentID: o.AgentID}}
+	// A new pipeline counts as paused until its first subscription
+	// succeeds, so no coverage is recorded before ingestion connects.
+	return &Pipeline{o: o, stats: Stats{AgentID: o.AgentID, Paused: true}}
 }
 
 // Stats returns the pipeline's counters.

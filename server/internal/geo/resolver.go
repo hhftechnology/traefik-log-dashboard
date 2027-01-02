@@ -29,9 +29,13 @@ import (
 type Location struct {
 	// CountryCode is the ISO 3166-1 alpha-2 code, upper-case.
 	CountryCode string
-	City        string
-	Latitude    *float64
-	Longitude   *float64
+	// RegionCode is the ISO 3166-2 subdivision code without the country,
+	// such as BY for Bavaria; Region is its English name.
+	RegionCode string
+	Region     string
+	City       string
+	Latitude   *float64
+	Longitude  *float64
 }
 
 // Source says where a Location came from.
@@ -67,6 +71,12 @@ type Status struct {
 	DatabaseType string
 	// BuiltAt is the file's build date; zero when it gives none.
 	BuiltAt time.Time
+	// Cities is true when the loaded file can name regions and cities:
+	// a City database, not a Country or IPinfo Lite one.
+	Cities bool
+	// BreakdownOn and CitiesOn are the geography breakdown's settings
+	// (DASHBOARD_GEO_BREAKDOWN and DASHBOARD_GEO_CITIES).
+	BreakdownOn, CitiesOn bool
 	// Error is why the file could not be loaded or reloaded; "" when the
 	// last attempt worked.
 	Error string
@@ -120,6 +130,9 @@ type Options struct {
 	CacheTTL        time.Duration
 	UnknownCacheTTL time.Duration
 	CacheMaxEntries int
+	// Breakdown and Cities are the geography breakdown's settings; the
+	// resolver only reports them in Status.
+	Breakdown, Cities bool
 }
 
 // Resolver locates addresses. It is safe for concurrent use.
@@ -165,6 +178,8 @@ func New(o Options) *Resolver {
 		r.log = slog.New(slog.DiscardHandler)
 	}
 	r.status.Configured = r.path != ""
+	r.status.BreakdownOn = o.Breakdown && r.path != ""
+	r.status.CitiesOn = r.status.BreakdownOn && o.Cities
 	r.Reload()
 	return r
 }
@@ -353,6 +368,7 @@ func (r *Resolver) Reload() {
 	r.status.Loaded = true
 	r.status.DatabaseType = db.typ
 	r.status.BuiltAt = db.built
+	r.status.Cities = hasCities(db.schema, db.typ)
 	r.status.Error = ""
 	r.log.Info("GeoIP database loaded", "path", r.path, "database", db.typ, "built_at", db.built)
 }

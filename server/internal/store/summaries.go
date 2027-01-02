@@ -123,13 +123,44 @@ type PruneState struct {
 	Finished time.Time
 }
 
-// PruneTable returns target's table and the key column its batches order
-// by. Engines take table names only from here.
+// PruneTable returns target's table of the default family and the key
+// column its batches order by.
 func PruneTable(target PruneTarget) (table, key string) {
+	return FamilySummary.PruneTable(target)
+}
+
+// SummaryFamily names a set of summary tables that share one layout: rows
+// per level, coverage spans and prune state. Engines take table names
+// only from a family, never from input.
+type SummaryFamily string
+
+// The families. FamilySummary holds the request summaries (migration
+// 0007); FamilyGeo holds the geography breakdown (migration 0019), kept
+// apart so the other queries never read it.
+const (
+	FamilySummary SummaryFamily = "summary"
+	FamilyGeo     SummaryFamily = "geo_summary"
+)
+
+// Valid reports whether f is one of the families.
+func (f SummaryFamily) Valid() bool { return f == FamilySummary || f == FamilyGeo }
+
+// Table is the family's table of a level, such as summary_minute.
+func (f SummaryFamily) Table(level SummaryLevel) string { return string(f) + "_" + string(level) }
+
+// CoverageTable is the family's coverage spans table.
+func (f SummaryFamily) CoverageTable() string { return string(f) + "_coverage" }
+
+// PruneStateTable is the family's retention state table.
+func (f SummaryFamily) PruneStateTable() string { return string(f) + "_prune" }
+
+// PruneTable returns target's table in the family and the key column its
+// batches order by.
+func (f SummaryFamily) PruneTable(target PruneTarget) (table, key string) {
 	if target == PruneCoverage {
-		return "summary_coverage", "from_ms"
+		return f.CoverageTable(), "from_ms"
 	}
-	return SummaryTable(SummaryLevel(target)), "start_ms"
+	return f.Table(SummaryLevel(target)), "start_ms"
 }
 
 // Wider returns the next wider level and true, or false for the widest.
@@ -170,8 +201,7 @@ func ValidateSummaryKey(level SummaryLevel, agentID string, start time.Time) err
 	return nil
 }
 
-// SummaryTable is the table of a level. Engines take table names only
-// from here, never from input.
+// SummaryTable is the default family's table of a level.
 func SummaryTable(level SummaryLevel) string {
-	return "summary_" + string(level)
+	return FamilySummary.Table(level)
 }

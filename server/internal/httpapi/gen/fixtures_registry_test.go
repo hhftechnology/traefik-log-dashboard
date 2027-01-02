@@ -349,6 +349,14 @@ var responseTypes = map[string]map[int]responseType{
 		429: {json: true, new: func() any { return new(GetCurrentSession429JSONResponse) }},
 		500: {json: true, new: func() any { return new(GetCurrentSession500JSONResponse) }},
 	},
+	"getGeographyBreakdown": {
+		200: {json: true, new: func() any { return new(GetGeographyBreakdown200JSONResponse) }},
+		400: {json: true, new: func() any { return new(GetGeographyBreakdown400JSONResponse) }},
+		401: {json: true, new: func() any { return new(GetGeographyBreakdown401JSONResponse) }},
+		403: {json: true, new: func() any { return new(GetGeographyBreakdown403JSONResponse) }},
+		429: {json: true, new: func() any { return new(GetGeographyBreakdown429JSONResponse) }},
+		500: {json: true, new: func() any { return new(GetGeographyBreakdown500JSONResponse) }},
+	},
 	"getGeographyCountries": {
 		200: {json: true, new: func() any { return new(GetGeographyCountries200JSONResponse) }},
 		400: {json: true, new: func() any { return new(GetGeographyCountries400JSONResponse) }},
@@ -356,6 +364,22 @@ var responseTypes = map[string]map[int]responseType{
 		403: {json: true, new: func() any { return new(GetGeographyCountries403JSONResponse) }},
 		429: {json: true, new: func() any { return new(GetGeographyCountries429JSONResponse) }},
 		500: {json: true, new: func() any { return new(GetGeographyCountries500JSONResponse) }},
+	},
+	"getGeographyPlaces": {
+		200: {json: true, new: func() any { return new(GetGeographyPlaces200JSONResponse) }},
+		400: {json: true, new: func() any { return new(GetGeographyPlaces400JSONResponse) }},
+		401: {json: true, new: func() any { return new(GetGeographyPlaces401JSONResponse) }},
+		403: {json: true, new: func() any { return new(GetGeographyPlaces403JSONResponse) }},
+		429: {json: true, new: func() any { return new(GetGeographyPlaces429JSONResponse) }},
+		500: {json: true, new: func() any { return new(GetGeographyPlaces500JSONResponse) }},
+	},
+	"getGeographySpread": {
+		200: {json: true, new: func() any { return new(GetGeographySpread200JSONResponse) }},
+		400: {json: true, new: func() any { return new(GetGeographySpread400JSONResponse) }},
+		401: {json: true, new: func() any { return new(GetGeographySpread401JSONResponse) }},
+		403: {json: true, new: func() any { return new(GetGeographySpread403JSONResponse) }},
+		429: {json: true, new: func() any { return new(GetGeographySpread429JSONResponse) }},
+		500: {json: true, new: func() any { return new(GetGeographySpread500JSONResponse) }},
 	},
 	"getGeographyStatus": {
 		200: {json: true, new: func() any { return new(GetGeographyStatus200JSONResponse) }},

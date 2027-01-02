@@ -19,7 +19,9 @@
         "maxEntries": 10000,
         "hits": 0,
         "misses": 0
-      }
+      },
+      "breakdown": "off",
+      "cities": "off"
     }
   }
 }

@@ -38,9 +38,11 @@ export interface MapFallbackProps {
   selected: string | null;
   /** A retry button or similar, shown in the banner. */
   action?: ReactNode;
+  /** A place's name; countryName by default. */
+  nameOf?: (code: string) => string;
 }
 
-function MapFallback({ placed, reason, selected, action }: MapFallbackProps) {
+function MapFallback({ placed, reason, selected, action, nameOf = countryName }: MapFallbackProps) {
   const max = placed.reduce((m, c) => Math.max(m, c.requests), 0);
   const message = reason === 'disabled' ? null : MESSAGES[reason];
   return (
@@ -56,7 +58,7 @@ function MapFallback({ placed, reason, selected, action }: MapFallbackProps) {
         viewBox="0 0 360 180"
         className="h-auto w-full rounded-lg border bg-surface-background-subtle"
         role="img"
-        aria-label="World outline with a dot for each country that sent requests"
+        aria-label="World outline with a dot for each place that sent requests"
         data-testid="static-map"
       >
         <path d={WORLD_LAND_PATH} className="fill-surface-background-emphasized" stroke="none" />
@@ -76,7 +78,7 @@ function MapFallback({ placed, reason, selected, action }: MapFallbackProps) {
               stroke={c.code === selected ? 'var(--content-primary)' : 'var(--surface-canvas)'}
               strokeWidth={c.code === selected ? 1.2 : 0.5}
             >
-              <title>{`${countryName(c.code)}: ${c.requests.toLocaleString('en')} requests`}</title>
+              <title>{`${nameOf(c.code)}: ${c.requests.toLocaleString('en')} requests`}</title>
             </circle>
           );
         })}

@@ -66,6 +66,10 @@ func (h metricsHandlers) routes() map[string]http.HandlerFunc {
 		trafficMetricsRoute: wrapper.GetTrafficMetrics,
 		clientMetricsRoute:  wrapper.GetClientMetrics,
 		geographyCountries:  wrapper.GetGeographyCountries,
+		// The geography drill-down (T27.5).
+		geographyPlacesRoute:    wrapper.GetGeographyPlaces,
+		geographyBreakdownRoute: wrapper.GetGeographyBreakdown,
+		geographySpreadRoute:    wrapper.GetGeographySpread,
 	}
 }
 

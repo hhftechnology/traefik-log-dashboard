@@ -38,7 +38,7 @@ You need Docker with Compose, and Traefik. These steps are for v4. If you run v3
 mkdir -p traefik-log-dashboard/data/logs traefik-log-dashboard/data/positions
 cd traefik-log-dashboard
 curl -fsSLO https://raw.githubusercontent.com/hhftechnology/traefik-log-dashboard/main/docker-compose.yml
-printf 'TLD_IMAGE_TAG=v4.1.0\nTLD_AGENT_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
+printf 'TLD_IMAGE_TAG=v4.2.0\nTLD_AGENT_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
 ```
 
 **2. Have Traefik write an access log.** Mount the `data/logs` folder at `/logs` in Traefik's container, and add this to Traefik's static configuration:
@@ -129,7 +129,9 @@ Where requests come from, on a globe and in a table. Turn the globe, or choose a
 <tr><td align="center"><sub>Choose a country to zoom in</sub></td><td align="center"><sub>The same figures as a table</sub></td></tr>
 </table>
 
-This needs a location database file; see [GeoIP](#geoip).
+Pick a country to drill down to its regions and cities, and to see which services and routers its requests reached, over the whole range you chose. Going the other way, pick a service or router on the Traffic tab and choose **Where … is reached from** to list the countries, regions or cities it gets requests from.
+
+This needs a location database file; see [GeoIP](#geoip). Regions and cities need a City database, `DASHBOARD_GEO_CITIES=true` and `DASHBOARD_GEO_BREAKDOWN` left on.
 
 ### Traffic and requests
 
@@ -325,6 +327,8 @@ Leave `traefik.log` out: the signal doesn't affect it. Traefik rotates that file
 | `DASHBOARD_SKIP_INTRO` | Open the dashboard instead of the landing page | `false` |
 | `DASHBOARD_GEOIP_LOCAL_DB_PATH` | Location database file (MMDB) | none |
 | `DASHBOARD_GEOIP_PROVIDERS` | Outside location services to ask, in order | none |
+| `DASHBOARD_GEO_BREAKDOWN` | Count each country's requests by service and router | `true` |
+| `DASHBOARD_GEO_CITIES` | Also count regions and cities; needs `DASHBOARD_GEO_BREAKDOWN` on | `false` |
 
 ### GeoIP
 
@@ -341,9 +345,11 @@ services:
 
 Then run `docker compose up -d`. The dashboard can also ask an outside service about single addresses the file doesn't know. That sends your visitors' addresses to the service, so it is off unless you name one of `ipwhois`, `internetdata` or `ip2location` in `DASHBOARD_GEOIP_PROVIDERS`. These answers are not used for the counts by country.
 
+With the file set, the dashboard also counts each country's requests by service and router as they arrive (`DASHBOARD_GEO_BREAKDOWN`, on by default). To drill into regions and cities too, use a City database such as GeoLite2-City, keep `DASHBOARD_GEO_BREAKDOWN` on and set `DASHBOARD_GEO_CITIES=true`. Cities are kept by the hour and by the day, as long as the other hourly and daily summaries: 90 and 365 days by default, set by the server's retention settings. Counting starts when a setting is turned on; requests from before are not broken down. City locations are approximate: VPN, mobile and cloud addresses often show the provider's city.
+
 ## Roadmap
 
-Planned for v4.2.0: web pages for three things that v4.0.0 has only in its [API](server/README.md). They will be optional, and off until you turn them on in the env file.
+Planned for v4.3.0: web pages for three things that v4.0.0 has only in its [API](server/README.md). They will be optional, and off until you turn them on in the env file.
 
 - **Users**: add people as a viewer or an admin
 - **Audit log**: see who changed what, and when

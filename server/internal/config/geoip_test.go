@@ -14,8 +14,13 @@ import (
 // a missing file is the resolver's to report, not a reason to stop.
 func TestGeoIPEnv(t *testing.T) {
 	c, err := Load(env(nil))
-	if g := c.GeoIP(); err != nil || !g.Enabled || g.LocalDBPath != "" || g.ReloadInterval != time.Minute {
+	if g := c.GeoIP(); err != nil || !g.Enabled || g.LocalDBPath != "" || g.ReloadInterval != time.Minute ||
+		!g.Breakdown || g.Cities {
 		t.Fatalf("unset = %+v %v", g, err)
+	}
+	c, err = Load(env(map[string]string{"DASHBOARD_GEO_BREAKDOWN": "false", "DASHBOARD_GEO_CITIES": "true"}))
+	if g := c.GeoIP(); err != nil || g.Breakdown || !g.Cities {
+		t.Fatalf("breakdown and cities = %+v %v", g, err)
 	}
 	c, err = Load(env(map[string]string{"GEOIP_LOOKUP_ENABLED": "false", "GEOIP_LOCAL_DB_PATH": " /geoip/missing.mmdb "}))
 	if g := c.GeoIP(); err != nil || g.Enabled || g.LocalDBPath != "/geoip/missing.mmdb" {

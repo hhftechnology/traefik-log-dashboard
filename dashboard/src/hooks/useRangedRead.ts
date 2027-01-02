@@ -28,6 +28,8 @@ export interface RangedReadOptions<T> {
   refreshMs?: number;
   /** False reads nothing and reports nothing loading. */
   enabled?: boolean;
+  /** More of what the read asks, such as a place: a change reads again and clears the old answer. */
+  extraKey?: string;
 }
 
 export interface RangedState<T> {
@@ -45,12 +47,13 @@ export function useRangedRead<T>({
   signal,
   refreshMs = 30_000,
   enabled = true,
+  extraKey = '',
 }: RangedReadOptions<T>): RangedState<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(enabled);
   const [tick, setTick] = useState(0);
-  const key = `${agentId ?? '*'}|${rangeKey(range)}|${top}`;
+  const key = `${agentId ?? '*'}|${rangeKey(range)}|${top}|${extraKey}`;
   const lastKey = useRef<string | null>(null);
   const rangeRef = useRef(range);
   rangeRef.current = range;

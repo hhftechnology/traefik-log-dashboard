@@ -31,12 +31,18 @@ func (m *metricsSlot) source() httpapi.MetricsSource {
 // cover: the registered ones and the one ingested from the environment.
 type metricsSource struct {
 	svc     *analytics.Service
+	geo     *analytics.GeoService
 	agents  store.Agents
 	ingests func() []string
 }
 
 func (m *metricsSource) Run(ctx context.Context, q analytics.Query) (analytics.Result, error) {
 	return m.svc.Run(ctx, q)
+}
+
+// RunGeo reads the geography breakdown (T27.5).
+func (m *metricsSource) RunGeo(ctx context.Context, q analytics.GeoQuery) (analytics.GeoResult, error) {
+	return m.geo.Run(ctx, q)
 }
 
 func (m *metricsSource) Agents(ctx context.Context) ([]store.Agent, error) {
@@ -56,7 +62,16 @@ func (m *metricsSource) Agents(ctx context.Context) ([]store.Agent, error) {
 // each request's country from the local GeoIP file (never an address).
 // Pass it to StartIngest.
 func (a *App) SummarySink(s store.Store) ingest.Sink {
-	return &summarysink.Sink{Store: s.Summaries(), Locate: a.geo}
+	sk := &summarysink.Sink{Store: s.Summaries(), Locate: a.geo}
+	if ui := a.cfg.UI(); ui.GeoBreakdown {
+		// The geography breakdown (T27.4): places by service and router,
+		// with regions and cities while the setting is on and the loaded
+		// file can name them.
+		sk.Geo = s.GeoSummaries()
+		cities := ui.GeoCities
+		sk.GeoCities = func() bool { return cities && a.geo.CitiesAvailable() }
+	}
+	return sk
 }
 
 // UseSummaries serves the overview and the traffic and client metrics
@@ -79,9 +94,15 @@ func (a *App) UseSummaries(s store.Store) {
 	a.metrics.src.Store(&metricsSource{
 		svc: &analytics.Service{Summaries: s.Summaries(), Gaps: s.Ingest().Gaps,
 			Retention: a.retentionSettings(s).Get},
+		geo: &analytics.GeoService{Summaries: s.GeoSummaries(), Gaps: s.Ingest().Gaps,
+			Retention: a.retentionSettings(s).Get},
 		agents:  s.Agents(),
 		ingests: ingests,
 	})
 	hb := summarysink.Heartbeat{Store: s.Summaries(), Pipelines: running, Logger: a.log}
 	a.Go(hb.Run)
+	if a.cfg.UI().GeoBreakdown {
+		geoHB := summarysink.Heartbeat{Store: s.GeoSummaries(), Pipelines: running, Logger: a.log}
+		a.Go(geoHB.Run)
+	}
 }

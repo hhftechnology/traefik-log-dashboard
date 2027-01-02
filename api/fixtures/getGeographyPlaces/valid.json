@@ -1,0 +1,66 @@
+{
+  "description": "Requests by place: a successful call.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/geography/places",
+    "query": {
+      "agentId": [
+        "agt_01",
+        "agt_02"
+      ],
+      "from": "2026-01-02T00:00:00.000Z",
+      "to": "2026-01-02T01:00:00.000Z",
+      "country": "DE",
+      "region": "BY",
+      "top": 2
+    },
+    "headers": {
+      "Cookie": "tld_session=synthetic-session-0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "interval": {
+        "from": "2026-01-02T00:00:00.000Z",
+        "to": "2026-01-02T01:00:00.000Z",
+        "complete": true
+      },
+      "level": "city",
+      "countryCode": "DE",
+      "regionCode": "BY",
+      "totals": {
+        "requests": 100
+      },
+      "items": [
+        {
+          "countryCode": "DE",
+          "regionCode": "BY",
+          "region": "Bavaria",
+          "city": "Munich",
+          "latitude": 48.14,
+          "longitude": 11.58,
+          "requests": 60
+        },
+        {
+          "countryCode": "DE",
+          "regionCode": "BY",
+          "region": "Bavaria",
+          "city": "Nuremberg",
+          "latitude": 49.45,
+          "longitude": 11.08,
+          "requests": 30
+        }
+      ],
+      "privateRequests": 0,
+      "unknownRequests": 0,
+      "notKnownRequests": 6,
+      "notCollectedRequests": 0,
+      "otherRequests": 4,
+      "collection": {
+        "approximate": false,
+        "collectedSince": "2026-01-02T00:00:00.000Z"
+      }
+    }
+  }
+}

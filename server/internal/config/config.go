@@ -57,6 +57,11 @@ type UISettings struct {
 	// client addresses draw a small country outline before the text (T18.4
 	// prototype, off by default).
 	CountryOutlines bool
+	// GeoBreakdown reports that places are counted by service and router:
+	// Geography with DASHBOARD_GEO_BREAKDOWN on. GeoCities adds regions
+	// and cities (DASHBOARD_GEO_CITIES).
+	GeoBreakdown bool
+	GeoCities    bool
 }
 
 // MapSettings name the basemap the web app's geography map loads in the
@@ -333,6 +338,12 @@ type GeoIPSettings struct {
 	// CacheMaxEntries caps the cache (DASHBOARD_GEOIP_CACHE_MAX_ENTRIES, v3
 	// GEOIP_LOOKUP_CACHE_MAX_ENTRIES), 10,000 by default.
 	CacheMaxEntries int
+	// Breakdown counts places by service and router at ingestion
+	// (DASHBOARD_GEO_BREAKDOWN), on by default; it needs a local file.
+	Breakdown bool
+	// Cities also counts regions and cities (DASHBOARD_GEO_CITIES), off by
+	// default; it needs Breakdown and a City database.
+	Cities bool
 }
 
 // GeoIPProvider is one configured remote provider.
@@ -924,6 +935,8 @@ func (l *loader) geoip() GeoIPSettings {
 		UnknownCacheTTL:   l.geoCacheTTL(geo.DefaultUnknownCacheTTL, "DASHBOARD_GEOIP_UNKNOWN_CACHE_TTL", "GEOIP_UNKNOWN_CACHE_TTL_MS"),
 		CacheMaxEntries: int(l.integer(geo.DefaultCacheMaxEntries, 100, 200_000,
 			"DASHBOARD_GEOIP_CACHE_MAX_ENTRIES", "GEOIP_LOOKUP_CACHE_MAX_ENTRIES")),
+		Breakdown: l.boolean(true, "DASHBOARD_GEO_BREAKDOWN"),
+		Cities:    l.boolean(false, "DASHBOARD_GEO_CITIES"),
 	}
 	if _, _, ok := l.lookup("DASHBOARD_GEOIP_LOOKUP_TIMEOUT"); ok {
 		g.LookupTimeout = l.duration(g.LookupTimeout, 250*time.Millisecond, 15*time.Second, "DASHBOARD_GEOIP_LOOKUP_TIMEOUT")
@@ -1276,6 +1289,8 @@ func Load(env func(string) (string, bool)) (Config, error) {
 		}
 	}
 	c.ui.Geography = c.geoip.Enabled && c.geoip.LocalDBPath != ""
+	c.ui.GeoBreakdown = c.ui.Geography && c.geoip.Breakdown
+	c.ui.GeoCities = c.ui.GeoBreakdown && c.geoip.Cities
 	c.ui.Map = l.mapSettings()
 	c.ui.CountryOutlines = l.boolean(false, "DASHBOARD_COUNTRY_OUTLINES")
 	c.warnings = append(c.warnings, l.warnings...)
